@@ -1103,6 +1103,23 @@ internal sealed class SecurityDepositService(
                 new DomainError("Finance.Wallets.InvalidAmount", ErrorKind.Validation));
         }
 
+        var opId = Guid.CreateVersion7();
+        var idemKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            ? $"srfd:{opId:N}"
+            : $"srfd:{guard.Value.AccountId:N}:{request.IdempotencyKey.Trim()}";
+
+        var existingCommit = await db.LedgerCommits
+            .AsNoTracking()
+            .Where(c => c.IdempotencyScope == "SecurityDepositSelfRefund" && c.IdempotencyKey == idemKey)
+            .Select(c => new { c.SourceOperationId, c.CurrencyCode })
+            .FirstOrDefaultAsync(ct);
+
+        if (existingCommit is not null && !string.Equals(existingCommit.CurrencyCode, currency, StringComparison.OrdinalIgnoreCase))
+        {
+            return Result<MySecurityDepositSummaryDto>.Failure(
+                new DomainError("Finance.Ledger.IdempotencyKeyPayloadMismatch", ErrorKind.Conflict));
+        }
+
         var wallet = await db.Wallets
             .FirstOrDefaultAsync(w => w.OwnerAccountId == guard.Value.AccountId && w.CurrencyCode == currency, ct);
         if (wallet is null)
@@ -1113,16 +1130,17 @@ internal sealed class SecurityDepositService(
         await transactionRunner.LockWalletsAsync([wallet.WalletId], ct);
         await db.ReloadAsync(wallet, ct);
 
-        var opId = Guid.CreateVersion7();
-        var idemKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
-            ? $"srfd:{opId:N}"
-            : $"srfd:{guard.Value.AccountId:N}:{request.IdempotencyKey.Trim()}";
-
-        var existingCommit = await db.LedgerCommits
+        // Re-check inside the wallet row lock so concurrent identical replays reuse the winner's SourceOperationId.
+        existingCommit = await db.LedgerCommits
             .AsNoTracking()
             .Where(c => c.IdempotencyScope == "SecurityDepositSelfRefund" && c.IdempotencyKey == idemKey)
-            .Select(c => new { c.SourceOperationId })
+            .Select(c => new { c.SourceOperationId, c.CurrencyCode })
             .FirstOrDefaultAsync(ct);
+        if (existingCommit is not null && !string.Equals(existingCommit.CurrencyCode, currency, StringComparison.OrdinalIgnoreCase))
+        {
+            return Result<MySecurityDepositSummaryDto>.Failure(
+                new DomainError("Finance.Ledger.IdempotencyKeyPayloadMismatch", ErrorKind.Conflict));
+        }
 
         var memo = string.IsNullOrWhiteSpace(request.Reason)
             ? "Security deposit release back to available balance"

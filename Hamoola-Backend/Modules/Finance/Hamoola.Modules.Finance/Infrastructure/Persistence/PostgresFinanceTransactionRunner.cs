@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Finance.Application.Abstractions;
 using Hamoola.Modules.Finance.Domain.Ledger;
 using Hamoola.Modules.Finance.Domain.Wallets;
@@ -20,6 +21,13 @@ internal sealed class PostgresFinanceTransactionRunner(FinanceDbContext db) : IF
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var result = await action(ct);
+        if (result is Result { IsFailure: true })
+        {
+            await tx.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            return result;
+        }
+
         await tx.CommitAsync(ct);
         return result;
     }

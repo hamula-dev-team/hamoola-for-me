@@ -701,6 +701,9 @@ public sealed class SecurityDepositT3Tests(P01BTempDbFixture dbFixture) : IClass
             var rfdDiffCcy = await svc.RefundSelfAsync(new SelfServiceSecurityDepositRequest("USD", 10_000m, "Concurrent refund", rfdKey), ct);
             Assert.False(rfdDiffCcy.IsSuccess);
             Assert.Equal("Finance.Ledger.IdempotencyKeyPayloadMismatch", rfdDiffCcy.Error!.Code);
+            // Verify failed cross-currency deposit/refund never committed a ghost empty USD wallet.
+            Assert.Equal(0, await chk.Wallets.AsNoTracking()
+                .CountAsync(w => w.OwnerAccountId == partnerId && w.CurrencyCode == "USD", ct));
         }
 
         // 4. Two CONCURRENT adjudications of the EXACT SAME CASE -> exactly 1 succeeds, 1 fails conflict, 1 slash commit only!
@@ -1219,6 +1222,63 @@ public sealed class SecurityDepositT3Tests(P01BTempDbFixture dbFixture) : IClass
                 Assert.Equal(0m, recon.Value.HeldDelta);
                 Assert.Equal(0m, recon.Value.SecurityDepositDelta);
             }
+        }
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenActionReturnsFailureWithoutThrowing_RollsBackWritesAndClearsTracker()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tempConn = dbFixture.ConnectionString;
+        await EnsureFinanceSchemaAsync(tempConn, ct);
+
+        var ownerFail = Guid.CreateVersion7();
+        var ownerOk = Guid.CreateVersion7();
+
+        // 1. Write inside ExecuteAsync followed by Result.Failure (no exception) MUST roll back completely.
+        await using (var db = CreateFinDb(tempConn))
+        {
+            var runner = new PostgresFinanceTransactionRunner(db);
+            var failRes = await runner.ExecuteAsync<Result<Guid>>(async innerCt =>
+            {
+                var wallet = Wallet.CreateActive(ownerFail, "YER", BaseUtc).Value!;
+                await runner.InsertWalletIfAbsentAsync(wallet, innerCt);
+                var tracked = await db.Wallets.SingleAsync(w => w.OwnerAccountId == ownerFail && w.CurrencyCode == "YER", innerCt);
+                db.Entry(tracked).Property(w => w.AvailableBalance).CurrentValue = 99_000m;
+                await db.SaveChangesAsync(innerCt);
+                return Result<Guid>.Failure(new DomainError("Finance.Test.SimulatedFailure", ErrorKind.Conflict));
+            }, ct);
+
+            Assert.True(failRes.IsFailure);
+            Assert.Equal("Finance.Test.SimulatedFailure", failRes.Error.Code);
+            Assert.Empty(db.ChangeTracker.Entries());
+        }
+
+        // Verify from a fresh DbContext that zero row or partial balance survived.
+        await using (var verifyDb = CreateFinDb(tempConn))
+        {
+            Assert.Equal(0, await verifyDb.Wallets.AsNoTracking()
+                .CountAsync(w => w.OwnerAccountId == ownerFail && w.CurrencyCode == "YER", ct));
+        }
+
+        // 2. Write inside ExecuteAsync followed by Result.Success MUST commit normally.
+        await using (var db = CreateFinDb(tempConn))
+        {
+            var runner = new PostgresFinanceTransactionRunner(db);
+            var okRes = await runner.ExecuteAsync<Result<Guid>>(async innerCt =>
+            {
+                var wallet = Wallet.CreateActive(ownerOk, "YER", BaseUtc).Value!;
+                await runner.InsertWalletIfAbsentAsync(wallet, innerCt);
+                return Result<Guid>.Success(wallet.WalletId);
+            }, ct);
+
+            Assert.True(okRes.IsSuccess);
+        }
+
+        await using (var verifyDb = CreateFinDb(tempConn))
+        {
+            Assert.Equal(1, await verifyDb.Wallets.AsNoTracking()
+                .CountAsync(w => w.OwnerAccountId == ownerOk && w.CurrencyCode == "YER", ct));
         }
     }
 }

@@ -527,20 +527,26 @@ public sealed class SecurityDepositEligibilityT2Tests(P01BTempDbFixture dbFixtur
     public async Task CrossModule_RealFinanceReader_WithMarketplaceBiddingService_EnforcesPostgresPolicy()
     {
         var ct = TestContext.Current.CancellationToken;
-        var finConnStr = dbFixture.BaseConnectionString;
+        var finConnStr = dbFixture.ConnectionString;
         var mktConnStr = dbFixture.ConnectionString;
+
+        await using (var migrateFin = CreateFinanceDb(finConnStr))
+        {
+            await migrateFin.Database.MigrateAsync(ct);
+        }
 
         var adminId = Guid.CreateVersion7();
         var shipperId = Guid.CreateVersion7();
         var companyId = Guid.CreateVersion7();
         var employeeId = Guid.CreateVersion7();
 
+        // Ensure isolated temp DB has no pre-existing active TransportPartner/YER policy.
         await using (var probeDb = CreateFinanceDb(finConnStr))
         {
-            var hasExisting = await probeDb.SecurityDepositPolicies
-                .AsNoTracking()
-                .AnyAsync(p => p.ActorRoleCode == "TransportPartner" && p.CurrencyCode == "YER" && p.IsActive, ct);
-            Assert.False(hasExisting, "Expected no pre-existing active TransportPartner/YER policy on test DB.");
+            var existing = await probeDb.SecurityDepositPolicies
+                .Where(p => p.ActorRoleCode == "TransportPartner" && p.CurrencyCode == "YER" && p.IsActive)
+                .ToListAsync(ct);
+            Assert.Empty(existing);
         }
 
         var (cargoId, regionId, cityId) = await LoadSeededCatalogRefsAsync(mktConnStr, ct);

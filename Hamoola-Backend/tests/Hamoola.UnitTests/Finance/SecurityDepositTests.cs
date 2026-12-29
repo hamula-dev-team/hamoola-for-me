@@ -119,7 +119,10 @@ public sealed class SecurityDepositTests
                 .ToListAsync();
             foreach (var p in existingActiveUsd)
             {
-                p.Deactivate(p.ConcurrencyVersion, "Temporarily disabled inside test tx", superAdminId, FixedNowUtc.AddMinutes(-10));
+                var safeDeactivateAt = p.EffectiveFromUtc >= FixedNowUtc.AddMinutes(-10)
+                    ? p.EffectiveFromUtc.AddMinutes(1)
+                    : FixedNowUtc.AddMinutes(-10);
+                p.Deactivate(p.ConcurrencyVersion, "Temporarily disabled inside test tx", superAdminId, safeDeactivateAt);
             }
             if (existingActiveUsd.Count > 0) await db.SaveChangesAsync();
 
