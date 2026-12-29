@@ -1113,3 +1113,8 @@ html.dark {
 .admin-col-resizer:active::after {
   background-color: var(--admin-primary);
 }
+
+/* Keyless Dark Mode styling for OSM raster tiles (markers remain crisp HTML overlays). */
+.hamoola-map-dark .maplibregl-canvas {
+  filter: invert(0.92) hue-rotate(180deg) brightness(0.88) contrast(0.92) saturate(0.75);
+}

@@ -36,9 +36,6 @@ export interface LoadsMarketplaceTableProps {
   apiUnavailable: boolean;
   hasActiveFilters: boolean;
   decimalsMap: Record<string, number>;
-  onInspectLoad: (load: LoadOperationRecordDto) => void;
-  onInspectReversal: (request: LoadReversalRequestDto) => void;
-  onInspectDispute: (dispute: LoadDisputeDto) => void;
   onPageChange?: (page: number) => void;
   onPageSizeChange?: (pageSize: number) => void;
   onClearFilters: () => void;
@@ -104,9 +101,6 @@ export function LoadsMarketplaceTable({
   apiUnavailable,
   hasActiveFilters,
   decimalsMap,
-  onInspectLoad,
-  onInspectReversal,
-  onInspectDispute,
   onPageChange,
   onPageSizeChange,
   onClearFilters,
@@ -511,21 +505,12 @@ export function LoadsMarketplaceTable({
                     )}
                     <td className="col-sticky-end">
                       <div className="flex items-center justify-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onInspectLoad(row)}
-                          className="btn-secondary inline-flex h-9 items-center gap-1 px-2.5 text-[12px]"
-                        >
-                          <AppIcon name="eye" size="xs" />
-                          <span>{t('loadsMarketplace:actions.inspect')}</span>
-                        </button>
                         <Link
                           to={`/operations/loads-marketplace/${encodeURIComponent(row.loadId)}`}
-                          title={t('loadsMarketplace:actions.openFullFile')}
-                          aria-label={t('loadsMarketplace:actions.openFullFile')}
-                          className="btn-obsidian-soft inline-flex h-9 w-9 items-center justify-center p-0"
+                          className="btn-primary inline-flex h-9 items-center gap-1.5 px-3 text-[12px]"
                         >
-                          <AppIcon name="maximize" size="xs" />
+                          <AppIcon name="eye" size="xs" />
+                          <span>{t('loadsMarketplace:actions.viewFile')}</span>
                         </Link>
                       </div>
                     </td>
@@ -722,14 +707,13 @@ export function LoadsMarketplaceTable({
                     </td>
                   )}
                   <td className="col-sticky-end">
-                    <button
-                      type="button"
-                      onClick={() => onInspectReversal(req)}
-                      className="admin-btn-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[9px] border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink hover:bg-surface-subtle"
+                    <Link
+                      to={`/operations/loads-marketplace/reversals/${encodeURIComponent(req.reversalRequestId)}`}
+                      className="btn-obsidian-soft inline-flex h-9 items-center gap-1.5 px-3 text-[12.5px]"
                     >
                       <AppIcon name="eye" size="xs" />
-                      <span>{t('loadsMarketplace:actions.inspect')}</span>
-                    </button>
+                      <span>{t('loadsMarketplace:actions.viewFile')}</span>
+                    </Link>
                   </td>
                 </tr>
               ))}
@@ -864,14 +848,13 @@ export function LoadsMarketplaceTable({
                     </td>
                   )}
                   <td className="col-sticky-end">
-                    <button
-                      type="button"
-                      onClick={() => onInspectDispute(d)}
-                      className="admin-btn-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[9px] border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink hover:bg-surface-subtle"
+                    <Link
+                      to={`/operations/loads-marketplace/disputes/${encodeURIComponent(d.disputeId)}`}
+                      className="btn-danger-soft inline-flex h-9 items-center gap-1.5 px-3 text-[12.5px]"
                     >
                       <AppIcon name="eye" size="xs" />
-                      <span>{t('loadsMarketplace:actions.inspect')}</span>
-                    </button>
+                      <span>{t('loadsMarketplace:actions.viewFile')}</span>
+                    </Link>
                   </td>
                 </tr>
               ))}

@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
-import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import {
@@ -17,30 +16,55 @@ import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { currenciesApi } from '../../currencies-pricing/index.ts';
 import { loadsMarketplaceApi } from '../api/loadsMarketplaceApi.ts';
+import { CargoAttachmentGallery } from '../components/CargoAttachmentGallery.tsx';
 import { LoadRouteMapCard } from '../components/LoadRouteMapCard.tsx';
 import { validateAdminReason } from '../schemas/loadsMarketplaceValidation.ts';
 import {
   formatDateTimeShort,
   formatMoney,
   type HoldCategory,
-  type LoadAttachmentModerationDto,
   type LoadOperationRecordDto,
   type MarketplaceFieldError,
 } from '../types/loadsMarketplace.types.ts';
+
+type DetailTabKey = 'overview' | 'cargo' | 'cycles' | 'award' | 'media' | 'audit';
+
+const DETAIL_TABS: readonly DetailTabKey[] = [
+  'overview',
+  'cargo',
+  'cycles',
+  'award',
+  'media',
+  'audit',
+] as const;
 
 type PendingAction =
   | { kind: 'placeHold'; category: Extract<HoldCategory, 'Operational' | 'Financial'> }
   | { kind: 'liftHold'; holdId: string; version: number }
   | { kind: 'closeCycle'; cycleId: string; version: number }
   | { kind: 'disqualifyBid'; bidId: string; version: number }
-  | { kind: 'quarantineAttachment'; attachmentId: string }
+  | { kind: 'quarantineAttachment'; attachmentId: string; reason: string }
   | null;
+
+function isDetailTab(v: string | null): v is DetailTabKey {
+  return (
+    v === 'overview' ||
+    v === 'cargo' ||
+    v === 'cycles' ||
+    v === 'award' ||
+    v === 'media' ||
+    v === 'audit'
+  );
+}
 
 function buildLifecycleSteps(
   load: LoadOperationRecordDto,
   t: (k: string) => string,
 ): PhaseStepItem[] {
-  const isException = load.loadStatus === 'Suspended' || load.loadStatus === 'Disputed' || load.loadStatus === 'Cancelled';
+  const isException =
+    load.loadStatus === 'Suspended' ||
+    load.loadStatus === 'Disputed' ||
+    load.loadStatus === 'Cancelled';
   const orderMap: Record<string, number> = {
     Draft: 0,
     Published: 2,
@@ -75,12 +99,20 @@ function buildLifecycleSteps(
   }));
 }
 
-/** Dedicated full-page Load Control Tower (`/operations/loads-marketplace/:loadId`). */
+/** Dedicated full-page Load Control Tower (`/operations/loads-marketplace/:loadId`) with 6 clean tabs. */
 export function LoadDetailControlTowerPage() {
   const { loadId = '' } = useParams<{ loadId: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { t, i18n } = useTranslation(['loadsMarketplace', 'common']);
   const { role } = useAdminSession();
+
+  const tabParam = searchParams.get('tab');
+  const activeTab: DetailTabKey = isDetailTab(tabParam) ? tabParam : 'overview';
+
+  const setActiveTab = (tab: DetailTabKey) => {
+    setSearchParams(tab === 'overview' ? {} : { tab }, { replace: true });
+  };
 
   const [load, setLoad] = useState<LoadOperationRecordDto | null>(null);
   const [decimalsMap, setDecimalsMap] = useState<Record<string, number>>({
@@ -97,18 +129,8 @@ export function LoadDetailControlTowerPage() {
   const [cycleReason, setCycleReason] = useState('');
   const [selectedBidId, setSelectedBidId] = useState<string | null>(null);
   const [bidReason, setBidReason] = useState('');
-  const [selectedAttId, setSelectedAttId] = useState<string | null>(null);
-  const [attReason, setAttReason] = useState('');
   const [fieldError, setFieldError] = useState<MarketplaceFieldError | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
-
-  const [previewState, setPreviewState] = useState<{
-    att: LoadAttachmentModerationDto;
-    url: string | null;
-    mime: string;
-    loading: boolean;
-    error: boolean;
-  } | null>(null);
 
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
@@ -151,14 +173,6 @@ export function LoadDetailControlTowerPage() {
 
     return () => controller.abort();
   }, [loadId]);
-
-  useEffect(() => {
-    return () => {
-      if (previewState?.url) {
-        URL.revokeObjectURL(previewState.url);
-      }
-    };
-  }, [previewState]);
 
   const reloadLoad = async () => {
     if (!loadId) return;
@@ -242,11 +256,11 @@ export function LoadDetailControlTowerPage() {
         setBidReason('');
         pushToast('info', t('loadsMarketplace:toasts.bidDisqualified'));
       } else if (action.kind === 'quarantineAttachment') {
-        updated = await loadsMarketplaceApi.quarantineAttachment(load.loadId, action.attachmentId, {
-          reason: attReason,
-        });
-        setSelectedAttId(null);
-        setAttReason('');
+        updated = await loadsMarketplaceApi.quarantineAttachment(
+          load.loadId,
+          action.attachmentId,
+          { reason: action.reason },
+        );
         pushToast('info', t('loadsMarketplace:toasts.attachmentQuarantined'));
       }
       if (updated) {
@@ -259,41 +273,29 @@ export function LoadDetailControlTowerPage() {
     }
   };
 
-  const handleOpenPreview = async (att: LoadAttachmentModerationDto) => {
-    if (!load) return;
-    if (previewState?.url) {
-      URL.revokeObjectURL(previewState.url);
-    }
-    setPreviewState({ att, url: null, mime: '', loading: true, error: false });
-    try {
-      const blob = await loadsMarketplaceApi.fetchAttachmentBlob(
-        load.loadId,
-        att.attachmentId,
-        i18n.language,
-      );
-      if (!blob) {
-        setPreviewState({ att, url: null, mime: '', loading: false, error: true });
-        return;
-      }
-      const objectUrl = URL.createObjectURL(blob);
-      setPreviewState({ att, url: objectUrl, mime: blob.type || '', loading: false, error: false });
-    } catch {
-      setPreviewState({ att, url: null, mime: '', loading: false, error: true });
-    }
-  };
-
-  const closePreview = () => {
-    if (previewState?.url) {
-      URL.revokeObjectURL(previewState.url);
-    }
-    setPreviewState(null);
-  };
-
   const activeHolds = (load?.holds ?? []).filter((h) => h.isActive);
   const weightTon = load ? Math.round((load.estimatedTotalWeightKg / 1000) * 10) / 10 : 0;
   const currency = load?.currencyCode ?? 'YER';
   const roleLabel = (actorRole: string) =>
     t(`loadsMarketplace:actorRoles.${actorRole}`, { defaultValue: actorRole });
+
+  const tabCount = (key: DetailTabKey): number | null => {
+    if (!load) return null;
+    switch (key) {
+      case 'cargo':
+        return (load.items ?? []).length;
+      case 'cycles':
+        return (load.bids ?? []).length;
+      case 'award':
+        return (load.linkedReversals ?? []).length + (load.linkedDisputes ?? []).length;
+      case 'media':
+        return (load.attachments ?? []).length;
+      case 'audit':
+        return (load.statusHistory ?? []).length;
+      default:
+        return null;
+    }
+  };
 
   return (
     <AdminShell
@@ -320,7 +322,10 @@ export function LoadDetailControlTowerPage() {
 
             {load && (
               <>
-                <h1 dir="ltr" className="font-mono text-[22px] font-bold tracking-tight text-ink tabular-nums">
+                <h1
+                  dir="ltr"
+                  className="font-mono text-[22px] font-bold tracking-tight text-ink tabular-nums"
+                >
                   {load.publicLoadNumber}
                 </h1>
                 <StatusBadge
@@ -330,7 +335,9 @@ export function LoadDetailControlTowerPage() {
                       ? 'danger'
                       : load.loadStatus === 'Suspended'
                         ? 'warning'
-                        : load.loadStatus === 'Completed' || load.loadStatus === 'EscrowFunded' || load.loadStatus === 'InTransit'
+                        : load.loadStatus === 'Completed' ||
+                            load.loadStatus === 'EscrowFunded' ||
+                            load.loadStatus === 'InTransit'
                           ? 'success'
                           : 'info'
                   }
@@ -399,239 +406,363 @@ export function LoadDetailControlTowerPage() {
               </div>
             )}
 
-            {/* PH01-PH09 Progress Stepper */}
-            <section className="admin-surface-card p-5">
+            {/* Always-Visible Lifecycle Stepper + Key Summary */}
+            <section className="admin-surface-card space-y-5 p-5">
               <PhaseStepperTimeline
                 steps={buildLifecycleSteps(load, t)}
                 ariaLabel={t('loadsMarketplace:pageTitle')}
               />
+              <div className="grid grid-cols-2 gap-4 border-t border-line-subtle pt-4 lg:grid-cols-5">
+                <div>
+                  <p className="text-[11.5px] font-semibold text-ink-muted">
+                    {t('loadsMarketplace:columns.route')}
+                  </p>
+                  <p className="mt-0.5 text-[14px] font-bold text-ink">
+                    {load.originLabel} ← {load.destinationLabel}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11.5px] font-semibold text-ink-muted">
+                    {t('loadsMarketplace:columns.cargoSpec')}
+                  </p>
+                  <p className="mt-0.5 text-[14px] font-bold text-ink">{load.cargoCategoryName}</p>
+                  <p className="text-[12px] text-ink-muted tabular-nums">
+                    {t('loadsMarketplace:units.weightTon', { value: weightTon })}
+                    {load.estimatedTotalVolumeCbm
+                      ? ` • ${t('loadsMarketplace:units.volumeCbm', { value: load.estimatedTotalVolumeCbm })}`
+                      : ''}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11.5px] font-semibold text-ink-muted">
+                    {t('loadsMarketplace:detail.vehicleSpecsTitle')}
+                  </p>
+                  <p className="mt-0.5 text-[13.5px] font-bold text-ink">
+                    {load.truckSpecificationLabel || t('loadsMarketplace:detail.notSpecified')}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11.5px] font-semibold text-ink-muted">
+                    {t('loadsMarketplace:columns.price')}
+                  </p>
+                  <p className="mt-0.5 text-[15px] font-bold text-primary-text">
+                    {typeof load.freightPriceAmount === 'number' && load.freightPriceAmount > 0 ? (
+                      <span dir="ltr" className="inline-block tabular-nums">
+                        {formatMoney(load.freightPriceAmount, decimalsMap, currency)}
+                      </span>
+                    ) : (
+                      t('loadsMarketplace:pricingModes.OpenBidding')
+                    )}
+                  </p>
+                  <p className="text-[12px] text-ink-muted">
+                    {load.isNegotiable
+                      ? t('loadsMarketplace:pricingModes.OpenBidding')
+                      : t('loadsMarketplace:pricingModes.FixedPriceInstantBook')}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11.5px] font-semibold text-ink-muted">
+                    {t('loadsMarketplace:detail.pickupWindow')}
+                  </p>
+                  <p dir="ltr" className="mt-0.5 text-[13px] font-bold text-ink tabular-nums">
+                    {formatDateTimeShort(load.pickupWindowStartUtc, i18n.language)}
+                  </p>
+                  {load.deliveryDeadlineUtc && (
+                    <p className="text-[11.5px] text-ink-muted">
+                      {t('loadsMarketplace:detail.deliveryDeadline')}:{' '}
+                      <span dir="ltr" className="tabular-nums">
+                        {formatDateTimeShort(load.deliveryDeadlineUtc, i18n.language)}
+                      </span>
+                    </p>
+                  )}
+                </div>
+              </div>
             </section>
 
-            {/* 2-Column Enterprise Detail Layout */}
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-              {/* Main Column (8/12) */}
-              <div className="space-y-6 xl:col-span-8">
-                {/* Summary Strip */}
-                <section className="admin-surface-card p-5">
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                    <div>
-                      <p className="text-[12px] font-semibold text-ink-muted">
-                        {t('loadsMarketplace:columns.route')}
-                      </p>
-                      <p className="mt-1 text-[14px] font-bold text-ink">
-                        {load.originLabel} ← {load.destinationLabel}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[12px] font-semibold text-ink-muted">
-                        {t('loadsMarketplace:columns.cargoSpec')}
-                      </p>
-                      <p className="mt-1 text-[14px] font-bold text-ink">
-                        {load.cargoCategoryName}
-                      </p>
-                      <p className="text-[12px] text-ink-muted tabular-nums">
-                        {t('loadsMarketplace:units.weightTon', { value: weightTon })}
-                        {load.estimatedTotalVolumeCbm
-                          ? ` • ${t('loadsMarketplace:units.volumeCbm', { value: load.estimatedTotalVolumeCbm })}`
-                          : ''}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[12px] font-semibold text-ink-muted">
-                        {t('loadsMarketplace:columns.price')}
-                      </p>
-                      <p dir="ltr" className="mt-1 text-[15px] font-bold text-primary-text tabular-nums">
-                        {typeof load.freightPriceAmount === 'number' && load.freightPriceAmount > 0
-                          ? formatMoney(load.freightPriceAmount, decimalsMap, currency)
-                          : t('loadsMarketplace:pricingModes.OpenBidding')}
-                      </p>
-                      <p className="text-[12px] text-ink-muted">
-                        {load.isNegotiable
-                          ? t('loadsMarketplace:pricingModes.OpenBidding')
-                          : t('loadsMarketplace:pricingModes.FixedPriceInstantBook')}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[12px] font-semibold text-ink-muted">
-                        {t('loadsMarketplace:detail.pickupWindow')}
-                      </p>
-                      <p dir="ltr" className="mt-1 text-[13px] font-bold text-ink tabular-nums">
-                        {formatDateTimeShort(load.pickupWindowStartUtc, i18n.language)}
-                      </p>
-                      {load.deliveryDeadlineUtc && (
-                        <p className="text-[11.5px] text-ink-muted">
-                          {t('loadsMarketplace:detail.deliveryDeadline')}:{' '}
-                          <span dir="ltr" className="tabular-nums">
-                            {formatDateTimeShort(load.deliveryDeadlineUtc, i18n.language)}
-                          </span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </section>
-
-                {/* Authorized Admin Route Map */}
-                <LoadRouteMapCard
-                  stops={load.stops ?? []}
-                  estimatedDistanceKm={load.estimatedDistanceKm}
-                />
-
-                {/* Stops Timeline */}
-                {(load.stops ?? []).length > 0 && (
-                  <section className="admin-surface-card p-5 space-y-3">
-                    <div className="flex items-center gap-3">
-                      <span className="icon-chip icon-chip--bronze">
-                        <AppIcon name="mapPin" size="sm" />
-                      </span>
-                      <h2 className="text-[15px] font-bold text-ink">
-                        {t('loadsMarketplace:detail.stopsTitle')}
-                      </h2>
-                    </div>
-                    <ol className="space-y-2.5">
-                      {(load.stops ?? []).map((stop) => (
-                        <li
-                          key={stop.loadLocationId}
-                          className="flex flex-wrap items-start justify-between gap-2 rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5"
+            {/* 6 Clean Horizontal Underline Tabs */}
+            <div className="border-b border-line">
+              <nav
+                aria-label={t('loadsMarketplace:pageTitle')}
+                className="flex flex-wrap gap-1 sm:gap-2"
+              >
+                {DETAIL_TABS.map((key) => {
+                  const isSelected = activeTab === key;
+                  const count = tabCount(key);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setActiveTab(key)}
+                      className={`relative inline-flex cursor-pointer items-center gap-2 px-4 py-3 text-[13px] font-bold transition ${
+                        isSelected
+                          ? 'text-primary-text after:absolute after:inset-x-2 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-primary'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      <span>{t(`loadsMarketplace:detail.tabs.${key}`)}</span>
+                      {count !== null && (
+                        <span
+                          dir="ltr"
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                            isSelected
+                              ? 'bg-primary-soft text-primary-text'
+                              : 'bg-canvas text-ink-muted'
+                          }`}
                         >
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-2">
-                              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary-soft text-[11px] font-bold text-primary-text tabular-nums">
-                                {stop.sequenceOrder}
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+
+            {/* 2-Column Layout with Persistent Side Column */}
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+              <div className="space-y-6 xl:col-span-8">
+                {/* TAB 1: Overview & Map */}
+                {activeTab === 'overview' && (
+                  <>
+                    <LoadRouteMapCard
+                      stops={load.stops ?? []}
+                      estimatedDistanceKm={load.estimatedDistanceKm}
+                    />
+
+                    {(load.stops ?? []).length > 0 && (
+                      <section className="admin-surface-card space-y-3 p-5">
+                        <div className="flex items-center gap-3">
+                          <span className="icon-chip icon-chip--bronze">
+                            <AppIcon name="mapPin" size="sm" />
+                          </span>
+                          <h2 className="text-[15px] font-bold text-ink">
+                            {t('loadsMarketplace:detail.stopsTitle')}
+                          </h2>
+                        </div>
+                        <ol className="space-y-2.5">
+                          {(load.stops ?? []).map((stop) => (
+                            <li
+                              key={stop.loadLocationId}
+                              className="flex flex-wrap items-start justify-between gap-2 rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5"
+                            >
+                              <div className="space-y-0.5">
+                                <div className="flex items-center gap-2">
+                                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary-soft text-[11px] font-bold text-primary-text tabular-nums">
+                                    {stop.sequenceOrder}
+                                  </span>
+                                  <span className="font-bold text-ink">{stop.label}</span>
+                                  {stop.districtLabel && (
+                                    <span className="text-[12.5px] text-ink-muted">
+                                      • {stop.districtLabel}
+                                    </span>
+                                  )}
+                                </div>
+                                {(stop.facilityName || stop.addressLine) && (
+                                  <p className="ps-8 text-[12.5px] text-ink-secondary">
+                                    {[stop.facilityName, stop.addressLine]
+                                      .filter(Boolean)
+                                      .join(' — ')}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <StatusBadge
+                                  label={
+                                    stop.locationType === 'Pickup'
+                                      ? t('loadsMarketplace:detail.stopPickup')
+                                      : stop.locationType === 'Dropoff'
+                                        ? t('loadsMarketplace:detail.stopDropoff')
+                                        : t('loadsMarketplace:detail.stopWaypoint')
+                                  }
+                                  tone={stop.locationType === 'Pickup' ? 'info' : 'warning'}
+                                />
+                                {stop.coordinatePrecision === 'ExactPin' && (
+                                  <StatusBadge
+                                    label={t('loadsMarketplace:detail.exactPinAdminOnly')}
+                                    tone="danger"
+                                  />
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+                      </section>
+                    )}
+
+                    {/* Quick linked cases callout when active */}
+                    {((load.linkedReversals ?? []).length > 0 ||
+                      (load.linkedDisputes ?? []).length > 0) && (
+                      <section className="admin-surface-card card-stripe-danger space-y-3 p-5">
+                        <h2 className="text-[15px] font-bold text-ink">
+                          {t('loadsMarketplace:detail.linkedCasesTitle')}
+                        </h2>
+                        <div className="flex flex-wrap gap-2.5">
+                          {(load.linkedReversals ?? []).map((rv) => (
+                            <Link
+                              key={rv.caseId}
+                              to={`/operations/loads-marketplace/reversals/${encodeURIComponent(rv.caseId)}`}
+                              className="btn-warning-soft inline-flex h-10 items-center gap-2 px-4 text-[12.5px]"
+                            >
+                              <AppIcon name="refresh" size="xs" />
+                              <span>
+                                {t(`loadsMarketplace:reversalStatuses.${rv.status}`, {
+                                  defaultValue: rv.status,
+                                })}
                               </span>
-                              <span className="font-bold text-ink">{stop.label}</span>
-                              {stop.districtLabel && (
-                                <span className="text-[12.5px] text-ink-muted">• {stop.districtLabel}</span>
-                              )}
-                            </div>
-                            {(stop.facilityName || stop.addressLine) && (
-                              <p className="ps-8 text-[12.5px] text-ink-secondary">
-                                {[stop.facilityName, stop.addressLine].filter(Boolean).join(' — ')}
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <StatusBadge
-                              label={
-                                stop.locationType === 'Pickup'
-                                  ? t('loadsMarketplace:detail.stopPickup')
-                                  : stop.locationType === 'Dropoff'
-                                    ? t('loadsMarketplace:detail.stopDropoff')
-                                    : t('loadsMarketplace:detail.stopWaypoint')
-                              }
-                              tone={stop.locationType === 'Pickup' ? 'info' : 'warning'}
-                            />
-                            {stop.coordinatePrecision === 'ExactPin' && (
-                              <StatusBadge
-                                label={t('loadsMarketplace:detail.exactPinAdminOnly')}
-                                tone="danger"
-                              />
-                            )}
-                          </div>
-                        </li>
-                      ))}
-                    </ol>
-                  </section>
+                            </Link>
+                          ))}
+                          {(load.linkedDisputes ?? []).map((dp) => (
+                            <Link
+                              key={dp.caseId}
+                              to={`/operations/loads-marketplace/disputes/${encodeURIComponent(dp.caseId)}`}
+                              className="btn-danger-soft inline-flex h-10 items-center gap-2 px-4 text-[12.5px]"
+                            >
+                              <AppIcon name="alertTriangle" size="xs" />
+                              <span dir="ltr" className="font-mono">
+                                {dp.code}
+                              </span>
+                              <span>
+                                •{' '}
+                                {t(`loadsMarketplace:disputeStatuses.${dp.status}`, {
+                                  defaultValue: dp.status,
+                                })}
+                              </span>
+                            </Link>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+                  </>
                 )}
 
-                {/* Cargo Items & Handling Requirements */}
-                <section className="admin-surface-card p-5 space-y-4">
-                  <div className="flex items-center gap-3">
-                    <span className="icon-chip icon-chip--copper">
-                      <AppIcon name="packageBox" size="sm" />
-                    </span>
-                    <h2 className="text-[15px] font-bold text-ink">
-                      {t('loadsMarketplace:detail.cargoItemsTitle')}
-                    </h2>
-                  </div>
-
-                  {(load.items ?? []).length === 0 ? (
-                    <p className="text-[13px] text-ink-muted">
-                      {t('loadsMarketplace:detail.noItems')}
-                    </p>
-                  ) : (
-                    <div className="admin-table-shell">
-                      <table className="admin-data-table min-w-[600px]">
-                        <thead>
-                          <tr>
-                            <th scope="col" className="col-start">
-                              {t('loadsMarketplace:detail.itemColDesc')}
-                            </th>
-                            <th scope="col">{t('loadsMarketplace:detail.itemColQty')}</th>
-                            <th scope="col">{t('loadsMarketplace:detail.itemColWeight')}</th>
-                            <th scope="col">{t('loadsMarketplace:detail.itemColVolume')}</th>
-                            <th scope="col">{t('loadsMarketplace:detail.itemColFlags')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {(load.items ?? []).map((it) => (
-                            <tr key={it.loadItemId}>
-                              <td className="col-start">
-                                <div className="font-semibold text-ink">
-                                  {it.itemDescription || it.cargoItemTypeName || '—'}
-                                </div>
-                                {it.cargoItemTypeName && it.itemDescription && (
-                                  <div className="text-[12px] text-ink-muted">{it.cargoItemTypeName}</div>
-                                )}
-                              </td>
-                              <td className="tabular-nums">
-                                {it.quantity ?? '—'} {it.packagingUnitLabel ?? ''}
-                              </td>
-                              <td className="tabular-nums">
-                                {it.totalItemWeightKg
-                                  ? t('loadsMarketplace:units.weightKg', { value: it.totalItemWeightKg })
-                                  : it.unitWeightKg
-                                    ? t('loadsMarketplace:units.weightKg', { value: it.unitWeightKg })
-                                    : '—'}
-                              </td>
-                              <td className="tabular-nums text-[12.5px] text-ink-secondary">
-                                {it.lengthCm && it.widthCm && it.heightCm
-                                  ? t('loadsMarketplace:units.dimsCm', {
-                                      l: it.lengthCm,
-                                      w: it.widthCm,
-                                      h: it.heightCm,
-                                    })
-                                  : it.unitVolumeCbm
-                                    ? t('loadsMarketplace:units.volumeCbm', { value: it.unitVolumeCbm })
-                                    : '—'}
-                              </td>
-                              <td>
-                                <div className="flex flex-wrap justify-center gap-1">
-                                  {it.isRestrictedOrHazardous && (
-                                    <StatusBadge label={t('loadsMarketplace:badges.restrictedHazmat')} tone="danger" />
-                                  )}
-                                  <StatusBadge
-                                    label={
-                                      it.isStackable
-                                        ? t('loadsMarketplace:detail.stackable')
-                                        : t('loadsMarketplace:detail.nonStackable')
-                                    }
-                                    tone="neutral"
-                                  />
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-
-                  {((load.handlingRequirements ?? []).length > 0 ||
-                    load.tempControlMode ||
-                    load.handlingInstructions) && (
-                    <div className="space-y-2.5 border-t border-line-subtle pt-4">
-                      <h3 className="text-[13.5px] font-bold text-ink">
-                        {t('loadsMarketplace:detail.handlingTitle')}
-                      </h3>
+                {/* TAB 2: Cargo, Vehicle & Handling Terms */}
+                {activeTab === 'cargo' && (
+                  <>
+                    <section className="admin-surface-card space-y-4 p-5">
+                      <div className="flex items-center gap-3">
+                        <span className="icon-chip icon-chip--bronze">
+                          <AppIcon name="truck" size="sm" />
+                        </span>
+                        <h2 className="text-[15px] font-bold text-ink">
+                          {t('loadsMarketplace:detail.vehicleSpecsTitle')}
+                        </h2>
+                      </div>
+                      <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-4 text-[14px] font-bold text-ink">
+                        {load.truckSpecificationLabel || t('loadsMarketplace:detail.notSpecified')}
+                      </div>
                       {load.tempControlMode && (
-                        <div className="inline-flex items-center gap-2 rounded-[10px] border border-info-border bg-info-soft px-3 py-1.5 text-[12.5px] font-semibold text-info-strong">
+                        <div className="inline-flex items-center gap-2 rounded-[10px] border border-info-border bg-info-soft px-3.5 py-2 text-[12.5px] font-semibold text-info-strong">
                           <span>{t('loadsMarketplace:detail.tempControl')}:</span>
                           <span dir="ltr" className="tabular-nums">
                             {load.requiredTempMinC ?? '—'}°C — {load.requiredTempMaxC ?? '—'}°C
                           </span>
                         </div>
                       )}
-                      {(load.handlingRequirements ?? []).length > 0 && (
+                    </section>
+
+                    <section className="admin-surface-card space-y-4 p-5">
+                      <div className="flex items-center gap-3">
+                        <span className="icon-chip icon-chip--copper">
+                          <AppIcon name="packageBox" size="sm" />
+                        </span>
+                        <h2 className="text-[15px] font-bold text-ink">
+                          {t('loadsMarketplace:detail.cargoItemsTitle')}
+                        </h2>
+                      </div>
+
+                      {(load.items ?? []).length === 0 ? (
+                        <p className="text-[13px] text-ink-muted">
+                          {t('loadsMarketplace:detail.noItems')}
+                        </p>
+                      ) : (
+                        <div className="admin-table-shell">
+                          <table className="admin-data-table min-w-[600px]">
+                            <thead>
+                              <tr>
+                                <th scope="col" className="col-start">
+                                  {t('loadsMarketplace:detail.itemColDesc')}
+                                </th>
+                                <th scope="col">{t('loadsMarketplace:detail.itemColQty')}</th>
+                                <th scope="col">{t('loadsMarketplace:detail.itemColWeight')}</th>
+                                <th scope="col">{t('loadsMarketplace:detail.itemColVolume')}</th>
+                                <th scope="col">{t('loadsMarketplace:detail.itemColFlags')}</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {(load.items ?? []).map((it) => (
+                                <tr key={it.loadItemId}>
+                                  <td className="col-start">
+                                    <div className="font-semibold text-ink">
+                                      {it.itemDescription || it.cargoItemTypeName || '—'}
+                                    </div>
+                                    {it.cargoItemTypeName && it.itemDescription && (
+                                      <div className="text-[12px] text-ink-muted">
+                                        {it.cargoItemTypeName}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="tabular-nums">
+                                    {it.quantity ?? '—'} {it.packagingUnitLabel ?? ''}
+                                  </td>
+                                  <td className="tabular-nums">
+                                    {it.totalItemWeightKg
+                                      ? t('loadsMarketplace:units.weightKg', {
+                                          value: it.totalItemWeightKg,
+                                        })
+                                      : it.unitWeightKg
+                                        ? t('loadsMarketplace:units.weightKg', {
+                                            value: it.unitWeightKg,
+                                          })
+                                        : '—'}
+                                  </td>
+                                  <td className="tabular-nums text-[12.5px] text-ink-secondary">
+                                    {it.lengthCm && it.widthCm && it.heightCm
+                                      ? t('loadsMarketplace:units.dimsCm', {
+                                          l: it.lengthCm,
+                                          w: it.widthCm,
+                                          h: it.heightCm,
+                                        })
+                                      : it.unitVolumeCbm
+                                        ? t('loadsMarketplace:units.volumeCbm', {
+                                            value: it.unitVolumeCbm,
+                                          })
+                                        : '—'}
+                                  </td>
+                                  <td>
+                                    <div className="flex flex-wrap justify-center gap-1">
+                                      {it.isRestrictedOrHazardous && (
+                                        <StatusBadge
+                                          label={t('loadsMarketplace:badges.restrictedHazmat')}
+                                          tone="danger"
+                                        />
+                                      )}
+                                      <StatusBadge
+                                        label={
+                                          it.isStackable
+                                            ? t('loadsMarketplace:detail.stackable')
+                                            : t('loadsMarketplace:detail.nonStackable')
+                                        }
+                                        tone="neutral"
+                                      />
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </section>
+
+                    <section className="admin-surface-card space-y-3 p-5">
+                      <h2 className="text-[15px] font-bold text-ink">
+                        {t('loadsMarketplace:detail.handlingTitle')}
+                      </h2>
+                      {(load.handlingRequirements ?? []).length === 0 ? (
+                        <p className="text-[13px] text-ink-muted">
+                          {t('loadsMarketplace:detail.noHandlingReqs')}
+                        </p>
+                      ) : (
                         <div className="flex flex-wrap gap-2">
                           {(load.handlingRequirements ?? []).map((hr) => (
                             <StatusBadge
@@ -643,491 +774,479 @@ export function LoadDetailControlTowerPage() {
                         </div>
                       )}
                       {load.handlingInstructions && (
-                        <p className="rounded-[10px] border border-line-subtle bg-surface-subtle p-3 text-[12.5px] text-ink-body">
+                        <p className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 text-[13px] leading-relaxed text-ink-body">
                           {load.handlingInstructions}
                         </p>
                       )}
+                    </section>
+                  </>
+                )}
+
+                {/* TAB 3: Cycles & Bids */}
+                {activeTab === 'cycles' && (
+                  <section className="admin-surface-card space-y-4 p-5">
+                    <div className="flex items-center gap-3">
+                      <span className="icon-chip icon-chip--primary">
+                        <AppIcon name="layers" size="sm" />
+                      </span>
+                      <h2 className="text-[15px] font-bold text-ink">
+                        {t('loadsMarketplace:drawer.cyclesAndBidsTitle')}
+                      </h2>
                     </div>
-                  )}
-                </section>
 
-                {/* Award & Held Freight Escrow + Linked Cases */}
-                <section className="admin-surface-card p-5 space-y-4">
-                  <div className="flex items-center gap-3">
-                    <span className="icon-chip icon-chip--success">
-                      <AppIcon name="wallet" size="sm" />
-                    </span>
-                    <h2 className="text-[15px] font-bold text-ink">
-                      {t('loadsMarketplace:detail.awardAndEscrowTitle')}
-                    </h2>
-                  </div>
-
-                  {!load.activeAward ? (
-                    <p className="text-[13px] text-ink-muted">
-                      {t('loadsMarketplace:detail.noAwardYet')}
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                      <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3">
-                        <span className="text-[11.5px] font-semibold text-ink-muted">
-                          {t('loadsMarketplace:detail.winningProvider')}
-                        </span>
-                        <p className="mt-1 font-bold text-ink">
-                          {load.activeAward.winningProviderDisplayName}
-                        </p>
-                      </div>
-                      <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3">
-                        <span className="text-[11.5px] font-semibold text-ink-muted">
-                          {t('loadsMarketplace:detail.agreedFreight')}
-                        </span>
-                        <p dir="ltr" className="mt-1 font-bold text-ink tabular-nums">
-                          {formatMoney(load.activeAward.agreedFreightAmount, decimalsMap, load.activeAward.currencyCode)}
-                        </p>
-                      </div>
-                      <div className="rounded-[12px] border border-success-border bg-success-soft/45 p-3">
-                        <span className="text-[11.5px] font-semibold text-success-strong">
-                          {t('loadsMarketplace:detail.totalEscrowHeld')}
-                        </span>
-                        <p dir="ltr" className="mt-1 font-bold text-success-strong tabular-nums">
-                          {formatMoney(load.activeAward.totalOwnerEscrowAmount, decimalsMap, load.activeAward.currencyCode)}
-                        </p>
-                      </div>
-                      <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3">
-                        <span className="text-[11.5px] font-semibold text-ink-muted">
-                          {t('loadsMarketplace:detail.providerNetPayout')}
-                        </span>
-                        <p dir="ltr" className="mt-1 font-bold text-ink tabular-nums">
-                          {formatMoney(load.activeAward.estimatedNetPayoutAmount, decimalsMap, load.activeAward.currencyCode)}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {((load.linkedReversals ?? []).length > 0 || (load.linkedDisputes ?? []).length > 0) && (
-                    <div className="space-y-2 border-t border-line-subtle pt-4">
-                      <h3 className="text-[13.5px] font-bold text-ink">
-                        {t('loadsMarketplace:detail.linkedCasesTitle')}
-                      </h3>
-                      <div className="flex flex-wrap gap-2">
-                        {(load.linkedReversals ?? []).map((rv) => (
-                          <Link
-                            key={rv.caseId}
-                            to="/operations/loads-marketplace?tab=reversals"
-                            className="inline-flex items-center gap-2 rounded-[10px] border border-warning-border bg-warning-soft px-3 py-1.5 text-[12.5px] font-bold text-warning-strong hover:opacity-90"
+                    <div className="space-y-2.5">
+                      {(load.cycles ?? []).map((cycle) => {
+                        const isOpen =
+                          cycle.cycleStatus === 'Published' || cycle.cycleStatus === 'Suspended';
+                        return (
+                          <div
+                            key={cycle.publishingCycleId}
+                            className="space-y-2.5 rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5"
                           >
-                            <AppIcon name="refresh" size="xs" />
-                            <span>{t(`loadsMarketplace:reversalStatuses.${rv.status}`, { defaultValue: rv.status })}</span>
-                          </Link>
-                        ))}
-                        {(load.linkedDisputes ?? []).map((dp) => (
-                          <Link
-                            key={dp.caseId}
-                            to="/operations/loads-marketplace?tab=disputes"
-                            className="inline-flex items-center gap-2 rounded-[10px] border border-danger-border bg-danger-soft px-3 py-1.5 text-[12.5px] font-bold text-danger-strong hover:opacity-90"
-                          >
-                            <AppIcon name="alertTriangle" size="xs" />
-                            <span dir="ltr" className="font-mono">{dp.code}</span>
-                            <span>• {t(`loadsMarketplace:disputeStatuses.${dp.status}`, { defaultValue: dp.status })}</span>
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </section>
-
-                {/* Publishing Cycles & Bids with Real Revision History */}
-                <section className="admin-surface-card p-5 space-y-4">
-                  <div className="flex items-center gap-3">
-                    <span className="icon-chip icon-chip--primary">
-                      <AppIcon name="layers" size="sm" />
-                    </span>
-                    <h2 className="text-[15px] font-bold text-ink">
-                      {t('loadsMarketplace:drawer.cyclesAndBidsTitle')}
-                    </h2>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {(load.cycles ?? []).map((cycle) => {
-                      const isOpen = cycle.cycleStatus === 'Published' || cycle.cycleStatus === 'Suspended';
-                      return (
-                        <div
-                          key={cycle.publishingCycleId}
-                          className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 space-y-2.5"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-bold text-ink">
-                              #{cycle.cycleNumber} • {t(`loadsMarketplace:pricingModes.${cycle.pricingMode}`)}
-                            </span>
-                            <StatusBadge
-                              label={t(`loadsMarketplace:cycleStatuses.${cycle.cycleStatus}`)}
-                              tone={
-                                cycle.cycleStatus === 'Published'
-                                  ? 'info'
-                                  : cycle.cycleStatus === 'Awarded'
-                                    ? 'success'
-                                    : cycle.cycleStatus === 'ClosedByAdmin'
-                                      ? 'danger'
-                                      : 'neutral'
-                              }
-                              showDot
-                            />
-                          </div>
-
-                          {isOpen && canManageOperational && (
-                            <div className="flex flex-col gap-2 border-t border-line-subtle pt-2.5 sm:flex-row">
-                              <input
-                                type="text"
-                                value={cycleReason}
-                                onChange={(e) => {
-                                  setFieldError(null);
-                                  setCycleReason(e.target.value);
-                                }}
-                                placeholder={t('loadsMarketplace:drawer.closeCycleReasonLabel')}
-                                className="admin-input h-9 flex-1 text-[12.5px]"
-                              />
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => {
-                                  const err = validateAdminReason('cycleReason', cycleReason, 5);
-                                  if (err) {
-                                    setFieldError(err);
-                                    return;
-                                  }
-                                  setPendingAction({
-                                    kind: 'closeCycle',
-                                    cycleId: cycle.publishingCycleId,
-                                    version: cycle.cycleVersion,
-                                  });
-                                }}
-                                className="btn-danger-soft h-9 px-3.5 text-[12.5px]"
-                              >
-                                {t('loadsMarketplace:actions.closeCycle')}
-                              </button>
-                            </div>
-                          )}
-                          {fieldError?.field === 'cycleReason' && (
-                            <p className="text-[12px] font-semibold text-danger">
-                              {t(fieldError.messageKey)}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {isFinanceOnly && (
-                    <p className="rounded-[10px] border border-info-border bg-info-soft px-3.5 py-2 text-[12px] font-semibold text-info-strong">
-                      {t('loadsMarketplace:drawer.bidRevisionsHiddenForFinance')}
-                    </p>
-                  )}
-
-                  {(load.bids ?? []).length === 0 ? (
-                    <p className="text-[13px] text-ink-muted">{t('loadsMarketplace:drawer.noBids')}</p>
-                  ) : (
-                    <div className="space-y-3">
-                      {(load.bids ?? []).map((b) => (
-                        <div
-                          key={b.bidId}
-                          className="rounded-[12px] border border-line-subtle bg-surface p-4 space-y-2.5"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-bold text-ink">{b.bidderDisplayName}</span>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-bold text-ink">
+                                #{cycle.cycleNumber} •{' '}
+                                {t(`loadsMarketplace:pricingModes.${cycle.pricingMode}`)}
+                              </span>
                               <StatusBadge
-                                label={t(`loadsMarketplace:bidStatuses.${b.bidStatus}`)}
+                                label={t(`loadsMarketplace:cycleStatuses.${cycle.cycleStatus}`)}
                                 tone={
-                                  b.bidStatus === 'Accepted'
-                                    ? 'success'
-                                    : b.bidStatus === 'DisqualifiedByAdmin'
-                                      ? 'danger'
-                                      : 'neutral'
+                                  cycle.cycleStatus === 'Published'
+                                    ? 'info'
+                                    : cycle.cycleStatus === 'Awarded'
+                                      ? 'success'
+                                      : cycle.cycleStatus === 'ClosedByAdmin'
+                                        ? 'danger'
+                                        : 'neutral'
                                 }
+                                showDot
                               />
                             </div>
-                            <span dir="ltr" className="text-[15px] font-bold text-primary-text tabular-nums">
-                              {formatMoney(b.offeredAmount, decimalsMap, b.currencyCode)}
-                            </span>
-                          </div>
 
-                          {/* Real BidRevisionHistory (SuperAdmin & Admin ONLY) */}
-                          {!isFinanceOnly && b.revisions && b.revisions.length > 0 && (
-                            <div className="rounded-[10px] border border-line-subtle bg-surface-subtle p-3 space-y-1.5">
-                              <p className="text-[12px] font-bold text-ink-secondary">
-                                {t('loadsMarketplace:drawer.bidRevisionsHistoryTitle')} ({b.revisions.length})
+                            {isOpen && canManageOperational && (
+                              <div className="flex flex-col gap-2 border-t border-line-subtle pt-2.5 sm:flex-row">
+                                <input
+                                  type="text"
+                                  value={cycleReason}
+                                  onChange={(e) => {
+                                    setFieldError(null);
+                                    setCycleReason(e.target.value);
+                                  }}
+                                  placeholder={t('loadsMarketplace:drawer.closeCycleReasonLabel')}
+                                  className="admin-input h-9 flex-1 text-[12.5px]"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    const err = validateAdminReason('cycleReason', cycleReason, 5);
+                                    if (err) {
+                                      setFieldError(err);
+                                      return;
+                                    }
+                                    setPendingAction({
+                                      kind: 'closeCycle',
+                                      cycleId: cycle.publishingCycleId,
+                                      version: cycle.cycleVersion,
+                                    });
+                                  }}
+                                  className="btn-danger-soft h-9 px-3.5 text-[12.5px]"
+                                >
+                                  {t('loadsMarketplace:actions.closeCycle')}
+                                </button>
+                              </div>
+                            )}
+                            {fieldError?.field === 'cycleReason' && (
+                              <p className="text-[12px] font-semibold text-danger">
+                                {t(fieldError.messageKey)}
                               </p>
-                              <ul className="space-y-1 text-[12px] text-ink-body">
-                                {b.revisions.map((rev) => (
-                                  <li key={rev.revisionId} className="flex flex-wrap items-center justify-between gap-2">
-                                    <span>
-                                      #{rev.revisionNumber}:{' '}
-                                      <span dir="ltr" className="font-semibold tabular-nums">
-                                        {formatMoney(rev.previousAmount, decimalsMap, b.currencyCode)}
-                                      </span>{' '}
-                                      ←{' '}
-                                      <span dir="ltr" className="font-bold text-primary-text tabular-nums">
-                                        {formatMoney(rev.newAmount, decimalsMap, b.currencyCode)}
-                                      </span>
-                                      {rev.changeReason ? ` — ${rev.changeReason}` : ''}
-                                    </span>
-                                    <span dir="ltr" className="text-[11px] text-ink-muted tabular-nums">
-                                      {formatDateTimeShort(rev.revisedAtUtc, i18n.language)}
-                                    </span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
 
-                          {canManageOperational && b.bidStatus === 'Pending' && (
-                            <div className="border-t border-line-subtle pt-2.5">
-                              {selectedBidId === b.bidId ? (
-                                <div className="flex flex-col gap-2 sm:flex-row">
-                                  <input
-                                    type="text"
-                                    value={bidReason}
-                                    onChange={(e) => {
-                                      setFieldError(null);
-                                      setBidReason(e.target.value);
-                                    }}
-                                    placeholder={t('loadsMarketplace:drawer.disqualifyReasonLabel')}
-                                    className="admin-input h-9 flex-1 text-[12.5px]"
-                                  />
+                    {isFinanceOnly && (
+                      <p className="rounded-[10px] border border-info-border bg-info-soft px-3.5 py-2 text-[12px] font-semibold text-info-strong">
+                        {t('loadsMarketplace:drawer.bidRevisionsHiddenForFinance')}
+                      </p>
+                    )}
+
+                    {(load.bids ?? []).length === 0 ? (
+                      <p className="text-[13px] text-ink-muted">
+                        {t('loadsMarketplace:drawer.noBids')}
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {(load.bids ?? []).map((b) => (
+                          <div
+                            key={b.bidId}
+                            className="space-y-2.5 rounded-[12px] border border-line-subtle bg-surface p-4"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-bold text-ink">{b.bidderDisplayName}</span>
+                                <StatusBadge
+                                  label={t(`loadsMarketplace:bidStatuses.${b.bidStatus}`)}
+                                  tone={
+                                    b.bidStatus === 'Accepted'
+                                      ? 'success'
+                                      : b.bidStatus === 'DisqualifiedByAdmin'
+                                        ? 'danger'
+                                        : 'neutral'
+                                  }
+                                />
+                              </div>
+                              <span
+                                dir="ltr"
+                                className="text-[15px] font-bold text-primary-text tabular-nums"
+                              >
+                                {formatMoney(b.offeredAmount, decimalsMap, b.currencyCode)}
+                              </span>
+                            </div>
+
+                            {!isFinanceOnly && b.revisions && b.revisions.length > 0 && (
+                              <div className="space-y-1.5 rounded-[10px] border border-line-subtle bg-surface-subtle p-3">
+                                <p className="text-[12px] font-bold text-ink-secondary">
+                                  {t('loadsMarketplace:drawer.bidRevisionsHistoryTitle')} (
+                                  {b.revisions.length})
+                                </p>
+                                <ul className="space-y-1 text-[12px] text-ink-body">
+                                  {b.revisions.map((rev) => (
+                                    <li
+                                      key={rev.revisionId}
+                                      className="flex flex-wrap items-center justify-between gap-2"
+                                    >
+                                      <span>
+                                        #{rev.revisionNumber}:{' '}
+                                        <span dir="ltr" className="font-semibold tabular-nums">
+                                          {formatMoney(
+                                            rev.previousAmount,
+                                            decimalsMap,
+                                            b.currencyCode,
+                                          )}
+                                        </span>{' '}
+                                        ←{' '}
+                                        <span
+                                          dir="ltr"
+                                          className="font-bold text-primary-text tabular-nums"
+                                        >
+                                          {formatMoney(rev.newAmount, decimalsMap, b.currencyCode)}
+                                        </span>
+                                        {rev.changeReason ? ` — ${rev.changeReason}` : ''}
+                                      </span>
+                                      <span
+                                        dir="ltr"
+                                        className="text-[11px] text-ink-muted tabular-nums"
+                                      >
+                                        {formatDateTimeShort(rev.revisedAtUtc, i18n.language)}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+
+                            {canManageOperational && b.bidStatus === 'Pending' && (
+                              <div className="border-t border-line-subtle pt-2.5">
+                                {selectedBidId === b.bidId ? (
+                                  <div className="flex flex-col gap-2 sm:flex-row">
+                                    <input
+                                      type="text"
+                                      value={bidReason}
+                                      onChange={(e) => {
+                                        setFieldError(null);
+                                        setBidReason(e.target.value);
+                                      }}
+                                      placeholder={t(
+                                        'loadsMarketplace:drawer.disqualifyReasonLabel',
+                                      )}
+                                      className="admin-input h-9 flex-1 text-[12.5px]"
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => {
+                                        const err = validateAdminReason(
+                                          'bidReason',
+                                          bidReason,
+                                          10,
+                                        );
+                                        if (err) {
+                                          setFieldError(err);
+                                          return;
+                                        }
+                                        setPendingAction({
+                                          kind: 'disqualifyBid',
+                                          bidId: b.bidId,
+                                          version: b.bidVersion,
+                                        });
+                                      }}
+                                      className="btn-danger h-9 px-3.5 text-[12px]"
+                                    >
+                                      {t('loadsMarketplace:actions.disqualifyBid')}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedBidId(null)}
+                                      className="btn-ghost h-9 px-3 text-[12px]"
+                                    >
+                                      {t('loadsMarketplace:actions.cancel')}
+                                    </button>
+                                  </div>
+                                ) : (
                                   <button
                                     type="button"
-                                    disabled={busy}
                                     onClick={() => {
-                                      const err = validateAdminReason('bidReason', bidReason, 10);
-                                      if (err) {
-                                        setFieldError(err);
-                                        return;
-                                      }
-                                      setPendingAction({
-                                        kind: 'disqualifyBid',
-                                        bidId: b.bidId,
-                                        version: b.bidVersion,
-                                      });
+                                      setSelectedBidId(b.bidId);
+                                      setBidReason('');
                                     }}
-                                    className="btn-danger h-9 px-3.5 text-[12px]"
+                                    className="cursor-pointer text-[12px] font-bold text-danger hover:underline"
                                   >
                                     {t('loadsMarketplace:actions.disqualifyBid')}
                                   </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedBidId(null)}
-                                    className="btn-ghost h-9 px-3 text-[12px]"
-                                  >
-                                    {t('loadsMarketplace:actions.cancel')}
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedBidId(b.bidId);
-                                    setBidReason('');
-                                  }}
-                                  className="cursor-pointer text-[12px] font-bold text-danger hover:underline"
-                                >
-                                  {t('loadsMarketplace:actions.disqualifyBid')}
-                                </button>
-                              )}
-                              {fieldError?.field === 'bidReason' && selectedBidId === b.bidId && (
-                                <p className="mt-1 text-[12px] font-semibold text-danger">
-                                  {t(fieldError.messageKey)}
-                                </p>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-
-                {/* Attachments Preview & Quarantine */}
-                <section className="admin-surface-card p-5 space-y-4">
-                  <div className="flex items-center gap-3">
-                    <span className="icon-chip icon-chip--obsidian">
-                      <AppIcon name="fileText" size="sm" />
-                    </span>
-                    <h2 className="text-[15px] font-bold text-ink">
-                      {t('loadsMarketplace:drawer.attachmentsTitle')}
-                    </h2>
-                  </div>
-
-                  {(load.attachments ?? []).length === 0 ? (
-                    <p className="text-[13px] text-ink-muted">{t('loadsMarketplace:drawer.noAttachments')}</p>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {(load.attachments ?? []).map((att) => (
-                        <div
-                          key={att.attachmentId}
-                          className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 space-y-2"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="truncate font-semibold text-ink">{att.originalFileName}</p>
-                              <p className="text-[12px] text-ink-muted tabular-nums">
-                                {att.documentTypeName ? `${att.documentTypeName} • ` : ''}
-                                {Math.max(1, Math.round(att.fileSizeBytes / 1024))} KB
-                              </p>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <StatusBadge
-                                label={t(`loadsMarketplace:scanStatuses.${att.scanStatus}`)}
-                                tone={
-                                  att.scanStatus === 'Clean'
-                                    ? 'success'
-                                    : att.scanStatus === 'Quarantined'
-                                      ? 'danger'
-                                      : 'warning'
-                                }
-                              />
-                              {canManageOperational && (
-                                <button
-                                  type="button"
-                                  onClick={() => void handleOpenPreview(att)}
-                                  className="btn-obsidian-soft h-8 px-3 text-[12px]"
-                                >
-                                  <AppIcon name="eye" size="xs" />
-                                  <span>{t('loadsMarketplace:actions.previewAttachment')}</span>
-                                </button>
-                              )}
-                            </div>
+                                )}
+                                {fieldError?.field === 'bidReason' &&
+                                  selectedBidId === b.bidId && (
+                                    <p className="mt-1 text-[12px] font-semibold text-danger">
+                                      {t(fieldError.messageKey)}
+                                    </p>
+                                  )}
+                              </div>
+                            )}
                           </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                )}
 
-                          {att.quarantinedReason && (
-                            <p className="text-[12px] font-semibold text-danger-strong">
-                              {att.quarantinedReason}
-                            </p>
-                          )}
-
-                          {canManageOperational && att.scanStatus !== 'Quarantined' && (
-                            <div className="pt-1">
-                              {selectedAttId === att.attachmentId ? (
-                                <div className="flex flex-col gap-2 sm:flex-row">
-                                  <input
-                                    type="text"
-                                    value={attReason}
-                                    onChange={(e) => {
-                                      setFieldError(null);
-                                      setAttReason(e.target.value);
-                                    }}
-                                    placeholder={t('loadsMarketplace:drawer.quarantineReasonLabel')}
-                                    className="admin-input h-9 flex-1 text-[12.5px]"
-                                  />
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => {
-                                      const err = validateAdminReason('attachmentReason', attReason, 5);
-                                      if (err) {
-                                        setFieldError(err);
-                                        return;
-                                      }
-                                      setPendingAction({
-                                        kind: 'quarantineAttachment',
-                                        attachmentId: att.attachmentId,
-                                      });
-                                    }}
-                                    className="btn-danger h-9 px-3.5 text-[12px]"
-                                  >
-                                    {t('loadsMarketplace:actions.quarantineAttachment')}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedAttId(null)}
-                                    className="btn-ghost h-9 px-3 text-[12px]"
-                                  >
-                                    {t('loadsMarketplace:actions.cancel')}
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedAttId(att.attachmentId);
-                                    setAttReason('');
-                                  }}
-                                  className="cursor-pointer text-[12px] font-bold text-danger hover:underline"
-                                >
-                                  {t('loadsMarketplace:actions.quarantineAttachment')}
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                {/* TAB 4: Award, Held Freight Escrow & Linked Cases */}
+                {activeTab === 'award' && (
+                  <section className="admin-surface-card space-y-4 p-5">
+                    <div className="flex items-center gap-3">
+                      <span className="icon-chip icon-chip--success">
+                        <AppIcon name="wallet" size="sm" />
+                      </span>
+                      <h2 className="text-[15px] font-bold text-ink">
+                        {t('loadsMarketplace:detail.awardAndEscrowTitle')}
+                      </h2>
                     </div>
-                  )}
-                </section>
 
-                {/* Status Audit Timeline + Collapsed Reference JSON */}
-                <section className="admin-surface-card p-5 space-y-4">
-                  <div className="flex items-center gap-3">
-                    <span className="icon-chip icon-chip--info">
-                      <AppIcon name="clock" size="sm" />
-                    </span>
-                    <h2 className="text-[15px] font-bold text-ink">
-                      {t('loadsMarketplace:drawer.statusHistoryTitle')}
-                    </h2>
-                  </div>
-
-                  {(load.statusHistory ?? []).length === 0 ? (
-                    <p className="text-[13px] text-ink-muted">{t('loadsMarketplace:drawer.noStatusHistory')}</p>
-                  ) : (
-                    <ol className="space-y-2">
-                      {(load.statusHistory ?? []).map((sh) => (
-                        <li
-                          key={sh.historyId}
-                          className="rounded-[10px] border border-line-subtle bg-surface-subtle px-3.5 py-2.5 text-[12.5px]"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-ink">
-                            <span>
-                              {sh.fromStatus ? `${t(`loadsMarketplace:loadStatuses.${sh.fromStatus}`)} ← ` : ''}
-                              {t(`loadsMarketplace:loadStatuses.${sh.toStatus}`)}
-                            </span>
-                            <span dir="ltr" className="text-[11.5px] font-medium text-ink-muted tabular-nums">
-                              {formatDateTimeShort(sh.occurredAtUtc, i18n.language)}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 text-[12px] text-ink-secondary">
-                            {roleLabel(sh.actorRole)}
-                            {sh.reasonNotes ? ` • ${sh.reasonNotes}` : ''}
+                    {!load.activeAward ? (
+                      <p className="text-[13px] text-ink-muted">
+                        {t('loadsMarketplace:detail.noAwardYet')}
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5">
+                          <span className="text-[11.5px] font-semibold text-ink-muted">
+                            {t('loadsMarketplace:detail.winningProvider')}
+                          </span>
+                          <p className="mt-1 font-bold text-ink">
+                            {load.activeAward.winningProviderDisplayName}
                           </p>
-                        </li>
-                      ))}
-                    </ol>
-                  )}
+                        </div>
+                        <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5">
+                          <span className="text-[11.5px] font-semibold text-ink-muted">
+                            {t('loadsMarketplace:detail.agreedFreight')}
+                          </span>
+                          <p dir="ltr" className="mt-1 font-bold text-ink tabular-nums">
+                            {formatMoney(
+                              load.activeAward.agreedFreightAmount,
+                              decimalsMap,
+                              load.activeAward.currencyCode,
+                            )}
+                          </p>
+                        </div>
+                        <div className="rounded-[12px] border border-success-border bg-success-soft/45 p-3.5">
+                          <span className="text-[11.5px] font-semibold text-success-strong">
+                            {t('loadsMarketplace:detail.totalEscrowHeld')}
+                          </span>
+                          <p dir="ltr" className="mt-1 font-bold text-success-strong tabular-nums">
+                            {formatMoney(
+                              load.activeAward.totalOwnerEscrowAmount,
+                              decimalsMap,
+                              load.activeAward.currencyCode,
+                            )}
+                          </p>
+                        </div>
+                        <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5">
+                          <span className="text-[11.5px] font-semibold text-ink-muted">
+                            {t('loadsMarketplace:detail.providerNetPayout')}
+                          </span>
+                          <p dir="ltr" className="mt-1 font-bold text-ink tabular-nums">
+                            {formatMoney(
+                              load.activeAward.estimatedNetPayoutAmount,
+                              decimalsMap,
+                              load.activeAward.currencyCode,
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    )}
 
-                  <details className="rounded-[10px] border border-line-subtle bg-canvas p-3">
-                    <summary className="cursor-pointer text-[12px] font-bold text-ink-muted">
-                      {t('loadsMarketplace:detail.technicalRefSummary')}
-                    </summary>
-                    <pre dir="ltr" className="mt-2 max-h-60 overflow-auto text-[11px] text-ink-secondary">
-                      {JSON.stringify(
-                        {
-                          loadId: load.loadId,
-                          publicLoadNumber: load.publicLoadNumber,
-                          draftVersion: load.draftVersion,
-                          ownerAccountId: load.ownerAccountId,
-                          activeCycleId: load.activeCycle?.publishingCycleId ?? null,
-                          awardId: load.activeAward?.awardId ?? null,
-                          escrowOperationId: load.activeAward?.escrowOperationId ?? null,
-                        },
-                        null,
-                        2,
-                      )}
-                    </pre>
-                  </details>
-                </section>
+                    {((load.linkedReversals ?? []).length > 0 ||
+                      (load.linkedDisputes ?? []).length > 0) && (
+                      <div className="space-y-3 border-t border-line-subtle pt-4">
+                        <h3 className="text-[13.5px] font-bold text-ink">
+                          {t('loadsMarketplace:detail.linkedCasesTitle')}
+                        </h3>
+                        <div className="space-y-2.5">
+                          {(load.linkedReversals ?? []).map((rv) => (
+                            <div
+                              key={rv.caseId}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-warning-border bg-warning-soft/40 p-3.5"
+                            >
+                              <div>
+                                <p className="text-[13px] font-bold text-warning-strong">
+                                  {t(`loadsMarketplace:reversalStatuses.${rv.status}`, {
+                                    defaultValue: rv.status,
+                                  })}
+                                </p>
+                                <p className="text-[12px] text-ink-secondary">
+                                  {rv.categoryOrReason}
+                                </p>
+                              </div>
+                              <Link
+                                to={`/operations/loads-marketplace/reversals/${encodeURIComponent(rv.caseId)}`}
+                                className="btn-warning-soft inline-flex h-9 items-center gap-1.5 px-3.5 text-[12px]"
+                              >
+                                <AppIcon name="maximize" size="xs" />
+                                <span>{t('loadsMarketplace:detail.openCasePage')}</span>
+                              </Link>
+                            </div>
+                          ))}
+                          {(load.linkedDisputes ?? []).map((dp) => (
+                            <div
+                              key={dp.caseId}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-danger-border bg-danger-soft/40 p-3.5"
+                            >
+                              <div>
+                                <p className="text-[13px] font-bold text-danger-strong">
+                                  <span dir="ltr" className="font-mono">
+                                    {dp.code}
+                                  </span>{' '}
+                                  •{' '}
+                                  {t(`loadsMarketplace:disputeStatuses.${dp.status}`, {
+                                    defaultValue: dp.status,
+                                  })}
+                                </p>
+                                <p className="text-[12px] text-ink-secondary">
+                                  {t(
+                                    `loadsMarketplace:disputeCategories.${dp.categoryOrReason}`,
+                                    { defaultValue: dp.categoryOrReason },
+                                  )}
+                                </p>
+                              </div>
+                              <Link
+                                to={`/operations/loads-marketplace/disputes/${encodeURIComponent(dp.caseId)}`}
+                                className="btn-danger-soft inline-flex h-9 items-center gap-1.5 px-3.5 text-[12px]"
+                              >
+                                <AppIcon name="maximize" size="xs" />
+                                <span>{t('loadsMarketplace:detail.openCasePage')}</span>
+                              </Link>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {/* TAB 5: Real Photo Gallery & Documents */}
+                {activeTab === 'media' && (
+                  <CargoAttachmentGallery
+                    loadId={load.loadId}
+                    attachments={load.attachments ?? []}
+                    canManageOperational={canManageOperational}
+                    busy={busy}
+                    onRequestQuarantine={(attachmentId, reason) =>
+                      setPendingAction({
+                        kind: 'quarantineAttachment',
+                        attachmentId,
+                        reason,
+                      })
+                    }
+                  />
+                )}
+
+                {/* TAB 6: Status History & Audit */}
+                {activeTab === 'audit' && (
+                  <section className="admin-surface-card space-y-4 p-5">
+                    <div className="flex items-center gap-3">
+                      <span className="icon-chip icon-chip--info">
+                        <AppIcon name="clock" size="sm" />
+                      </span>
+                      <h2 className="text-[15px] font-bold text-ink">
+                        {t('loadsMarketplace:drawer.statusHistoryTitle')}
+                      </h2>
+                    </div>
+
+                    {(load.statusHistory ?? []).length === 0 ? (
+                      <p className="text-[13px] text-ink-muted">
+                        {t('loadsMarketplace:drawer.noStatusHistory')}
+                      </p>
+                    ) : (
+                      <ol className="space-y-2.5">
+                        {(load.statusHistory ?? []).map((sh) => (
+                          <li
+                            key={sh.historyId}
+                            className="rounded-[12px] border border-line-subtle bg-surface-subtle px-4 py-3 text-[13px]"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-ink">
+                              <span>
+                                {sh.fromStatus
+                                  ? `${t(`loadsMarketplace:loadStatuses.${sh.fromStatus}`)} ← `
+                                  : ''}
+                                {t(`loadsMarketplace:loadStatuses.${sh.toStatus}`)}
+                              </span>
+                              <span
+                                dir="ltr"
+                                className="text-[11.5px] font-medium text-ink-muted tabular-nums"
+                              >
+                                {formatDateTimeShort(sh.occurredAtUtc, i18n.language)}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[12px] text-ink-secondary">
+                              {roleLabel(sh.actorRole)}
+                              {sh.reasonNotes ? ` • ${sh.reasonNotes}` : ''}
+                            </p>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+
+                    <details className="rounded-[10px] border border-line-subtle bg-canvas p-3">
+                      <summary className="cursor-pointer text-[12px] font-bold text-ink-muted">
+                        {t('loadsMarketplace:detail.technicalRefSummary')}
+                      </summary>
+                      <pre
+                        dir="ltr"
+                        className="mt-2 max-h-60 overflow-auto text-[11px] text-ink-secondary"
+                      >
+                        {JSON.stringify(
+                          {
+                            loadId: load.loadId,
+                            publicLoadNumber: load.publicLoadNumber,
+                            draftVersion: load.draftVersion,
+                            ownerAccountId: load.ownerAccountId,
+                            activeCycleId: load.activeCycle?.publishingCycleId ?? null,
+                            awardId: load.activeAward?.awardId ?? null,
+                            escrowOperationId: load.activeAward?.escrowOperationId ?? null,
+                          },
+                          null,
+                          2,
+                        )}
+                      </pre>
+                    </details>
+                  </section>
+                )}
               </div>
 
-              {/* Sticky Side Column (4/12) */}
+              {/* Persistent Sticky Side Column (4/12) */}
               <aside className="space-y-6 xl:col-span-4">
-                {/* Account & Compliance Card */}
-                <section className="admin-surface-card p-5 space-y-3">
+                <section className="admin-surface-card space-y-3 p-5">
                   <div className="flex items-center gap-3">
                     <span className="icon-chip icon-chip--primary">
                       <AppIcon name="user" size="sm" />
@@ -1145,7 +1264,9 @@ export function LoadDetailControlTowerPage() {
                   {load.shipperReferenceNumber && (
                     <p className="text-[12.5px] text-ink-secondary">
                       {t('loadsMarketplace:detail.referenceNumber')}:{' '}
-                      <span dir="ltr" className="font-mono font-bold">{load.shipperReferenceNumber}</span>
+                      <span dir="ltr" className="font-mono font-bold">
+                        {load.shipperReferenceNumber}
+                      </span>
                     </p>
                   )}
                   <div
@@ -1191,7 +1312,7 @@ export function LoadDetailControlTowerPage() {
 
                 {/* Active Holds & v2.1 Role-Isolated Action Card */}
                 <section
-                  className={`admin-surface-card p-5 space-y-4 ${
+                  className={`admin-surface-card space-y-4 p-5 ${
                     activeHolds.some((h) => h.holdCategory === 'Financial')
                       ? 'card-stripe-danger'
                       : activeHolds.length > 0
@@ -1217,7 +1338,9 @@ export function LoadDetailControlTowerPage() {
                   </div>
 
                   {activeHolds.length === 0 ? (
-                    <p className="text-[12.5px] text-ink-muted">{t('loadsMarketplace:drawer.noActiveHolds')}</p>
+                    <p className="text-[12.5px] text-ink-muted">
+                      {t('loadsMarketplace:drawer.noActiveHolds')}
+                    </p>
                   ) : (
                     <div className="space-y-2.5">
                       {activeHolds.map((h) => {
@@ -1228,7 +1351,7 @@ export function LoadDetailControlTowerPage() {
                         return (
                           <div
                             key={h.holdId}
-                            className={`rounded-[12px] border p-3 space-y-2 ${
+                            className={`space-y-2 rounded-[12px] border p-3 ${
                               h.holdCategory === 'Financial'
                                 ? 'border-danger-border bg-danger-subtle'
                                 : 'border-warning-border bg-warning-soft/50'
@@ -1275,7 +1398,10 @@ export function LoadDetailControlTowerPage() {
 
                   {(canManageOperational || canManageFinancial) && (
                     <div className="space-y-3 border-t border-line-subtle pt-3">
-                      <label htmlFor="detail-hold-reason" className="block text-[12.5px] font-semibold text-ink-secondary">
+                      <label
+                        htmlFor="detail-hold-reason"
+                        className="block text-[12.5px] font-semibold text-ink-secondary"
+                      >
                         {t('loadsMarketplace:drawer.holdReasonLabel')}
                       </label>
                       <textarea
@@ -1338,51 +1464,6 @@ export function LoadDetailControlTowerPage() {
           </>
         )}
       </div>
-
-      {/* Attachment Preview Modal */}
-      <CenteredModal
-        open={Boolean(previewState)}
-        title={previewState?.att.originalFileName ?? t('loadsMarketplace:detail.previewTitle')}
-        closeAriaLabel={t('common:actions.close')}
-        onClose={closePreview}
-      >
-        {previewState?.loading && (
-          <div className="flex h-48 items-center justify-center text-[13px] font-semibold text-ink-muted">
-            {t('loadsMarketplace:actions.submitting')}
-          </div>
-        )}
-        {previewState?.error && (
-          <p className="rounded-[10px] border border-danger-border bg-danger-soft p-3 text-[13px] font-semibold text-danger-strong">
-            {t('loadsMarketplace:detail.previewFailed')}
-          </p>
-        )}
-        {previewState?.url && !previewState.loading && (
-          <div className="space-y-4">
-            {previewState.mime.startsWith('image/') ? (
-              <img
-                src={previewState.url}
-                alt={previewState.att.originalFileName}
-                className="max-h-[60vh] w-full rounded-[12px] border border-line-subtle object-contain bg-canvas"
-              />
-            ) : (
-              <div className="flex flex-col items-center gap-3 rounded-[12px] border border-line-subtle bg-canvas p-6 text-center">
-                <AppIcon name="fileText" size="lg" />
-                <p className="text-[13px] font-semibold text-ink">
-                  {previewState.att.originalFileName}
-                </p>
-                <a
-                  href={previewState.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn-primary inline-flex h-10 items-center px-5 text-[13px]"
-                >
-                  {t('loadsMarketplace:actions.openAttachment')}
-                </a>
-              </div>
-            )}
-          </div>
-        )}
-      </CenteredModal>
 
       <ConfirmDialog
         open={pendingAction !== null}

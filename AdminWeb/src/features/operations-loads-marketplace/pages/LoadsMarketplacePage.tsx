@@ -11,24 +11,16 @@ import {
 import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
-import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { currenciesApi } from '../../currencies-pricing/index.ts';
 import { loadsMarketplaceApi } from '../api/loadsMarketplaceApi.ts';
-import { DisputeInspectDrawer } from '../components/DisputeInspectDrawer.tsx';
-import { LoadInspectDrawer } from '../components/LoadInspectDrawer.tsx';
 import { LoadsMarketplaceTable } from '../components/LoadsMarketplaceTable.tsx';
-import { ReversalInspectDrawer } from '../components/ReversalInspectDrawer.tsx';
 import { exportLoadsToCsv } from '../utils/exportLoadsCsv.ts';
 import type {
-  DisputeOutcomeType,
-  HoldCategory,
   LoadDisputeDto,
   LoadOperationRecordDto,
   LoadPaginationMeta,
   LoadReversalRequestDto,
   LoadsMarketplaceTabKey,
-  PostReversalLoadOutcome,
-  ReversalFinancialDecisionType,
 } from '../types/loadsMarketplace.types.ts';
 
 type MarketplaceFilterKey =
@@ -90,16 +82,6 @@ export function LoadsMarketplacePage() {
   const [loading, setLoading] = useState(true);
   const [apiUnavailable, setApiUnavailable] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
-
-  const [selectedLoad, setSelectedLoad] =
-    useState<LoadOperationRecordDto | null>(null);
-  const [selectedReversal, setSelectedReversal] =
-    useState<LoadReversalRequestDto | null>(null);
-  const [selectedDispute, setSelectedDispute] =
-    useState<LoadDisputeDto | null>(null);
-
-  const [drawerBusy, setDrawerBusy] = useState(false);
-  const [drawerError, setDrawerError] = useState<string | null>(null);
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
 
@@ -210,36 +192,6 @@ export function LoadsMarketplacePage() {
   const refreshAll = async () => {
     setLoading(true);
     setRefreshNonce((n) => n + 1);
-  };
-
-  const handleApiError = (err: unknown) => {
-    if (err instanceof CatalogApiError) {
-      if (err.kind === 'conflict') {
-        setSelectedLoad(null);
-        setSelectedReversal(null);
-        setSelectedDispute(null);
-        pushToast('error', t('loadsMarketplace:toasts.conflictReloaded'));
-        void refreshAll();
-        return;
-      }
-      if (err.kind === 'apiUnavailable') {
-        setDrawerError(t('common:errors.network.apiUnavailable'));
-        return;
-      }
-      if (err.kind === 'unauthorized') {
-        setDrawerError(t('common:errors.http.unauthorized'));
-        return;
-      }
-      if (err.kind === 'forbidden') {
-        setDrawerError(t('common:errors.http.forbidden'));
-        return;
-      }
-      if (err.kind === 'validation' && err.message) {
-        setDrawerError(err.message);
-        return;
-      }
-    }
-    setDrawerError(t('common:errors.unknown'));
   };
 
   // KPI Metrics
@@ -500,307 +452,6 @@ export function LoadsMarketplacePage() {
         ];
     }
   })();
-
-  // Lazy Load Inspection Hydration
-  const handleInspectLoad = async (load: LoadOperationRecordDto) => {
-    setDrawerError(null);
-    setSelectedLoad(load);
-    if (load.holds && load.cycles) return;
-    try {
-      const detailed = await loadsMarketplaceApi.getLoadDetails(load.loadId);
-      setLoads((prev) =>
-        prev.map((item) =>
-          item.loadId === detailed.loadId ? detailed : item,
-        ),
-      );
-      setSelectedLoad((curr) =>
-        curr?.loadId === detailed.loadId ? detailed : curr,
-      );
-    } catch {
-      // Retain list projection cleanly when detail endpoint isn't live yet
-    }
-  };
-
-  // Drawer Mutations
-  const applyUpdatedLoad = (updated: LoadOperationRecordDto) => {
-    setLoads((prev) =>
-      prev.map((item) => (item.loadId === updated.loadId ? updated : item)),
-    );
-    setPagedLoads((prev) =>
-      prev.map((item) => (item.loadId === updated.loadId ? updated : item)),
-    );
-    setSelectedLoad(updated);
-  };
-
-  const handlePlaceHold = async (
-    load: LoadOperationRecordDto,
-    holdCategory: Extract<HoldCategory, 'Operational' | 'Financial'>,
-    reasonNotes: string,
-  ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
-    try {
-      const updated = await loadsMarketplaceApi.placeHold(load.loadId, {
-        concurrencyVersion: load.draftVersion,
-        holdCategory,
-        reasonCode:
-          holdCategory === 'Financial' ? 'FINANCIAL_HOLD' : 'ADMIN_HOLD',
-        reasonNotes,
-      });
-      applyUpdatedLoad(updated);
-      pushToast(
-        'info',
-        t(
-          holdCategory === 'Financial'
-            ? 'loadsMarketplace:toasts.financialHoldPlaced'
-            : 'loadsMarketplace:toasts.operationalHoldPlaced',
-        ),
-      );
-    } catch (err) {
-      handleApiError(err);
-    } finally {
-      setDrawerBusy(false);
-    }
-  };
-
-  const handleLiftHold = async (
-    load: LoadOperationRecordDto,
-    holdId: string,
-    concurrencyVersion: number,
-    liftNotes: string,
-  ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
-    try {
-      const updated = await loadsMarketplaceApi.liftHold(load.loadId, holdId, {
-        concurrencyVersion,
-        liftNotes,
-      });
-      applyUpdatedLoad(updated);
-      pushToast('success', t('loadsMarketplace:toasts.holdLifted'));
-    } catch (err) {
-      handleApiError(err);
-    } finally {
-      setDrawerBusy(false);
-    }
-  };
-
-  const handleCloseCycle = async (
-    load: LoadOperationRecordDto,
-    publishingCycleId: string,
-    concurrencyVersion: number,
-    notes: string,
-  ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
-    try {
-      const updated = await loadsMarketplaceApi.closeCycleByAdmin(
-        load.loadId,
-        publishingCycleId,
-        {
-          concurrencyVersion,
-          reasonCode: 'CLOSED_BY_ADMIN',
-          notes,
-        },
-      );
-      applyUpdatedLoad(updated);
-      pushToast('info', t('loadsMarketplace:toasts.cycleClosed'));
-    } catch (err) {
-      handleApiError(err);
-    } finally {
-      setDrawerBusy(false);
-    }
-  };
-
-  const handleDisqualifyBid = async (
-    load: LoadOperationRecordDto,
-    bidId: string,
-    bidVersion: number,
-    reason: string,
-  ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
-    try {
-      const updated = await loadsMarketplaceApi.disqualifyBid(
-        load.loadId,
-        bidId,
-        { concurrencyVersion: bidVersion, reason },
-      );
-      applyUpdatedLoad(updated);
-      pushToast('info', t('loadsMarketplace:toasts.bidDisqualified'));
-    } catch (err) {
-      handleApiError(err);
-    } finally {
-      setDrawerBusy(false);
-    }
-  };
-
-  const handleQuarantineAttachment = async (
-    load: LoadOperationRecordDto,
-    attachmentId: string,
-    reason: string,
-  ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
-    try {
-      const updated = await loadsMarketplaceApi.quarantineAttachment(
-        load.loadId,
-        attachmentId,
-        { reason },
-      );
-      applyUpdatedLoad(updated);
-      pushToast('info', t('loadsMarketplace:toasts.attachmentQuarantined'));
-    } catch (err) {
-      handleApiError(err);
-    } finally {
-      setDrawerBusy(false);
-    }
-  };
-
-  const handleSaveTriage = async (
-    req: LoadReversalRequestDto,
-    triageNotes: string,
-  ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
-    try {
-      const updated = await loadsMarketplaceApi.triageReversalRequest(
-        req.reversalRequestId,
-        { requestVersion: req.requestVersion, triageNotes },
-      );
-      setReversals((prev) =>
-        prev.map((item) =>
-          item.reversalRequestId === updated.reversalRequestId
-            ? updated
-            : item,
-        ),
-      );
-      setSelectedReversal(updated);
-      pushToast('success', t('loadsMarketplace:toasts.triageSaved'));
-    } catch (err) {
-      handleApiError(err);
-    } finally {
-      setDrawerBusy(false);
-    }
-  };
-
-  const handleDecideReversal = async (
-    req: LoadReversalRequestDto,
-    payload: {
-      approve: boolean;
-      decisionNotes: string;
-      financialDecisionType?: ReversalFinancialDecisionType;
-      compensationAmount?: number;
-      cancellationFeeAmount?: number;
-      postReversalLoadOutcome?: PostReversalLoadOutcome;
-    },
-  ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
-    try {
-      const updated = await loadsMarketplaceApi.decideReversalRequest(
-        req.reversalRequestId,
-        {
-          requestVersion: req.requestVersion,
-          ...payload,
-        },
-      );
-      setReversals((prev) =>
-        prev.map((item) =>
-          item.reversalRequestId === updated.reversalRequestId
-            ? updated
-            : item,
-        ),
-      );
-      setSelectedReversal(null);
-      pushToast(
-        payload.approve ? 'success' : 'info',
-        t(
-          payload.approve
-            ? 'loadsMarketplace:toasts.reversalApproved'
-            : 'loadsMarketplace:toasts.reversalRejected',
-        ),
-      );
-    } catch (err) {
-      handleApiError(err);
-    } finally {
-      setDrawerBusy(false);
-    }
-  };
-
-  const handleSubmitDisputeRecommendation = async (
-    dispute: LoadDisputeDto,
-    payload: {
-      investigationNotes: string;
-      recommendedOutcome: DisputeOutcomeType;
-      recommendedOwnerAmount?: number;
-      recommendedProviderAmount?: number;
-    },
-  ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
-    try {
-      const updated = await loadsMarketplaceApi.recommendDisputeOutcome(
-        dispute.disputeId,
-        {
-          concurrencyVersion: dispute.concurrencyVersion,
-          ...payload,
-        },
-      );
-      setDisputes((prev) =>
-        prev.map((item) =>
-          item.disputeId === updated.disputeId ? updated : item,
-        ),
-      );
-      setSelectedDispute(updated);
-      pushToast('success', t('loadsMarketplace:toasts.recommendationSubmitted'));
-    } catch (err) {
-      handleApiError(err);
-    } finally {
-      setDrawerBusy(false);
-    }
-  };
-
-  const handleResolveDispute = async (
-    dispute: LoadDisputeDto,
-    payload: {
-      approveSettlement: boolean;
-      finalOutcome: DisputeOutcomeType;
-      ownerRefundAmount?: number;
-      providerReleaseAmount?: number;
-      resolutionNotes: string;
-    },
-  ) => {
-    setDrawerBusy(true);
-    setDrawerError(null);
-    try {
-      const updated = await loadsMarketplaceApi.resolveDispute(
-        dispute.disputeId,
-        {
-          concurrencyVersion: dispute.concurrencyVersion,
-          ...payload,
-        },
-      );
-      setDisputes((prev) =>
-        prev.map((item) =>
-          item.disputeId === updated.disputeId ? updated : item,
-        ),
-      );
-      setSelectedDispute(null);
-      pushToast(
-        payload.approveSettlement ? 'success' : 'info',
-        t(
-          payload.approveSettlement
-            ? 'loadsMarketplace:toasts.disputeSettled'
-            : 'loadsMarketplace:toasts.disputeRejected',
-        ),
-      );
-    } catch (err) {
-      handleApiError(err);
-    } finally {
-      setDrawerBusy(false);
-    }
-  };
 
   return (
     <AdminShell
@@ -1138,15 +789,6 @@ export function LoadsMarketplacePage() {
             restrictedOnly
           }
           decimalsMap={decimalsMap}
-          onInspectLoad={(load) => void handleInspectLoad(load)}
-          onInspectReversal={(req) => {
-            setDrawerError(null);
-            setSelectedReversal(req);
-          }}
-          onInspectDispute={(dispute) => {
-            setDrawerError(null);
-            setSelectedDispute(dispute);
-          }}
           onPageChange={(nextPage) => setPage(nextPage)}
           onPageSizeChange={(nextSize) => {
             setPageSize(nextSize);
@@ -1165,70 +807,6 @@ export function LoadsMarketplacePage() {
           onRetry={() => void refreshAll()}
         />
       </div>
-
-      <LoadInspectDrawer
-        key={selectedLoad ? selectedLoad.loadId : 'ld-closed'}
-        load={selectedLoad}
-        role={role}
-        decimalsMap={decimalsMap}
-        busy={drawerBusy}
-        serverError={drawerError}
-        onPlaceHold={(l, cat, notes) => void handlePlaceHold(l, cat, notes)}
-        onLiftHold={(l, hId, ver, notes) =>
-          void handleLiftHold(l, hId, ver, notes)
-        }
-        onCloseCycle={(l, cId, ver, notes) =>
-          void handleCloseCycle(l, cId, ver, notes)
-        }
-        onDisqualifyBid={(l, bId, ver, reason) =>
-          void handleDisqualifyBid(l, bId, ver, reason)
-        }
-        onQuarantineAttachment={(l, aId, reason) =>
-          void handleQuarantineAttachment(l, aId, reason)
-        }
-        onClose={() => {
-          setDrawerError(null);
-          setSelectedLoad(null);
-        }}
-      />
-
-      <ReversalInspectDrawer
-        key={
-          selectedReversal ? selectedReversal.reversalRequestId : 'rv-closed'
-        }
-        request={selectedReversal}
-        role={role}
-        decimalsMap={decimalsMap}
-        busy={drawerBusy}
-        serverError={drawerError}
-        onSaveTriage={(req, notes) => void handleSaveTriage(req, notes)}
-        onDecideReversal={(req, payload) =>
-          void handleDecideReversal(req, payload)
-        }
-        onClose={() => {
-          setDrawerError(null);
-          setSelectedReversal(null);
-        }}
-      />
-
-      <DisputeInspectDrawer
-        key={selectedDispute ? selectedDispute.disputeId : 'dp-closed'}
-        dispute={selectedDispute}
-        role={role}
-        decimalsMap={decimalsMap}
-        busy={drawerBusy}
-        serverError={drawerError}
-        onSubmitRecommendation={(d, payload) =>
-          void handleSubmitDisputeRecommendation(d, payload)
-        }
-        onResolveDispute={(d, payload) =>
-          void handleResolveDispute(d, payload)
-        }
-        onClose={() => {
-          setDrawerError(null);
-          setSelectedDispute(null);
-        }}
-      />
 
       <ToastBanner
         toasts={toasts}

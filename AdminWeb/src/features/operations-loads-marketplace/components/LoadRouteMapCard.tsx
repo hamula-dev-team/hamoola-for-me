@@ -35,28 +35,8 @@ const OSM_RASTER_STYLE: maplibregl.StyleSpecification = {
   ],
 };
 
-function createThemeMapStyle(isDark: boolean): maplibregl.StyleSpecification {
-  if (!isDark) return OSM_RASTER_STYLE;
-  return {
-    version: 8,
-    sources: {
-      cartoDark: {
-        type: 'raster',
-        tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'],
-        tileSize: 256,
-        attribution: '© OpenStreetMap © CARTO',
-      },
-    },
-    layers: [
-      {
-        id: 'carto-dark-tiles',
-        type: 'raster',
-        source: 'cartoDark',
-        minzoom: 0,
-        maxzoom: 19,
-      },
-    ],
-  };
+function createThemeMapStyle(): maplibregl.StyleSpecification {
+  return OSM_RASTER_STYLE;
 }
 
 /**
@@ -91,7 +71,7 @@ export function LoadRouteMapCard({ stops, estimatedDistanceKm }: LoadRouteMapCar
     const first = validStops[0]!;
     const map = new maplibregl.Map({
       container: el,
-      style: createThemeMapStyle(isDark),
+      style: createThemeMapStyle(),
       center: [first.longitude!, first.latitude!],
       zoom: 6,
       attributionControl: { compact: true },
@@ -225,7 +205,7 @@ export function LoadRouteMapCard({ stops, estimatedDistanceKm }: LoadRouteMapCar
           {t('loadsMarketplace:detail.noCoordinates')}
         </div>
       ) : (
-        <div className="relative h-[300px] w-full bg-canvas">
+        <div className={`relative h-[360px] w-full bg-canvas ${isDark ? 'hamoola-map-dark' : ''}`}>
           <div className="absolute inset-0 h-full w-full">
             <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
           </div>

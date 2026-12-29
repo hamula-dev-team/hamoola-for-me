@@ -119,6 +119,14 @@ const LoadDetailControlTowerPage = lazyFeaturePage(
   () => import('../features/operations-loads-marketplace/index.ts'),
   'LoadDetailControlTowerPage',
 );
+const ReversalDetailPage = lazyFeaturePage(
+  () => import('../features/operations-loads-marketplace/index.ts'),
+  'ReversalDetailPage',
+);
+const DisputeDetailPage = lazyFeaturePage(
+  () => import('../features/operations-loads-marketplace/index.ts'),
+  'DisputeDetailPage',
+);
 const CurrenciesPricingPage = lazyFeaturePage(
   () => import('../features/currencies-pricing/index.ts'),
   'CurrenciesPricingPage',
@@ -516,6 +524,22 @@ export function AppRouter() {
             element={
               <ProtectedModule withShell={false}>
                 <LoadDetailControlTowerPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/operations/loads-marketplace/reversals/:reversalId"
+            element={
+              <ProtectedModule withShell={false}>
+                <ReversalDetailPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/operations/loads-marketplace/disputes/:disputeId"
+            element={
+              <ProtectedModule withShell={false}>
+                <DisputeDetailPage />
               </ProtectedModule>
             }
           />
