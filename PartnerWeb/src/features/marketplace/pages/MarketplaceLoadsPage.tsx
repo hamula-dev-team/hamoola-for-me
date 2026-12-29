@@ -183,6 +183,12 @@ export function MarketplaceLoadsPage() {
       const trailer = catalogs.trailers.find((item) => item.trailerTypeId === committedFilters.trailerTypeId);
       chips.push({ key: 'trailerTypeId', label: `${t('marketplace:search.filters.trailerType')}: ${trailer ? (lang === 'en' ? trailer.nameEn : trailer.nameAr) : '—'}` });
     }
+    if (committedFilters.publicLoadNumber) chips.push({ key: 'publicLoadNumber', label: `${t('marketplace:search.filters.publicLoadNumber')}: ${committedFilters.publicLoadNumber}` });
+    if (committedFilters.cargoCategoryId) {
+      const cat = catalogs.cargoCategories.find((item) => item.cargoCategoryId === committedFilters.cargoCategoryId);
+      chips.push({ key: 'cargoCategoryId', label: `${t('marketplace:search.filters.cargoCategory')}: ${cat ? (lang === 'en' ? cat.nameEn : cat.nameAr) : '—'}` });
+    }
+    if (committedFilters.eitherEndCityId) chips.push({ key: 'eitherEndCityId', label: `${t('marketplace:search.filters.eitherEndCity')}: ${cityName(committedFilters.eitherEndCityId) ?? '—'}` });
     if (committedFilters.pricingMode) chips.push({ key: 'pricingMode', label: `${t('marketplace:search.filters.pricingMode')}: ${t(`marketplace:search.pricingModes.${committedFilters.pricingMode}`)}` });
     if (committedFilters.currency) chips.push({ key: 'currency', label: `${t('marketplace:search.filters.currency')}: ${committedFilters.currency}` });
     if (committedFilters.pickupDate) chips.push({ key: 'pickupDate', label: `${t('marketplace:search.filters.pickupDate')}: ${committedFilters.pickupDate}` });

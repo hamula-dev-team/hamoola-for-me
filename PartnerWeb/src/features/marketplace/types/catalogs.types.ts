@@ -215,12 +215,30 @@ export interface PublicGovernanceSyncResponse {
   commissionRates?: PublicCommissionRateDto[] | null;
 }
 
+export interface CargoCategoryDto {
+  cargoCategoryId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  isRestrictedOrHazardous: boolean;
+  isPhotoRequired: boolean;
+  sortOrder: number;
+  isActive: boolean;
+  visibleToTransportPartner?: boolean;
+}
+
+export interface PublicCargoCatalogSyncResponse {
+  fullSyncRequired: boolean;
+  cargoCategories: CargoCategoryDto[] | null;
+}
+
 export interface PartnerCatalogBundle {
   countries: SyncCountryItemDto[];
   regions: SyncRegionItemDto[];
   cities: SyncCityItemDto[];
   districts: SyncDistrictItemDto[];
   logisticsHubs: SyncLogisticsHubItemDto[];
+  cargoCategories: CargoCategoryDto[];
   trucks: TruckTypeDto[];
   bodies: BodyTypeDto[];
   trailers: TrailerTypeDto[];

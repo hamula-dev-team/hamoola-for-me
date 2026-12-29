@@ -316,6 +316,33 @@ public sealed class Bid
         UpdatedAtUtc = nowUtc;
     }
 
+    public Result RejectByOwner(
+        int expectedBidVersion,
+        Guid decidedByActorUserId,
+        string? rejectionReason,
+        DateTimeOffset nowUtc)
+    {
+        if (BidStatus != "Pending")
+        {
+            return Result.Failure(
+                new DomainError("Marketplace.Bids.NotPending", ErrorKind.Conflict));
+        }
+
+        if (BidVersion != expectedBidVersion)
+        {
+            return Result.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        BidStatus = "Rejected";
+        DecidedAtUtc = nowUtc;
+        DecidedByActorUserId = decidedByActorUserId;
+        ModerationReason = TrimOrNull(rejectionReason);
+        BidVersion++;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
     public void MarkExpiredOrClosed(DateTimeOffset nowUtc)
     {
         if (BidStatus != "Pending") return;

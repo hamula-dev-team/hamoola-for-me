@@ -225,6 +225,77 @@ internal sealed class AwardingService(
         return Result<LoadAwardDto>.Success(MapAward(awardRes.Value!));
     }
 
+    public async Task<Result<bool>> RejectBidByOwnerAsync(
+        Guid publishingCycleId,
+        Guid bidId,
+        RejectBidRequest request,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || !actor.ActorUserId.HasValue || !actor.AccountId.HasValue
+            || !actor.IsInAnyRole(HamoolaActorRoles.ShipperOwner, HamoolaActorRoles.PartnerDispatcher))
+        {
+            return Result<bool>.Failure(new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        var cycle = await db.LoadPublishingCycles
+            .FirstOrDefaultAsync(x => x.PublishingCycleId == publishingCycleId, ct);
+        if (cycle is null)
+        {
+            return Result<bool>.Failure(new DomainError("Marketplace.Cycles.NotFound", ErrorKind.NotFound));
+        }
+
+        if (cycle.OwnerAccountId != actor.AccountId.Value)
+        {
+            return Result<bool>.Failure(new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        if (cycle.PricingMode != "OpenBidding")
+        {
+            return Result<bool>.Failure(new DomainError("Marketplace.Awards.OpenBiddingOnly", ErrorKind.Unprocessable));
+        }
+
+        if (cycle.CycleStatus != "Published")
+        {
+            return Result<bool>.Failure(new DomainError("Marketplace.Bids.CycleNotOpen", ErrorKind.Conflict));
+        }
+
+        var hasActiveAward = await db.LoadAwards
+            .AsNoTracking()
+            .AnyAsync(x => x.LoadId == cycle.LoadId && x.AwardStatus == "ActiveEscrowFunded", ct);
+        if (hasActiveAward)
+        {
+            return Result<bool>.Failure(new DomainError("Marketplace.Awards.AlreadyAwarded", ErrorKind.Conflict));
+        }
+
+        var bid = await db.Bids
+            .FirstOrDefaultAsync(x => x.BidId == bidId && x.PublishingCycleId == publishingCycleId, ct);
+        if (bid is null)
+        {
+            return Result<bool>.Failure(new DomainError("Marketplace.Bids.NotFound", ErrorKind.NotFound));
+        }
+
+        var rejectRes = bid.RejectByOwner(
+            request.ExpectedBidVersion,
+            actor.ActorUserId.Value,
+            request.RejectionReason,
+            timeProvider.GetUtcNow());
+        if (!rejectRes.IsSuccess)
+        {
+            return Result<bool>.Failure(rejectRes.Error!);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result<bool>.Failure(new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        return Result<bool>.Success(true);
+    }
+
     public async Task<Result<LoadAwardDto>> InstantBookAsync(
         Guid publishingCycleId,
         InstantBookRequest request,

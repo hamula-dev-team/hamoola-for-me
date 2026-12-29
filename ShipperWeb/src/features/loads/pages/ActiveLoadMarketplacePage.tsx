@@ -79,6 +79,7 @@ export function ActiveLoadMarketplacePage() {
   const [errorState, setErrorState] = useState<'none' | 'notFound' | 'forbidden' | 'failed'>('none');
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [acceptingBid, setAcceptingBid] = useState<OwnerMarketplaceBidDto | null>(null);
+  const [rejectingBid, setRejectingBid] = useState<OwnerMarketplaceBidDto | null>(null);
   const [reversalModalOpen, setReversalModalOpen] = useState(false);
   const [disputeModalOpen, setDisputeModalOpen] = useState(false);
   const [mutating, setMutating] = useState(false);
@@ -315,6 +316,34 @@ export function ActiveLoadMarketplacePage() {
         pushToast('error', t('loads:marketplace.errors.acceptOutcomePending'));
       }
       setAcceptingBid(null);
+    } finally {
+      setMutating(false);
+    }
+  };
+
+  const handleRejectBidConfirm = async () => {
+    if (!overview || !rejectingBid) return;
+    setMutating(true);
+    try {
+      await shipperLoadsApi.rejectBid(
+        overview.currentCycle.publishingCycleId,
+        rejectingBid.bidId,
+        { expectedBidVersion: rejectingBid.bidVersion },
+        { actorUserId, ownerAccountId },
+      );
+      pushToast('success', t('loads:marketplace.toasts.bidRejected'));
+      setRejectingBid(null);
+      await fetchOverview(false);
+    } catch (err) {
+      if (err instanceof ShipperApiError) {
+        pushToast('error', err.message || t('common:errors.serverError'));
+        if (err.kind === 'conflict') {
+          await fetchOverview(false);
+        }
+      } else {
+        pushToast('error', t('common:errors.serverError'));
+      }
+      setRejectingBid(null);
     } finally {
       setMutating(false);
     }
@@ -843,15 +872,26 @@ export function ActiveLoadMarketplacePage() {
                             currentCycle.cycleStatus === 'Published' &&
                             !hasActiveHold &&
                             !activeAward ? (
-                              <button
-                                type="button"
-                                onClick={() => setAcceptingBid(bid)}
-                                disabled={mutating}
-                                className="shipper-btn-press inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-                              >
-                                <AppIcon name="check" size="xs" />
-                                <span>{t('loads:marketplace.acceptBidBtn')}</span>
-                              </button>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setAcceptingBid(bid)}
+                                  disabled={mutating}
+                                  className="shipper-btn-press inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <AppIcon name="check" size="xs" />
+                                  <span>{t('loads:marketplace.acceptBidBtn')}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setRejectingBid(bid)}
+                                  disabled={mutating}
+                                  className="shipper-btn-press inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-danger-border bg-danger-soft px-3 text-[12.5px] font-bold text-danger-strong hover:bg-danger hover:text-on-accent disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <AppIcon name="close" size="xs" />
+                                  <span>{t('loads:marketplace.rejectBidBtn')}</span>
+                                </button>
+                              </div>
                             ) : (
                               <span className="text-[12px] text-ink-muted">—</span>
                             )}
@@ -918,6 +958,22 @@ export function ActiveLoadMarketplacePage() {
         busy={mutating}
         onConfirm={() => void handleAcceptBidConfirm()}
         onCancel={() => setAcceptingBid(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(rejectingBid)}
+        tone="danger"
+        title={t('loads:marketplace.rejectBidConfirmTitle')}
+        description={t('loads:marketplace.rejectBidConfirmDesc', {
+          bidder: rejectingBid?.bidderDisplayName ?? '',
+          amount: (rejectingBid?.offeredAmount ?? 0).toLocaleString(),
+          currency: rejectingBid?.currencyCode ?? '',
+        })}
+        confirmLabel={t('loads:marketplace.rejectBidBtn')}
+        cancelLabel={t('common:actions.cancel')}
+        busy={mutating}
+        onConfirm={() => void handleRejectBidConfirm()}
+        onCancel={() => setRejectingBid(null)}
       />
 
       <ReversalRequestModal

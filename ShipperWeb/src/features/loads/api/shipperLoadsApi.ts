@@ -240,6 +240,24 @@ export const shipperLoadsApi = {
     );
   },
 
+  rejectBid(
+    publishingCycleId: string,
+    bidId: string,
+    payload: { expectedBidVersion: number; rejectionReason?: string | null },
+    actor: RequestActorContext,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    return requestShipperApi<boolean>(
+      `/api/v1/marketplace/cycles/${encodeURIComponent(publishingCycleId)}/bids/${encodeURIComponent(bidId)}/reject`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        signal,
+      },
+      actor,
+    );
+  },
+
   getActiveAward(
     loadId: string,
     actor: RequestActorContext,

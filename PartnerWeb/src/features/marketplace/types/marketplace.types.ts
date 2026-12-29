@@ -25,11 +25,12 @@ export interface MarketplaceSearchFilters {
   destinationCityId?: string;
   destinationDistrictId?: string;
   destinationHubId?: string;
+  eitherEndCityId?: string;
   radiusCityId?: string;
-  nearLatitude?: number;
-  nearLongitude?: number;
   radiusKm?: number;
   currency?: string;
+  cargoCategoryId?: string;
+  publicLoadNumber?: string;
   truckTypeId?: string;
   bodyTypeId?: string;
   trailerTypeId?: string;
@@ -206,6 +207,14 @@ export interface BidDto {
   createdAtUtc: string;
   updatedAtUtc: string;
   revisions: BidRevisionDto[];
+  publicLoadNumber?: string | null;
+  originDisplayAr?: string | null;
+  originDisplayEn?: string | null;
+  destinationDisplayAr?: string | null;
+  destinationDisplayEn?: string | null;
+  biddingDeadlineUtc?: string | null;
+  cycleStatus?: string | null;
+  pricingMode?: string | null;
 }
 
 export interface InstantBookRequest {

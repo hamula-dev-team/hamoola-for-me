@@ -353,9 +353,12 @@
       "colUpdated": "حالة المراجعة والتوقيت",
       "colActions": "الإجراء",
       "acceptBidBtn": "قبول العرض والترسية",
-      "acceptBidConfirmTitle": "تأكيد قبول العرض وحجز الضمان المالي (100%)",
-      "acceptBidConfirmDesc": "سيتم ترسية الشحنة للناقل {{bidder}} بمبلغ أجرة {{amount}} {{currency}} وحجز 100% من إجمالي الضمان المالي (الأجرة + رسوم المنصة) فوراً من محفظتك.",
-      "acceptBidConfirmDescDetailed": "سيتم ترسية الشحنة للناقل {{bidder}}: أجرة النقل {{freight}} {{currency}} + عمولة حمولة ({{rate}}): {{fee}} {{currency}} = إجمالي الضمان المحجوز فوراً من محفظتك المتاحة: {{total}} {{currency}}.",
+      "rejectBidBtn": "رفض العرض",
+      "rejectBidConfirmTitle": "تأكيد رفض العرض",
+      "rejectBidConfirmDesc": "سيتم رفض عرض الناقل {{bidder}} بقيمة {{amount}} {{currency}} ولن يُسمح بقبوله لاحقاً.",
+      "acceptBidConfirmTitle": "تأكيد قبول العرض وحجز أجرة النقل (100%)",
+      "acceptBidConfirmDesc": "سيتم ترسية الشحنة للناقل {{bidder}} بمبلغ أجرة {{amount}} {{currency}} وحجز 100% من إجمالي أجرة النقل المحجوزة (الأجرة + رسوم المنصة) فوراً من محفظتك.",
+      "acceptBidConfirmDescDetailed": "سيتم ترسية الشحنة للناقل {{bidder}}: أجرة النقل {{freight}} {{currency}} + عمولة حمولة ({{rate}}): {{fee}} {{currency}} = إجمالي أجرة النقل المحجوزة فوراً من محفظتك المتاحة: {{total}} {{currency}}.",
       "awardSectionTitle": "تفاصيل الترسية والضمان المالي",
       "awardSource": "مصدر الترسية",
       "awardSources": {
@@ -418,7 +421,8 @@
       "toasts": {
       "biddingClosed": "تم إغلاق المزايدة للدورة #{{cycleNumber}}.",
       "republished": "تمت إعادة طرح الحمولة في الدورة #{{cycleNumber}}.",
-      "bidAccepted": "تم قبول العرض وحجز الضمان المالي بنجاح.",
+      "bidAccepted": "تم قبول العرض وحجز أجرة النقل بنجاح.",
+      "bidRejected": "تم رفض العرض بنجاح.",
       "reversalSubmitted": "تم إرسال طلب إلغاء الترسية بنجاح.",
       "disputeOpened": "تم تسجيل النزاع بنجاح ({{code}})."
     },

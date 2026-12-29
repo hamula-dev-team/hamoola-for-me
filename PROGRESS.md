@@ -10,7 +10,7 @@
 
 ## 1. Active Branches, Verified SHAs & Runtime Daemons
 * `hamoola-for-me`:
-  * Active branch: **`track/mustafa`** @ **`dad7235`** (+ Wave A `P0` rollback fix + `T7`/`T8` sync in progress; includes Phases 1–5, `P0-1A`, `P0-1B`, Security Deposit Option C `T0–T6`, `Design System v2.1`, `00-ui-skill-gate`, `Rule 13`, wallet summary `500` fix, and idempotent marketplace demo seeder).
+  * Active branch: **`track/mustafa`** @ **`e5dae23`** (+ **Wave B (`P1`) + Rich Demo Attachments** ready to push; includes Phases 1–5, `P0-1A`, `P0-1B`, Security Deposit Option C `T0–T6`, `Design System v2.1`, `00-ui-skill-gate`, `Rule 13`, wallet summary `500` fix, Wave A `P0` rollback fix, idempotent marketplace demo seeder + rich optional loads/drafts/attachments).
   * `origin/dev`: **`af26702f8920d9587f4bc107c21f0ca67d5b3da0`**.
   * `origin/track/shehab`: **`565177720216b894a58922a638bfa7f474f752c3`** (read-only verified `2026-12-29` — no new commits since `2026-12-23`; baseline SQL defines 8 schemas: `audit`, `documents`, `identity`, `profiles`, `rbac`, `settings`, `staff`, `verification`).
 * `Hamoula-Load-Lifecycle`:
@@ -27,10 +27,17 @@
     * Fixed `GET /api/v1/admin/finance/wallets/summary` `500` EF Core LINQ error via single SQL `GROUP BY` (`SUM(CASE WHEN ...)`).
     * Added idempotent `Hamoola-Backend/database/dev-seed-marketplace-demo.sql` (`12` policies, `6` balanced double-entry wallets, `16` Yemeni loads `HML-DEMO-001..016`, `2` holds, `8` bids across all statuses, `1` revision row) + `dev-refresh-marketplace-demo-dates.sql` + `-SeedDemoMarketplace` in `bootstrap-db.ps1`.
     * Reverted temporary `.theme-v3-crimson-pilot`; `AdminWeb`/`PartnerWeb`/`ShipperWeb` aligned to `DESIGN_GUIDELINES.md v2.1`.
-    * **Wave A `P0` Fix:** `PostgresFinanceTransactionRunner.ExecuteAsync<T>` now explicitly rolls back & clears `ChangeTracker` whenever `action(ct)` returns `Result { IsFailure: true }` without throwing (verified with real PostgreSQL test `ExecuteAsync_WhenActionReturnsFailureWithoutThrowing_RollsBackWritesAndClearsTracker`).
-* **Next Planned Waves (from `master_gap_analysis_and_shehab_sync_plan.md`):**
-  * **Wave B (`P1`):** Enrich `GET /api/v1/marketplace/my-bids` with `publicLoadNumber`, route displays, deadline, and cycle status for `BidCard.tsx`; remove manual `nearLatitude`/`nearLongitude` inputs from `MarketplaceFilterBar.tsx` + backend carrier search; add `cargoCategoryId` & `publicLoadNumber` search; verify/add single-bid reject & revision-diff view in `ShipperWeb` `ActiveLoadMarketplacePage.tsx`.
-  * **Wave C (`P2`):** Server-side pagination/filters on `AdminWeb` `/operations/loads-marketplace`; `a11y` `id`/`name` fix on `/finance/wallets` search; `Duplicate Draft` & `Bulk Load Creation` (`30` loads atomic); `PartnerWeb`/`ShipperWeb` `v2.1` card/button alignment + RTL balance alignment in `PartnerWalletPage.tsx`; `PartnerWeb` `vitest` setup (`Rule 07` approval required).
+    * **Wave A `P0` Fix (`e5dae23`):** `PostgresFinanceTransactionRunner.ExecuteAsync<T>` now explicitly rolls back & clears `ChangeTracker` whenever `action(ct)` returns `Result { IsFailure: true }` without throwing (`ExecuteAsync_WhenActionReturnsFailureWithoutThrowing_RollsBackWritesAndClearsTracker`).
+    * **Wave B (`P1`) + Rich Demo Extras:**
+      * Enriched `GET /api/v1/marketplace/my-bids` (`BidDto`) with catalog-only `publicLoadNumber`, `originDisplay{Ar,En}`, `destinationDisplay{Ar,En}`, `biddingDeadlineUtc`, `cycleStatus`, and `pricingMode` (zero private coordinates).
+      * Removed client-supplied `nearLatitude`/`nearLongitude` & raw GPS button from `MarketplaceEndpoints`, `MarketplaceSearchService` (`400 Marketplace.Search.RawCoordinatesDisabled`), and `PartnerWeb/MarketplaceFilterBar.tsx` (strict `radiusCityId` + `radiusKm` only).
+      * Added `cargoCategoryId`, `publicLoadNumber`, and `eitherEndCityId` search filters (Backend + `PartnerWeb` + `publicCatalogsApi` cargo sync).
+      * Added owner-facing `POST /api/v1/marketplace/cycles/{publishingCycleId}/bids/{bidId}/reject` + `RejectBid` button & `ConfirmDialog` in `ShipperWeb/ActiveLoadMarketplacePage.tsx` (preserving `CONF-02` masking of `BidRevisionHistory` and fixing escrow copy to `أجرة النقل المحجوزة`).
+      * Polished `PartnerWeb/BidCard.tsx`: route summary, load link, localized revision fields (no raw `offeredAmount`), RTL arrow fix, `aria-expanded`, and removed `font-mono` from Arabic version label.
+      * Added idempotent `dev-seed-marketplace-rich-extras.sql` (`HML-DEMO-017` refrigerated dairy + 2 photos, `HML-DEMO-018` restricted/hazmat disclosure test, `HML-DEMO-019` multi-item InstantBook + ExactPin, plus `HML-DRAFT-001` simple & `HML-DRAFT-002` rich drafts) and `dev-seed-demo-attachments.ps1` (14 magic-byte valid PNG/PDF files in `App_Data/load-attachments`, `INSERT 0 0` on Run 2).
+* **Next Planned Waves (from `wave_b_and_rich_demo_plan.md`):**
+  * **Wave C (`P2`):** Light-mode `ink-muted` WCAG AA contrast bump (`slate-500` -> `slate-600`, currently `4.34–4.49:1`); Arabic pluralization & numeral standardization on load cards; `aria-modal`/`role="dialog"` on mobile drawer; server-side pagination/filters on `AdminWeb` `/operations/loads-marketplace`; `a11y` `id`/`name` fix on `/finance/wallets` search; `Duplicate Draft` & `Bulk Load Creation` (`30` loads atomic); `PartnerWeb`/`ShipperWeb` `v2.1` card/button alignment + RTL balance alignment in `PartnerWalletPage.tsx`; `PartnerWeb` `vitest` setup (`Rule 07` approval required); resolve `MarketplaceMapView.tsx:188` `exhaustive-deps` warning.
+  * **Notifications R1 (`InApp` Inbox + Bell + Outbox):** Architecture proposed (`Hamoola.Modules.Notifications`, schema `notifications.*`); awaiting Shehab ownership alignment before creating schema.
 * **Open Shehab Sync Items (`origin/track/shehab @ 56517772`):**
   * `LoginHandler.cs:62-84`: return active OTP challenge metadata instead of `Identity.Otp.Resend.CooldownActive` on repeat login without `DeviceId` during 60s cooldown.
   * Separate `RefreshToken` cookie name per portal (`hamoola_shipper_rt` vs `hamoola_partner_rt`) so `:5174` and `:5175` do not overwrite each other on `localhost`.
@@ -73,4 +80,4 @@
 * **Canonical Arabic Roles:** `الشاحن العادي`, `الشاحن التجاري` (never «تاجر»), `شريك النقل`, `سائق مستقل`, `سائق أسطول`.
 * **Existing DI Interfaces (`Hamoola.BuildingBlocks`):** `ICurrentActorContext`, `IShipperVerificationGate`, `IAccountDisplayReader`, `IProviderEligibilityGate`, `INetworkMembershipReader` (fail-closed), `IFinanceEscrowGateway`, `ISecurityDepositEligibilityReader`.
 * **Canonical `account_type`:** `SHIPPER_INDIVIDUAL`, `SHIPPER_BUSINESS`, `TRANSPORT_PARTNER`, `DRIVER_INDEPENDENT`, `DRIVER_FLEET`.
-* **Exact Next Step:** Commit & push Wave A (`P0` rollback fix + `T7` real test + `PROGRESS.md` sync) to `origin/track/mustafa`, then start **Wave B (`P1`)**.
+* **Exact Next Step:** Wave B (`P1`) + Rich Demo Extras pushed to `origin/track/mustafa`; next slice is **Wave C (`P2`)** + Shehab sync on `Notifications` ownership & cookie separation.

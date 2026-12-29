@@ -672,9 +672,82 @@ internal sealed class BiddingService(
             .GroupBy(r => r.BidId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
+        var cycleIds = bids.Select(b => b.PublishingCycleId).Distinct().ToArray();
+        var cycleMetaById = await (
+            from cycle in db.LoadPublishingCycles.AsNoTracking()
+            join snap in db.LoadPublishingSnapshots.AsNoTracking()
+                on cycle.PublishingCycleId equals snap.PublishingCycleId
+            where cycleIds.Contains(cycle.PublishingCycleId)
+            select new
+            {
+                cycle.PublishingCycleId,
+                cycle.CycleStatus,
+                cycle.PricingMode,
+                cycle.BiddingDeadlineUtc,
+                snap.PublicLoadNumber,
+                snap.OriginRegionId,
+                snap.OriginCityId,
+                snap.OriginLogisticsHubId,
+                snap.DestinationRegionId,
+                snap.DestinationCityId,
+                snap.DestinationLogisticsHubId,
+            })
+            .ToDictionaryAsync(x => x.PublishingCycleId, ct);
+
+        PublicCatalogLabels? labels = null;
+        if (catalogDisplay is not null && cycleMetaById.Count > 0)
+        {
+            var metas = cycleMetaById.Values;
+            var regionIds = metas.SelectMany(m => new[] { m.OriginRegionId, m.DestinationRegionId })
+                .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
+            var cityIds = metas.SelectMany(m => new[] { m.OriginCityId, m.DestinationCityId })
+                .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
+            var hubIds = metas.SelectMany(m => new[] { m.OriginLogisticsHubId, m.DestinationLogisticsHubId })
+                .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
+            if (regionIds.Length > 0 || cityIds.Length > 0 || hubIds.Length > 0)
+            {
+                labels = await catalogDisplay.GetPublicLabelsAsync(
+                    new CatalogDisplayLookupRequest(regionIds, cityIds, hubIds, [], [], [], [], []),
+                    ct);
+            }
+        }
+
         var dtos = bids.Select(b =>
-            MapDto(b, revisionsByBid.TryGetValue(b.BidId, out var revs) ? revs : [])).ToList();
+        {
+            var revs = revisionsByBid.TryGetValue(b.BidId, out var rList) ? rList : [];
+            if (!cycleMetaById.TryGetValue(b.PublishingCycleId, out var meta))
+            {
+                return MapDto(b, revs);
+            }
+
+            var origin = ResolvePublicStopLabel(meta.OriginLogisticsHubId, meta.OriginCityId, meta.OriginRegionId, labels);
+            var dest = ResolvePublicStopLabel(meta.DestinationLogisticsHubId, meta.DestinationCityId, meta.DestinationRegionId, labels);
+            return MapDto(
+                b,
+                revs,
+                publicLoadNumber: meta.PublicLoadNumber,
+                originDisplayAr: origin?.Ar,
+                originDisplayEn: origin?.En,
+                destinationDisplayAr: dest?.Ar,
+                destinationDisplayEn: dest?.En,
+                biddingDeadlineUtc: meta.BiddingDeadlineUtc,
+                cycleStatus: meta.CycleStatus,
+                pricingMode: meta.PricingMode);
+        }).ToList();
         return Result<IReadOnlyList<BidDto>>.Success(dtos);
+    }
+
+    private static CatalogDisplayName? ResolvePublicStopLabel(
+        Guid? hubId,
+        Guid? cityId,
+        Guid? regionId,
+        PublicCatalogLabels? labels)
+    {
+        if (labels is null) return null;
+        if (hubId.HasValue && labels.LogisticsHubs.TryGetValue(hubId.Value, out var hub)) return hub;
+        if (cityId.HasValue && labels.Cities.TryGetValue(cityId.Value, out var city)) return city;
+        if (regionId.HasValue && labels.Regions.TryGetValue(regionId.Value, out var region)) return region;
+        return new CatalogDisplayName("نقطة محددة على الخريطة", "Exact Map Pin");
     }
 
     private Result<(Guid ActorUserId, Guid BidderAccountId, string BidderType)> ResolveCarrierActor()
@@ -922,7 +995,17 @@ internal sealed class BiddingService(
         return MapDto(bid, revs);
     }
 
-    private static BidDto MapDto(Bid b, IReadOnlyList<BidRevisionHistory> revisions) => new(
+    private static BidDto MapDto(
+        Bid b,
+        IReadOnlyList<BidRevisionHistory> revisions,
+        string? publicLoadNumber = null,
+        string? originDisplayAr = null,
+        string? originDisplayEn = null,
+        string? destinationDisplayAr = null,
+        string? destinationDisplayEn = null,
+        DateTimeOffset? biddingDeadlineUtc = null,
+        string? cycleStatus = null,
+        string? pricingMode = null) => new(
         BidId: b.BidId,
         PublishingCycleId: b.PublishingCycleId,
         LoadId: b.LoadId,
@@ -957,5 +1040,13 @@ internal sealed class BiddingService(
             r.NewAmount,
             r.ChangedFields,
             r.ChangeReason,
-            r.RevisedAtUtc)).ToList());
+            r.RevisedAtUtc)).ToList(),
+        PublicLoadNumber: publicLoadNumber,
+        OriginDisplayAr: originDisplayAr,
+        OriginDisplayEn: originDisplayEn,
+        DestinationDisplayAr: destinationDisplayAr,
+        DestinationDisplayEn: destinationDisplayEn,
+        BiddingDeadlineUtc: biddingDeadlineUtc,
+        CycleStatus: cycleStatus,
+        PricingMode: pricingMode);
 }

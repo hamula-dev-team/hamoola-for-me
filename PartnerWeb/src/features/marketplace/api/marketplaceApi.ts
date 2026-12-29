@@ -40,19 +40,10 @@ export function serializeMarketplaceSearchFilters(
   if (filters.destinationHubId) {
     params.set('destinationHubId', filters.destinationHubId);
   }
+  if (filters.eitherEndCityId) {
+    params.set('eitherEndCityId', filters.eitherEndCityId);
+  }
   if (filters.radiusCityId) params.set('radiusCityId', filters.radiusCityId);
-  if (
-    typeof filters.nearLatitude === 'number' &&
-    Number.isFinite(filters.nearLatitude)
-  ) {
-    params.set('nearLatitude', String(filters.nearLatitude));
-  }
-  if (
-    typeof filters.nearLongitude === 'number' &&
-    Number.isFinite(filters.nearLongitude)
-  ) {
-    params.set('nearLongitude', String(filters.nearLongitude));
-  }
   if (
     typeof filters.radiusKm === 'number' &&
     Number.isFinite(filters.radiusKm)
@@ -60,6 +51,10 @@ export function serializeMarketplaceSearchFilters(
     params.set('radiusKm', String(filters.radiusKm));
   }
   if (filters.currency) params.set('currency', filters.currency);
+  if (filters.cargoCategoryId) params.set('cargoCategoryId', filters.cargoCategoryId);
+  if (filters.publicLoadNumber?.trim()) {
+    params.set('publicLoadNumber', filters.publicLoadNumber.trim());
+  }
   if (filters.truckTypeId) params.set('truckTypeId', filters.truckTypeId);
   if (filters.bodyTypeId) params.set('bodyTypeId', filters.bodyTypeId);
   if (filters.trailerTypeId) params.set('trailerTypeId', filters.trailerTypeId);
@@ -94,11 +89,12 @@ export function parseMarketplaceSearchFilters(query: string): MarketplaceSearchF
     destinationCityId: readText('destinationCityId'),
     destinationDistrictId: readText('destinationDistrictId'),
     destinationHubId: readText('destinationHubId'),
+    eitherEndCityId: readText('eitherEndCityId'),
     radiusCityId: readText('radiusCityId'),
-    nearLatitude: readNumber('nearLatitude'),
-    nearLongitude: readNumber('nearLongitude'),
     radiusKm: readNumber('radiusKm'),
     currency: readText('currency'),
+    cargoCategoryId: readText('cargoCategoryId'),
+    publicLoadNumber: readText('publicLoadNumber'),
     truckTypeId: readText('truckTypeId'),
     bodyTypeId: readText('bodyTypeId'),
     trailerTypeId: readText('trailerTypeId'),

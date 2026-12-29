@@ -207,4 +207,7 @@
   <data name="Marketplace.Search.DistrictFilterDisabled" xml:space="preserve">
     <value>تم تعطيل البحث حسب المديرية أو الحي في السوق العام لحماية خصوصية المواقع؛ يمكنك البحث حسب المنطقة أو المدينة أو المرفق اللوجستي العام.</value>
   </data>
+  <data name="Marketplace.Search.RawCoordinatesDisabled" xml:space="preserve">
+    <value>لا يُقبل البحث بإحداثيات جغرافية يدوية في السوق العام؛ يُرجى اختيار مدينة معتمدة من القائمة مع نطاق البحث بالكيلومتر.</value>
+  </data>
 </root>

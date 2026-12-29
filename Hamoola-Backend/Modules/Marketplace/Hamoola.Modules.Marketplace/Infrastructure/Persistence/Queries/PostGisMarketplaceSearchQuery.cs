@@ -107,6 +107,33 @@ internal sealed class PostGisMarketplaceSearchQuery(
             query = query.Where(x => validDestHubCycles.Contains(x.cycle.PublishingCycleId));
         }
 
+        if (filters.EitherEndCityId.HasValue)
+        {
+            var cityId = filters.EitherEndCityId.Value;
+            var validOriginCityCycles = QueryCyclesWithValidOriginCity(cityId);
+            var validDestCityCycles = QueryCyclesWithValidDestinationCity(cityId);
+            query = query.Where(x =>
+                validOriginCityCycles.Contains(x.cycle.PublishingCycleId)
+                || validDestCityCycles.Contains(x.cycle.PublishingCycleId));
+        }
+
+        if (filters.CargoCategoryId.HasValue)
+        {
+            var categoryId = filters.CargoCategoryId.Value;
+            query = query.Where(x => x.snap.PrimaryCargoCategoryId == categoryId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filters.PublicLoadNumber))
+        {
+            var normalizedLoadNumber = filters.PublicLoadNumber.Trim().ToUpperInvariant();
+            if (normalizedLoadNumber.Length > 40)
+            {
+                normalizedLoadNumber = normalizedLoadNumber[..40];
+            }
+
+            query = query.Where(x => x.snap.PublicLoadNumber.ToUpper().Contains(normalizedLoadNumber));
+        }
+
         if (!string.IsNullOrWhiteSpace(filters.Currency))
         {
             var cur = filters.Currency.Trim().ToUpperInvariant();

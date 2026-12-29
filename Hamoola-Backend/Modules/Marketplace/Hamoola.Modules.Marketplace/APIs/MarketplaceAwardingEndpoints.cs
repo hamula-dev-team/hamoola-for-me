@@ -31,6 +31,24 @@ internal static class MarketplaceAwardingEndpoints
                 x => $"/api/v1/marketplace/loads/{x.LoadId}/award",
                 http, loc, shared));
 
+        awards.MapPost("/cycles/{publishingCycleId:guid}/bids/{bidId:guid}/reject", async (
+            Guid publishingCycleId,
+            Guid bidId,
+            RejectBidRequest request,
+            AwardingService service,
+            HttpContext http,
+            IStringLocalizer<MarketplaceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await service.RejectBidByOwnerAsync(publishingCycleId, bidId, request, ct),
+                http, loc, shared))
+            .WithName("RejectMarketplaceBid")
+            .WithSummary("Allows the load owner to manually reject a single Pending bid on an OpenBidding cycle.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<bool>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<bool>>(StatusCodes.Status409Conflict);
+
         awards.MapPost("/cycles/{publishingCycleId:guid}/instant-book", async (
             Guid publishingCycleId,
             InstantBookRequest request,

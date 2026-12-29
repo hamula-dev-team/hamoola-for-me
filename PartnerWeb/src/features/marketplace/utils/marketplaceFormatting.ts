@@ -14,6 +14,9 @@ export interface MarketplaceFilterDraft {
   destinationCityId: string;
   destinationDistrictId: string;
   destinationHubId: string;
+  eitherEndCityId: string;
+  publicLoadNumber: string;
+  cargoCategoryId: string;
   pricingMode: '' | MarketplacePricingMode;
   pickupDate: string;
   truckTypeId: string;
@@ -21,8 +24,6 @@ export interface MarketplaceFilterDraft {
   trailerTypeId: string;
   currency: string;
   radiusCityId: string;
-  nearLatitude: string;
-  nearLongitude: string;
   radiusKm: string;
 }
 
@@ -35,6 +36,9 @@ export const EMPTY_FILTER_DRAFT: MarketplaceFilterDraft = {
   destinationCityId: '',
   destinationDistrictId: '',
   destinationHubId: '',
+  eitherEndCityId: '',
+  publicLoadNumber: '',
+  cargoCategoryId: '',
   pricingMode: '',
   pickupDate: '',
   truckTypeId: '',
@@ -42,8 +46,6 @@ export const EMPTY_FILTER_DRAFT: MarketplaceFilterDraft = {
   trailerTypeId: '',
   currency: '',
   radiusCityId: '',
-  nearLatitude: '',
-  nearLongitude: '',
   radiusKm: '',
 };
 
@@ -59,6 +61,9 @@ export function marketplaceFilterDraftFromFilters(
     destinationCityId: filters.destinationCityId ?? '',
     destinationDistrictId: filters.destinationDistrictId ?? '',
     destinationHubId: filters.destinationHubId ?? '',
+    eitherEndCityId: filters.eitherEndCityId ?? '',
+    publicLoadNumber: filters.publicLoadNumber ?? '',
+    cargoCategoryId: filters.cargoCategoryId ?? '',
     pricingMode: filters.pricingMode ?? '',
     pickupDate: filters.pickupDate ?? '',
     truckTypeId: filters.truckTypeId ?? '',
@@ -66,8 +71,6 @@ export function marketplaceFilterDraftFromFilters(
     trailerTypeId: filters.trailerTypeId ?? '',
     currency: filters.currency ?? '',
     radiusCityId: filters.radiusCityId ?? '',
-    nearLatitude: filters.nearLatitude === undefined ? '' : String(filters.nearLatitude),
-    nearLongitude: filters.nearLongitude === undefined ? '' : String(filters.nearLongitude),
     radiusKm: filters.radiusKm === undefined ? '' : String(filters.radiusKm),
   };
 }

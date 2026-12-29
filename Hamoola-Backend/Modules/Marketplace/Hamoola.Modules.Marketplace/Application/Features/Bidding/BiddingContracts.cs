@@ -63,4 +63,12 @@ public sealed record BidDto(
     string? ModerationReason,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc,
-    IReadOnlyList<BidRevisionDto> Revisions);
+    IReadOnlyList<BidRevisionDto> Revisions,
+    string? PublicLoadNumber = null,
+    string? OriginDisplayAr = null,
+    string? OriginDisplayEn = null,
+    string? DestinationDisplayAr = null,
+    string? DestinationDisplayEn = null,
+    DateTimeOffset? BiddingDeadlineUtc = null,
+    string? CycleStatus = null,
+    string? PricingMode = null);

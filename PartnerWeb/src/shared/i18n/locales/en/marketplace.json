@@ -50,10 +50,12 @@
       "allTruckTypes": "All Truck Types",
       "allCurrencies": "All Currencies",
       "radiusCity": "Reference city",
-      "nearLatitude": "Latitude (instead of city)",
-      "nearLongitude": "Longitude (instead of city)",
-      "gpsHint": "Or use your current GPS location instead of a reference city:",
-      "useCurrentLocation": "Use Current Location (GPS)",
+      "radiusCatalogNote": "Radius search uses verified city centers only to protect location privacy.",
+      "publicLoadNumber": "Load Number",
+      "publicLoadNumberPlaceholder": "e.g. HML-DEMO-001",
+      "cargoCategory": "Cargo Category",
+      "allCargoCategories": "All Categories",
+      "eitherEndCity": "City on Either End",
       "chooseRadiusCity": "Choose a reference city",
       "chooseRadius": "Choose a radius",
       "radiusKm": "Search radius",
@@ -62,12 +64,8 @@
       "reset": "Reset"
     },
     "validation": {
-      "radiusPairRequired": "Choose a reference city or coordinates along with a search radius.",
-      "coordinatesPairRequired": "Enter both latitude and longitude.",
-      "invalidCoordinates": "Coordinates are out of valid range.",
-      "invalidRadius": "Choose an available radius: 25, 50, 100, 250, or 500 km.",
-      "gpsUnavailable": "Geolocation is not available in this browser.",
-      "gpsPermissionDenied": "Unable to retrieve your current location; enter coordinates manually."
+      "radiusPairRequired": "Choose a reference city and search radius together.",
+      "invalidRadius": "Choose an available radius: 25, 50, 100, 250, or 500 km."
     },
     "card": {
       "originLabel": "Origin",
@@ -275,17 +273,27 @@
       "PrivateNetwork": "Private Network",
       "OpenMarketplace": "Open Marketplace"
     },
+    "cycleStatuses": {
+      "Published": "Published & Open",
+      "Suspended": "Suspended for Review",
+      "Awarded": "Awarded",
+      "BiddingExpired": "Bidding Expired",
+      "BiddingClosed": "Bidding Closed",
+      "ClosedByAdmin": "Closed by Admin"
+    },
     "card": {
       "bidAmount": "Offered Amount",
       "version": "v{{version}}",
       "editedBadge": "Edited",
       "submittedPhase": "Submission Phase",
+      "biddingDeadline": "Bidding Closes",
       "submittedAt": "Submitted",
       "lastRevised": "Last Revised",
       "vehicleLabel": "Proposed Vehicle",
       "notesLabel": "Notes",
-      "moderationReason": "Admin Moderation Reason",
+      "moderationReason": "Reason",
       "withdrawalReason": "Withdrawal Reason",
+      "viewLoad": "View Load",
       "revise": "Revise Bid",
       "withdraw": "Withdraw Bid",
       "showRevisions": "Revisions ({{count}})",
@@ -295,7 +303,21 @@
       "heading": "Bid Revision History",
       "revisionBadge": "Revision #{{num}}",
       "versionTransition": "v{{prev}} -> v{{next}}",
-      "changedFields": "Changed Fields"
+      "changedFields": "Updated Details",
+      "fields": {
+        "offeredAmount": "Offered amount",
+        "OfferedAmount": "Offered amount",
+        "proposedTruckTypeId": "Truck type",
+        "ProposedTruckTypeId": "Truck type",
+        "proposedBodyTypeId": "Body type",
+        "ProposedBodyTypeId": "Body type",
+        "proposedTrailerTypeId": "Trailer type",
+        "ProposedTrailerTypeId": "Trailer type",
+        "proposedVehicleSummary": "Vehicle summary",
+        "ProposedVehicleSummary": "Vehicle summary",
+        "driverNotes": "Notes",
+        "DriverNotes": "Notes"
+      }
     },
     "empty": {
       "title": "No Bids Submitted Yet",

@@ -207,4 +207,7 @@
   <data name="Marketplace.Search.DistrictFilterDisabled" xml:space="preserve">
     <value>District/neighborhood filtering is disabled in the public marketplace to protect location privacy; please filter by region, city, or public logistics hub instead.</value>
   </data>
+  <data name="Marketplace.Search.RawCoordinatesDisabled" xml:space="preserve">
+    <value>Manual coordinates are not accepted in the public marketplace; please select a verified city with a radius in kilometers.</value>
+  </data>
 </root>

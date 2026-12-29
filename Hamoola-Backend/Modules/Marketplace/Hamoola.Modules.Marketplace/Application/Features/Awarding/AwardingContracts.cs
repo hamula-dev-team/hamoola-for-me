@@ -5,6 +5,10 @@ public sealed record AcceptBidRequest(
     int ExpectedBidVersion,
     string? IdempotencyKey);
 
+public sealed record RejectBidRequest(
+    int ExpectedBidVersion,
+    string? RejectionReason = null);
+
 public sealed record InstantBookRequest(
     int ExpectedCycleVersion,
     Guid? VehicleId,

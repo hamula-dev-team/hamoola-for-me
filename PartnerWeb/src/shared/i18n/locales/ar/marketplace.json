@@ -50,10 +50,12 @@
       "allTruckTypes": "كل الشاحنات",
       "allCurrencies": "كل العملات",
       "radiusCity": "المدينة المرجعية",
-      "nearLatitude": "خط عرض (بديل عن المدينة)",
-      "nearLongitude": "خط طول (بديل عن المدينة)",
-      "gpsHint": "أو استخدم موقعك الحالي مباشرةً بدلاً من المدينة المرجعية:",
-      "useCurrentLocation": "استخدام موقعي الحالي (GPS)",
+      "radiusCatalogNote": "يعتمد البحث الشعاعي على مراكز المدن المعتمدة فقط لحماية خصوصية المواقع.",
+      "publicLoadNumber": "رقم الحمولة",
+      "publicLoadNumberPlaceholder": "مثال: HML-DEMO-001",
+      "cargoCategory": "فئة البضاعة",
+      "allCargoCategories": "كل الفئات",
+      "eitherEndCity": "مدينة في أي طرف من المسار",
       "chooseRadiusCity": "اختر مدينة مرجعية",
       "chooseRadius": "اختر النطاق",
       "radiusKm": "نطاق البحث",
@@ -62,12 +64,8 @@
       "reset": "إعادة ضبط"
     },
     "validation": {
-      "radiusPairRequired": "اختر المدينة المرجعية أو الإحداثيات ونطاق البحث معاً.",
-      "coordinatesPairRequired": "أدخل خط العرض وخط الطول معاً.",
-      "invalidCoordinates": "الإحداثيات خارج النطاق الصحيح.",
-      "invalidRadius": "اختر أحد النطاقات المتاحة: 25 أو 50 أو 100 أو 250 أو 500 كم.",
-      "gpsUnavailable": "خدمة تحديد الموقع غير متوفرة في هذا المتصفح.",
-      "gpsPermissionDenied": "تعذّر الحصول على الموقع الحالي؛ يمكنك إدخال الإحداثيات يدوياً."
+      "radiusPairRequired": "اختر المدينة المرجعية ونطاق البحث معاً.",
+      "invalidRadius": "اختر أحد النطاقات المتاحة: 25 أو 50 أو 100 أو 250 أو 500 كم."
     },
     "card": {
       "originLabel": "نقطة التحميل",
@@ -275,17 +273,27 @@
       "PrivateNetwork": "الشبكة الخاصة",
       "OpenMarketplace": "السوق المفتوح"
     },
+    "cycleStatuses": {
+      "Published": "منشورة ومفتوحة",
+      "Suspended": "معلّقة للمراجعة",
+      "Awarded": "تمت ترسيتها",
+      "BiddingExpired": "انتهت مهلة العروض",
+      "BiddingClosed": "أُغلقت المزايدة",
+      "ClosedByAdmin": "أُغلقت إدارياً"
+    },
     "card": {
       "bidAmount": "قيمة العرض",
       "version": "نسخة {{version}}",
       "editedBadge": "معدّل",
       "submittedPhase": "مرحلة التقديم",
+      "biddingDeadline": "آخر موعد للعروض",
       "submittedAt": "تاريخ التقديم",
       "lastRevised": "آخر تعديل",
       "vehicleLabel": "المركبة المقترحة",
       "notesLabel": "الملاحظات",
-      "moderationReason": "سبب الإجراء الإداري",
+      "moderationReason": "السبب الموضح",
       "withdrawalReason": "سبب السحب",
+      "viewLoad": "عرض الحمولة",
       "revise": "تعديل العرض",
       "withdraw": "سحب العرض",
       "showRevisions": "سجل المراجعات ({{count}})",
@@ -295,7 +303,21 @@
       "heading": "سجل مراجعات العرض",
       "revisionBadge": "مراجعة #{{num}}",
       "versionTransition": "نسخة {{prev}} ← {{next}}",
-      "changedFields": "الحقول المعدّلة"
+      "changedFields": "التفاصيل المعدّلة",
+      "fields": {
+        "offeredAmount": "السعر المعروض",
+        "OfferedAmount": "السعر المعروض",
+        "proposedTruckTypeId": "نوع الشاحنة",
+        "ProposedTruckTypeId": "نوع الشاحنة",
+        "proposedBodyTypeId": "هيكل النقل",
+        "ProposedBodyTypeId": "هيكل النقل",
+        "proposedTrailerTypeId": "المقطورة",
+        "ProposedTrailerTypeId": "المقطورة",
+        "proposedVehicleSummary": "وصف المركبة",
+        "ProposedVehicleSummary": "وصف المركبة",
+        "driverNotes": "الملاحظات",
+        "DriverNotes": "الملاحظات"
+      }
     },
     "empty": {
       "title": "لا توجد عروض مقدّمة",

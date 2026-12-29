@@ -29,11 +29,12 @@ internal static class MarketplaceEndpoints
             Guid? destinationCityId,
             Guid? destinationDistrictId,
             Guid? destinationHubId,
-            decimal? nearLatitude,
-            decimal? nearLongitude,
+            Guid? eitherEndCityId,
             decimal? radiusKm,
             Guid? radiusCityId,
             string? currency,
+            Guid? cargoCategoryId,
+            string? publicLoadNumber,
             Guid? truckTypeId,
             Guid? bodyTypeId,
             Guid? trailerTypeId,
@@ -48,6 +49,15 @@ internal static class MarketplaceEndpoints
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
         {
+            if (http.Request.Query.ContainsKey("nearLatitude") || http.Request.Query.ContainsKey("nearLongitude"))
+            {
+                var rawCoordTraceId = EndpointResultMapper.ResolveTraceId(http);
+                return Results.BadRequest(ApiResponse<object>.Fail(
+                    "Marketplace.Search.RawCoordinatesDisabled",
+                    loc["Marketplace.Search.RawCoordinatesDisabled"].Value,
+                    traceId: rawCoordTraceId));
+            }
+
             DateOnly? parsedPickupDate = null;
             if (!string.IsNullOrWhiteSpace(pickupDate))
             {
@@ -72,8 +82,6 @@ internal static class MarketplaceEndpoints
                 DestinationCityId: destinationCityId,
                 DestinationDistrictId: destinationDistrictId,
                 DestinationHubId: destinationHubId,
-                NearLatitude: nearLatitude,
-                NearLongitude: nearLongitude,
                 RadiusKm: radiusKm,
                 Currency: currency,
                 TruckTypeId: truckTypeId,
@@ -84,7 +92,10 @@ internal static class MarketplaceEndpoints
                 RadiusCityId: radiusCityId,
                 BodyTypeId: bodyTypeId,
                 TrailerTypeId: trailerTypeId,
-                LocationVisibility: locationVisibility);
+                LocationVisibility: locationVisibility,
+                CargoCategoryId: cargoCategoryId,
+                PublicLoadNumber: publicLoadNumber,
+                EitherEndCityId: eitherEndCityId);
 
             var result = await svc.SearchAsync(filters, ct);
             if (!result.IsSuccess)

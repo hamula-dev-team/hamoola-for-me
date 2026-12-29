@@ -40,7 +40,10 @@ public sealed record MarketplaceSearchFilters(
     Guid? RadiusCityId = null,
     Guid? BodyTypeId = null,
     Guid? TrailerTypeId = null,
-    string? LocationVisibility = null);
+    string? LocationVisibility = null,
+    Guid? CargoCategoryId = null,
+    string? PublicLoadNumber = null,
+    Guid? EitherEndCityId = null);
 
 public sealed record MarketplacePublicHandlingRequirementDto(
     Guid RequirementId,
@@ -207,16 +210,10 @@ internal sealed class MarketplaceSearchService(
                     new DomainError("Marketplace.Search.RadiusSearchDisabled", ErrorKind.ServiceUnavailable));
             }
 
-            if (filters.NearLatitude.HasValue ^ filters.NearLongitude.HasValue)
+            if (filters.NearLatitude.HasValue || filters.NearLongitude.HasValue)
             {
                 return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
-                    new DomainError("Marketplace.Search.CoordinatePairRequired", ErrorKind.Validation));
-            }
-
-            if (filters.NearLatitude.HasValue && (filters.NearLatitude.Value is < -90m or > 90m || filters.NearLongitude!.Value is < -180m or > 180m))
-            {
-                return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
-                    new DomainError("Marketplace.Search.InvalidCoordinates", ErrorKind.Validation));
+                    new DomainError("Marketplace.Search.RawCoordinatesDisabled", ErrorKind.Validation));
             }
 
             if (filters.RadiusKm.HasValue && !SupportedRadiusKm.Contains(filters.RadiusKm.Value))
@@ -225,8 +222,7 @@ internal sealed class MarketplaceSearchService(
                     new DomainError("Marketplace.Search.InvalidRadiusKm", ErrorKind.Validation));
             }
 
-            var hasRawPoint = filters.NearLatitude.HasValue && filters.NearLongitude.HasValue;
-            if (filters.RadiusKm.HasValue && !filters.RadiusCityId.HasValue && !hasRawPoint)
+            if (filters.RadiusKm.HasValue && !filters.RadiusCityId.HasValue)
             {
                 return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
                     new DomainError("Marketplace.Search.RadiusCityRequired", ErrorKind.Validation));
