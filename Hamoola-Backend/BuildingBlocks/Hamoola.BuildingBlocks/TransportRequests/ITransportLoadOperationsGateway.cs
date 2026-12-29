@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Results;
 
 namespace Hamoola.BuildingBlocks.TransportRequests;
@@ -10,6 +11,25 @@ public interface ITransportLoadOperationsGateway
 {
     Task<IReadOnlyList<AdminLoadOperationSourceDto>> ListOperationalLoadsAsync(
         CancellationToken ct = default);
+
+    Task<(IReadOnlyList<AdminLoadOperationSourceDto> Items, PaginationMeta Meta)> ListOperationalLoadsPagedAsync(
+        string? status,
+        string? search,
+        string? currency,
+        int? page,
+        int? pageSize,
+        CancellationToken ct = default) =>
+        ListOperationalLoadsAsync(ct).ContinueWith(
+            t =>
+            {
+                var (p, ps) = PaginationMeta.Normalize(page, pageSize);
+                var all = t.Result;
+                var slice = all.Skip((p - 1) * ps).Take(ps).ToList();
+                return ((IReadOnlyList<AdminLoadOperationSourceDto>)slice, new PaginationMeta(p, ps, all.Count, p * ps < all.Count));
+            },
+            ct,
+            TaskContinuationOptions.OnlyOnRanToCompletion,
+            TaskScheduler.Default);
 
     Task<AdminLoadOperationSourceDto?> GetOperationalLoadByIdAsync(
         Guid loadId,

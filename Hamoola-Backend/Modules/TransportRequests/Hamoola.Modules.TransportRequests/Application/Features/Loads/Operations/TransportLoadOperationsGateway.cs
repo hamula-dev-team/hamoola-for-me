@@ -28,6 +28,51 @@ internal sealed class TransportLoadOperationsGateway(
         return await ProjectLoadsAsync(loads, ct);
     }
 
+    public async Task<(IReadOnlyList<AdminLoadOperationSourceDto> Items, Hamoola.BuildingBlocks.Contracts.PaginationMeta Meta)> ListOperationalLoadsPagedAsync(
+        string? status,
+        string? search,
+        string? currency,
+        int? page,
+        int? pageSize,
+        CancellationToken ct = default)
+    {
+        var (safePage, safeSize) = Hamoola.BuildingBlocks.Contracts.PaginationMeta.Normalize(page, pageSize);
+        var query = db.Loads
+            .AsNoTracking()
+            .Where(l => !l.IsDeleted && l.LoadStatus != "Draft");
+
+        if (!string.IsNullOrWhiteSpace(status) && !string.Equals(status.Trim(), "All", StringComparison.OrdinalIgnoreCase))
+        {
+            var trimmedStatus = status.Trim();
+            query = query.Where(l => l.LoadStatus == trimmedStatus);
+        }
+
+        if (!string.IsNullOrWhiteSpace(currency) && !string.Equals(currency.Trim(), "All", StringComparison.OrdinalIgnoreCase))
+        {
+            var upperCur = currency.Trim().ToUpperInvariant();
+            query = query.Where(l => l.LoadCurrency == upperCur);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToUpperInvariant();
+            query = query.Where(l =>
+                l.PublicLoadNumber.ToUpper().Contains(term)
+                || (l.ShipperReferenceNumber != null && l.ShipperReferenceNumber.ToUpper().Contains(term)));
+        }
+
+        var total = await query.CountAsync(ct);
+        var pageLoads = await query
+            .OrderByDescending(l => l.UpdatedAtUtc)
+            .ThenByDescending(l => l.LoadId)
+            .Skip((safePage - 1) * safeSize)
+            .Take(safeSize)
+            .ToListAsync(ct);
+
+        var projected = await ProjectLoadsAsync(pageLoads, ct);
+        return (projected, new Hamoola.BuildingBlocks.Contracts.PaginationMeta(safePage, safeSize, total, safePage * safeSize < total));
+    }
+
     public async Task<AdminLoadOperationSourceDto?> GetOperationalLoadByIdAsync(
         Guid loadId,
         CancellationToken ct = default)

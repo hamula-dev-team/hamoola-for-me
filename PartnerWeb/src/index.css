@@ -52,7 +52,7 @@
   --partner-text-primary: #11131C;
   --partner-text-body: #334155;
   --partner-text-secondary: #475569;
-  --partner-text-muted: #64748B;
+  --partner-text-muted: #475569;
   --partner-text-faint: #94A3B8;
   --partner-placeholder: #94A3B8;
   --partner-success: #16A34A;
@@ -140,8 +140,8 @@ html.dark {
   --partner-text-body: #E2E8F0;
   --partner-text-secondary: #CBD5E1;
   --partner-text-muted: #94A3B8;
-  --partner-text-faint: #64748B;
-  --partner-placeholder: #64748B;
+  --partner-text-faint: #475569;
+  --partner-placeholder: #475569;
   --partner-success: #22C55E;
   --partner-success-strong: #4ADE80;
   --partner-success-bg: rgba(22, 163, 74, 0.18);

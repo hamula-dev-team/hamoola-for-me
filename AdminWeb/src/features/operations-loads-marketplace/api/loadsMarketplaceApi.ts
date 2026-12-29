@@ -150,8 +150,18 @@ function mapDisputeDto(raw: BackendDisputeDto): LoadDisputeDto {
 
 /** Operations API client for Loads, Holds, Cycles, Bids Moderation, Reversals & Disputes. */
 export const loadsMarketplaceApi = {
-  listLoads(signal?: AbortSignal): Promise<LoadOperationRecordDto[]> {
-    return requestMarketplaceJson<LoadOperationRecordDto[]>('/loads', { signal });
+  listLoads(
+    signal?: AbortSignal,
+    filters?: { status?: string; search?: string; currency?: string; page?: number; pageSize?: number },
+  ): Promise<LoadOperationRecordDto[]> {
+    const params = new URLSearchParams();
+    if (filters?.status) params.set('status', filters.status);
+    if (filters?.search?.trim()) params.set('search', filters.search.trim());
+    if (filters?.currency) params.set('currency', filters.currency);
+    if (filters?.page && filters.page > 0) params.set('page', String(filters.page));
+    if (filters?.pageSize && filters.pageSize > 0) params.set('pageSize', String(filters.pageSize));
+    const qs = params.toString();
+    return requestMarketplaceJson<LoadOperationRecordDto[]>(qs ? `/loads?${qs}` : '/loads', { signal });
   },
 
   getLoadDetails(loadId: string, signal?: AbortSignal): Promise<LoadOperationRecordDto> {

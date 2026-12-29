@@ -166,7 +166,12 @@ export function PartnerShell({
             className="partner-backdrop-in fixed inset-0 bg-scrim"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 flex w-[264px] max-w-[85vw] flex-col border-e border-line-subtle bg-surface shadow-2xl">
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('nav.mobileMenuAria', { defaultValue: 'القائمة الجانبية' })}
+            className="relative z-10 flex w-[264px] max-w-[85vw] flex-col border-e border-line-subtle bg-surface shadow-2xl"
+          >
             <PartnerSidebar
               visibleGroups={PARTNER_NAVIGATION_GROUPS}
               accountKey={accountKey}

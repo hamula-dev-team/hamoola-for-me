@@ -326,6 +326,16 @@ export function DraftsListPage() {
                             </button>
                             <button
                               type="button"
+                              disabled={state.duplicatingId === item.loadId}
+                              onClick={() => void state.handleDuplicateDraft(item)}
+                              className="shipper-btn-press inline-flex min-h-[36px] cursor-pointer items-center rounded-[10px] border border-line bg-surface px-2.5 text-[12.5px] font-semibold text-ink-secondary hover:border-primary/50 hover:text-primary-text disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {state.duplicatingId === item.loadId
+                                ? t('loads:table.duplicatingBtn')
+                                : t('loads:table.duplicateBtn')}
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => state.setDeleteTarget(item)}
                               className="shipper-btn-press inline-flex min-h-[36px] cursor-pointer items-center rounded-[10px] border border-danger-border bg-danger-subtle px-2.5 text-[12.5px] font-semibold text-danger-strong hover:bg-danger-soft"
                             >

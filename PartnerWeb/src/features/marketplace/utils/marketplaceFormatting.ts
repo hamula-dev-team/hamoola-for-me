@@ -82,7 +82,7 @@ export function formatUtcTimestamp(
   if (!iso) return '—';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ar-SA', {
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ar-SA-u-nu-latn', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date);
@@ -94,7 +94,7 @@ export function formatNumeric(
   maxFractionDigits = 2,
 ): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
-  return new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'ar-EG', {
+  return new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn', {
     maximumFractionDigits: maxFractionDigits,
   }).format(value);
 }

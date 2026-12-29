@@ -153,6 +153,25 @@ export function useDraftsList() {
     setLocalDrafts(nextLocals);
   };
 
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  const handleDuplicateDraft = async (item: LoadListItemDto) => {
+    if (duplicatingId) return;
+    setDuplicatingId(item.loadId);
+    try {
+      await shipperLoadsApi.duplicateDraft(item.loadId, { actorUserId, ownerAccountId });
+      pushToast('success', t('loads:table.duplicatedToast'));
+      refresh();
+    } catch (err) {
+      if (err instanceof ShipperApiError) {
+        pushToast('error', err.message || t(`common:errors.${err.kind}`));
+      } else {
+        pushToast('error', t('common:errors.serverError'));
+      }
+    } finally {
+      setDuplicatingId(null);
+    }
+  };
+
   return {
     catalogs,
     localDrafts,
@@ -184,6 +203,8 @@ export function useDraftsList() {
     pauseToast,
     resumeToast,
     refresh,
+    duplicatingId,
+    handleDuplicateDraft,
     handleConfirmDelete,
     handleConfirmDiscardLocal,
   };

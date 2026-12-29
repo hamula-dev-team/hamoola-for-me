@@ -19,14 +19,29 @@ internal static class AdminMarketplaceOperationsEndpoints
             .WithTags("Admin Operations - Loads & Marketplace");
 
         group.MapGet("/loads", async (
+            string? status,
+            string? search,
+            string? currency,
+            int? page,
+            int? pageSize,
             AdminMarketplaceOperationsService svc,
             HttpContext http,
             IStringLocalizer<MarketplaceResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
-            EndpointResultMapper.ToOk(await svc.ListLoadsAsync(ct), http, loc, shared))
+        {
+            var res = await svc.ListLoadsPagedAsync(status, search, currency, page, pageSize, ct);
+            if (!res.IsSuccess)
+            {
+                return res.Error.ToErrorHttpResult(loc, shared, http);
+            }
+
+            var (items, meta) = res.Value;
+            return Results.Ok(ApiResponse<IReadOnlyList<AdminLoadOperationRecordDto>>.Ok(
+                items, meta: meta, traceId: EndpointResultMapper.ResolveTraceId(http)));
+        })
             .WithName("AdminListOperationalLoads")
-            .WithSummary("Lists operational loads with active holds, publishing cycles, attachments, and status history.")
+            .WithSummary("Lists operational loads with optional server-side status, search, currency filters and pagination.")
             .Produces<ApiResponse<IReadOnlyList<AdminLoadOperationRecordDto>>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<IReadOnlyList<AdminLoadOperationRecordDto>>>(StatusCodes.Status401Unauthorized)
             .Produces<ApiResponse<IReadOnlyList<AdminLoadOperationRecordDto>>>(StatusCodes.Status403Forbidden);

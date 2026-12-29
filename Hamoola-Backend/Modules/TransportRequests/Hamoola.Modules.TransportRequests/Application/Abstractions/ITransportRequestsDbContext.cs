@@ -19,4 +19,7 @@ internal interface ITransportRequestsDbContext
         where TEntity : class;
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default) =>
+        await action(cancellationToken);
 }

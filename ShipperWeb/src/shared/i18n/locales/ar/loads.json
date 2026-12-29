@@ -53,8 +53,16 @@
     "suspendedBadge": "معلّقة",
     "hasLocalBadge": "تعديل محلي",
     "monitorAction": "متابعة العروض",
+    "stopsCount_one": "محطة واحدة",
+    "stopsCount_two": "محطتان",
+    "stopsCount_few": "{{count}} محطات",
+    "stopsCount_many": "{{count}} محطة",
+    "stopsCount_other": "{{count}} محطة",
     "stopsCount": "{{count}} محطات",
     "negotiable": "عروض أسعار",
+    "duplicateBtn": "نسخ",
+    "duplicatingBtn": "جارٍ النسخ…",
+    "duplicatedToast": "تم إنشاء نسخة مستقلة من المسودة بنجاح.",
     "notSpecified": "غير محدد"
   },
   "readinessIssues": {

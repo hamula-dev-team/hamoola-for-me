@@ -105,6 +105,17 @@ export const shipperLoadsApi = {
     );
   },
 
+  duplicateDraft(
+    loadId: string,
+    actor: RequestActorContext,
+  ): Promise<LoadDetailDto> {
+    return requestShipperApi<LoadDetailDto>(
+      `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}/duplicate`,
+      { method: 'POST' },
+      actor,
+    );
+  },
+
   publish(
     loadId: string,
     payload: PublishLoadRequest,

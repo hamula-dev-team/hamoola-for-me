@@ -39,6 +39,35 @@ internal sealed class AdminMarketplaceOperationsService(
         return Result<IReadOnlyList<AdminLoadOperationRecordDto>>.Success(projected);
     }
 
+    public async Task<Result<(IReadOnlyList<AdminLoadOperationRecordDto> Items, Hamoola.BuildingBlocks.Contracts.PaginationMeta Meta)>> ListLoadsPagedAsync(
+        string? status,
+        string? search,
+        string? currency,
+        int? page,
+        int? pageSize,
+        CancellationToken ct = default)
+    {
+        if (EnsureOperationsReaderAuthorized() is { } authErr)
+        {
+            return Result<(IReadOnlyList<AdminLoadOperationRecordDto>, Hamoola.BuildingBlocks.Contracts.PaginationMeta)>.Failure(authErr);
+        }
+
+        var (sources, meta) = await loadGateway.ListOperationalLoadsPagedAsync(
+            status,
+            search,
+            currency,
+            page,
+            pageSize,
+            ct);
+        if (sources.Count == 0)
+        {
+            return Result<(IReadOnlyList<AdminLoadOperationRecordDto>, Hamoola.BuildingBlocks.Contracts.PaginationMeta)>.Success(([], meta));
+        }
+
+        var projected = await ProjectOperationRecordsAsync(sources, ct);
+        return Result<(IReadOnlyList<AdminLoadOperationRecordDto>, Hamoola.BuildingBlocks.Contracts.PaginationMeta)>.Success((projected, meta));
+    }
+
     public async Task<Result<AdminLoadOperationRecordDto>> GetLoadDetailsAsync(
         Guid loadId,
         CancellationToken ct = default)

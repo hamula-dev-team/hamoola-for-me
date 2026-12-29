@@ -52,7 +52,7 @@
   --shipper-text-primary: #11131C;
   --shipper-text-body: #334155;
   --shipper-text-secondary: #475569;
-  --shipper-text-muted: #64748B;
+  --shipper-text-muted: #475569;
   --shipper-text-faint: #94A3B8;
   --shipper-placeholder: #94A3B8;
   --shipper-success: #16A34A;
@@ -140,8 +140,8 @@ html.dark {
   --shipper-text-body: #E2E8F0;
   --shipper-text-secondary: #CBD5E1;
   --shipper-text-muted: #94A3B8;
-  --shipper-text-faint: #64748B;
-  --shipper-placeholder: #64748B;
+  --shipper-text-faint: #475569;
+  --shipper-placeholder: #475569;
   --shipper-success: #22C55E;
   --shipper-success-strong: #4ADE80;
   --shipper-success-bg: rgba(22, 163, 74, 0.18);

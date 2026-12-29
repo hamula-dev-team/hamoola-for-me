@@ -95,6 +95,26 @@ internal static class TransportRequestsEndpoints
             .Produces<ApiResponse<LoadDetailDto>>(StatusCodes.Status409Conflict)
             .Produces<ApiResponse<LoadDetailDto>>(StatusCodes.Status422UnprocessableEntity);
 
+        group.MapPost("/{loadId:guid}/duplicate", async (
+            Guid loadId,
+            LoadDraftsService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToCreated(
+                await svc.DuplicateDraftAsync(loadId, ct),
+                d => $"/api/v1/transport-requests/loads/{d.LoadId}",
+                http,
+                loc,
+                shared))
+            .WithName("DuplicateLoadDraft")
+            .WithSummary("Creates an independent Draft copy of a load including locations, items, handling rules, and physical attachment copies.")
+            .Produces<ApiResponse<LoadDetailDto>>(StatusCodes.Status201Created)
+            .Produces<ApiResponse<LoadDetailDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<LoadDetailDto>>(StatusCodes.Status404NotFound)
+            .Produces<ApiResponse<LoadDetailDto>>(StatusCodes.Status422UnprocessableEntity);
+
         group.MapDelete("/{loadId:guid}", async (
             Guid loadId,
             string? rowVersion,

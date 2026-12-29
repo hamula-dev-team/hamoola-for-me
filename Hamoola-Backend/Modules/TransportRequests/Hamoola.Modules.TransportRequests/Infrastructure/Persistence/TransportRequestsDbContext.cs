@@ -24,6 +24,26 @@ internal sealed class TransportRequestsDbContext(
     public PropertyEntry<TEntity, uint> RowVersionEntry<TEntity>(TEntity entity)
         where TEntity : class => Entry(entity).Property<uint>("RowVersion");
 
+    public async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default)
+    {
+        var strategy = Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var tx = await Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                await action(cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+            }
+            catch
+            {
+                await tx.RollbackAsync(CancellationToken.None);
+                ChangeTracker.Clear();
+                throw;
+            }
+        });
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(SchemaName);

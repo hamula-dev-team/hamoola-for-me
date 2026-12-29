@@ -53,8 +53,13 @@
     "suspendedBadge": "Suspended",
     "hasLocalBadge": "Local Edits",
     "monitorAction": "Monitor Bids",
+    "stopsCount_one": "1 stop",
+    "stopsCount_other": "{{count}} stops",
     "stopsCount": "{{count}} stops",
     "negotiable": "Open Bidding",
+    "duplicateBtn": "Duplicate",
+    "duplicatingBtn": "Copying…",
+    "duplicatedToast": "Independent draft copy created successfully.",
     "notSpecified": "Not set"
   },
   "readinessIssues": {
