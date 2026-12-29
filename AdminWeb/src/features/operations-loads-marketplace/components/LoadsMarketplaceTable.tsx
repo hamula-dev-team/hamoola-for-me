@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { ResizableSortableTh } from '../../../shared/components/ui/ResizableSortableTh.tsx';
@@ -13,10 +14,12 @@ import {
   useTablePreferences,
 } from '../../../shared/hooks/useTablePreferences.ts';
 import {
+  formatDateTimeShort,
   formatMoney,
   type DisputeStatus,
   type LoadDisputeDto,
   type LoadOperationRecordDto,
+  type LoadPaginationMeta,
   type LoadReversalRequestDto,
   type LoadStatus,
   type LoadsMarketplaceTabKey,
@@ -28,6 +31,7 @@ export interface LoadsMarketplaceTableProps {
   loads: LoadOperationRecordDto[];
   reversals: LoadReversalRequestDto[];
   disputes: LoadDisputeDto[];
+  paginationMeta?: LoadPaginationMeta | null;
   loading: boolean;
   apiUnavailable: boolean;
   hasActiveFilters: boolean;
@@ -35,6 +39,8 @@ export interface LoadsMarketplaceTableProps {
   onInspectLoad: (load: LoadOperationRecordDto) => void;
   onInspectReversal: (request: LoadReversalRequestDto) => void;
   onInspectDispute: (dispute: LoadDisputeDto) => void;
+  onPageChange?: (page: number) => void;
+  onPageSizeChange?: (pageSize: number) => void;
   onClearFilters: () => void;
   onRetry: () => void;
 }
@@ -93,6 +99,7 @@ export function LoadsMarketplaceTable({
   loads,
   reversals,
   disputes,
+  paginationMeta,
   loading,
   apiUnavailable,
   hasActiveFilters,
@@ -100,11 +107,17 @@ export function LoadsMarketplaceTable({
   onInspectLoad,
   onInspectReversal,
   onInspectDispute,
+  onPageChange,
+  onPageSizeChange,
   onClearFilters,
   onRetry,
 }: LoadsMarketplaceTableProps) {
   const { t, i18n } = useTranslation(['loadsMarketplace', 'common']);
   const isArabic = i18n.language === 'ar';
+  const [expandedLoadIds, setExpandedLoadIds] = useState<Record<string, boolean>>({});
+  const toggleExpandLoad = (loadId: string) => {
+    setExpandedLoadIds((prev) => ({ ...prev, [loadId]: !prev[loadId] }));
+  };
   const loadsTable = useTablePreferences('loads-marketplace');
   const reversalsTable = useTablePreferences('loads-reversals');
   const disputesTable = useTablePreferences('loads-disputes');
@@ -237,7 +250,11 @@ export function LoadsMarketplaceTable({
   const activeTable =
     tab === 'loads' ? loadsTable : tab === 'reversals' ? reversalsTable : disputesTable;
   const activeCount =
-    tab === 'loads' ? sortedLoads.length : tab === 'reversals' ? sortedReversals.length : sortedDisputes.length;
+    tab === 'loads'
+      ? (paginationMeta?.totalCount ?? sortedLoads.length)
+      : tab === 'reversals'
+        ? sortedReversals.length
+        : sortedDisputes.length;
   const activeColumns =
     tab === 'loads'
       ? [
@@ -347,21 +364,48 @@ export function LoadsMarketplaceTable({
                   row.freightPriceAmount > 0
                     ? formatMoney(row.freightPriceAmount, decimalsMap, currency)
                     : t('loadsMarketplace:pricingModes.OpenBidding');
+                const isExpanded = Boolean(expandedLoadIds[row.loadId]);
+                const visibleColCount =
+                  3 +
+                  (loadsTable.isColumnVisible('cargo') ? 1 : 0) +
+                  (loadsTable.isColumnVisible('price') ? 1 : 0) +
+                  (loadsTable.isColumnVisible('status') ? 1 : 0);
 
                 return (
-                  <tr key={row.loadId}>
+                  <Fragment key={row.loadId}>
+                  <tr>
                     <td>
-                      <div className="flex flex-col items-center gap-0.5">
-                        <span
-                          dir="ltr"
-                          className="font-mono font-bold text-ink tabular-nums"
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleExpandLoad(row.loadId)}
+                          aria-expanded={isExpanded}
+                          aria-label={t(
+                            isExpanded
+                              ? 'loadsMarketplace:actions.collapseRow'
+                              : 'loadsMarketplace:actions.expandRow',
+                          )}
+                          className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] border border-line-subtle bg-surface-subtle text-ink-muted hover:border-line hover:text-ink"
                         >
-                          {row.publicLoadNumber}
-                        </span>
-                        <span className="text-[12px] text-ink-muted">
-                          {row.ownerDisplayName} •{' '}
-                          {t(`loadsMarketplace:sources.${row.loadSource}`)}
-                        </span>
+                          <AppIcon
+                            name="chevronDown"
+                            size="xs"
+                            className={`transition-transform duration-150 ${isExpanded ? 'rotate-180' : ''}`}
+                          />
+                        </button>
+                        <div className="flex flex-col items-start gap-0.5 text-start">
+                          <Link
+                            to={`/operations/loads-marketplace/${encodeURIComponent(row.loadId)}`}
+                            dir="ltr"
+                            className="font-mono font-bold text-primary-text tabular-nums hover:underline"
+                          >
+                            {row.publicLoadNumber}
+                          </Link>
+                          <span className="text-[12px] text-ink-muted">
+                            {row.ownerDisplayName} •{' '}
+                            {t(`loadsMarketplace:sources.${row.loadSource}`)}
+                          </span>
+                        </div>
                       </div>
                     </td>
                     <td className="col-start">
@@ -466,16 +510,75 @@ export function LoadsMarketplaceTable({
                       </td>
                     )}
                     <td className="col-sticky-end">
-                      <button
-                        type="button"
-                        onClick={() => onInspectLoad(row)}
-                        className="admin-btn-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[9px] border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink hover:bg-surface-subtle"
-                      >
-                        <AppIcon name="eye" size="xs" />
-                        <span>{t('loadsMarketplace:actions.inspect')}</span>
-                      </button>
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onInspectLoad(row)}
+                          className="btn-secondary inline-flex h-9 items-center gap-1 px-2.5 text-[12px]"
+                        >
+                          <AppIcon name="eye" size="xs" />
+                          <span>{t('loadsMarketplace:actions.inspect')}</span>
+                        </button>
+                        <Link
+                          to={`/operations/loads-marketplace/${encodeURIComponent(row.loadId)}`}
+                          title={t('loadsMarketplace:actions.openFullFile')}
+                          aria-label={t('loadsMarketplace:actions.openFullFile')}
+                          className="btn-obsidian-soft inline-flex h-9 w-9 items-center justify-center p-0"
+                        >
+                          <AppIcon name="maximize" size="xs" />
+                        </Link>
+                      </div>
                     </td>
                   </tr>
+                  {isExpanded && (
+                    <tr className="bg-surface-subtle/65">
+                      <td colSpan={visibleColCount} className="col-start px-6 py-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-4 text-[12.5px]">
+                          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-ink-secondary">
+                            <span>
+                              <strong className="text-ink">{t('loadsMarketplace:detail.pickupWindow')}:</strong>{' '}
+                              <span dir="ltr" className="tabular-nums">
+                                {formatDateTimeShort(row.pickupWindowStartUtc, i18n.language)}
+                              </span>
+                            </span>
+                            {row.estimatedDistanceKm ? (
+                              <span>
+                                <strong className="text-ink">{t('loadsMarketplace:units.km', { value: Math.round(row.estimatedDistanceKm) })}</strong>
+                              </span>
+                            ) : null}
+                            {row.stopCount > 2 && (
+                              <StatusBadge
+                                label={t('loadsMarketplace:badges.stopsCount', { count: row.stopCount })}
+                                tone="info"
+                              />
+                            )}
+                            {row.shipperReferenceNumber && (
+                              <span>
+                                <strong className="text-ink">{t('loadsMarketplace:detail.referenceNumber')}:</strong>{' '}
+                                <span dir="ltr" className="font-mono">{row.shipperReferenceNumber}</span>
+                              </span>
+                            )}
+                            {row.activeAward && (
+                              <span className="font-semibold text-success-strong">
+                                {t('loadsMarketplace:detail.totalEscrowHeld')}:{' '}
+                                <span dir="ltr" className="tabular-nums">
+                                  {formatMoney(row.activeAward.totalOwnerEscrowAmount, decimalsMap, row.activeAward.currencyCode)}
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                          <Link
+                            to={`/operations/loads-marketplace/${encodeURIComponent(row.loadId)}`}
+                            className="btn-primary inline-flex h-8 items-center gap-1.5 px-3 text-[12px]"
+                          >
+                            <AppIcon name="maximize" size="xs" />
+                            <span>{t('loadsMarketplace:actions.openFullFile')}</span>
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -557,10 +660,19 @@ export function LoadsMarketplaceTable({
                   {reversalsTable.isColumnVisible('pair') && (
                     <td className="text-ink-secondary">
                       <div className="font-semibold text-ink">
-                        {req.requestedByDisplayName}
+                        {req.requestedByDisplayName ||
+                          t(`loadsMarketplace:actorRoles.${req.requestedByRole}`, {
+                            defaultValue: req.requestedByRole,
+                          })}
                       </div>
                       <div className="text-[12px] text-ink-muted">
-                        ← {req.counterpartyDisplayName}
+                        ←{' '}
+                        {req.counterpartyDisplayName ||
+                          t(
+                            req.requestedByRole === 'LoadOwner'
+                              ? 'loadsMarketplace:actorRoles.WinningProvider'
+                              : 'loadsMarketplace:actorRoles.LoadOwner',
+                          )}
                       </div>
                     </td>
                   )}
@@ -718,7 +830,10 @@ export function LoadsMarketplaceTable({
                         {d.claimSummary}
                       </div>
                       <div className="text-[12px] text-ink-muted">
-                        {d.raisedByDisplayName}
+                        {d.raisedByDisplayName ||
+                          t(`loadsMarketplace:actorRoles.${d.raisedByRole}`, {
+                            defaultValue: d.raisedByRole,
+                          })}
                       </div>
                     </td>
                   )}
@@ -764,6 +879,61 @@ export function LoadsMarketplaceTable({
           </table>
         )}
       </div>
+
+      {tab === 'loads' && paginationMeta && paginationMeta.totalCount > 0 && (
+        <footer className="flex flex-col gap-3 border-t border-line-subtle bg-surface-subtle px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-[12.5px] font-medium text-ink-muted tabular-nums">
+            {t('loadsMarketplace:pagination.summary', {
+              from: (paginationMeta.page - 1) * paginationMeta.pageSize + 1,
+              to: Math.min(
+                paginationMeta.totalCount,
+                (paginationMeta.page - 1) * paginationMeta.pageSize + loads.length,
+              ),
+              total: paginationMeta.totalCount,
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {onPageSizeChange && (
+              <label className="flex items-center gap-2 text-[12px] font-semibold text-ink-muted">
+                <span>{t('loadsMarketplace:pagination.perPage')}</span>
+                <select
+                  value={paginationMeta.pageSize}
+                  onChange={(e) => onPageSizeChange(Number(e.target.value))}
+                  className="admin-input h-8 min-h-[32px] w-auto py-0 text-[12px]"
+                >
+                  <option value={15}>15</option>
+                  <option value={30}>30</option>
+                  <option value={50}>50</option>
+                </select>
+              </label>
+            )}
+            <span className="text-[12px] font-semibold text-ink-secondary tabular-nums">
+              {t('loadsMarketplace:pagination.pageOf', {
+                page: paginationMeta.page,
+                pages: Math.max(1, Math.ceil(paginationMeta.totalCount / paginationMeta.pageSize)),
+              })}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={paginationMeta.page <= 1}
+                onClick={() => onPageChange?.(paginationMeta.page - 1)}
+                className="btn-secondary h-8 px-3 text-[12px] disabled:opacity-45"
+              >
+                {t('loadsMarketplace:pagination.prev')}
+              </button>
+              <button
+                type="button"
+                disabled={!paginationMeta.hasNextPage}
+                onClick={() => onPageChange?.(paginationMeta.page + 1)}
+                className="btn-secondary h-8 px-3 text-[12px] disabled:opacity-45"
+              >
+                {t('loadsMarketplace:pagination.next')}
+              </button>
+            </div>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

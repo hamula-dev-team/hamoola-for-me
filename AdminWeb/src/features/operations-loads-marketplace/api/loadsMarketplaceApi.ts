@@ -1,18 +1,23 @@
-import { createApiClient } from '../../../shared/api/httpClient.ts';
+import {
+  createApiClient,
+  fetchAdminBlobApi,
+  requestApiEnvelope,
+} from '../../../shared/api/httpClient.ts';
+import { getActiveAdminToken } from '../../../shared/auth/sessionManager.ts';
 import type {
   DisputeOutcomeType,
   HoldCategory,
   LoadDisputeDto,
   LoadOperationRecordDto,
   LoadReversalRequestDto,
+  LoadsQueryFilters,
+  PagedListResult,
   PostReversalLoadOutcome,
   ReversalFinancialDecisionType,
 } from '../types/loadsMarketplace.types.ts';
 
-const requestMarketplaceJson = createApiClient(
-  '/api/v1/admin/operations/loads-marketplace',
-);
-const requestMarketplacePublicOps = createApiClient('/api/v1/marketplace');
+const ADMIN_MARKETPLACE_BASE = '/api/v1/admin/operations/loads-marketplace';
+const requestMarketplaceJson = createApiClient(ADMIN_MARKETPLACE_BASE);
 const requestAdminOperations = createApiClient('/api/v1/admin/operations');
 
 interface BackendReversalDto {
@@ -43,6 +48,14 @@ interface BackendReversalDto {
   updatedAtUtc: string;
   publicLoadNumber?: string | null;
   routeLabel?: string | null;
+  agreedFreightAmount?: number;
+  escrowTotalAmount?: number;
+  currencyCode?: string | null;
+  requestedByDisplayName?: string | null;
+  counterpartyDisplayName?: string | null;
+  isWithinFreeReversalWindow?: boolean;
+  suggestedCompensationRateSnapshot?: number;
+  isSelfOwnedRequest?: boolean;
 }
 
 interface BackendDisputeDto {
@@ -73,6 +86,10 @@ interface BackendDisputeDto {
   updatedAtUtc: string;
   publicLoadNumber?: string | null;
   routeLabel?: string | null;
+  escrowTotalAmount?: number;
+  raisedByDisplayName?: string | null;
+  againstDisplayName?: string | null;
+  isSelfOwnedDispute?: boolean;
 }
 
 function mapReversalDto(raw: BackendReversalDto): LoadReversalRequestDto {
@@ -84,17 +101,17 @@ function mapReversalDto(raw: BackendReversalDto): LoadReversalRequestDto {
     routeLabel: raw.routeLabel?.trim() || '—',
     requestedByAccountId: raw.requestedByAccountId,
     requestedByActorUserId: raw.requestedByAccountId,
-    requestedByDisplayName: raw.requestedByRole,
+    requestedByDisplayName: raw.requestedByDisplayName?.trim() || '',
     requestedByRole: raw.requestedByRole,
-    counterpartyDisplayName: raw.counterpartyAccountId.slice(0, 8),
-    agreedFreightAmount: 0,
-    escrowTotalAmount: 0,
-    currencyCode: raw.decisionCurrency ?? 'SAR',
+    counterpartyDisplayName: raw.counterpartyDisplayName?.trim() || '',
+    agreedFreightAmount: raw.agreedFreightAmount ?? 0,
+    escrowTotalAmount: raw.escrowTotalAmount ?? 0,
+    currencyCode: raw.currencyCode?.trim() || raw.decisionCurrency?.trim() || 'YER',
     reasonCode: raw.reasonCode,
     reasonDetails: raw.reasonDetails,
     requestStatus: raw.requestStatus,
-    isWithinFreeReversalWindow: false,
-    suggestedCompensationRateSnapshot: 0,
+    isWithinFreeReversalWindow: Boolean(raw.isWithinFreeReversalWindow),
+    suggestedCompensationRateSnapshot: raw.suggestedCompensationRateSnapshot ?? 0,
     responseDeadlineUtc: raw.responseDeadlineUtc,
     counterpartyRespondedAtUtc: raw.counterpartyRespondedAtUtc ?? null,
     counterpartyResponseNotes: raw.counterpartyResponseNotes ?? null,
@@ -107,6 +124,7 @@ function mapReversalDto(raw: BackendReversalDto): LoadReversalRequestDto {
     cancellationFeeAmount: raw.cancellationFeeAmount ?? null,
     postReversalLoadOutcome: raw.postReversalLoadOutcome ?? null,
     escrowDispositionOperationId: raw.escrowDispositionOperationId ?? null,
+    isSelfOwnedRequest: Boolean(raw.isSelfOwnedRequest),
     requestVersion: raw.requestVersion,
     createdAtUtc: raw.createdAtUtc,
     updatedAtUtc: raw.updatedAtUtc,
@@ -125,12 +143,12 @@ function mapDisputeDto(raw: BackendDisputeDto): LoadDisputeDto {
     disputeCategory: raw.disputeCategory,
     disputeStatus: raw.disputeStatus,
     raisedByActorUserId: raw.raisedByAccountId,
-    raisedByDisplayName: raw.raisedByRole,
+    raisedByDisplayName: raw.raisedByDisplayName?.trim() || '',
     raisedByRole: raw.raisedByRole,
-    againstDisplayName: null,
+    againstDisplayName: raw.againstDisplayName?.trim() || null,
     claimSummary: raw.claimSummary,
-    escrowTotalAmount: 0,
-    currencyCode: raw.resolutionCurrency || 'SAR',
+    escrowTotalAmount: raw.escrowTotalAmount ?? 0,
+    currencyCode: raw.resolutionCurrency || 'YER',
     investigatedByAdminUserId: raw.investigatedByAdminUserId ?? null,
     adminInvestigationNotes: raw.adminInvestigationNotes ?? null,
     recommendedOutcome: raw.recommendedOutcome ?? null,
@@ -142,32 +160,74 @@ function mapDisputeDto(raw: BackendDisputeDto): LoadDisputeDto {
     finalProviderReleaseAmount: raw.finalProviderReleaseAmount ?? null,
     resolutionNotes: raw.resolutionNotes ?? null,
     escrowDispositionOperationId: raw.escrowDispositionOperationId ?? null,
+    isSelfOwnedDispute: Boolean(raw.isSelfOwnedDispute),
     concurrencyVersion: raw.concurrencyVersion,
     createdAtUtc: raw.createdAtUtc,
     updatedAtUtc: raw.updatedAtUtc,
   };
 }
 
-/** Operations API client for Loads, Holds, Cycles, Bids Moderation, Reversals & Disputes. */
+function buildLoadsQuery(filters?: LoadsQueryFilters): string {
+  const params = new URLSearchParams();
+  if (filters?.status && filters.status !== 'All') params.set('status', filters.status);
+  if (filters?.search?.trim()) params.set('search', filters.search.trim());
+  if (filters?.currency && filters.currency !== 'All') params.set('currency', filters.currency);
+  if (filters?.loadSource && filters.loadSource !== 'All') params.set('loadSource', filters.loadSource);
+  if (filters?.pricingMode && filters.pricingMode !== 'All') params.set('pricingMode', filters.pricingMode);
+  if (filters?.holdCategory && filters.holdCategory !== 'All') params.set('holdCategory', filters.holdCategory);
+  if (filters?.restrictedOnly) params.set('restrictedOnly', 'true');
+  if (filters?.requiresPermitOnly) params.set('requiresPermitOnly', 'true');
+  if (filters?.page && filters.page > 0) params.set('page', String(filters.page));
+  if (filters?.pageSize && filters.pageSize > 0) params.set('pageSize', String(filters.pageSize));
+  const qs = params.toString();
+  return qs ? `?${qs}` : '';
+}
+
+/** Operations API client for Loads Control Tower, Holds, Cycles, Bids Moderation, Reversals & Disputes. */
 export const loadsMarketplaceApi = {
-  listLoads(
+  async listLoadsPaged(
+    filters?: LoadsQueryFilters,
     signal?: AbortSignal,
-    filters?: { status?: string; search?: string; currency?: string; page?: number; pageSize?: number },
+  ): Promise<PagedListResult<LoadOperationRecordDto>> {
+    const qs = buildLoadsQuery(filters);
+    const { data, meta } = await requestApiEnvelope<LoadOperationRecordDto[]>(
+      `${ADMIN_MARKETPLACE_BASE}/loads${qs}`,
+      { signal },
+    );
+    const items = Array.isArray(data) ? data : [];
+    const page = filters?.page && filters.page > 0 ? filters.page : 1;
+    const pageSize = filters?.pageSize && filters.pageSize > 0 ? filters.pageSize : 20;
+    return {
+      items,
+      meta: meta ?? { page, pageSize, totalCount: items.length, hasNextPage: false },
+    };
+  },
+
+  async listLoads(
+    signal?: AbortSignal,
+    filters?: LoadsQueryFilters,
   ): Promise<LoadOperationRecordDto[]> {
-    const params = new URLSearchParams();
-    if (filters?.status) params.set('status', filters.status);
-    if (filters?.search?.trim()) params.set('search', filters.search.trim());
-    if (filters?.currency) params.set('currency', filters.currency);
-    if (filters?.page && filters.page > 0) params.set('page', String(filters.page));
-    if (filters?.pageSize && filters.pageSize > 0) params.set('pageSize', String(filters.pageSize));
-    const qs = params.toString();
-    return requestMarketplaceJson<LoadOperationRecordDto[]>(qs ? `/loads?${qs}` : '/loads', { signal });
+    const res = await this.listLoadsPaged(filters, signal);
+    return res.items;
   },
 
   getLoadDetails(loadId: string, signal?: AbortSignal): Promise<LoadOperationRecordDto> {
     return requestMarketplaceJson<LoadOperationRecordDto>(
       `/loads/${encodeURIComponent(loadId)}`,
       { signal },
+    );
+  },
+
+  async fetchAttachmentBlob(
+    loadId: string,
+    attachmentId: string,
+    language: string,
+  ): Promise<Blob | null> {
+    const token = getActiveAdminToken();
+    if (!token) return null;
+    return fetchAdminBlobApi(
+      `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}/attachments/${encodeURIComponent(attachmentId)}/content`,
+      { language, token },
     );
   },
 
@@ -263,11 +323,11 @@ export const loadsMarketplaceApi = {
   },
 
   async listReversalRequests(signal?: AbortSignal): Promise<LoadReversalRequestDto[]> {
-    const items = await requestMarketplacePublicOps<BackendReversalDto[]>(
-      '/reversals?page=1&pageSize=50',
+    const { data } = await requestApiEnvelope<BackendReversalDto[]>(
+      `${ADMIN_MARKETPLACE_BASE}/reversals?page=1&pageSize=50`,
       { signal },
     );
-    return Array.isArray(items) ? items.map(mapReversalDto) : [];
+    return Array.isArray(data) ? data.map(mapReversalDto) : [];
   },
 
   async triageReversalRequest(
@@ -318,11 +378,11 @@ export const loadsMarketplaceApi = {
   },
 
   async listDisputes(signal?: AbortSignal): Promise<LoadDisputeDto[]> {
-    const items = await requestMarketplacePublicOps<BackendDisputeDto[]>(
-      '/disputes?page=1&pageSize=50',
+    const { data } = await requestApiEnvelope<BackendDisputeDto[]>(
+      `${ADMIN_MARKETPLACE_BASE}/disputes?page=1&pageSize=50`,
       { signal },
     );
-    return Array.isArray(items) ? items.map(mapDisputeDto) : [];
+    return Array.isArray(data) ? data.map(mapDisputeDto) : [];
   },
 
   async recommendDisputeOutcome(

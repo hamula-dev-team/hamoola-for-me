@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
 import { SlideOverDrawer } from '../../../shared/components/ui/SlideOverDrawer.tsx';
@@ -187,6 +188,7 @@ export function LoadInspectDrawer({
     <>
       <SlideOverDrawer
         open={Boolean(load)}
+        maxWidthClass="max-w-[520px]"
         title={load ? `\u2066${load.publicLoadNumber}\u2069` : ''}
         subtitle={
           load
@@ -197,6 +199,18 @@ export function LoadInspectDrawer({
         }
         closeAriaLabel={t('loadsMarketplace:drawer.closeAria')}
         onClose={onClose}
+        footer={
+          load ? (
+            <Link
+              to={`/operations/loads-marketplace/${encodeURIComponent(load.loadId)}`}
+              onClick={onClose}
+              className="btn-primary flex h-10 w-full items-center justify-center gap-2 text-[13px]"
+            >
+              <AppIcon name="maximize" size="xs" />
+              <span>{t('loadsMarketplace:actions.openFullFile')}</span>
+            </Link>
+          ) : undefined
+        }
       >
         {load && (
           <div className="space-y-5">
@@ -401,7 +415,7 @@ export function LoadInspectDrawer({
                         placeholder={t(
                           'loadsMarketplace:drawer.holdReasonPlaceholder',
                         )}
-                        className="admin-input py-2 text-[13px]"
+                        className="admin-input resize-y py-2 text-[13px]"
                       />
                       {fieldError?.field === 'holdReason' && (
                         <p className="text-[12px] font-semibold text-danger">
@@ -417,7 +431,7 @@ export function LoadInspectDrawer({
                             onClick={() =>
                               handleRequestPlaceHold('Operational')
                             }
-                            className="admin-btn-press inline-flex h-10 cursor-pointer items-center justify-center rounded-[10px] border border-line bg-surface px-3 text-[12.5px] font-bold text-ink hover:bg-surface-subtle disabled:opacity-50"
+                            className="btn-warning-soft inline-flex h-10 items-center justify-center px-3 text-[12.5px] disabled:opacity-50"
                           >
                             {t('loadsMarketplace:actions.placeOperationalHold')}
                           </button>
@@ -427,7 +441,7 @@ export function LoadInspectDrawer({
                             type="button"
                             disabled={busy}
                             onClick={() => handleRequestPlaceHold('Financial')}
-                            className="admin-btn-press inline-flex h-10 cursor-pointer items-center justify-center rounded-[10px] border border-copper-border bg-copper-soft px-3 text-[12.5px] font-bold text-copper-text hover:opacity-90 disabled:opacity-50"
+                            className="btn-danger-soft inline-flex h-10 items-center justify-center px-3 text-[12.5px] disabled:opacity-50"
                           >
                             {t('loadsMarketplace:actions.placeFinancialHold')}
                           </button>
@@ -482,8 +496,7 @@ export function LoadInspectDrawer({
                             })}
                           </p>
                         )}
-                        {isOpenCycle &&
-                          (canManageOperational || canManageFinancial) && (
+                        {isOpenCycle && canManageOperational && (
                             <div className="space-y-2 border-t border-line-subtle pt-2.5">
                               <label
                                 htmlFor={`cycle-close-${cycle.publishingCycleId}`}
@@ -587,6 +600,21 @@ export function LoadInspectDrawer({
                               </span>
                             )}
                         </div>
+                        {!isFinanceOnly && b.revisions && b.revisions.length > 0 && (
+                          <ul className="space-y-1 rounded-[9px] border border-line-subtle bg-surface-subtle px-2.5 py-2 text-[11.5px] text-ink-secondary">
+                            {b.revisions.map((rev) => (
+                              <li key={rev.revisionId} className="flex flex-wrap items-center justify-between gap-1">
+                                <span>
+                                  #{rev.revisionNumber}:{' '}
+                                  <span dir="ltr" className="tabular-nums">{formatMoney(rev.previousAmount, decimalsMap, b.currencyCode)}</span>{' '}
+                                  ←{' '}
+                                  <span dir="ltr" className="font-bold text-ink tabular-nums">{formatMoney(rev.newAmount, decimalsMap, b.currencyCode)}</span>
+                                </span>
+                                {rev.changeReason && <span className="text-ink-muted">{rev.changeReason}</span>}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                         {canManageOperational && b.bidStatus === 'Pending' && (
                           <div className="space-y-2 border-t border-line-subtle pt-2">
                             {selectedBidId === b.bidId ? (

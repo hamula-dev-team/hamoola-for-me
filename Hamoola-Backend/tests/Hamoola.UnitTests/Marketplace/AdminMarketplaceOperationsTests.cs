@@ -213,10 +213,18 @@ public sealed class AdminMarketplaceOperationsTests
             Assert.False(liftFin.Value.HasActiveOperationalHold);
             Assert.False(liftFin.Value.HasActiveFinancialHold);
 
-            // 9. Stale CycleVersion on CloseCycleByAdmin -> 409 Conflict
+            // 9. FinanceAdmin CANNOT close publishing cycle -> 403 Forbidden
+            var activeCycle = liftFin.Value.ActiveCycle!;
+            var forbiddenClose = await svc.CloseCycleByAdminAsync(
+                load.LoadId,
+                activeCycle.PublishingCycleId,
+                new CloseCycleByAdminRequest(activeCycle.CycleVersion, "CLOSED_BY_ADMIN", "Finance attempted close"));
+            Assert.False(forbiddenClose.IsSuccess);
+            Assert.Equal(ErrorKind.Forbidden, forbiddenClose.Error!.Kind);
+
+            // 10. Stale CycleVersion on CloseCycleByAdmin -> 409 Conflict
             actor.ActorUserId = superAdminActorId;
             actor.ActorRole = HamoolaActorRoles.SuperAdmin;
-            var activeCycle = liftFin.Value.ActiveCycle!;
             var staleClose = await svc.CloseCycleByAdminAsync(
                 load.LoadId,
                 activeCycle.PublishingCycleId,
@@ -224,7 +232,7 @@ public sealed class AdminMarketplaceOperationsTests
             Assert.False(staleClose.IsSuccess);
             Assert.Equal(ErrorKind.Conflict, staleClose.Error!.Kind);
 
-            // 10. SuperAdmin closes cycle with valid CycleVersion -> ClosedByAdmin + StatusHistory logged
+            // 11. SuperAdmin closes cycle with valid CycleVersion -> ClosedByAdmin + StatusHistory logged
             var closedRes = await svc.CloseCycleByAdminAsync(
                 load.LoadId,
                 activeCycle.PublishingCycleId,

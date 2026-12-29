@@ -7,6 +7,7 @@ export interface SlideOverDrawerProps {
   title: string;
   subtitle?: string;
   closeAriaLabel: string;
+  maxWidthClass?: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -18,6 +19,7 @@ export function SlideOverDrawer({
   title,
   subtitle,
   closeAriaLabel,
+  maxWidthClass = 'max-w-[460px]',
   onClose,
   children,
   footer,
@@ -36,7 +38,7 @@ export function SlideOverDrawer({
       onClick={onClose}
     >
       <div
-        className="admin-drawer-panel flex h-full w-full max-w-[460px] flex-col border-s border-line-subtle bg-surface shadow-xl"
+        className={`admin-drawer-panel flex h-full w-full ${maxWidthClass} flex-col border-s border-line-subtle bg-surface shadow-xl`}
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex items-start justify-between gap-3 border-b border-line-subtle px-5 py-4 sm:px-6">

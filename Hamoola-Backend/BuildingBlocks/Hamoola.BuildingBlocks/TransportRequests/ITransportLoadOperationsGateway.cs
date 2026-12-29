@@ -31,6 +31,17 @@ public interface ITransportLoadOperationsGateway
             TaskContinuationOptions.OnlyOnRanToCompletion,
             TaskScheduler.Default);
 
+    Task<(IReadOnlyList<AdminLoadOperationSourceDto> Items, PaginationMeta Meta)> ListOperationalLoadsFilteredPagedAsync(
+        AdminOperationalLoadsFilter filter,
+        CancellationToken ct = default) =>
+        ListOperationalLoadsPagedAsync(
+            filter.Status,
+            filter.Search,
+            filter.Currency,
+            filter.Page,
+            filter.PageSize,
+            ct);
+
     Task<AdminLoadOperationSourceDto?> GetOperationalLoadByIdAsync(
         Guid loadId,
         CancellationToken ct = default);
@@ -47,6 +58,58 @@ public interface ITransportLoadOperationsGateway
         string reason,
         CancellationToken ct = default);
 }
+
+public sealed record AdminOperationalLoadsFilter(
+    string? Status = null,
+    string? Search = null,
+    string? Currency = null,
+    string? LoadSource = null,
+    string? PricingMode = null,
+    bool? RestrictedOnly = null,
+    bool? RequiresPermitOnly = null,
+    IReadOnlyCollection<Guid>? IncludeLoadIds = null,
+    int? Page = 1,
+    int? PageSize = 20);
+
+public sealed record AdminLoadStopSourceDto(
+    Guid LoadLocationId,
+    string LocationType,
+    int SequenceOrder,
+    Guid? RegionId,
+    Guid? CityId,
+    Guid? DistrictId,
+    Guid? LogisticsHubId,
+    string? CustomCityName,
+    string? CustomDistrictName,
+    string? FacilityName,
+    string? AddressLine,
+    decimal? Latitude,
+    decimal? Longitude,
+    string? CoordinatePrecision,
+    DateTimeOffset? WindowStartUtc,
+    DateTimeOffset? WindowEndUtc);
+
+public sealed record AdminLoadItemSourceDto(
+    Guid LoadItemId,
+    int ItemOrder,
+    Guid? CargoItemTypeId,
+    string? ItemDescription,
+    decimal? Quantity,
+    Guid? PackagingUnitId,
+    string? CustomPackagingUnitName,
+    decimal? UnitWeightKg,
+    decimal? TotalItemWeightKg,
+    decimal? LengthCm,
+    decimal? WidthCm,
+    decimal? HeightCm,
+    decimal? UnitVolumeCbm,
+    bool IsStackable,
+    bool IsRestrictedOrHazardous = false);
+
+public sealed record AdminLoadHandlingSourceDto(
+    Guid RequirementId,
+    bool IsMandatory,
+    string? CustomDescription);
 
 public sealed record AdminLoadOperationSourceDto(
     Guid LoadId,
@@ -83,7 +146,18 @@ public sealed record AdminLoadOperationSourceDto(
     DateTimeOffset UpdatedAtUtc,
     bool RequiresSpecialPermit = false,
     int CargoPhotoCount = 0,
-    bool HasRestrictedOrHazardousItem = false);
+    bool HasRestrictedOrHazardousItem = false,
+    string? ShipperReferenceNumber = null,
+    DateTimeOffset? DeliveryDeadlineUtc = null,
+    decimal? EstimatedTotalVolumeCbm = null,
+    decimal? EstimatedDistanceKm = null,
+    string? TempControlMode = null,
+    decimal? RequiredTempMinC = null,
+    decimal? RequiredTempMaxC = null,
+    string? HandlingInstructions = null,
+    IReadOnlyList<AdminLoadStopSourceDto>? Stops = null,
+    IReadOnlyList<AdminLoadItemSourceDto>? Items = null,
+    IReadOnlyList<AdminLoadHandlingSourceDto>? HandlingRequirements = null);
 
 public sealed record AdminLoadAttachmentSourceDto(
     Guid AttachmentId,

@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
@@ -17,11 +18,13 @@ import { DisputeInspectDrawer } from '../components/DisputeInspectDrawer.tsx';
 import { LoadInspectDrawer } from '../components/LoadInspectDrawer.tsx';
 import { LoadsMarketplaceTable } from '../components/LoadsMarketplaceTable.tsx';
 import { ReversalInspectDrawer } from '../components/ReversalInspectDrawer.tsx';
+import { exportLoadsToCsv } from '../utils/exportLoadsCsv.ts';
 import type {
   DisputeOutcomeType,
   HoldCategory,
   LoadDisputeDto,
   LoadOperationRecordDto,
+  LoadPaginationMeta,
   LoadReversalRequestDto,
   LoadsMarketplaceTabKey,
   PostReversalLoadOutcome,
@@ -51,11 +54,29 @@ const TABS: readonly LoadsMarketplaceTabKey[] = [
 export function LoadsMarketplacePage() {
   const { t } = useTranslation(['loadsMarketplace', 'common']);
   const { role } = useAdminSession();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState<LoadsMarketplaceTabKey>('loads');
+  const initialTab = (() => {
+    const p = searchParams.get('tab');
+    return p === 'reversals' || p === 'disputes' ? p : 'loads';
+  })();
+
+  const [activeTab, setActiveTab] = useState<LoadsMarketplaceTabKey>(initialTab);
   const [filterChip, setFilterChip] = useState<MarketplaceFilterKey>('all');
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
+
+  const [currencyFilter, setCurrencyFilter] = useState('All');
+  const [sourceFilter, setSourceFilter] = useState('All');
+  const [pricingFilter, setPricingFilter] = useState('All');
+  const [holdFilter, setHoldFilter] = useState('All');
+  const [restrictedOnly, setRestrictedOnly] = useState(false);
+
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+  const [pagedLoads, setPagedLoads] = useState<LoadOperationRecordDto[]>([]);
+  const [paginationMeta, setPaginationMeta] = useState<LoadPaginationMeta | null>(null);
+  const [loadsLoading, setLoadsLoading] = useState(true);
 
   const [loads, setLoads] = useState<LoadOperationRecordDto[]>([]);
   const [reversals, setReversals] = useState<LoadReversalRequestDto[]>([]);
@@ -68,6 +89,7 @@ export function LoadsMarketplacePage() {
 
   const [loading, setLoading] = useState(true);
   const [apiUnavailable, setApiUnavailable] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
 
   const [selectedLoad, setSelectedLoad] =
     useState<LoadOperationRecordDto | null>(null);
@@ -82,22 +104,22 @@ export function LoadsMarketplacePage() {
     useToastNotifications();
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     async function loadInitial() {
       const [lRes, rRes, dRes, curRes] = await Promise.allSettled([
-        loadsMarketplaceApi.listLoads(),
-        loadsMarketplaceApi.listReversalRequests(),
-        loadsMarketplaceApi.listDisputes(),
+        loadsMarketplaceApi.listLoadsPaged({ page: 1, pageSize: 100 }, controller.signal),
+        loadsMarketplaceApi.listReversalRequests(controller.signal),
+        loadsMarketplaceApi.listDisputes(controller.signal),
         currenciesApi.listPublicActiveCurrencies(),
       ]);
-      if (cancelled) return;
+      if (controller.signal.aborted) return;
 
       const failedCore =
         lRes.status === 'rejected' &&
         rRes.status === 'rejected' &&
         dRes.status === 'rejected';
 
-      setLoads(lRes.status === 'fulfilled' ? lRes.value : []);
+      setLoads(lRes.status === 'fulfilled' ? lRes.value.items : []);
       setReversals(rRes.status === 'fulfilled' ? rRes.value : []);
       setDisputes(dRes.status === 'fulfilled' ? dRes.value : []);
 
@@ -119,42 +141,75 @@ export function LoadsMarketplacePage() {
 
     void loadInitial();
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, []);
+  }, [refreshNonce]);
+
+  useEffect(() => {
+    if (activeTab !== 'loads') return;
+    const controller = new AbortController();
+
+    const statusParam = (() => {
+      switch (filterChip) {
+        case 'published':
+          return 'Published';
+        case 'suspended':
+          return 'Suspended';
+        case 'escrowOrTransit':
+          return 'EscrowOrTransit';
+        case 'disputed':
+          return 'Disputed';
+        case 'closedOrCancelled':
+          return 'ClosedOrCancelled';
+        default:
+          return undefined;
+      }
+    })();
+
+    loadsMarketplaceApi
+      .listLoadsPaged(
+        {
+          status: statusParam,
+          search: deferredSearch || undefined,
+          currency: currencyFilter !== 'All' ? currencyFilter : undefined,
+          loadSource: sourceFilter !== 'All' ? sourceFilter : undefined,
+          pricingMode: pricingFilter !== 'All' ? pricingFilter : undefined,
+          holdCategory: holdFilter !== 'All' ? holdFilter : undefined,
+          restrictedOnly: restrictedOnly || undefined,
+          page,
+          pageSize,
+        },
+        controller.signal,
+      )
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        setPagedLoads(res.items);
+        setPaginationMeta(res.meta);
+        setLoadsLoading(false);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setLoadsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [
+    activeTab,
+    filterChip,
+    deferredSearch,
+    currencyFilter,
+    sourceFilter,
+    pricingFilter,
+    holdFilter,
+    restrictedOnly,
+    page,
+    pageSize,
+    refreshNonce,
+  ]);
 
   const refreshAll = async () => {
     setLoading(true);
-    const [lRes, rRes, dRes, curRes] = await Promise.allSettled([
-      loadsMarketplaceApi.listLoads(),
-      loadsMarketplaceApi.listReversalRequests(),
-      loadsMarketplaceApi.listDisputes(),
-      currenciesApi.listPublicActiveCurrencies(),
-    ]);
-
-    const failedCore =
-      lRes.status === 'rejected' &&
-      rRes.status === 'rejected' &&
-      dRes.status === 'rejected';
-
-    setLoads(lRes.status === 'fulfilled' ? lRes.value : []);
-    setReversals(rRes.status === 'fulfilled' ? rRes.value : []);
-    setDisputes(dRes.status === 'fulfilled' ? dRes.value : []);
-
-    if (curRes.status === 'fulfilled') {
-      const nextDecimals: Record<string, number> = {
-        YER: 0,
-        SAR: 2,
-        USD: 2,
-      };
-      for (const c of curRes.value) {
-        nextDecimals[c.currencyCode] = c.decimalPlaces;
-      }
-      setDecimalsMap(nextDecimals);
-    }
-
-    setApiUnavailable(failedCore);
-    setLoading(false);
+    setRefreshNonce((n) => n + 1);
   };
 
   const handleApiError = (err: unknown) => {
@@ -471,6 +526,9 @@ export function LoadsMarketplacePage() {
     setLoads((prev) =>
       prev.map((item) => (item.loadId === updated.loadId ? updated : item)),
     );
+    setPagedLoads((prev) =>
+      prev.map((item) => (item.loadId === updated.loadId ? updated : item)),
+    );
     setSelectedLoad(updated);
   };
 
@@ -775,10 +833,23 @@ export function LoadsMarketplacePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {activeTab === 'loads' && pagedLoads.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  exportLoadsToCsv(pagedLoads);
+                  pushToast('success', t('loadsMarketplace:toasts.csvExported'));
+                }}
+                className="btn-obsidian inline-flex h-10 items-center gap-2 px-3.5 text-[13px]"
+              >
+                <AppIcon name="fileText" size="xs" />
+                <span>{t('loadsMarketplace:filters.exportCsv')}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void refreshAll()}
-              className="admin-btn-press inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-[13.5px] font-semibold text-ink-body hover:bg-surface-subtle"
+              className="btn-secondary inline-flex h-10 items-center gap-2 px-3.5 text-[13.5px]"
             >
               <AppIcon name="refresh" size="xs" />
               <span>{t('common:actions.refresh')}</span>
@@ -821,11 +892,13 @@ export function LoadsMarketplacePage() {
               compliance: compHeldCount,
             })}
             icon="shieldWarning"
-            tone="copper"
+            tone={finHeldCount > 0 ? 'danger' : heldLoads.length > 0 ? 'amber' : 'default'}
             loading={loading}
             active={activeTab === 'loads' && filterChip === 'suspended'}
             onClick={() => {
               setActiveTab('loads');
+              setSearchParams({});
+              setPage(1);
               setFilterChip((prev) =>
                 activeTab === 'loads' && prev === 'suspended'
                   ? 'all'
@@ -849,6 +922,7 @@ export function LoadsMarketplacePage() {
             }
             onClick={() => {
               setActiveTab('reversals');
+              setSearchParams({ tab: 'reversals' });
               setFilterChip('awaitingAdminDecision');
             }}
           />
@@ -861,11 +935,12 @@ export function LoadsMarketplacePage() {
               other: otherDisputesCount,
             })}
             icon="alertTriangle"
-            tone="emerald"
+            tone={openDisputes.length > 0 ? 'danger' : 'default'}
             loading={loading}
             active={activeTab === 'disputes' && filterChip === 'openReview'}
             onClick={() => {
               setActiveTab('disputes');
+              setSearchParams({ tab: 'disputes' });
               setFilterChip('openReview');
             }}
           />
@@ -900,7 +975,9 @@ export function LoadsMarketplacePage() {
                   type="button"
                   onClick={() => {
                     setActiveTab(tabKey);
+                    setSearchParams(tabKey === 'loads' ? {} : { tab: tabKey });
                     setFilterChip('all');
+                    setPage(1);
                   }}
                   className={`relative inline-flex cursor-pointer items-center gap-2 px-4 py-3 text-[13.5px] font-bold transition ${
                     isSelected
@@ -926,43 +1003,140 @@ export function LoadsMarketplacePage() {
         </div>
 
         {/* Filter Chips + Search Bar */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <FilterChips
-            options={filterOptions}
-            value={filterChip}
-            onChange={setFilterChip}
-            ariaLabel={t('loadsMarketplace:filters.ariaLabel')}
-          />
-
-          <div className="relative w-full lg:w-80">
-            <label htmlFor="loads-marketplace-search" className="sr-only">
-              {t('loadsMarketplace:filters.searchPlaceholder')}
-            </label>
-            <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-ink-faint">
-              <AppIcon name="search" size="xs" />
-            </span>
-            <input
-              id="loads-marketplace-search"
-              name="loadsMarketplaceSearch"
-              type="search"
-              data-shortcut-search="true"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('loadsMarketplace:filters.searchPlaceholder')}
-              className="admin-input h-10 ps-9 text-[13.5px]"
+        <div className="space-y-3">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <FilterChips
+              options={filterOptions}
+              value={filterChip}
+              onChange={(next) => {
+                setFilterChip(next);
+                setPage(1);
+              }}
+              ariaLabel={t('loadsMarketplace:filters.ariaLabel')}
             />
+
+            <div className="relative w-full lg:w-80">
+              <label htmlFor="loads-marketplace-search" className="sr-only">
+                {t('loadsMarketplace:filters.searchPlaceholder')}
+              </label>
+              <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-ink-faint">
+                <AppIcon name="search" size="xs" />
+              </span>
+              <input
+                id="loads-marketplace-search"
+                name="loadsMarketplaceSearch"
+                type="search"
+                data-shortcut-search="true"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder={t('loadsMarketplace:filters.searchPlaceholder')}
+                className="admin-input h-10 ps-9 text-[13.5px]"
+              />
+            </div>
           </div>
+
+          {activeTab === 'loads' && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <select
+                aria-label={t('loadsMarketplace:filters.currency')}
+                value={currencyFilter}
+                onChange={(e) => {
+                  setCurrencyFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="admin-input h-9 min-h-[36px] w-auto py-0 text-[12.5px]"
+              >
+                <option value="All">{t('loadsMarketplace:filters.allCurrencies')}</option>
+                <option value="YER">YER</option>
+                <option value="SAR">SAR</option>
+                <option value="USD">USD</option>
+              </select>
+
+              <select
+                aria-label={t('loadsMarketplace:filters.source')}
+                value={sourceFilter}
+                onChange={(e) => {
+                  setSourceFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="admin-input h-9 min-h-[36px] w-auto py-0 text-[12.5px]"
+              >
+                <option value="All">{t('loadsMarketplace:filters.allSources')}</option>
+                <option value="ShipperLoad">{t('loadsMarketplace:sources.ShipperLoad')}</option>
+                <option value="Outbound">{t('loadsMarketplace:sources.Outbound')}</option>
+              </select>
+
+              <select
+                aria-label={t('loadsMarketplace:filters.pricingMode')}
+                value={pricingFilter}
+                onChange={(e) => {
+                  setPricingFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="admin-input h-9 min-h-[36px] w-auto py-0 text-[12.5px]"
+              >
+                <option value="All">{t('loadsMarketplace:filters.allPricingModes')}</option>
+                <option value="OpenBidding">{t('loadsMarketplace:pricingModes.OpenBidding')}</option>
+                <option value="FixedPriceInstantBook">{t('loadsMarketplace:pricingModes.FixedPriceInstantBook')}</option>
+              </select>
+
+              <select
+                aria-label={t('loadsMarketplace:filters.holdFilter')}
+                value={holdFilter}
+                onChange={(e) => {
+                  setHoldFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="admin-input h-9 min-h-[36px] w-auto py-0 text-[12.5px]"
+              >
+                <option value="All">{t('loadsMarketplace:filters.allHolds')}</option>
+                <option value="Any">{t('loadsMarketplace:filters.anyHold')}</option>
+                <option value="Operational">{t('loadsMarketplace:holdCategories.Operational')}</option>
+                <option value="Financial">{t('loadsMarketplace:holdCategories.Financial')}</option>
+                <option value="Compliance_CR">{t('loadsMarketplace:holdCategories.Compliance_CR')}</option>
+              </select>
+
+              <button
+                type="button"
+                aria-pressed={restrictedOnly}
+                onClick={() => {
+                  setRestrictedOnly((prev) => !prev);
+                  setPage(1);
+                }}
+                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border px-3 text-[12.5px] font-semibold transition ${
+                  restrictedOnly
+                    ? 'border-danger-border bg-danger-soft text-danger-strong'
+                    : 'border-line-subtle bg-surface text-ink-secondary hover:border-line hover:text-ink'
+                }`}
+              >
+                <AppIcon name="shieldWarning" size="xs" />
+                <span>{t('loadsMarketplace:filters.restrictedOnly')}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Full-Width Data Table */}
         <LoadsMarketplaceTable
           tab={activeTab}
-          loads={filteredLoads}
+          loads={activeTab === 'loads' ? pagedLoads : filteredLoads}
           reversals={filteredReversals}
           disputes={filteredDisputes}
-          loading={loading}
+          paginationMeta={activeTab === 'loads' ? paginationMeta : null}
+          loading={loading || (activeTab === 'loads' && loadsLoading)}
           apiUnavailable={apiUnavailable}
-          hasActiveFilters={filterChip !== 'all' || search.trim() !== ''}
+          hasActiveFilters={
+            filterChip !== 'all' ||
+            search.trim() !== '' ||
+            currencyFilter !== 'All' ||
+            sourceFilter !== 'All' ||
+            pricingFilter !== 'All' ||
+            holdFilter !== 'All' ||
+            restrictedOnly
+          }
           decimalsMap={decimalsMap}
           onInspectLoad={(load) => void handleInspectLoad(load)}
           onInspectReversal={(req) => {
@@ -973,9 +1147,20 @@ export function LoadsMarketplacePage() {
             setDrawerError(null);
             setSelectedDispute(dispute);
           }}
+          onPageChange={(nextPage) => setPage(nextPage)}
+          onPageSizeChange={(nextSize) => {
+            setPageSize(nextSize);
+            setPage(1);
+          }}
           onClearFilters={() => {
             setFilterChip('all');
             setSearch('');
+            setCurrencyFilter('All');
+            setSourceFilter('All');
+            setPricingFilter('All');
+            setHoldFilter('All');
+            setRestrictedOnly(false);
+            setPage(1);
           }}
           onRetry={() => void refreshAll()}
         />

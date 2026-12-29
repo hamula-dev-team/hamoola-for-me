@@ -1,6 +1,7 @@
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Http;
 using Hamoola.BuildingBlocks.Resources;
+using Hamoola.Modules.Marketplace.Application.Features.Awarding;
 using Hamoola.Modules.Marketplace.Application.Features.Operations;
 using Hamoola.Modules.Marketplace.Resources;
 using Microsoft.AspNetCore.Builder;
@@ -22,6 +23,11 @@ internal static class AdminMarketplaceOperationsEndpoints
             string? status,
             string? search,
             string? currency,
+            string? loadSource,
+            string? pricingMode,
+            string? holdCategory,
+            bool? restrictedOnly,
+            bool? requiresPermitOnly,
             int? page,
             int? pageSize,
             AdminMarketplaceOperationsService svc,
@@ -30,7 +36,18 @@ internal static class AdminMarketplaceOperationsEndpoints
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
         {
-            var res = await svc.ListLoadsPagedAsync(status, search, currency, page, pageSize, ct);
+            var res = await svc.ListLoadsPagedAsync(
+                status,
+                search,
+                currency,
+                page,
+                pageSize,
+                ct,
+                loadSource,
+                pricingMode,
+                holdCategory,
+                restrictedOnly,
+                requiresPermitOnly);
             if (!res.IsSuccess)
             {
                 return res.Error.ToErrorHttpResult(loc, shared, http);
@@ -146,30 +163,70 @@ internal static class AdminMarketplaceOperationsEndpoints
             .Produces<ApiResponse<AdminLoadOperationRecordDto>>(StatusCodes.Status409Conflict);
 
         group.MapGet("/reversals", async (
-            AdminMarketplaceOperationsService svc,
+            string? status,
+            int? page,
+            int? pageSize,
+            AdminMarketplaceOperationsService adminSvc,
+            ReversalsAndDisputesService reversalsSvc,
             HttpContext http,
             IStringLocalizer<MarketplaceResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
-            EndpointResultMapper.ToOk(await svc.ListReversalRequestsAsync(ct), http, loc, shared))
+        {
+            var authCheck = await adminSvc.ListReversalRequestsAsync(ct);
+            if (!authCheck.IsSuccess)
+            {
+                return authCheck.Error.ToErrorHttpResult(loc, shared, http);
+            }
+
+            var res = await reversalsSvc.ListReversalsAsync(status, page is > 0 ? page.Value : 1, pageSize is > 0 ? pageSize.Value : 50, ct);
+            if (!res.IsSuccess)
+            {
+                return res.Error.ToErrorHttpResult(loc, shared, http);
+            }
+
+            var (items, meta) = res.Value;
+            return Results.Ok(ApiResponse<IReadOnlyList<LoadReversalRequestDto>>.Ok(
+                items, meta: meta, traceId: EndpointResultMapper.ResolveTraceId(http)));
+        })
             .WithName("AdminListReversalRequests")
-            .WithSummary("Lists latest post-award reversal request references for Admin operations overview.")
-            .Produces<ApiResponse<IReadOnlyList<AdminLoadReversalRequestDto>>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<IReadOnlyList<AdminLoadReversalRequestDto>>>(StatusCodes.Status401Unauthorized)
-            .Produces<ApiResponse<IReadOnlyList<AdminLoadReversalRequestDto>>>(StatusCodes.Status403Forbidden);
+            .WithSummary("Lists enriched post-award reversal requests with award financials and pagination for Admin operations.")
+            .Produces<ApiResponse<IReadOnlyList<LoadReversalRequestDto>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<IReadOnlyList<LoadReversalRequestDto>>>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiResponse<IReadOnlyList<LoadReversalRequestDto>>>(StatusCodes.Status403Forbidden);
 
         group.MapGet("/disputes", async (
-            AdminMarketplaceOperationsService svc,
+            string? status,
+            int? page,
+            int? pageSize,
+            AdminMarketplaceOperationsService adminSvc,
+            ReversalsAndDisputesService disputesSvc,
             HttpContext http,
             IStringLocalizer<MarketplaceResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
-            EndpointResultMapper.ToOk(await svc.ListDisputesAsync(ct), http, loc, shared))
+        {
+            var authCheck = await adminSvc.ListDisputesAsync(ct);
+            if (!authCheck.IsSuccess)
+            {
+                return authCheck.Error.ToErrorHttpResult(loc, shared, http);
+            }
+
+            var res = await disputesSvc.ListDisputesAsync(status, page is > 0 ? page.Value : 1, pageSize is > 0 ? pageSize.Value : 50, ct);
+            if (!res.IsSuccess)
+            {
+                return res.Error.ToErrorHttpResult(loc, shared, http);
+            }
+
+            var (items, meta) = res.Value;
+            return Results.Ok(ApiResponse<IReadOnlyList<LoadDisputeDto>>.Ok(
+                items, meta: meta, traceId: EndpointResultMapper.ResolveTraceId(http)));
+        })
             .WithName("AdminListDisputes")
-            .WithSummary("Lists latest load dispute references for Admin operations overview.")
-            .Produces<ApiResponse<IReadOnlyList<AdminLoadDisputeDto>>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<IReadOnlyList<AdminLoadDisputeDto>>>(StatusCodes.Status401Unauthorized)
-            .Produces<ApiResponse<IReadOnlyList<AdminLoadDisputeDto>>>(StatusCodes.Status403Forbidden);
+            .WithSummary("Lists enriched load disputes with award escrow amounts and pagination for Admin operations.")
+            .Produces<ApiResponse<IReadOnlyList<LoadDisputeDto>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<IReadOnlyList<LoadDisputeDto>>>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiResponse<IReadOnlyList<LoadDisputeDto>>>(StatusCodes.Status403Forbidden);
 
         return endpoints;
     }

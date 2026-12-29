@@ -18,7 +18,8 @@ internal sealed class ReversalsAndDisputesService(
     ICurrentActorContext actor,
     IFinanceEscrowGateway escrowGateway,
     ITransportLoadOperationsGateway transportGateway,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IAccountDisplayReader? accountDisplay = null)
 {
     private const int DefaultReversalResponseWindowMinutes = 120;
 
@@ -253,7 +254,7 @@ internal sealed class ReversalsAndDisputesService(
         if (request.ApproveCancellation)
         {
             var targetStatus = request.PostReversalLoadOutcome == "EligibleForRepublish" ? "Draft" : "Cancelled";
-            await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
+            var syncRes = await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
                 LoadId: award.LoadId,
                 TargetLoadStatus: targetStatus,
                 ExpectedDraftVersion: null,
@@ -261,9 +262,13 @@ internal sealed class ReversalsAndDisputesService(
                 ActorRole: HamoolaActorRoles.SuperAdmin,
                 ReasonCode: "SUPERADMIN_REVERSAL_APPROVED",
                 ReasonNotes: request.DecisionNotes), ct);
+            if (!syncRes.IsSuccess)
+            {
+                return Result<LoadReversalRequestDto>.Failure(syncRes.Error!);
+            }
         }
 
-        return Result<LoadReversalRequestDto>.Success(MapReversal(entity));
+        return Result<LoadReversalRequestDto>.Success(await EnrichSingleReversalAsync(entity, award, ct));
     }
 
     public async Task<Result<(IReadOnlyList<LoadReversalRequestDto> Items, PaginationMeta Meta)>> ListReversalsAsync(
@@ -296,12 +301,31 @@ internal sealed class ReversalsAndDisputesService(
             .ToListAsync(ct);
 
         var loadMeta = await ResolveLoadSummaryMapAsync(items.Select(x => x.LoadId).Distinct().ToList(), ct);
+        var awardIds = items.Select(x => x.AwardId).Distinct().ToList();
+        var awardsMap = awardIds.Count == 0
+            ? new Dictionary<Guid, LoadAward>()
+            : await db.LoadAwards.AsNoTracking()
+                .Where(a => awardIds.Contains(a.AwardId))
+                .ToDictionaryAsync(a => a.AwardId, ct);
+
+        var accountIds = items.SelectMany(x => new[] { x.RequestedByAccountId, x.CounterpartyAccountId }).Distinct().ToList();
+        var accounts = await ResolveAccountsAsync(accountIds, ct);
 
         return Result<(IReadOnlyList<LoadReversalRequestDto>, PaginationMeta)>.Success(
             (items.Select(x =>
             {
                 loadMeta.TryGetValue(x.LoadId, out var meta);
-                return MapReversal(x, meta.PublicLoadNumber, meta.RouteLabel);
+                awardsMap.TryGetValue(x.AwardId, out var award);
+                accounts.TryGetValue(x.RequestedByAccountId, out var requester);
+                accounts.TryGetValue(x.CounterpartyAccountId, out var counterparty);
+                return MapReversal(
+                    x,
+                    meta.PublicLoadNumber,
+                    meta.RouteLabel,
+                    award,
+                    requester?.DisplayName,
+                    counterparty?.DisplayName,
+                    actor.ActorUserId.HasValue && x.RequestedByActorUserId == actor.ActorUserId.Value);
             }).ToList(), new PaginationMeta(safePage, safeSize, total, (safePage * safeSize) < total)));
     }
 
@@ -523,12 +547,37 @@ internal sealed class ReversalsAndDisputesService(
             .ToListAsync(ct);
 
         var loadMeta = await ResolveLoadSummaryMapAsync(items.Select(x => x.LoadId).Distinct().ToList(), ct);
+        var awardIds = items.Select(x => x.AwardId).Distinct().ToList();
+        var awardsMap = awardIds.Count == 0
+            ? new Dictionary<Guid, LoadAward>()
+            : await db.LoadAwards.AsNoTracking()
+                .Where(a => awardIds.Contains(a.AwardId))
+                .ToDictionaryAsync(a => a.AwardId, ct);
+
+        var accountIds = items
+            .Select(x => x.RaisedByAccountId)
+            .Concat(items.Where(x => x.AgainstAccountId.HasValue).Select(x => x.AgainstAccountId!.Value))
+            .Distinct()
+            .ToList();
+        var accounts = await ResolveAccountsAsync(accountIds, ct);
 
         return Result<(IReadOnlyList<LoadDisputeDto>, PaginationMeta)>.Success(
             (items.Select(x =>
             {
                 loadMeta.TryGetValue(x.LoadId, out var meta);
-                return MapDispute(x, meta.PublicLoadNumber, meta.RouteLabel);
+                awardsMap.TryGetValue(x.AwardId, out var award);
+                accounts.TryGetValue(x.RaisedByAccountId, out var raiser);
+                string? againstName = x.AgainstAccountId.HasValue && accounts.TryGetValue(x.AgainstAccountId.Value, out var against)
+                    ? against.DisplayName
+                    : null;
+                return MapDispute(
+                    x,
+                    meta.PublicLoadNumber,
+                    meta.RouteLabel,
+                    award,
+                    raiser?.DisplayName,
+                    againstName,
+                    actor.ActorUserId.HasValue && x.RaisedByActorUserId == actor.ActorUserId.Value);
             }).ToList(), new PaginationMeta(safePage, safeSize, total, (safePage * safeSize) < total)));
     }
 
@@ -595,10 +644,46 @@ internal sealed class ReversalsAndDisputesService(
             ? prop.GetString()
             : null;
 
+    private async Task<IReadOnlyDictionary<Guid, AccountDisplaySummary>> ResolveAccountsAsync(
+        IReadOnlyCollection<Guid> accountIds,
+        CancellationToken ct)
+    {
+        if (accountDisplay is null || accountIds.Count == 0)
+        {
+            return new Dictionary<Guid, AccountDisplaySummary>();
+        }
+
+        return await accountDisplay.GetAccountSummariesAsync(accountIds, ct);
+    }
+
+    private async Task<LoadReversalRequestDto> EnrichSingleReversalAsync(
+        LoadReversalRequest x,
+        LoadAward? award,
+        CancellationToken ct)
+    {
+        var loadMeta = await ResolveLoadSummaryMapAsync([x.LoadId], ct);
+        loadMeta.TryGetValue(x.LoadId, out var meta);
+        var accounts = await ResolveAccountsAsync([x.RequestedByAccountId, x.CounterpartyAccountId], ct);
+        accounts.TryGetValue(x.RequestedByAccountId, out var requester);
+        accounts.TryGetValue(x.CounterpartyAccountId, out var counterparty);
+        return MapReversal(
+            x,
+            meta.PublicLoadNumber,
+            meta.RouteLabel,
+            award,
+            requester?.DisplayName,
+            counterparty?.DisplayName,
+            actor.ActorUserId.HasValue && x.RequestedByActorUserId == actor.ActorUserId.Value);
+    }
+
     internal static LoadReversalRequestDto MapReversal(
         LoadReversalRequest x,
         string? publicLoadNumber = null,
-        string? routeLabel = null) => new(
+        string? routeLabel = null,
+        LoadAward? award = null,
+        string? requestedByDisplayName = null,
+        string? counterpartyDisplayName = null,
+        bool isSelfOwnedRequest = false) => new(
         x.ReversalRequestId,
         x.AwardId,
         x.LoadId,
@@ -625,12 +710,24 @@ internal sealed class ReversalsAndDisputesService(
         x.CreatedAtUtc,
         x.UpdatedAtUtc,
         publicLoadNumber,
-        routeLabel);
+        routeLabel,
+        award?.AgreedFreightAmount ?? 0m,
+        award?.TotalOwnerEscrowAmount ?? 0m,
+        x.DecisionCurrency ?? award?.LoadCurrency,
+        requestedByDisplayName,
+        counterpartyDisplayName,
+        x.IsWithinFreeReversalWindow,
+        x.SuggestedCompensationRateSnapshot,
+        isSelfOwnedRequest);
 
     internal static LoadDisputeDto MapDispute(
         LoadDispute x,
         string? publicLoadNumber = null,
-        string? routeLabel = null) => new(
+        string? routeLabel = null,
+        LoadAward? award = null,
+        string? raisedByDisplayName = null,
+        string? againstDisplayName = null,
+        bool isSelfOwnedDispute = false) => new(
         x.DisputeId,
         x.DisputeCode,
         x.LoadId,
@@ -657,5 +754,9 @@ internal sealed class ReversalsAndDisputesService(
         x.CreatedAtUtc,
         x.UpdatedAtUtc,
         publicLoadNumber,
-        routeLabel);
+        routeLabel,
+        award?.TotalOwnerEscrowAmount ?? 0m,
+        raisedByDisplayName,
+        againstDisplayName,
+        isSelfOwnedDispute);
 }

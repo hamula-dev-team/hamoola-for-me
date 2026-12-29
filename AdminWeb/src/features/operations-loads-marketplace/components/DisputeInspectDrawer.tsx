@@ -1,6 +1,7 @@
 import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
 import { SlideOverDrawer } from '../../../shared/components/ui/SlideOverDrawer.tsx';
@@ -189,6 +190,18 @@ export function DisputeInspectDrawer({
         }
         closeAriaLabel={t('loadsMarketplace:drawer.closeAria')}
         onClose={onClose}
+        footer={
+          dispute ? (
+            <Link
+              to={`/operations/loads-marketplace/${encodeURIComponent(dispute.loadId)}`}
+              onClick={onClose}
+              className="btn-secondary flex h-10 w-full items-center justify-center gap-2 text-[13px]"
+            >
+              <AppIcon name="maximize" size="xs" />
+              <span>{t('loadsMarketplace:actions.openFullFile')}</span>
+            </Link>
+          ) : undefined
+        }
       >
         {dispute && (
           <div className="space-y-4">
@@ -229,7 +242,11 @@ export function DisputeInspectDrawer({
                 {t(
                   `loadsMarketplace:disputeCategories.${dispute.disputeCategory}`,
                 )}{' '}
-                • {dispute.raisedByDisplayName}
+                •{' '}
+                {dispute.raisedByDisplayName ||
+                  t(`loadsMarketplace:actorRoles.${dispute.raisedByRole}`, {
+                    defaultValue: dispute.raisedByRole,
+                  })}
               </div>
               <p className="rounded-[10px] border border-line-subtle bg-surface p-2.5 text-[12.5px] text-ink-body">
                 {dispute.claimSummary}

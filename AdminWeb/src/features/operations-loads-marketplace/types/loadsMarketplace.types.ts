@@ -69,6 +69,31 @@ export type DisputeOutcomeType =
   | 'FullReleaseToProvider'
   | 'SplitSettlement';
 
+export interface LoadPaginationMeta {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  hasNextPage: boolean;
+}
+
+export interface PagedListResult<T> {
+  items: T[];
+  meta: LoadPaginationMeta;
+}
+
+export interface LoadsQueryFilters {
+  status?: string;
+  search?: string;
+  currency?: string;
+  loadSource?: string;
+  pricingMode?: string;
+  holdCategory?: string;
+  restrictedOnly?: boolean;
+  requiresPermitOnly?: boolean;
+  page?: number;
+  pageSize?: number;
+}
+
 export interface LoadHoldDto {
   holdId: string;
   loadId: string;
@@ -129,7 +154,7 @@ export interface LoadBidSummaryDto {
   isEdited: boolean;
   moderationReason?: string | null;
   createdAtUtc: string;
-  revisions?: BidRevisionSummaryDto[];
+  revisions?: BidRevisionSummaryDto[] | null;
 }
 
 export interface LoadAttachmentModerationDto {
@@ -155,6 +180,71 @@ export interface LoadStatusHistoryItemDto {
   occurredAtUtc: string;
 }
 
+export interface LoadStopDto {
+  loadLocationId: string;
+  locationType: string;
+  sequenceOrder: number;
+  label: string;
+  districtLabel?: string | null;
+  facilityName?: string | null;
+  addressLine?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  coordinatePrecision?: string | null;
+  windowStartUtc?: string | null;
+  windowEndUtc?: string | null;
+}
+
+export interface LoadItemDto {
+  loadItemId: string;
+  itemOrder: number;
+  cargoItemTypeName?: string | null;
+  itemDescription?: string | null;
+  quantity?: number | null;
+  packagingUnitLabel?: string | null;
+  unitWeightKg?: number | null;
+  totalItemWeightKg?: number | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+  unitVolumeCbm?: number | null;
+  isStackable: boolean;
+  isRestrictedOrHazardous: boolean;
+}
+
+export interface LoadHandlingDto {
+  requirementId: string;
+  requirementName: string;
+  isMandatory: boolean;
+  customDescription?: string | null;
+}
+
+export interface LoadAwardSummaryDto {
+  awardId: string;
+  awardSource: 'BidAcceptance' | 'InstantBook' | string;
+  awardStatus: string;
+  winningProviderAccountId: string;
+  winningProviderDisplayName: string;
+  winningProviderType: string;
+  agreedFreightAmount: number;
+  ownerFeeAmount: number;
+  totalOwnerEscrowAmount: number;
+  estimatedProviderCommissionAmount: number;
+  estimatedNetPayoutAmount: number;
+  currencyCode: string;
+  escrowOperationId: string;
+  awardedAtUtc: string;
+  completedAtUtc?: string | null;
+}
+
+export interface LoadLinkedCaseSummaryDto {
+  caseId: string;
+  code?: string | null;
+  status: string;
+  categoryOrReason: string;
+  updatedAtUtc: string;
+}
+
 export interface LoadOperationRecordDto {
   loadId: string;
   publicLoadNumber: string;
@@ -176,6 +266,14 @@ export interface LoadOperationRecordDto {
   freightPriceAmount?: number | null;
   currencyCode?: string | null;
   pickupWindowStartUtc?: string | null;
+  deliveryDeadlineUtc?: string | null;
+  shipperReferenceNumber?: string | null;
+  estimatedTotalVolumeCbm?: number | null;
+  estimatedDistanceKm?: number | null;
+  tempControlMode?: string | null;
+  requiredTempMinC?: number | null;
+  requiredTempMaxC?: number | null;
+  handlingInstructions?: string | null;
 
   hasActiveOperationalHold: boolean;
   hasActiveFinancialHold: boolean;
@@ -190,6 +288,12 @@ export interface LoadOperationRecordDto {
   bids?: LoadBidSummaryDto[];
   attachments?: LoadAttachmentModerationDto[];
   statusHistory?: LoadStatusHistoryItemDto[];
+  stops?: LoadStopDto[] | null;
+  items?: LoadItemDto[] | null;
+  handlingRequirements?: LoadHandlingDto[] | null;
+  activeAward?: LoadAwardSummaryDto | null;
+  linkedReversals?: LoadLinkedCaseSummaryDto[];
+  linkedDisputes?: LoadLinkedCaseSummaryDto[];
 
   createdAtUtc: string;
   updatedAtUtc: string;
@@ -250,7 +354,6 @@ export interface LoadDisputeDto {
   routeLabel: string;
   disputeCategory: DisputeCategory;
   disputeStatus: DisputeStatus;
-
   raisedByActorUserId: string;
   raisedByDisplayName: string;
   raisedByRole: 'LoadOwner' | 'WinningProvider' | 'Admin' | 'SuperAdmin';
@@ -258,23 +361,18 @@ export interface LoadDisputeDto {
   claimSummary: string;
   escrowTotalAmount: number;
   currencyCode: string;
-
   investigatedByAdminUserId?: string | null;
   adminInvestigationNotes?: string | null;
   recommendedOutcome?: DisputeOutcomeType | null;
   recommendedOwnerAmount?: number | null;
   recommendedProviderAmount?: number | null;
-  recommendedAtUtc?: string | null;
-
   resolvedBySuperAdminUserId?: string | null;
   finalOutcome?: DisputeOutcomeType | null;
   finalOwnerRefundAmount?: number | null;
   finalProviderReleaseAmount?: number | null;
   resolutionNotes?: string | null;
-  resolvedAtUtc?: string | null;
   escrowDispositionOperationId?: string | null;
   isSelfOwnedDispute?: boolean;
-
   concurrencyVersion: number;
   createdAtUtc: string;
   updatedAtUtc: string;
@@ -288,11 +386,23 @@ export interface MarketplaceFieldError {
 export function formatMoney(
   amount: number,
   decimalsMap: Record<string, number>,
-  currencyCode: string,
+  currencyCode = 'SAR',
 ): string {
-  const decimals = decimalsMap[currencyCode] ?? (currencyCode === 'YER' ? 0 : 2);
-  return `${amount.toLocaleString('en-US', {
+  const code = currencyCode.trim().toUpperCase() || 'SAR';
+  const decimals = decimalsMap[code] ?? (code === 'YER' ? 0 : 2);
+  const formatted = new Intl.NumberFormat('en-US', {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
-  })} ${currencyCode}`;
+  }).format(amount);
+  return `${formatted} ${code}`;
+}
+
+export function formatDateTimeShort(iso: string | null | undefined, lang: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return new Intl.DateTimeFormat(lang.startsWith('ar') ? 'ar-YE-u-nu-latn' : 'en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(d);
 }

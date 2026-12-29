@@ -115,6 +115,10 @@ const LoadsMarketplacePage = lazyFeaturePage(
   () => import('../features/operations-loads-marketplace/index.ts'),
   'LoadsMarketplacePage',
 );
+const LoadDetailControlTowerPage = lazyFeaturePage(
+  () => import('../features/operations-loads-marketplace/index.ts'),
+  'LoadDetailControlTowerPage',
+);
 const CurrenciesPricingPage = lazyFeaturePage(
   () => import('../features/currencies-pricing/index.ts'),
   'CurrenciesPricingPage',
@@ -504,6 +508,14 @@ export function AppRouter() {
             element={
               <ProtectedModule withShell={false}>
                 <LoadsMarketplacePage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/operations/loads-marketplace/:loadId"
+            element={
+              <ProtectedModule withShell={false}>
+                <LoadDetailControlTowerPage />
               </ProtectedModule>
             }
           />

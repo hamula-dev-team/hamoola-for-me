@@ -131,6 +131,34 @@ internal sealed class CatalogDisplayReader(IAdministrationDbContext db) : ICatal
                 .Where(d => request.DocumentTypeIds.Contains(d.DocumentTypeId))
                 .ToDictionaryAsync(d => d.DocumentTypeId, d => d.NameAr, ct);
 
+        var handlingIds = request.HandlingRequirementIds ?? [];
+        var handlingRequirementsAr = handlingIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.HandlingRequirements.AsNoTracking()
+                .Where(h => handlingIds.Contains(h.RequirementId))
+                .ToDictionaryAsync(h => h.RequirementId, h => h.NameAr, ct);
+
+        var cargoItemTypeIds = request.CargoItemTypeIds ?? [];
+        var cargoItemTypesAr = cargoItemTypeIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.CargoItemTypes.AsNoTracking()
+                .Where(i => cargoItemTypeIds.Contains(i.CargoItemTypeId))
+                .ToDictionaryAsync(i => i.CargoItemTypeId, i => i.NameAr, ct);
+
+        var packagingUnitIds = request.PackagingUnitIds ?? [];
+        var packagingUnitsAr = packagingUnitIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.PackagingUnits.AsNoTracking()
+                .Where(p => packagingUnitIds.Contains(p.PackagingUnitId))
+                .ToDictionaryAsync(p => p.PackagingUnitId, p => p.NameAr, ct);
+
+        var districtIds = request.DistrictIds ?? [];
+        var districtsAr = districtIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.Districts.AsNoTracking()
+                .Where(d => districtIds.Contains(d.DistrictId))
+                .ToDictionaryAsync(d => d.DistrictId, d => d.NameAr, ct);
+
         return new CatalogDisplayLabelsDto(
             regionsAr,
             citiesAr,
@@ -139,6 +167,10 @@ internal sealed class CatalogDisplayReader(IAdministrationDbContext db) : ICatal
             truckTypesAr,
             bodyTypesAr,
             trailerTypesAr,
-            documentTypesAr);
+            documentTypesAr,
+            handlingRequirementsAr,
+            cargoItemTypesAr,
+            packagingUnitsAr,
+            districtsAr);
     }
 }

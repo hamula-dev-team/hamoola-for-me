@@ -91,7 +91,15 @@ public sealed record LoadReversalRequestDto(
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc,
     string? PublicLoadNumber = null,
-    string? RouteLabel = null);
+    string? RouteLabel = null,
+    decimal AgreedFreightAmount = 0m,
+    decimal EscrowTotalAmount = 0m,
+    string? CurrencyCode = null,
+    string? RequestedByDisplayName = null,
+    string? CounterpartyDisplayName = null,
+    bool IsWithinFreeReversalWindow = false,
+    decimal SuggestedCompensationRateSnapshot = 0m,
+    bool IsSelfOwnedRequest = false);
 
 public sealed record OpenDisputeRequest(
     Guid AwardId,
@@ -141,4 +149,8 @@ public sealed record LoadDisputeDto(
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc,
     string? PublicLoadNumber = null,
-    string? RouteLabel = null);
+    string? RouteLabel = null,
+    decimal EscrowTotalAmount = 0m,
+    string? RaisedByDisplayName = null,
+    string? AgainstDisplayName = null,
+    bool IsSelfOwnedDispute = false);

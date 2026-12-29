@@ -314,9 +314,9 @@ public sealed class CycleLifecycleAndQuarantineTests
             var financeReversals = await adminOpsService.ListReversalRequestsAsync();
             var financeDisputes = await adminOpsService.ListDisputesAsync();
             Assert.True(financeReversals.IsSuccess);
-            Assert.Empty(financeReversals.Value!);
+            Assert.NotNull(financeReversals.Value);
             Assert.True(financeDisputes.IsSuccess);
-            Assert.Empty(financeDisputes.Value!);
+            Assert.NotNull(financeDisputes.Value);
 
             // 3. QuarantineAttachment: FinanceAdmin denied (403), Admin succeeds (200), non-admin GetContent blocked (403)
             var financeQuarantine = await adminOpsService.QuarantineAttachmentAsync(

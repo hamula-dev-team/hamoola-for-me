@@ -45,19 +45,42 @@ internal sealed class AdminMarketplaceOperationsService(
         string? currency,
         int? page,
         int? pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? loadSource = null,
+        string? pricingMode = null,
+        string? holdCategory = null,
+        bool? restrictedOnly = null,
+        bool? requiresPermitOnly = null)
     {
         if (EnsureOperationsReaderAuthorized() is { } authErr)
         {
             return Result<(IReadOnlyList<AdminLoadOperationRecordDto>, Hamoola.BuildingBlocks.Contracts.PaginationMeta)>.Failure(authErr);
         }
 
-        var (sources, meta) = await loadGateway.ListOperationalLoadsPagedAsync(
-            status,
-            search,
-            currency,
-            page,
-            pageSize,
+        IReadOnlyCollection<Guid>? includeLoadIds = null;
+        if (!string.IsNullOrWhiteSpace(holdCategory) && !string.Equals(holdCategory.Trim(), "All", StringComparison.OrdinalIgnoreCase))
+        {
+            var trimmedHold = holdCategory.Trim();
+            includeLoadIds = await db.LoadHolds
+                .AsNoTracking()
+                .Where(h => h.IsActive && (trimmedHold == "Any" || h.HoldCategory == trimmedHold))
+                .Select(h => h.LoadId)
+                .Distinct()
+                .ToListAsync(ct);
+        }
+
+        var (sources, meta) = await loadGateway.ListOperationalLoadsFilteredPagedAsync(
+            new AdminOperationalLoadsFilter(
+                Status: status,
+                Search: search,
+                Currency: currency,
+                LoadSource: loadSource,
+                PricingMode: pricingMode,
+                RestrictedOnly: restrictedOnly,
+                RequiresPermitOnly: requiresPermitOnly,
+                IncludeLoadIds: includeLoadIds,
+                Page: page,
+                PageSize: pageSize),
             ct);
         if (sources.Count == 0)
         {
@@ -305,9 +328,16 @@ internal sealed class AdminMarketplaceOperationsService(
         CloseCycleByAdminRequest request,
         CancellationToken ct = default)
     {
-        if (EnsureOperationsReaderAuthorized() is { } authErr)
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
         {
-            return Result<AdminLoadOperationRecordDto>.Failure(authErr);
+            return Result<AdminLoadOperationRecordDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        if (!actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin))
+        {
+            return Result<AdminLoadOperationRecordDto>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
         }
 
         var source = await loadGateway.GetOperationalLoadByIdAsync(loadId, ct);
@@ -581,9 +611,34 @@ internal sealed class AdminMarketplaceOperationsService(
                 .GroupBy(r => r.BidId)
                 .ToDictionary(g => g.Key, g => g.ToList());
 
+        var awardsByLoad = (await db.LoadAwards
+                .AsNoTracking()
+                .Where(a => loadIds.Contains(a.LoadId))
+                .OrderByDescending(a => a.AwardedAtUtc)
+                .ToListAsync(ct))
+            .GroupBy(a => a.LoadId)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var reversalsByLoad = (await db.LoadReversalRequests
+                .AsNoTracking()
+                .Where(r => loadIds.Contains(r.LoadId))
+                .OrderByDescending(r => r.UpdatedAtUtc)
+                .ToListAsync(ct))
+            .GroupBy(r => r.LoadId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var disputesByLoad = (await db.LoadDisputes
+                .AsNoTracking()
+                .Where(d => loadIds.Contains(d.LoadId))
+                .OrderByDescending(d => d.UpdatedAtUtc)
+                .ToListAsync(ct))
+            .GroupBy(d => d.LoadId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
         var accountIds = sources.Select(s => s.OwnerAccountId)
             .Concat(holdsByLoad.Values.SelectMany(list => list.Select(h => h.PlacedByActorUserId)))
             .Concat(bidsByLoad.Values.SelectMany(list => list.Select(b => b.BidderAccountId)))
+            .Concat(awardsByLoad.Values.Select(a => a.WinningProviderAccountId))
             .Distinct()
             .ToList();
 
@@ -595,16 +650,28 @@ internal sealed class AdminMarketplaceOperationsService(
             : await catalogDisplay.GetPublicLabelsAsync(
                 new CatalogDisplayLookupRequest([], [], [], cargoCategoryIds, [], [], [], []), ct);
 
+        var stopRegions = sources.SelectMany(s => s.Stops ?? []).Select(st => st.RegionId);
+        var stopCities = sources.SelectMany(s => s.Stops ?? []).Select(st => st.CityId);
+        var stopHubs = sources.SelectMany(s => s.Stops ?? []).Select(st => st.LogisticsHubId);
+        var stopDistricts = sources.SelectMany(s => s.Stops ?? []).Select(st => st.DistrictId).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList();
+        var handlingIds = sources.SelectMany(s => s.HandlingRequirements ?? []).Select(hr => hr.RequirementId).Distinct().ToList();
+        var itemTypeIds = sources.SelectMany(s => s.Items ?? []).Select(i => i.CargoItemTypeId).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList();
+        var pkgUnitIds = sources.SelectMany(s => s.Items ?? []).Select(i => i.PackagingUnitId).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList();
+
         var labels = await catalogDisplay.GetDisplayLabelsAsync(
             new CatalogDisplayLookupRequest(
-                RegionIds: sources.SelectMany(s => new[] { s.OriginRegionId, s.DestinationRegionId }).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
-                CityIds: sources.SelectMany(s => new[] { s.OriginCityId, s.DestinationCityId }).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
-                LogisticsHubIds: sources.SelectMany(s => new[] { s.OriginLogisticsHubId, s.DestinationLogisticsHubId }).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
+                RegionIds: sources.SelectMany(s => new[] { s.OriginRegionId, s.DestinationRegionId }).Concat(stopRegions).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
+                CityIds: sources.SelectMany(s => new[] { s.OriginCityId, s.DestinationCityId }).Concat(stopCities).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
+                LogisticsHubIds: sources.SelectMany(s => new[] { s.OriginLogisticsHubId, s.DestinationLogisticsHubId }).Concat(stopHubs).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
                 CargoCategoryIds: cargoCategoryIds,
                 TruckTypeIds: sources.Select(s => s.TruckTypeId).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
                 BodyTypeIds: sources.Select(s => s.BodyTypeId).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
                 TrailerTypeIds: sources.Select(s => s.TrailerTypeId).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
-                DocumentTypeIds: sources.SelectMany(s => s.Attachments).Select(a => a.DocumentTypeId).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList()),
+                DocumentTypeIds: sources.SelectMany(s => s.Attachments).Select(a => a.DocumentTypeId).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList(),
+                HandlingRequirementIds: handlingIds,
+                CargoItemTypeIds: itemTypeIds,
+                PackagingUnitIds: pkgUnitIds,
+                DistrictIds: stopDistricts),
             ct);
 
         return sources.Select(src =>
@@ -744,7 +811,88 @@ internal sealed class AdminMarketplaceOperationsService(
                 RequiresDisclosure: src.RequiresSpecialPermit
                     || src.HasRestrictedOrHazardousItem
                     || (src.PrimaryCargoCategoryId.HasValue
-                        && (publicCargoFlags?.RestrictedOrHazardousCargoCategoryIds?.Contains(src.PrimaryCargoCategoryId.Value) ?? false)));
+                        && (publicCargoFlags?.RestrictedOrHazardousCargoCategoryIds?.Contains(src.PrimaryCargoCategoryId.Value) ?? false)),
+                ShipperReferenceNumber: src.ShipperReferenceNumber,
+                DeliveryDeadlineUtc: src.DeliveryDeadlineUtc,
+                EstimatedTotalVolumeCbm: src.EstimatedTotalVolumeCbm,
+                EstimatedDistanceKm: src.EstimatedDistanceKm,
+                TempControlMode: src.TempControlMode,
+                RequiredTempMinC: src.RequiredTempMinC,
+                RequiredTempMaxC: src.RequiredTempMaxC,
+                HandlingInstructions: src.HandlingInstructions,
+                Stops: src.Stops?.Select(st => new AdminLoadStopDto(
+                    st.LoadLocationId,
+                    st.LocationType,
+                    st.SequenceOrder,
+                    ResolveStopLabel(st.LogisticsHubId, st.CustomCityName, st.CityId, st.RegionId, labels),
+                    !string.IsNullOrWhiteSpace(st.CustomDistrictName)
+                        ? st.CustomDistrictName
+                        : (st.DistrictId.HasValue && (labels.DistrictsAr?.TryGetValue(st.DistrictId.Value, out var dName) ?? false) ? dName : null),
+                    st.FacilityName,
+                    st.AddressLine,
+                    st.Latitude,
+                    st.Longitude,
+                    st.CoordinatePrecision,
+                    st.WindowStartUtc,
+                    st.WindowEndUtc)).ToList(),
+                Items: src.Items?.Select(it => new AdminLoadItemDto(
+                    it.LoadItemId,
+                    it.ItemOrder,
+                    it.CargoItemTypeId.HasValue && (labels.CargoItemTypesAr?.TryGetValue(it.CargoItemTypeId.Value, out var citName) ?? false) ? citName : null,
+                    it.ItemDescription,
+                    it.Quantity,
+                    !string.IsNullOrWhiteSpace(it.CustomPackagingUnitName)
+                        ? it.CustomPackagingUnitName
+                        : (it.PackagingUnitId.HasValue && (labels.PackagingUnitsAr?.TryGetValue(it.PackagingUnitId.Value, out var puName) ?? false) ? puName : null),
+                    it.UnitWeightKg,
+                    it.TotalItemWeightKg,
+                    it.LengthCm,
+                    it.WidthCm,
+                    it.HeightCm,
+                    it.UnitVolumeCbm,
+                    it.IsStackable,
+                    it.IsRestrictedOrHazardous)).ToList(),
+                HandlingRequirements: src.HandlingRequirements?.Select(hr => new AdminLoadHandlingDto(
+                    hr.RequirementId,
+                    labels.HandlingRequirementsAr?.TryGetValue(hr.RequirementId, out var hrName) ?? false ? hrName : "—",
+                    hr.IsMandatory,
+                    hr.CustomDescription)).ToList(),
+                ActiveAward: awardsByLoad.TryGetValue(src.LoadId, out var award)
+                    ? new AdminLoadAwardSummaryDto(
+                        award.AwardId,
+                        award.AwardSource,
+                        award.AwardStatus,
+                        award.WinningProviderAccountId,
+                        accounts.TryGetValue(award.WinningProviderAccountId, out var wpInfo)
+                            ? wpInfo.DisplayName
+                            : $"ناقل #{award.WinningProviderAccountId.ToString("N")[..8].ToUpperInvariant()}",
+                        award.WinningProviderType,
+                        award.AgreedFreightAmount,
+                        award.OwnerFeeAmount,
+                        award.TotalOwnerEscrowAmount,
+                        award.EstimatedProviderCommissionAmount,
+                        award.EstimatedNetPayoutAmount,
+                        award.LoadCurrency,
+                        award.EscrowOperationId,
+                        award.AwardedAtUtc,
+                        award.CompletedAtUtc)
+                    : null,
+                LinkedReversals: reversalsByLoad.TryGetValue(src.LoadId, out var revList)
+                    ? revList.Select(r => new AdminLoadLinkedCaseSummaryDto(
+                        r.ReversalRequestId,
+                        null,
+                        r.RequestStatus,
+                        r.ReasonCode,
+                        r.UpdatedAtUtc)).ToList()
+                    : [],
+                LinkedDisputes: disputesByLoad.TryGetValue(src.LoadId, out var dispList)
+                    ? dispList.Select(d => new AdminLoadLinkedCaseSummaryDto(
+                        d.DisputeId,
+                        d.DisputeCode,
+                        d.DisputeStatus,
+                        d.DisputeCategory,
+                        d.UpdatedAtUtc)).ToList()
+                    : []);
         }).ToList();
     }
 

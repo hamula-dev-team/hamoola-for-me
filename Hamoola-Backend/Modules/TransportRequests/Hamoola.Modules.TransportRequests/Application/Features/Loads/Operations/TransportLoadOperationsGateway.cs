@@ -35,30 +35,103 @@ internal sealed class TransportLoadOperationsGateway(
         int? page,
         int? pageSize,
         CancellationToken ct = default)
+        => await ListOperationalLoadsFilteredPagedAsync(
+            new AdminOperationalLoadsFilter(
+                Status: status,
+                Search: search,
+                Currency: currency,
+                Page: page,
+                PageSize: pageSize),
+            ct);
+
+    public async Task<(IReadOnlyList<AdminLoadOperationSourceDto> Items, Hamoola.BuildingBlocks.Contracts.PaginationMeta Meta)> ListOperationalLoadsFilteredPagedAsync(
+        AdminOperationalLoadsFilter filter,
+        CancellationToken ct = default)
     {
-        var (safePage, safeSize) = Hamoola.BuildingBlocks.Contracts.PaginationMeta.Normalize(page, pageSize);
+        var (safePage, safeSize) = Hamoola.BuildingBlocks.Contracts.PaginationMeta.Normalize(filter.Page, filter.PageSize);
         var query = db.Loads
             .AsNoTracking()
             .Where(l => !l.IsDeleted && l.LoadStatus != "Draft");
 
-        if (!string.IsNullOrWhiteSpace(status) && !string.Equals(status.Trim(), "All", StringComparison.OrdinalIgnoreCase))
+        if (filter.IncludeLoadIds is not null)
         {
-            var trimmedStatus = status.Trim();
-            query = query.Where(l => l.LoadStatus == trimmedStatus);
+            if (filter.IncludeLoadIds.Count == 0)
+            {
+                return ([], new Hamoola.BuildingBlocks.Contracts.PaginationMeta(safePage, safeSize, 0, false));
+            }
+
+            var idSet = filter.IncludeLoadIds.ToList();
+            query = query.Where(l => idSet.Contains(l.LoadId));
         }
 
-        if (!string.IsNullOrWhiteSpace(currency) && !string.Equals(currency.Trim(), "All", StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(filter.Status) && !string.Equals(filter.Status.Trim(), "All", StringComparison.OrdinalIgnoreCase))
         {
-            var upperCur = currency.Trim().ToUpperInvariant();
+            var trimmedStatus = filter.Status.Trim();
+            if (string.Equals(trimmedStatus, "EscrowOrTransit", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(l => l.LoadStatus == "EscrowFunded" || l.LoadStatus == "InTransit");
+            }
+            else if (string.Equals(trimmedStatus, "ClosedOrCancelled", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(l => l.LoadStatus == "Completed" || l.LoadStatus == "Cancelled");
+            }
+            else
+            {
+                query = query.Where(l => l.LoadStatus == trimmedStatus);
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Currency) && !string.Equals(filter.Currency.Trim(), "All", StringComparison.OrdinalIgnoreCase))
+        {
+            var upperCur = filter.Currency.Trim().ToUpperInvariant();
             query = query.Where(l => l.LoadCurrency == upperCur);
         }
 
-        if (!string.IsNullOrWhiteSpace(search))
+        if (!string.IsNullOrWhiteSpace(filter.LoadSource) && !string.Equals(filter.LoadSource.Trim(), "All", StringComparison.OrdinalIgnoreCase))
         {
-            var term = search.Trim().ToUpperInvariant();
+            var trimmedSource = filter.LoadSource.Trim();
+            query = query.Where(l => l.LoadSource == trimmedSource);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.PricingMode) && !string.Equals(filter.PricingMode.Trim(), "All", StringComparison.OrdinalIgnoreCase))
+        {
+            var trimmedMode = filter.PricingMode.Trim();
+            if (string.Equals(trimmedMode, "OpenBidding", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(l => l.IsNegotiable);
+            }
+            else if (string.Equals(trimmedMode, "FixedPriceInstantBook", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(l => !l.IsNegotiable);
+            }
+        }
+
+        if (filter.RequiresPermitOnly == true)
+        {
+            query = query.Where(l => l.RequiresSpecialPermit);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var term = filter.Search.Trim().ToUpperInvariant();
             query = query.Where(l =>
                 l.PublicLoadNumber.ToUpper().Contains(term)
-                || (l.ShipperReferenceNumber != null && l.ShipperReferenceNumber.ToUpper().Contains(term)));
+                || (l.ShipperReferenceNumber != null && l.ShipperReferenceNumber.ToUpper().Contains(term))
+                || (l.CustomCargoCategoryName != null && l.CustomCargoCategoryName.ToUpper().Contains(term))
+                || (l.CustomTruckSpecification != null && l.CustomTruckSpecification.ToUpper().Contains(term)));
+        }
+
+        if (filter.RestrictedOnly == true)
+        {
+            var candidateIds = await query.Select(l => l.LoadId).ToListAsync(ct);
+            if (candidateIds.Count == 0)
+            {
+                return ([], new Hamoola.BuildingBlocks.Contracts.PaginationMeta(safePage, safeSize, 0, false));
+            }
+
+            var restrictedIds = await ResolveRestrictedLoadIdsAsync(candidateIds, ct);
+            var restrictedList = restrictedIds.ToList();
+            query = query.Where(l => l.RequiresSpecialPermit || restrictedList.Contains(l.LoadId));
         }
 
         var total = await query.CountAsync(ct);
@@ -69,7 +142,7 @@ internal sealed class TransportLoadOperationsGateway(
             .Take(safeSize)
             .ToListAsync(ct);
 
-        var projected = await ProjectLoadsAsync(pageLoads, ct);
+        var projected = await ProjectLoadsAsync(pageLoads, ct, includeDetails: false);
         return (projected, new Hamoola.BuildingBlocks.Contracts.PaginationMeta(safePage, safeSize, total, safePage * safeSize < total));
     }
 
@@ -83,7 +156,7 @@ internal sealed class TransportLoadOperationsGateway(
 
         if (load is null) return null;
 
-        var projected = await ProjectLoadsAsync([load], ct);
+        var projected = await ProjectLoadsAsync([load], ct, includeDetails: true);
         return projected.FirstOrDefault();
     }
 
@@ -111,7 +184,7 @@ internal sealed class TransportLoadOperationsGateway(
         }
 
         var target = command.TargetLoadStatus.Trim();
-        if (target is not ("Published" or "Suspended"))
+        if (target is not ("Published" or "Suspended" or "Draft" or "Cancelled" or "EscrowFunded" or "Disputed" or "Completed"))
         {
             return Result<AdminLoadStatusSyncResult>.Failure(
                 new DomainError("TransportRequests.Loads.InvalidOperationalStatus", ErrorKind.Validation));
@@ -208,9 +281,41 @@ internal sealed class TransportLoadOperationsGateway(
         return Result.Success();
     }
 
+    private async Task<HashSet<Guid>> ResolveRestrictedLoadIdsAsync(
+        IReadOnlyCollection<Guid> loadIds,
+        CancellationToken ct)
+    {
+        var restricted = new HashSet<Guid>();
+        if (loadIds.Count == 0 || geoReader is null) return restricted;
+
+        var loadItemTypes = await db.LoadItems
+            .AsNoTracking()
+            .Where(i => loadIds.Contains(i.LoadId) && i.CargoItemTypeId != null)
+            .Select(i => new { i.LoadId, ItemTypeId = i.CargoItemTypeId!.Value })
+            .ToListAsync(ct);
+
+        var restrictedCache = new Dictionary<Guid, bool>();
+        foreach (var row in loadItemTypes)
+        {
+            if (!restrictedCache.TryGetValue(row.ItemTypeId, out var isRestricted))
+            {
+                var itemMeta = await geoReader.GetActiveCargoItemTypeAsync(row.ItemTypeId, ct);
+                isRestricted = itemMeta?.IsRestrictedOrHazardous ?? false;
+                restrictedCache[row.ItemTypeId] = isRestricted;
+            }
+            if (isRestricted)
+            {
+                restricted.Add(row.LoadId);
+            }
+        }
+
+        return restricted;
+    }
+
     private async Task<IReadOnlyList<AdminLoadOperationSourceDto>> ProjectLoadsAsync(
         IReadOnlyList<Load> loads,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool includeDetails = false)
     {
         if (loads.Count == 0) return [];
 
@@ -241,28 +346,54 @@ internal sealed class TransportLoadOperationsGateway(
             .GroupBy(h => h.LoadId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
+        var itemsByLoad = includeDetails
+            ? (await db.LoadItems
+                    .AsNoTracking()
+                    .Where(i => loadIds.Contains(i.LoadId))
+                    .OrderBy(i => i.ItemOrder)
+                    .ToListAsync(ct))
+                .GroupBy(i => i.LoadId)
+                .ToDictionary(g => g.Key, g => g.ToList())
+            : [];
+
+        var handlingByLoad = includeDetails
+            ? (await db.LoadHandlingRequirements
+                    .AsNoTracking()
+                    .Where(h => loadIds.Contains(h.LoadId))
+                    .ToListAsync(ct))
+                .GroupBy(h => h.LoadId)
+                .ToDictionary(g => g.Key, g => g.ToList())
+            : [];
+
+        var restrictedItemIds = new HashSet<Guid>();
         var restrictedItemLoadIds = new HashSet<Guid>();
         if (geoReader is not null)
         {
-            var loadItemTypes = await db.LoadItems
-                .AsNoTracking()
-                .Where(i => loadIds.Contains(i.LoadId) && i.CargoItemTypeId != null)
-                .Select(i => new { i.LoadId, ItemTypeId = i.CargoItemTypeId!.Value })
-                .ToListAsync(ct);
-
-            var restrictedCache = new Dictionary<Guid, bool>();
-            foreach (var row in loadItemTypes)
+            if (includeDetails)
             {
-                if (!restrictedCache.TryGetValue(row.ItemTypeId, out var isRestricted))
+                var restrictedCache = new Dictionary<Guid, bool>();
+                foreach (var kvp in itemsByLoad)
                 {
-                    var itemMeta = await geoReader.GetActiveCargoItemTypeAsync(row.ItemTypeId, ct);
-                    isRestricted = itemMeta?.IsRestrictedOrHazardous ?? false;
-                    restrictedCache[row.ItemTypeId] = isRestricted;
+                    foreach (var item in kvp.Value.Where(i => i.CargoItemTypeId.HasValue))
+                    {
+                        var typeId = item.CargoItemTypeId!.Value;
+                        if (!restrictedCache.TryGetValue(typeId, out var isRestricted))
+                        {
+                            var itemMeta = await geoReader.GetActiveCargoItemTypeAsync(typeId, ct);
+                            isRestricted = itemMeta?.IsRestrictedOrHazardous ?? false;
+                            restrictedCache[typeId] = isRestricted;
+                        }
+                        if (isRestricted)
+                        {
+                            restrictedItemIds.Add(typeId);
+                            restrictedItemLoadIds.Add(kvp.Key);
+                        }
+                    }
                 }
-                if (isRestricted)
-                {
-                    restrictedItemLoadIds.Add(row.LoadId);
-                }
+            }
+            else
+            {
+                restrictedItemLoadIds = await ResolveRestrictedLoadIdsAsync(loadIds, ct);
             }
         }
 
@@ -271,6 +402,8 @@ internal sealed class TransportLoadOperationsGateway(
             var stops = stopsByLoad.TryGetValue(load.LoadId, out var sList) ? sList : [];
             var attachments = attachmentsByLoad.TryGetValue(load.LoadId, out var aList) ? aList : [];
             var history = historyByLoad.TryGetValue(load.LoadId, out var hList) ? hList : [];
+            var items = includeDetails && itemsByLoad.TryGetValue(load.LoadId, out var iList) ? iList : [];
+            var handlings = includeDetails && handlingByLoad.TryGetValue(load.LoadId, out var hrList) ? hrList : [];
 
             var origin = stops.FirstOrDefault(s => s.LocationType == "Pickup");
             var dest = stops.LastOrDefault(s => s.LocationType == "Dropoff");
@@ -341,7 +474,58 @@ internal sealed class TransportLoadOperationsGateway(
                 UpdatedAtUtc: load.UpdatedAtUtc,
                 RequiresSpecialPermit: load.RequiresSpecialPermit,
                 CargoPhotoCount: attachments.Count(a => a.AttachmentCategory == "CargoPhoto" && a.ScanStatus == "Clean"),
-                HasRestrictedOrHazardousItem: restrictedItemLoadIds.Contains(load.LoadId));
+                HasRestrictedOrHazardousItem: restrictedItemLoadIds.Contains(load.LoadId),
+                ShipperReferenceNumber: load.ShipperReferenceNumber,
+                DeliveryDeadlineUtc: load.DeliveryDeadlineUtc,
+                EstimatedTotalVolumeCbm: load.EstimatedTotalVolumeCbm,
+                EstimatedDistanceKm: load.EstimatedDistanceKm,
+                TempControlMode: load.TempControlMode,
+                RequiredTempMinC: load.RequiredTempMinC,
+                RequiredTempMaxC: load.RequiredTempMaxC,
+                HandlingInstructions: load.HandlingInstructions,
+                Stops: includeDetails
+                    ? stops.Select(s => new AdminLoadStopSourceDto(
+                        s.LoadLocationId,
+                        s.LocationType,
+                        s.SequenceOrder,
+                        s.RegionId,
+                        s.CityId,
+                        s.DistrictId,
+                        s.LogisticsHubId,
+                        s.CustomCityName,
+                        s.CustomDistrictName,
+                        s.FacilityName,
+                        s.AddressLine,
+                        s.Latitude,
+                        s.Longitude,
+                        s.CoordinatePrecision,
+                        s.WindowStartUtc,
+                        s.WindowEndUtc)).ToList()
+                    : null,
+                Items: includeDetails
+                    ? items.Select(i => new AdminLoadItemSourceDto(
+                        i.LoadItemId,
+                        i.ItemOrder,
+                        i.CargoItemTypeId,
+                        i.ItemDescription,
+                        i.Quantity,
+                        i.PackagingUnitId,
+                        i.CustomPackagingUnitName,
+                        i.UnitWeightKg,
+                        i.TotalItemWeightKg,
+                        i.LengthCm,
+                        i.WidthCm,
+                        i.HeightCm,
+                        i.UnitVolumeCbm,
+                        i.IsStackable,
+                        i.CargoItemTypeId.HasValue && restrictedItemIds.Contains(i.CargoItemTypeId.Value))).ToList()
+                    : null,
+                HandlingRequirements: includeDetails
+                    ? handlings.Select(hr => new AdminLoadHandlingSourceDto(
+                        hr.RequirementId,
+                        hr.IsMandatory,
+                        hr.CustomDescription)).ToList()
+                    : null);
         }).ToList();
     }
 }
