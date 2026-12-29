@@ -1,10 +1,10 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import type { DepartmentCode, PermissionCode } from '../../../shared/admin/types.ts';
 import { useActiveWorkScope } from '../../../shared/auth/sessionManager.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
-import { useEscapeKey } from '../../../shared/hooks/useEscapeKey.ts';
+import { useEscapeLayer } from '../../../shared/keyboard/useEscapeLayer.ts';
 import {
   type StaffDepartmentCatalogDto,
   type StaffDetailDto,
@@ -54,7 +54,11 @@ export function StaffQuickAccessDrawer({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  useEscapeKey(Boolean(staffId) && !isSaving, onClose);
+  useEscapeLayer({
+    active: Boolean(staffId),
+    canDismiss: !isSaving,
+    onDismiss: onClose,
+  });
 
   const [draftDept, setDraftDept] = useState<DepartmentCode>('VERIFICATION');
   const [draftRoleCode, setDraftRoleCode] = useState<string>('');
@@ -63,33 +67,45 @@ export function StaffQuickAccessDrawer({
 
   useEffect(() => {
     if (!staffId) return;
-    let active = true;
-    void fetchStaffDetailApi(accessToken, i18n.language, staffId).then((res) => {
-      if (!active) return;
-      if (res.status === 401) {
-        onUnauthorized();
-        return;
-      }
-      if (!res.ok || !res.data) {
-        setErrorMsg(resolveApiErrorMessage(res, (k) => t(k)));
+    const controller = new AbortController();
+    setIsLoading(true);
+    setErrorMsg(null);
+    void fetchStaffDetailApi(accessToken, i18n.language, staffId, controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        if (res.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        if (!res.ok || !res.data) {
+          setErrorMsg(resolveApiErrorMessage(res, (k) => t(k)));
+          setIsLoading(false);
+          return;
+        }
+        const d = res.data;
+        setDetail(d);
+        setDraftDept(d.departmentCode);
+        setDraftRoleCode(d.activeRoles[0]?.roleCode ?? '');
+        setDirectAllows(
+          d.activeDirectAndDependencyGrants
+            .filter((g) => g.grantSource === 'DIRECT')
+            .map((g) => g.permissionCode),
+        );
+        setDeniedCodes(d.deniedPermissionCodes ?? []);
+        setErrorMsg(null);
         setIsLoading(false);
-        return;
-      }
-      const d = res.data;
-      setDetail(d);
-      setDraftDept(d.departmentCode);
-      setDraftRoleCode(d.activeRoles[0]?.roleCode ?? '');
-      setDirectAllows(
-        d.activeDirectAndDependencyGrants
-          .filter((g) => g.grantSource === 'DIRECT')
-          .map((g) => g.permissionCode),
-      );
-      setDeniedCodes(d.deniedPermissionCodes ?? []);
-      setErrorMsg(null);
-      setIsLoading(false);
-    });
+      })
+      .catch((err: unknown) => {
+        if (
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === 'AbortError')
+        ) {
+          return;
+        }
+        setIsLoading(false);
+      });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [accessToken, i18n.language, onUnauthorized, staffId, t]);
 
@@ -221,15 +237,15 @@ export function StaffQuickAccessDrawer({
       <aside
         role="dialog"
         aria-modal="true"
-        className="relative z-10 flex h-full w-full max-w-[520px] flex-col border-s border-[#E2E8F0] bg-[#FFFFFF] shadow-xl"
+        className="relative z-10 flex h-full w-full max-w-[520px] flex-col border-s border-[#E2E8F0] bg-[#FFFFFF] shadow-xl dark:border-[#334155] dark:bg-[#1E293B]"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] px-5 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] px-5 py-4 dark:border-[#334155]">
           <div className="min-w-0">
-            <h2 className="truncate text-[17px] font-bold text-[#14213D]">
+            <h2 className="truncate text-[17px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
               {detail ? (isAr ? detail.fullNameAr : detail.fullNameEn) : t('admin:staff.detail.loading')}
             </h2>
             {detail && (
-              <p className="mt-0.5 text-[12.5px] font-semibold text-[#64748B]">
+              <p className="mt-0.5 text-[12.5px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
                 {isAr ? detail.departmentNameAr : detail.departmentNameEn}
               </p>
             )}
@@ -238,7 +254,7 @@ export function StaffQuickAccessDrawer({
             type="button"
             aria-label={t('admin:nav.closeMenu')}
             onClick={onClose}
-            className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-[6px] border border-[#E2E8F0] text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+            className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-[6px] border border-[#E2E8F0] text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A] dark:border-[#334155] dark:text-[#CBD5E1] dark:hover:bg-[#334155] dark:hover:text-[#F1F5F9]"
           >
             <AppIcon name="x" size="sm" />
           </button>
@@ -246,7 +262,7 @@ export function StaffQuickAccessDrawer({
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
           {isLoading ? (
-            <p className="py-8 text-center text-[13.5px] font-semibold text-[#64748B]">
+            <p className="py-8 text-center text-[13.5px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
               {t('admin:staff.detail.loading')}
             </p>
           ) : detail ? (
@@ -254,14 +270,14 @@ export function StaffQuickAccessDrawer({
               {errorMsg && (
                 <div
                   role="alert"
-                  className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] font-bold text-[#B91C1C]"
+                  className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] font-bold text-[#B91C1C] dark:border-[#991B1B]/60 dark:bg-[#450A0A]/40 dark:text-[#FCA5A5]"
                 >
                   {errorMsg}
                 </div>
               )}
 
               {detail.isSystemProtected ? (
-                <p className="rounded-[6px] border border-[#C7D2FE] bg-[#EEF2FF] px-4 py-3 text-[13px] font-semibold text-[#475569]">
+                <p className="rounded-[6px] border border-[#C7D2FE] bg-[#EEF2FF] px-4 py-3 text-[13px] font-semibold text-[#475569] dark:border-[#4338CA]/50 dark:bg-[#1E1B4B]/60 dark:text-[#C7D2FE]">
                   {t('admin:staff.detail.protectedNotice')}
                 </p>
               ) : (
@@ -269,7 +285,7 @@ export function StaffQuickAccessDrawer({
                   <div>
                     <label
                       htmlFor="quick-staff-dept"
-                      className="mb-1.5 block text-[13px] font-bold text-[#14213D]"
+                      className="mb-1.5 block text-[13px] font-bold text-[#14213D] dark:text-[#E2E8F0]"
                     >
                       {t('admin:staff.createDrawer.departmentLabel')}
                     </label>
@@ -311,7 +327,7 @@ export function StaffQuickAccessDrawer({
                   <div>
                     <label
                       htmlFor="quick-staff-role"
-                      className="mb-1.5 block text-[13px] font-bold text-[#14213D]"
+                      className="mb-1.5 block text-[13px] font-bold text-[#14213D] dark:text-[#E2E8F0]"
                     >
                       {t('admin:staff.createDrawer.roleSelectLabel')}
                     </label>
@@ -334,7 +350,7 @@ export function StaffQuickAccessDrawer({
                   </div>
 
                   <div className="space-y-2.5">
-                    <h3 className="text-[13.5px] font-bold text-[#14213D]">
+                    <h3 className="text-[13.5px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
                       {t('admin:staff.switchboard.title')}
                     </h3>
                     <PermissionSwitchboard
@@ -356,17 +372,17 @@ export function StaffQuickAccessDrawer({
               )}
             </>
           ) : (
-            <p className="py-8 text-center text-[13.5px] font-bold text-[#B91C1C]">
+            <p className="py-8 text-center text-[13.5px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
               {errorMsg ?? t('admin:staff.detail.notFound')}
             </p>
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-[#E2E8F0] px-5 py-3.5">
+        <div className="flex items-center justify-end gap-2.5 border-t border-[#E2E8F0] px-5 py-3.5 dark:border-[#334155]">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[42px] cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#475569] hover:bg-[#F8FAFC]"
+            className="min-h-[42px] cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#475569] hover:bg-[#F8FAFC] dark:border-[#475569] dark:bg-[#0F172A] dark:text-[#CBD5E1] dark:hover:bg-[#334155]"
           >
             {t('admin:staff.actions.cancel')}
           </button>

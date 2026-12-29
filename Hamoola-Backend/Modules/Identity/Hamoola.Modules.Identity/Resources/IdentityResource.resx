@@ -315,6 +315,9 @@
   <data name="Identity.Auth.ChangePassword.WeakPassword" xml:space="preserve">
     <value>Password must be at least {0} characters long and include uppercase, lowercase letters, and a digit.</value>
   </data>
+  <data name="Identity.Auth.ChangePassword.SameAsCurrent" xml:space="preserve">
+    <value>New password must be different from your current password.</value>
+  </data>
   <data name="Identity.Auth.Sessions.List.Success" xml:space="preserve">
     <value>Active sessions loaded successfully.</value>
   </data>
@@ -494,5 +497,8 @@
   </data>
   <data name="Identity.Admin.Terms.Conflict" xml:space="preserve">
     <value>A terms version with this code already exists for the target role.</value>
+  </data>
+  <data name="Identity.Admin.Users.InvalidStateTransition" xml:space="preserve">
+    <value>This action is not allowed for the user's current status.</value>
   </data>
 </root>

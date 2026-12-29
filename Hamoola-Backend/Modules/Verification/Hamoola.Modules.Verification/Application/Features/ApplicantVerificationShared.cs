@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.Storage;
 using Hamoola.Modules.Identity.Application.Contracts;
@@ -12,11 +13,30 @@ namespace Hamoola.Modules.Verification.Application.Features;
 
 internal static class ApplicantVerificationShared
 {
+    public static IReadOnlyDictionary<string, string> ComputeDocumentHashes(
+        IReadOnlyDictionary<string, UploadedDocumentInput> documents)
+    {
+        var hashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (docType, doc) in documents)
+        {
+            var mime = doc.DeclaredMimeType?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (mime == "image/jpg")
+            {
+                mime = "image/jpeg";
+            }
+            var normalized = ImageMetadataStripper.StripLossless(doc.Content, mime);
+            hashes[docType] = Convert.ToHexString(SHA256.HashData(normalized.Span));
+        }
+        return hashes;
+    }
+
     public static async Task<Result<(IdentityUserSummary User, IdentityPortalAccountSummary Account)>> ValidateActiveApplicantAsync(
         Guid userId,
         Guid portalAccountId,
         IIdentityReader identityReader,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? expectedPrimaryRole = null,
+        IReadOnlyCollection<string>? allowedPortals = null)
     {
         if (userId == Guid.Empty || portalAccountId == Guid.Empty)
         {
@@ -34,6 +54,20 @@ internal static class ApplicantVerificationShared
         {
             return Result.Failure<(IdentityUserSummary, IdentityPortalAccountSummary)>(
                 DomainError.Forbidden(VerificationErrors.PersonalIdSubmitAccountNotActive));
+        }
+
+        if (!string.IsNullOrWhiteSpace(expectedPrimaryRole) &&
+            !string.Equals(userSummary.PrimaryRole, expectedPrimaryRole, StringComparison.OrdinalIgnoreCase))
+        {
+            return Result.Failure<(IdentityUserSummary, IdentityPortalAccountSummary)>(
+                DomainError.Forbidden("Common.Auth.Forbidden"));
+        }
+
+        if (allowedPortals is { Count: > 0 } &&
+            !allowedPortals.Any(p => string.Equals(p, accountSummary.PortalCode, StringComparison.OrdinalIgnoreCase)))
+        {
+            return Result.Failure<(IdentityUserSummary, IdentityPortalAccountSummary)>(
+                DomainError.Forbidden("Common.Auth.Forbidden"));
         }
 
         return Result.Success((userSummary, accountSummary));
@@ -76,7 +110,9 @@ internal static class ApplicantVerificationShared
                 DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidInput));
         }
 
-        if (raw.IdIssueDate <= raw.DateOfBirth || raw.IdExpiryDate <= raw.IdIssueDate)
+        if (raw.DateOfBirth > todayUtc.AddYears(-18) ||
+            raw.IdIssueDate <= raw.DateOfBirth ||
+            raw.IdExpiryDate <= raw.IdIssueDate)
         {
             return Result.Failure<PersonalIdUpsertFields>(
                 DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidDates));
@@ -177,15 +213,27 @@ internal static class ApplicantVerificationShared
                 doc.Content,
                 cancellationToken);
 
+            var checksumSha256 = Convert.ToHexString(SHA256.HashData(doc.Content.Span)).ToLowerInvariant();
             prepared.Add(new PreparedVerificationDocument(
                 doc.DocumentType,
                 saved.StorageKey,
                 saved.MimeType,
-                saved.SizeBytes));
+                saved.SizeBytes,
+                checksumSha256));
         }
 
         return prepared;
     }
+
+    public static DomainError MapPersistenceError(string? code) => code switch
+    {
+        VerificationErrors.SectionFinalRejected => DomainError.Forbidden(VerificationErrors.SectionFinalRejected),
+        VerificationErrors.SectionLockedForReview => DomainError.Conflict(VerificationErrors.SectionLockedForReview),
+        VerificationErrors.PersonalIdSubmitLockedForReview => DomainError.Conflict(VerificationErrors.PersonalIdSubmitLockedForReview),
+        VerificationErrors.PersonalIdSubmitDuplicateIdNumber => DomainError.Conflict(VerificationErrors.PersonalIdSubmitDuplicateIdNumber),
+        VerificationErrors.PersonalIdSubmitUnderAge => DomainError.Validation(VerificationErrors.PersonalIdSubmitUnderAge),
+        _ => DomainError.Validation(code ?? VerificationErrors.PersonalIdSubmitInvalidInput)
+    };
 
     public static async Task CleanupFilesAsync(
         IEnumerable<string> storageKeys,

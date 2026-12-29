@@ -1,10 +1,14 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:shipper_app/core/icons/app_icon.dart';
 import 'package:shipper_app/core/icons/app_icon_name.dart';
 import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
+import 'package:shipper_app/features/verification/data/verification_repository.dart';
 import 'package:shipper_app/features/verification/domain/verification_models.dart';
+import 'package:shipper_app/core/utils/command.dart';
 
 /// Opens a non-blocking bottom sheet allowing Camera or Gallery selection for KYC images.
 Future<PhotoCaptureSource?> showIdentityPhotoSourceSheet({
@@ -81,115 +85,6 @@ Future<PhotoCaptureSource?> showIdentityPhotoSourceSheet({
   );
 }
 
-/// Top contextual verification state banner (Under Review / Approved / Returned).
-class VerifyStatusBanner extends StatelessWidget {
-  const VerifyStatusBanner({
-    super.key,
-    required this.state,
-  });
-
-  final PersonalIdVerificationState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    if (state.isApproved) {
-      return _BannerShell(
-        backgroundColor: ShipperColors.successPillBg,
-        borderColor: ShipperColors.successPillBorder,
-        icon: AppIconName.shieldCheck,
-        iconColor: ShipperColors.success,
-        title: l10n.screenVerifyApprovedBanner,
-      );
-    }
-    if (state.isUnderReview || state.isLockedForReview) {
-      return _BannerShell(
-        backgroundColor: ShipperColors.softBlueBadgeBg,
-        borderColor: ShipperColors.blueCardBorder,
-        icon: AppIconName.lockShield,
-        iconColor: ShipperColors.primary,
-        title: l10n.screenVerifyLockedUnderReviewBanner,
-      );
-    }
-    if (state.isRejected) {
-      return _BannerShell(
-        backgroundColor: ShipperColors.dangerSurfaceBg,
-        borderColor: ShipperColors.dangerSurfaceBorder,
-        icon: AppIconName.shieldAlert,
-        iconColor: ShipperColors.error,
-        title: l10n.screenVerifyRejectedBannerTitle,
-        subtitle: state.rejectionReason,
-      );
-    }
-    return const SizedBox.shrink();
-  }
-}
-
-class _BannerShell extends StatelessWidget {
-  const _BannerShell({
-    required this.backgroundColor,
-    required this.borderColor,
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    this.subtitle,
-  });
-
-  final Color backgroundColor;
-  final Color borderColor;
-  final AppIconName icon;
-  final Color iconColor;
-  final String title;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsetsDirectional.all(14),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor, width: 1.2),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppIcon(icon, size: AppIconSize.lg, color: iconColor),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontFamily: ShipperTheme.fontFamily,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: ShipperColors.textPrimary,
-                  ),
-                ),
-                if (subtitle != null && subtitle!.trim().isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle!.trim(),
-                    style: const TextStyle(
-                      fontFamily: ShipperTheme.fontFamily,
-                      fontSize: 12.5,
-                      color: ShipperColors.textSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Framed card container grouping related sections on [VerifyIdentityScreen].
 class VerifySectionCard extends StatelessWidget {
   const VerifySectionCard({
@@ -233,6 +128,120 @@ class VerifySectionCard extends StatelessWidget {
   }
 }
 
+/// Authenticated thumbnail preview for local bytes or protected backend document stream.
+class ProtectedDocumentThumbnail extends StatefulWidget {
+  const ProtectedDocumentThumbnail({
+    super.key,
+    this.localBytes,
+    this.serverDoc,
+    this.repository,
+    this.size = 44,
+    this.fallbackIcon = AppIconName.camera,
+    this.fallbackColor = ShipperColors.primary,
+  });
+
+  final Uint8List? localBytes;
+  final VerificationDocumentSummary? serverDoc;
+  final VerificationRepository? repository;
+  final double size;
+  final AppIconName fallbackIcon;
+  final Color fallbackColor;
+
+  @override
+  State<ProtectedDocumentThumbnail> createState() =>
+      _ProtectedDocumentThumbnailState();
+}
+
+class _ProtectedDocumentThumbnailState
+    extends State<ProtectedDocumentThumbnail> {
+  Uint8List? _remoteBytes;
+  bool _loading = false;
+  String? _loadedDocKey;
+
+  @override
+  void initState() {
+    super.initState();
+    _maybeLoadRemote();
+  }
+
+  @override
+  void didUpdateWidget(covariant ProtectedDocumentThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.serverDoc?.id != widget.serverDoc?.id ||
+        oldWidget.localBytes != widget.localBytes) {
+      _maybeLoadRemote();
+    }
+  }
+
+  Future<void> _maybeLoadRemote() async {
+    if (widget.localBytes != null) return;
+    final doc = widget.serverDoc;
+    final repo = widget.repository;
+    if (doc == null || repo == null || doc.id.trim().isEmpty) {
+      if (_remoteBytes != null || _loadedDocKey != null) {
+        setState(() {
+          _remoteBytes = null;
+          _loadedDocKey = null;
+        });
+      }
+      return;
+    }
+    final docKey = doc.streamPath;
+    if (_loadedDocKey == docKey && _remoteBytes != null) return;
+    _loadedDocKey = docKey;
+    setState(() => _loading = true);
+    final result = await repo.fetchDocumentBytes(attachmentIdOrUrl: docKey);
+    if (!mounted || _loadedDocKey != docKey) return;
+    setState(() {
+      _loading = false;
+      _remoteBytes = switch (result) {
+        Ok<Uint8List>(:final value) => value,
+        Failure<Uint8List>() => null,
+      };
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = widget.localBytes ?? _remoteBytes;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: widget.size,
+        height: widget.size,
+        color: ShipperColors.softBlueBadgeBg,
+        alignment: AlignmentDirectional.center,
+        child: bytes != null
+            ? Image.memory(
+                bytes,
+                width: widget.size,
+                height: widget.size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => AppIcon(
+                  widget.fallbackIcon,
+                  size: AppIconSize.md,
+                  color: widget.fallbackColor,
+                ),
+              )
+            : _loading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: ShipperColors.primary,
+                    ),
+                  )
+                : AppIcon(
+                    widget.fallbackIcon,
+                    size: AppIconSize.md,
+                    color: widget.fallbackColor,
+                  ),
+      ),
+    );
+  }
+}
+
 /// Tappable national-ID / selfie attachment tile with compressed photo badge.
 class VerifyPhotoUploadTile extends StatelessWidget {
   const VerifyPhotoUploadTile({
@@ -243,6 +252,9 @@ class VerifyPhotoUploadTile extends StatelessWidget {
     required this.onTap,
     this.isLoading = false,
     this.errorText,
+    this.localBytes,
+    this.serverDoc,
+    this.repository,
   });
 
   final String title;
@@ -251,12 +263,16 @@ class VerifyPhotoUploadTile extends StatelessWidget {
   final VoidCallback? onTap;
   final bool isLoading;
   final String? errorText;
+  final Uint8List? localBytes;
+  final VerificationDocumentSummary? serverDoc;
+  final VerificationRepository? repository;
 
   @override
   Widget build(BuildContext context) {
+    final hasAnyPhoto = attached || serverDoc != null;
     final borderColor = errorText != null
         ? ShipperColors.error
-        : (attached ? ShipperColors.primary : ShipperColors.borderStrong);
+        : (hasAnyPhoto ? ShipperColors.primary : ShipperColors.borderStrong);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -271,7 +287,7 @@ class VerifyPhotoUploadTile extends StatelessWidget {
               vertical: 12,
             ),
             decoration: BoxDecoration(
-              color: attached
+              color: hasAnyPhoto
                   ? ShipperColors.softBlueBadgeBg
                   : ShipperColors.surface,
               borderRadius: BorderRadius.circular(14),
@@ -282,29 +298,32 @@ class VerifyPhotoUploadTile extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: ShipperColors.softBlueBadgeBg,
-                    borderRadius: BorderRadius.circular(12),
+                if (isLoading)
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: ShipperColors.softBlueBadgeBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    alignment: AlignmentDirectional.center,
+                    child: const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: ShipperColors.primary,
+                      ),
+                    ),
+                  )
+                else
+                  ProtectedDocumentThumbnail(
+                    localBytes: localBytes,
+                    serverDoc: serverDoc,
+                    repository: repository,
+                    fallbackIcon:
+                        hasAnyPhoto ? AppIconName.check : AppIconName.camera,
                   ),
-                  alignment: AlignmentDirectional.center,
-                  child: isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: ShipperColors.primary,
-                          ),
-                        )
-                      : AppIcon(
-                          attached ? AppIconName.check : AppIconName.camera,
-                          size: AppIconSize.md,
-                          color: ShipperColors.primary,
-                        ),
-                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

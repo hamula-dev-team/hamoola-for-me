@@ -190,6 +190,16 @@ class _Wave5AuthFake implements AuthRepository {
         isPrimaryDevice: false,
         isCurrentSession: true,
       ),
+      UserSessionItem(
+        tokenFamilyId: 'fam-other-secondary',
+        clientPlatform: 'MOBILE_IOS',
+        deviceId: 'dev-secondary-2',
+        clientIp: '127.0.0.3',
+        createdAt: DateTime.now().toUtc(),
+        expiresAt: DateTime.now().toUtc().add(const Duration(days: 7)),
+        isPrimaryDevice: false,
+        isCurrentSession: false,
+      ),
     ]);
   }
 
@@ -315,7 +325,7 @@ void main() {
       // SessionsScreen: Primary protected, Secondary has revoke, Promote button visible
       expect(find.byType(SessionsScreen), findsOneWidget);
       expect(find.text('الجهاز الرئيسي'), findsOneWidget);
-      expect(find.text('جهاز ثانوي'), findsOneWidget);
+      expect(find.text('جهاز ثانوي'), findsNWidgets(2));
       expect(find.text('إنهاء الجلسة'), findsOneWidget);
 
       await tester.tap(find.text('إنهاء الجلسة'));

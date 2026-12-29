@@ -18,6 +18,7 @@ import 'package:shipper_app/features/auth/presentation/widgets/auth_header_row.d
 import 'package:shipper_app/features/auth/presentation/widgets/country_code_sheet.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/phone_country_row.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/support_section.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 /// Password reset (PASSWORD_RESET OTP) entry screen connected to Identity API.
 class PasswordResetScreen extends StatefulWidget {
@@ -54,6 +55,11 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
     _phoneFocusNode.addListener(_onPhoneFocus);
     _prefillInitialPhone();
     unawaited(_hydrateRememberedIfEmpty());
+    unawaited(
+      widget.authRepository.syncCountries(
+        languageCode: widget.localeController.locale.languageCode,
+      ),
+    );
   }
 
   void _prefillInitialPhone() {
@@ -68,7 +74,7 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
         return;
       }
     }
-    _phoneController.text = raw;
+    _phoneController.text = raw.replaceAll(RegExp(r'\D'), '');
   }
 
   Future<void> _hydrateRememberedIfEmpty() async {
@@ -150,14 +156,39 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
 
       switch (result) {
         case Failure<OtpChallengeResult>():
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                backgroundColor: ShipperColors.error,
-                content: Text(resolveAuthFailureMessage(context.l10n, result)),
-              ),
+          final code = result.code ?? '';
+          final blockReason = switch (code) {
+            _ when code.contains('AccountLocked') => 'locked',
+            _ when code.contains('AccountBanned') => 'banned',
+            _ when code.contains('AccountSuspended') => 'suspended',
+            _ when code.contains('Revoked') => 'revoked',
+            _ when code.contains('AccountDeleted') => 'deleted',
+            _ when code.contains('AccountPendingDeletion') => 'pending_deletion',
+            _ => null,
+          };
+          if (blockReason != null) {
+            final match = RegExp(r'(\d+)').firstMatch(result.message);
+            final minutes =
+                match != null ? int.tryParse(match.group(1) ?? '') ?? 0 : 0;
+            final uri = Uri(
+              path: '/security-block',
+              queryParameters: <String, String>{
+                'reason': blockReason,
+                if (blockReason == 'locked' && minutes > 0)
+                  'minutes': '$minutes',
+              },
             );
+            context.go(uri.toString());
+            return;
+          }
+          if (result.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, result),
+            );
+          }
           return;
         case Ok<OtpChallengeResult>(value: final challenge):
           final formattedPhone = formatDisplayPhoneNumber(

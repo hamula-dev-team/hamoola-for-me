@@ -5,6 +5,7 @@ export type StaffFormField =
   | 'fullNameEn'
   | 'email'
   | 'departmentCode'
+  | 'roleCode'
   | 'initialPassword'
   | 'statusReason'
   | 'newPassword'
@@ -25,24 +26,39 @@ export function validateCreateStaffSequential(input: {
   fullNameEn: string;
   email: string;
   departmentCode: string;
+  roleCode: string;
   initialPassword: string;
   auditReason: string;
 }): StaffValidationError | null {
-  if (!input.fullNameAr.trim()) {
+  const fullNameAr = input.fullNameAr.trim();
+  if (!fullNameAr) {
     return { field: 'fullNameAr', messageKey: 'admin:staff.validation.fullNameArRequired' };
   }
-  if (!input.fullNameEn.trim()) {
+  if (fullNameAr.length > 150) {
+    return { field: 'fullNameAr', messageKey: 'admin:staff.validation.fullNameArMaxLength' };
+  }
+  const fullNameEn = input.fullNameEn.trim();
+  if (!fullNameEn) {
     return { field: 'fullNameEn', messageKey: 'admin:staff.validation.fullNameEnRequired' };
+  }
+  if (fullNameEn.length > 150) {
+    return { field: 'fullNameEn', messageKey: 'admin:staff.validation.fullNameEnMaxLength' };
   }
   const email = input.email.trim();
   if (!email) {
     return { field: 'email', messageKey: 'admin:staff.validation.emailRequired' };
+  }
+  if (email.length > 254) {
+    return { field: 'email', messageKey: 'admin:staff.validation.emailMaxLength' };
   }
   if (!CORPORATE_EMAIL_REGEX.test(email)) {
     return { field: 'email', messageKey: 'admin:staff.validation.emailInvalid' };
   }
   if (!input.departmentCode.trim()) {
     return { field: 'departmentCode', messageKey: 'admin:staff.validation.departmentRequired' };
+  }
+  if (!input.roleCode.trim()) {
+    return { field: 'roleCode', messageKey: 'admin:staff.validation.atLeastOneRoleRequired' };
   }
   if (input.initialPassword.length < ADMIN_STAFF_PASSWORD_MIN_LENGTH) {
     return {

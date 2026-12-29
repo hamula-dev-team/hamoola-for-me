@@ -14,7 +14,8 @@ public sealed record AdminNationalityCatalogItemDto(
     string Code,
     string NameAr,
     string NameEn,
-    bool IsActive);
+    bool IsActive,
+    string RowVersion);
 
 public sealed record AdminTermsVersionItemDto(
     Guid Id,
@@ -38,8 +39,8 @@ public interface IIdentityCatalogAdminRepository
         int pageSize,
         CancellationToken cancellationToken);
     Task<Result<string>> CreateNationalityAsync(string code, string nameAr, string nameEn, CancellationToken cancellationToken);
-    Task<Result> UpdateNationalityAsync(string code, string nameAr, string nameEn, CancellationToken cancellationToken);
-    Task<Result> ToggleNationalityAsync(string code, CancellationToken cancellationToken);
+    Task<Result> UpdateNationalityAsync(string code, uint expectedRowVersion, string nameAr, string nameEn, CancellationToken cancellationToken);
+    Task<Result> ToggleNationalityAsync(string code, uint expectedRowVersion, CancellationToken cancellationToken);
 
     Task<AdminPagedResult<AdminTermsVersionItemDto>> ListTermsAsync(
         string? targetRole,

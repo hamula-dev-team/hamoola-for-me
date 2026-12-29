@@ -10,6 +10,7 @@ import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/core/utils/command.dart';
 import 'package:shipper_app/core/validation/form_validators.dart';
 import 'package:shipper_app/features/auth/data/auth_repository.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 enum _ChangePwdField { currentPwd, newPwd, confirmPwd }
 
@@ -80,10 +81,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   Future<void> _submit() async {
     if (_submitting) return;
+    FocusManager.instance.primaryFocus?.unfocus();
 
     final checks = <(_ChangePwdField, ValidationErrorKey?)>[
       (_ChangePwdField.currentPwd, FormValidators.validatePassword(_currentCtrl.text)),
-      (_ChangePwdField.newPwd, FormValidators.validatePassword(_newCtrl.text)),
+      (
+        _ChangePwdField.newPwd,
+        FormValidators.validateStrongPassword(_newCtrl.text),
+      ),
       (
         _ChangePwdField.confirmPwd,
         FormValidators.validateConfirmPassword(
@@ -130,10 +135,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             context.go('/home');
           }
         case final Failure<void> failure:
-          final msg = resolveAuthFailureMessage(context.l10n, failure);
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(msg)));
+          if (failure.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, failure),
+            );
+          }
       }
     } finally {
       if (mounted) {
@@ -240,7 +249,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                 BorderRadius.circular(ShipperRadii.button),
                           ),
                         ),
-                        child: Text(l10n.screenChangePasswordSubmitBtn),
+                        child: _submitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Text(l10n.screenChangePasswordSubmitBtn),
                       ),
                     ),
                   ],

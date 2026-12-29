@@ -43,8 +43,10 @@ abstract final class AppApiConfig {
   static Uri revokeSessionUri(String tokenFamilyId) => Uri.parse(
         '$baseUrl/api/v1/identity/auth/sessions/${Uri.encodeComponent(tokenFamilyId)}',
       );
+  static Uri sessionsRevokeOthersUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/auth/sessions/others');
   static Uri primaryDeviceUri() =>
-      Uri.parse('$baseUrl/api/v1/identity/auth/primary-device');
+      Uri.parse('$baseUrl/api/v1/identity/auth/sessions/set-primary');
   static Uri changePasswordUri() =>
       Uri.parse('$baseUrl/api/v1/identity/auth/change-password');
   static Uri requestDeletionUri() =>
@@ -69,6 +71,22 @@ abstract final class AppApiConfig {
       Uri.parse('$baseUrl/api/v1/verification/personal-id/me');
   static Uri verificationPersonalIdSubmitUri() =>
       Uri.parse('$baseUrl/api/v1/verification/personal-id/submit');
+  static Uri verificationCompanyMeUri() =>
+      Uri.parse('$baseUrl/api/v1/verification/company/me');
+  static Uri verificationCompanySubmitUri() =>
+      Uri.parse('$baseUrl/api/v1/verification/company/submit');
+  static Uri verificationDocumentStreamUri(String attachmentId) => Uri.parse(
+        '$baseUrl/api/v1/verification/documents/${Uri.encodeComponent(attachmentId)}/stream',
+      );
+
+  static Uri resolveUri(String pathOrUrl) {
+    final trimmed = pathOrUrl.trim();
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return Uri.parse(trimmed);
+    }
+    final normalized = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+    return Uri.parse('$baseUrl$normalized');
+  }
 
   /// Canonical X-Client-Platform header expected by Hamoola-Backend RefreshTokenCrypto.
   static String get clientPlatformHeaderValue {

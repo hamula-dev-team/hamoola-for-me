@@ -1,6 +1,7 @@
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Identity.Application.Abstractions;
+using Hamoola.Modules.Identity.Domain;
 
 namespace Hamoola.Modules.Identity.Application.Features.Admin;
 
@@ -46,11 +47,13 @@ public sealed class AdminSessionAndSupportHandler
         string? reason,
         CancellationToken ct)
     {
+        if (!TryValidateReason(reason, out var auditReason, out var error))
+            return Result.Failure(error);
+
         var result = await _sessionAdminRepo.RevokeSessionAsync(userId, tokenFamilyId, _timeProvider.GetUtcNow(), ct);
         if (result.IsFailure)
             return result;
 
-        var auditReason = string.IsNullOrWhiteSpace(reason) ? "Admin revoked session" : reason.Trim();
         await _auditWriter.WriteAsync(
             new StaffAuditEntry(staffId, "IDENTITY_SESSION_REVOKED", "identity", "refresh_tokens", tokenFamilyId, "identity.sessions.manage", auditReason),
             ct);
@@ -63,11 +66,13 @@ public sealed class AdminSessionAndSupportHandler
         string? reason,
         CancellationToken ct)
     {
+        if (!TryValidateReason(reason, out var auditReason, out var error))
+            return Result.Failure(error);
+
         var result = await _sessionAdminRepo.RevokeAllSessionsAsync(userId, _timeProvider.GetUtcNow(), ct);
         if (result.IsFailure)
             return result;
 
-        var auditReason = string.IsNullOrWhiteSpace(reason) ? "Admin revoked all sessions" : reason.Trim();
         await _auditWriter.WriteAsync(
             new StaffAuditEntry(staffId, "IDENTITY_SESSIONS_REVOKED_ALL", "identity", "refresh_tokens", userId, "identity.sessions.manage", auditReason),
             ct);
@@ -92,11 +97,13 @@ public sealed class AdminSessionAndSupportHandler
         string? reason,
         CancellationToken ct)
     {
+        if (!TryValidateReason(reason, out var auditReason, out var error))
+            return Result.Failure(error);
+
         var result = await _sessionAdminRepo.ResetOtpRateLimitAsync(userId, _timeProvider.GetUtcNow(), ct);
         if (result.IsFailure)
             return result;
 
-        var auditReason = string.IsNullOrWhiteSpace(reason) ? "Admin reset OTP rate limit" : reason.Trim();
         await _auditWriter.WriteAsync(
             new StaffAuditEntry(staffId, "IDENTITY_OTP_RATE_LIMIT_RESET", "identity", "users", userId, "identity.otp.support", auditReason),
             ct);
@@ -112,6 +119,19 @@ public sealed class AdminSessionAndSupportHandler
         var (safePage, safeSize) = NormalizePaging(page, pageSize);
         var result = await _sessionAdminRepo.ListTermsAcceptancesAsync(userId, safePage, safeSize, ct);
         return Result<AdminPagedResult<AdminUserTermsAcceptanceItemDto>>.Success(result);
+    }
+
+    private static bool TryValidateReason(string? reason, out string trimmedReason, out DomainError error)
+    {
+        trimmedReason = reason?.Trim() ?? string.Empty;
+        if (trimmedReason.Length < 5)
+        {
+            error = DomainError.Validation(IdentityErrors.AdminUsersReasonRequired);
+            return false;
+        }
+
+        error = DomainError.None;
+        return true;
     }
 
     private static (int Page, int PageSize) NormalizePaging(int page, int pageSize)

@@ -7,7 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hamoola.Modules.Identity.Infrastructure.Persistence;
 
-internal sealed class IdentitySessionAdminRepository(IdentityDbContext dbContext) : IIdentitySessionAdminRepository
+internal sealed class IdentitySessionAdminRepository(
+    IdentityDbContext dbContext,
+    IOtpPolicyProvider? otpPolicyProvider = null) : IIdentitySessionAdminRepository
 {
     public async Task<AdminPagedResult<AdminUserSessionItemDto>> ListUserSessionsAsync(
         Guid userId,
@@ -25,7 +27,7 @@ internal sealed class IdentitySessionAdminRepository(IdentityDbContext dbContext
 
         var query = dbContext.Set<IdentityRefreshToken>()
             .AsNoTracking()
-            .Where(x => x.UserId == userId);
+            .Where(x => x.UserId == userId && x.RevokeReason != "ROTATED");
 
         if (string.Equals(filter, "ACTIVE", StringComparison.OrdinalIgnoreCase))
         {
@@ -52,7 +54,8 @@ internal sealed class IdentitySessionAdminRepository(IdentityDbContext dbContext
                 rt.ExpiresAt,
                 rt.RevokedAt,
                 rt.RevokeReason,
-                primaryDeviceId != null && rt.DeviceId == primaryDeviceId))
+                primaryDeviceId != null && rt.DeviceId == primaryDeviceId,
+                rt.UserAgent))
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
@@ -70,6 +73,7 @@ internal sealed class IdentitySessionAdminRepository(IdentityDbContext dbContext
             WHERE user_id = {userId}
               AND token_family_id = {tokenFamilyId}
               AND revoked_at IS NULL
+              AND expires_at > {nowUtc}
             """,
             cancellationToken);
 
@@ -80,6 +84,22 @@ internal sealed class IdentitySessionAdminRepository(IdentityDbContext dbContext
 
     public async Task<Result> RevokeAllSessionsAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
     {
+        var userStatus = await dbContext.Set<User>()
+            .AsNoTracking()
+            .Where(x => x.Id == userId)
+            .Select(x => (UserGlobalStatus?)x.GlobalStatus)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (userStatus is null)
+        {
+            return Result.Failure(DomainError.NotFound(IdentityErrors.AdminUsersNotFound));
+        }
+
+        if (userStatus == UserGlobalStatus.Deleted)
+        {
+            return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersInvalidStateTransition));
+        }
+
         await dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"""
             UPDATE identity.refresh_tokens
@@ -87,6 +107,7 @@ internal sealed class IdentitySessionAdminRepository(IdentityDbContext dbContext
                 revoke_reason = 'ADMIN_REVOKED'
             WHERE user_id = {userId}
               AND revoked_at IS NULL
+              AND expires_at > {nowUtc}
             """,
             cancellationToken);
 
@@ -100,6 +121,12 @@ internal sealed class IdentitySessionAdminRepository(IdentityDbContext dbContext
         int pageSize,
         CancellationToken cancellationToken)
     {
+        var isDeleted = await dbContext.Set<User>()
+            .AsNoTracking()
+            .Where(x => x.Id == userId)
+            .Select(x => x.GlobalStatus == UserGlobalStatus.Deleted)
+            .FirstOrDefaultAsync(cancellationToken);
+
         var query = dbContext.Set<OtpVerification>()
             .AsNoTracking()
             .Where(x => x.UserId == userId);
@@ -108,6 +135,10 @@ internal sealed class IdentitySessionAdminRepository(IdentityDbContext dbContext
         {
             query = query.Where(x => x.Purpose == parsedPurpose);
         }
+
+        var maxAttempts = otpPolicyProvider is not null
+            ? (await otpPolicyProvider.GetPolicyAsync(cancellationToken)).MaxAttempts
+            : 5;
 
         var totalCount = await query.CountAsync(cancellationToken);
         var items = await query
@@ -118,13 +149,14 @@ internal sealed class IdentitySessionAdminRepository(IdentityDbContext dbContext
                 x.Id,
                 IdentityEnumCodec.ToDatabaseValue(x.Purpose),
                 x.PortalCode,
-                x.CountryCode,
-                x.PhoneNumber,
+                isDeleted ? "***" : x.CountryCode,
+                isDeleted ? "********" : x.PhoneNumber,
                 x.CreatedAt,
                 x.ExpiresAt,
                 x.AttemptCount,
                 x.VerifiedAt,
-                x.ConsumedAt))
+                x.ConsumedAt,
+                maxAttempts))
             .ToListAsync(cancellationToken);
 
         return new AdminPagedResult<AdminOtpLogItemDto>(items, page, pageSize, totalCount);
@@ -132,7 +164,23 @@ internal sealed class IdentitySessionAdminRepository(IdentityDbContext dbContext
 
     public async Task<Result> ResetOtpRateLimitAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
     {
-        var updated = await dbContext.Database.ExecuteSqlInterpolatedAsync(
+        var userStatus = await dbContext.Set<User>()
+            .AsNoTracking()
+            .Where(x => x.Id == userId)
+            .Select(x => (UserGlobalStatus?)x.GlobalStatus)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (userStatus is null)
+        {
+            return Result.Failure(DomainError.NotFound(IdentityErrors.AdminUsersNotFound));
+        }
+
+        if (userStatus is UserGlobalStatus.Deleted or UserGlobalStatus.Banned)
+        {
+            return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersInvalidStateTransition));
+        }
+
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"""
             UPDATE identity.users
             SET otp_rate_limit_reset_at = {nowUtc}
@@ -140,9 +188,7 @@ internal sealed class IdentitySessionAdminRepository(IdentityDbContext dbContext
             """,
             cancellationToken);
 
-        return updated > 0
-            ? Result.Success()
-            : Result.Failure(DomainError.NotFound(IdentityErrors.AdminUsersNotFound));
+        return Result.Success();
     }
 
     public async Task<AdminPagedResult<AdminUserTermsAcceptanceItemDto>> ListTermsAcceptancesAsync(

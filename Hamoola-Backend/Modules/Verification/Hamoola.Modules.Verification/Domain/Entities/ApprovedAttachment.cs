@@ -18,6 +18,7 @@ public sealed class ApprovedAttachment
     public string FileStorageKey { get; private set; } = string.Empty;
     public string MimeType { get; private set; } = string.Empty;
     public long FileSizeBytes { get; private set; }
+    public string? ChecksumSha256 { get; private set; }
     public Guid ApprovedByStaffId { get; private set; }
     public DateTimeOffset ApprovedAt { get; private set; }
     public DateOnly? ExpiryDate { get; private set; }

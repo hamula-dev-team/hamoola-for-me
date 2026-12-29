@@ -800,6 +800,12 @@ abstract class AppLocalizations {
   /// **'Enter at least 2 characters.'**
   String get errorValidationNameTooShort;
 
+  /// No description provided for @errorValidationNameTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Name must not exceed 50 characters.'**
+  String get errorValidationNameTooLong;
+
   /// Validation error when user taps Create Account without accepting terms.
   ///
   /// In en, this message translates to:
@@ -833,7 +839,7 @@ abstract class AppLocalizations {
   /// Validation error when new password does not meet 8+ char alphanumeric rule.
   ///
   /// In en, this message translates to:
-  /// **'Password must be at least 8 characters and include letters and numbers.'**
+  /// **'Password must be at least 8 characters using English letters or numbers.'**
   String get errorValidationPasswordStrength;
 
   /// Validation error when confirm password field is empty.
@@ -961,6 +967,1122 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Session restored successfully.'**
   String get reauthSheetSuccessMessage;
+
+  /// Title on home banner when driver verification was rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver Verification Rejected'**
+  String get screenHomeRejectedTitle;
+
+  /// No description provided for @screenHomeRejectedTapHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap here to view details in Notifications'**
+  String get screenHomeRejectedTapHint;
+
+  /// No description provided for @screenHomeApprovedGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome {firstName}, your account is verified'**
+  String screenHomeApprovedGreeting(String firstName);
+
+  /// Fallback body on home banner when rejection reason is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Please review your details and attachments, then resubmit.'**
+  String get screenHomeRejectedBodyFallback;
+
+  /// CTA button on home banner when rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit & Resubmit'**
+  String get screenHomeRejectedBtn;
+
+  /// Rejected status label in account view.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get screenAccountStatusRejected;
+
+  /// Title for driver verification form.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver Verification'**
+  String get screenVerifyDriverFormTitle;
+
+  /// Step 1 header.
+  ///
+  /// In en, this message translates to:
+  /// **'Step 1: Personal Identity'**
+  String get screenVerifyDriverStepIdentity;
+
+  /// Step 2 header.
+  ///
+  /// In en, this message translates to:
+  /// **'Step 2: Driver License & Guarantee'**
+  String get screenVerifyDriverStepLicense;
+
+  /// Driver type selector label.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver Type'**
+  String get screenVerifyDriverTypeLabel;
+
+  /// Independent driver option.
+  ///
+  /// In en, this message translates to:
+  /// **'Independent Driver'**
+  String get screenVerifyDriverTypeIndependent;
+
+  /// Fleet driver option.
+  ///
+  /// In en, this message translates to:
+  /// **'Fleet Driver'**
+  String get screenVerifyDriverTypeFleet;
+
+  /// First name label.
+  ///
+  /// In en, this message translates to:
+  /// **'First Name'**
+  String get screenVerifyDriverFirstNameLabel;
+
+  /// Second name label.
+  ///
+  /// In en, this message translates to:
+  /// **'Father\'s Name'**
+  String get screenVerifyDriverSecondNameLabel;
+
+  /// Third name label.
+  ///
+  /// In en, this message translates to:
+  /// **'Grandfather\'s Name'**
+  String get screenVerifyDriverThirdNameLabel;
+
+  /// Last name label.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Name'**
+  String get screenVerifyDriverLastNameLabel;
+
+  /// Nationality label.
+  ///
+  /// In en, this message translates to:
+  /// **'Nationality'**
+  String get screenVerifyDriverNationalityLabel;
+
+  /// National ID number label.
+  ///
+  /// In en, this message translates to:
+  /// **'National ID Number'**
+  String get screenVerifyDriverIdNumberLabel;
+
+  /// Issuing authority label.
+  ///
+  /// In en, this message translates to:
+  /// **'Issuing Authority'**
+  String get screenVerifyDriverIssuingAuthLabel;
+
+  /// ID issue date label.
+  ///
+  /// In en, this message translates to:
+  /// **'ID Issue Date'**
+  String get screenVerifyDriverIssueDateLabel;
+
+  /// ID expiry date label.
+  ///
+  /// In en, this message translates to:
+  /// **'ID Expiry Date'**
+  String get screenVerifyDriverExpiryDateLabel;
+
+  /// Place of birth label.
+  ///
+  /// In en, this message translates to:
+  /// **'Place of Birth'**
+  String get screenVerifyDriverBirthPlaceLabel;
+
+  /// Date of birth label.
+  ///
+  /// In en, this message translates to:
+  /// **'Date of Birth'**
+  String get screenVerifyDriverBirthDateLabel;
+
+  /// License number label.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver License Number'**
+  String get screenVerifyDriverLicenseNumberLabel;
+
+  /// License category label.
+  ///
+  /// In en, this message translates to:
+  /// **'License Category'**
+  String get screenVerifyDriverLicenseCategoryLabel;
+
+  /// License expiry date label.
+  ///
+  /// In en, this message translates to:
+  /// **'License Expiry Date'**
+  String get screenVerifyDriverLicenseExpiryLabel;
+
+  /// ID front photo label.
+  ///
+  /// In en, this message translates to:
+  /// **'National ID (Front)'**
+  String get screenVerifyDriverIdFrontLabel;
+
+  /// ID back photo label.
+  ///
+  /// In en, this message translates to:
+  /// **'National ID (Back)'**
+  String get screenVerifyDriverIdBackLabel;
+
+  /// Selfie photo label.
+  ///
+  /// In en, this message translates to:
+  /// **'Selfie with National ID'**
+  String get screenVerifyDriverSelfieLabel;
+
+  /// Driver license front photo label.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver License (Front)'**
+  String get screenVerifyDriverLicenseFrontLabel;
+
+  /// Driver license back photo label.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver License (Back)'**
+  String get screenVerifyDriverLicenseBackLabel;
+
+  /// Commercial guarantee photo label.
+  ///
+  /// In en, this message translates to:
+  /// **'Commercial Guarantee (Required for Independent)'**
+  String get screenVerifyDriverGuaranteeLabel;
+
+  /// Submit button.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Verification'**
+  String get screenVerifyDriverSubmitBtn;
+
+  /// Resubmit button.
+  ///
+  /// In en, this message translates to:
+  /// **'Resubmit Verification'**
+  String get screenVerifyDriverResubmitBtn;
+
+  /// Locked for review notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Your driver verification request is currently under review.'**
+  String get screenVerifyDriverLockedNote;
+
+  /// Already verified notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is verified. You can submit a document renewal update if needed.'**
+  String get screenVerifyDriverApprovedNote;
+
+  /// Submit success message.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver verification request submitted for review.'**
+  String get screenVerifyDriverSubmitSuccess;
+
+  /// Sequential validation required field message.
+  ///
+  /// In en, this message translates to:
+  /// **'Please complete this required field.'**
+  String get errorValidationDriverRequiredField;
+
+  /// Sequential validation expired date message.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected expiry date cannot be in the past.'**
+  String get errorValidationDriverExpiredDate;
+
+  /// No description provided for @errorValidationDriverLicenseTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'License number must not exceed 12 characters.'**
+  String get errorValidationDriverLicenseTooLong;
+
+  /// Sequential validation missing attachment message.
+  ///
+  /// In en, this message translates to:
+  /// **'Please attach this required document.'**
+  String get errorValidationDriverAttachmentRequired;
+
+  /// No changes to submit error.
+  ///
+  /// In en, this message translates to:
+  /// **'No changes were made to the data or attachments.'**
+  String get errorValidationDriverNoChanges;
+
+  /// Rule 20 offline modal message.
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline'**
+  String get dialogOfflineMessage;
+
+  /// Rule 20 single acknowledgement button.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get dialogAcknowledgeBtn;
+
+  /// No description provided for @dialogSignOutConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to sign out?'**
+  String get dialogSignOutConfirmTitle;
+
+  /// No description provided for @dialogSignOutBackBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get dialogSignOutBackBtn;
+
+  /// No description provided for @dialogSignOutConfirmBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get dialogSignOutConfirmBtn;
+
+  /// No description provided for @dialogBackToHomeBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Home'**
+  String get dialogBackToHomeBtn;
+
+  /// No description provided for @dialogDataUpdatedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Data updated successfully'**
+  String get dialogDataUpdatedSuccess;
+
+  /// No description provided for @dialogRequestUnderReview.
+  ///
+  /// In en, this message translates to:
+  /// **'The request is under review'**
+  String get dialogRequestUnderReview;
+
+  /// No description provided for @screenVerifyUpdateDataBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Data'**
+  String get screenVerifyUpdateDataBtn;
+
+  /// Stepper label for driver type selection.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver Type'**
+  String get screenVerifyDriverStepType;
+
+  /// Heading for driver type step.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your driver path'**
+  String get screenVerifyDriverStepTypeTitle;
+
+  /// Description for independent driver option.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner-operator or independent driver (requires commercial guarantee).'**
+  String get screenVerifyDriverTypeIndependentDesc;
+
+  /// Description for fleet driver option.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver working under a transport company or fleet (no commercial guarantee).'**
+  String get screenVerifyDriverTypeFleetDesc;
+
+  /// Wizard next step button.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get screenVerifyDriverContinueBtn;
+
+  /// Wizard previous step button.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get screenVerifyDriverPreviousBtn;
+
+  /// Status label when photo is attached.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo attached'**
+  String get screenVerifyDriverPhotoAttached;
+
+  /// Prompt on empty photo upload card.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to choose camera or gallery'**
+  String get screenVerifyDriverPhotoTapToUpload;
+
+  /// Bottom sheet title for photo source.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose image source'**
+  String get screenVerifyDriverPhotoSourceTitle;
+
+  /// Camera option.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo with camera'**
+  String get screenVerifyDriverPhotoSourceCamera;
+
+  /// Gallery option.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from gallery'**
+  String get screenVerifyDriverPhotoSourceGallery;
+
+  /// Heavy truck license category.
+  ///
+  /// In en, this message translates to:
+  /// **'Heavy Truck'**
+  String get screenVerifyDriverLicenseCatHeavy;
+
+  /// Medium truck license category.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium Truck'**
+  String get screenVerifyDriverLicenseCatMedium;
+
+  /// Light truck license category.
+  ///
+  /// In en, this message translates to:
+  /// **'Light Truck'**
+  String get screenVerifyDriverLicenseCatLight;
+
+  /// Short stepper label for identity step.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity'**
+  String get screenVerifyDriverStepIdShort;
+
+  /// Short stepper label for license step.
+  ///
+  /// In en, this message translates to:
+  /// **'License'**
+  String get screenVerifyDriverStepLicenseShort;
+
+  /// Placeholder text for empty date field.
+  ///
+  /// In en, this message translates to:
+  /// **'Select date'**
+  String get screenVerifyDriverDateHint;
+
+  /// Day wheel column header.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get screenVerifyDriverDateDay;
+
+  /// Month wheel column header.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get screenVerifyDriverDateMonth;
+
+  /// Year wheel column header.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get screenVerifyDriverDateYear;
+
+  /// Date picker confirm button.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get screenVerifyDriverDateConfirm;
+
+  /// Date picker cancel button.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get screenVerifyDriverDateCancel;
+
+  /// Public works license category.
+  ///
+  /// In en, this message translates to:
+  /// **'Public Works'**
+  String get screenVerifyDriverLicenseCatPublicWorks;
+
+  /// Name length validation.
+  ///
+  /// In en, this message translates to:
+  /// **'Each name must be between 2 and 50 characters.'**
+  String get errorValidationDriverInvalidName;
+
+  /// ID number format validation.
+  ///
+  /// In en, this message translates to:
+  /// **'ID number must contain only letters, digits, or \'-\'.'**
+  String get errorValidationDriverInvalidIdNumber;
+
+  /// Minimum legal age validation.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver must be at least 18 years old.'**
+  String get errorValidationDriverUnderAge;
+
+  /// Issue date vs birth date validation.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue date must be after birth date and not in the future.'**
+  String get errorValidationDriverIssueBeforeBirth;
+
+  /// Expiry date vs issue date validation.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry date must be after issue date.'**
+  String get errorValidationDriverExpiryBeforeIssue;
+
+  /// Default fallback label on Driver Account hero card.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver'**
+  String get screenHomeDefaultDriverRoleName;
+
+  /// Phone number label on Account hero card.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone Number'**
+  String get screenAccountPhoneLabel;
+
+  /// SnackBar when phone number is copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number copied'**
+  String get screenAccountPhoneCopied;
+
+  /// Section title above Driver Profile accordion.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Details'**
+  String get screenAccountSectionInfo;
+
+  /// Driver Profile accordion header.
+  ///
+  /// In en, this message translates to:
+  /// **'Driver Profile'**
+  String get screenAccountDriverProfile;
+
+  /// National ID menu item inside Driver Profile.
+  ///
+  /// In en, this message translates to:
+  /// **'National ID'**
+  String get screenAccountNationalId;
+
+  /// Driving License menu item inside Driver Profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Driving License'**
+  String get screenAccountDrivingLicense;
+
+  /// Commercial Guarantee menu item inside Driver Profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Commercial Guarantee'**
+  String get screenAccountCommercialGuarantee;
+
+  /// Privacy & Security accordion header.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy & Security'**
+  String get screenAccountPrivacyTitle;
+
+  /// Change password menu item.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get screenAccountChangePassword;
+
+  /// Active sessions menu item.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Sessions & Devices'**
+  String get screenAccountSessionsMenu;
+
+  /// Biometric login toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Biometrics to Sign In'**
+  String get screenAccountBiometricLogin;
+
+  /// Terms & Conditions menu item.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms & Conditions'**
+  String get screenAccountTerms;
+
+  /// Privacy Policy menu item.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Policy'**
+  String get screenAccountPrivacyPolicy;
+
+  /// Privacy Policy sheet body.
+  ///
+  /// In en, this message translates to:
+  /// **'Hamoola keeps your personal data, national ID, and driving license photos strictly confidential and never shares them with external parties. Attachments are isolated and used solely for verification.'**
+  String get screenAccountPrivacyPolicyBody;
+
+  /// Support & Help accordion header.
+  ///
+  /// In en, this message translates to:
+  /// **'Support & Help'**
+  String get screenAccountSupportTitle;
+
+  /// Customer service menu item.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer Service'**
+  String get screenAccountCustomerService;
+
+  /// Social media menu item.
+  ///
+  /// In en, this message translates to:
+  /// **'Social Media'**
+  String get screenAccountSocialMedia;
+
+  /// Toll-free menu item.
+  ///
+  /// In en, this message translates to:
+  /// **'Toll-Free Number'**
+  String get screenAccountTollFree;
+
+  /// Service points menu item.
+  ///
+  /// In en, this message translates to:
+  /// **'Service Points'**
+  String get screenAccountServicePoints;
+
+  /// Customization accordion header.
+  ///
+  /// In en, this message translates to:
+  /// **'App Customization'**
+  String get screenAccountCustomization;
+
+  /// Share app menu item.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Hamoola App'**
+  String get screenAccountShareApp;
+
+  /// Coming soon snackbar message.
+  ///
+  /// In en, this message translates to:
+  /// **'This feature will be available soon.'**
+  String get screenAccountFeatureSoon;
+
+  /// Account deletion action label.
+  ///
+  /// In en, this message translates to:
+  /// **'Request Account Deletion'**
+  String get screenAccountDeleteMenu;
+
+  /// Account deletion screen title.
+  ///
+  /// In en, this message translates to:
+  /// **'Request Account Deletion'**
+  String get screenAccountDeletionTitle;
+
+  /// Account deletion warning text.
+  ///
+  /// In en, this message translates to:
+  /// **'Your operations will be paused immediately upon submitting the request while reviewed by administration.'**
+  String get screenAccountDeletionWarning;
+
+  /// Deletion reason label.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (optional)'**
+  String get screenAccountDeletionReasonLabel;
+
+  /// Deletion reason hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write your reason if desired...'**
+  String get screenAccountDeletionReasonHint;
+
+  /// Current password confirmation label.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Current Password'**
+  String get screenAccountDeletionPasswordLabel;
+
+  /// Submit deletion request button.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Deletion Request'**
+  String get screenAccountDeletionSubmitBtn;
+
+  /// Deletion request success message.
+  ///
+  /// In en, this message translates to:
+  /// **'Account deletion request submitted.'**
+  String get screenAccountDeletionSuccess;
+
+  /// Change password screen title.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get screenChangePasswordTitle;
+
+  /// Current password field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Password'**
+  String get screenChangePasswordCurrentLabel;
+
+  /// New password field label.
+  ///
+  /// In en, this message translates to:
+  /// **'New Password'**
+  String get screenChangePasswordNewLabel;
+
+  /// Confirm new password field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm New Password'**
+  String get screenChangePasswordConfirmLabel;
+
+  /// Save password button.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Password'**
+  String get screenChangePasswordSubmitBtn;
+
+  /// Password updated message.
+  ///
+  /// In en, this message translates to:
+  /// **'Password updated successfully.'**
+  String get screenChangePasswordSuccess;
+
+  /// Active sessions screen title.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Sessions & Devices'**
+  String get screenSessionsTitle;
+
+  /// Badge for current session.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Device'**
+  String get screenSessionsCurrentBadge;
+
+  /// Badge for primary device.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary Device'**
+  String get screenSessionsPrimaryBadge;
+
+  /// End session button.
+  ///
+  /// In en, this message translates to:
+  /// **'End Session'**
+  String get screenSessionsRevokeBtn;
+
+  /// Session ended message.
+  ///
+  /// In en, this message translates to:
+  /// **'Session ended successfully.'**
+  String get screenSessionsRevokeSuccess;
+
+  /// Revoke all secondary sessions button.
+  ///
+  /// In en, this message translates to:
+  /// **'End All Other Sessions'**
+  String get screenSessionsRevokeOthersBtn;
+
+  /// All secondary sessions ended message.
+  ///
+  /// In en, this message translates to:
+  /// **'All other secondary sessions ended.'**
+  String get screenSessionsRevokeOthersSuccess;
+
+  /// Set current device as primary button.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as Primary Device'**
+  String get screenSessionsSetPrimaryBtn;
+
+  /// Set primary device dialog title.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Primary Device'**
+  String get screenSessionsSetPrimaryTitle;
+
+  /// Set primary device dialog subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your current password to confirm setting this device as your protected primary device.'**
+  String get screenSessionsSetPrimarySubtitle;
+
+  /// Primary device updated message.
+  ///
+  /// In en, this message translates to:
+  /// **'This device is now set as your primary device.'**
+  String get screenSessionsSetPrimarySuccess;
+
+  /// Empty sessions message.
+  ///
+  /// In en, this message translates to:
+  /// **'No other active sessions found.'**
+  String get screenSessionsEmpty;
+
+  /// Submit button on driver profile document screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit'**
+  String get screenProfileDocSubmitBtn;
+
+  /// Success message after submitting driver profile document.
+  ///
+  /// In en, this message translates to:
+  /// **'Document details saved to verification request.'**
+  String get screenProfileDocSaved;
+
+  /// Pending deletion screen title.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Deletion Pending'**
+  String get screenPendingDeletionTitle;
+
+  /// Pending deletion heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Account Is Scheduled for Deletion'**
+  String get screenPendingDeletionHeading;
+
+  /// Pending deletion explanation text.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account deletion request has been submitted. You can cancel this request and restore your account before final approval.'**
+  String get screenPendingDeletionBody;
+
+  /// Button to cancel pending account deletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel Deletion Request'**
+  String get screenPendingDeletionCancelBtn;
+
+  /// Success message after cancelling deletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletion request cancelled and your account is active again.'**
+  String get screenPendingDeletionCancelSuccess;
+
+  /// Sign out button on pending deletion screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign Out'**
+  String get screenPendingDeletionSignOutBtn;
+
+  /// Back to login button on security block screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Sign In'**
+  String get screenSecurityBlockBackToLogin;
+
+  /// Forgot password button on locked security block screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot Password?'**
+  String get screenSecurityBlockForgotPassword;
+
+  /// Create new account button on deleted security block screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Create New Account'**
+  String get screenSecurityBlockCreateAccount;
+
+  /// Locked security block title.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-In Temporarily Restricted'**
+  String get screenSecurityBlockLockedTitle;
+
+  /// Locked security block subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in attempts have been temporarily paused for security. Please try again later or reset your password.'**
+  String get screenSecurityBlockLockedSubtitle;
+
+  /// Remaining lockout countdown in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Time remaining: {minutes} min'**
+  String screenSecurityBlockLockedCountdown(int minutes);
+
+  /// Banned security block title.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Restricted'**
+  String get screenSecurityBlockBannedTitle;
+
+  /// Banned security block subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Access to this account has been restricted. Please contact support for assistance.'**
+  String get screenSecurityBlockBannedSubtitle;
+
+  /// Suspended security block title.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal Access Suspended'**
+  String get screenSecurityBlockSuspendedTitle;
+
+  /// Suspended security block subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Access to this portal is temporarily suspended. Please contact support.'**
+  String get screenSecurityBlockSuspendedSubtitle;
+
+  /// Revoked security block title.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal Access Revoked'**
+  String get screenSecurityBlockRevokedTitle;
+
+  /// Revoked security block subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is no longer authorized to access this portal.'**
+  String get screenSecurityBlockRevokedSubtitle;
+
+  /// Deleted security block title.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Inactive'**
+  String get screenSecurityBlockDeletedTitle;
+
+  /// Deleted security block subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is no longer available for sign-in. You can create a new account at any time.'**
+  String get screenSecurityBlockDeletedSubtitle;
+
+  /// Rule 17 centered modal message when initial data fetch fails offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to fetch data'**
+  String get dialogDataFetchErrorMessage;
+
+  /// Rule 17 dismiss-only retry button label on offline and data-fetch failure modals.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get dialogRetryBtn;
+
+  /// One-time general home toast when verification is rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification request rejected — check notifications'**
+  String get toastVerificationRejectedGeneral;
+
+  /// One-time home toast when a post-approval section update is approved.
+  ///
+  /// In en, this message translates to:
+  /// **'Update approved for {section}'**
+  String toastSectionUpdateApproved(String section);
+
+  /// One-time general home toast when a post-approval section update is rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Update rejected for {section} — check notifications'**
+  String toastSectionUpdateRejected(String section);
+
+  /// One-time general home toast when a document is expiring soon.
+  ///
+  /// In en, this message translates to:
+  /// **'One of your documents is expiring soon — check notifications'**
+  String get toastDocumentExpiringSoonGeneral;
+
+  /// One-time general home toast when a document has expired.
+  ///
+  /// In en, this message translates to:
+  /// **'One of your documents has expired — check notifications'**
+  String get toastDocumentExpiredGeneral;
+
+  /// Concise approved badge in Driver Profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get screenAccountBadgeApproved;
+
+  /// Concise expiring soon badge in Driver Profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiring soon'**
+  String get screenAccountBadgeExpiringSoon;
+
+  /// Concise expired badge in Driver Profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get screenAccountBadgeExpired;
+
+  /// Action button to update an expiring, expired, or retry-rejected document.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Document'**
+  String get screenAccountUpdateDocumentBtn;
+
+  /// AppBar title on VerifyDriverScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Verification'**
+  String get screenVerifyDriverAccountTitle;
+
+  /// Wizard step progress indicator.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {current} of {total}'**
+  String screenVerifyDriverStepOf(int current, int total);
+
+  /// Primary submit button label on VerifyDriverScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit'**
+  String get screenVerifyDriverSubmitShortBtn;
+
+  /// Heading for driver type selection step.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your work nature as a driver'**
+  String get screenVerifyDriverTypeChoiceTitle;
+
+  /// Description for independent driver card.
+  ///
+  /// In en, this message translates to:
+  /// **'Work on your own, drive your vehicle, and receive transport requests directly.'**
+  String get screenVerifyDriverTypeIndependentCardDesc;
+
+  /// Title for fleet driver card.
+  ///
+  /// In en, this message translates to:
+  /// **'Fleet Company Driver'**
+  String get screenVerifyDriverTypeFleetCardTitle;
+
+  /// Description for fleet driver card.
+  ///
+  /// In en, this message translates to:
+  /// **'Work as a driver for a transport company and drive company vehicles.'**
+  String get screenVerifyDriverTypeFleetCardDesc;
+
+  /// Heading for personal identity step.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal Identity Data'**
+  String get screenVerifyDriverIdentitySectionHeading;
+
+  /// Section card title for full name.
+  ///
+  /// In en, this message translates to:
+  /// **'Full Name'**
+  String get screenVerifyDriverFullNameSection;
+
+  /// Section card title for ID card details.
+  ///
+  /// In en, this message translates to:
+  /// **'ID Card Details'**
+  String get screenVerifyDriverIdDetailsSection;
+
+  /// Read-only document type label.
+  ///
+  /// In en, this message translates to:
+  /// **'Document Type'**
+  String get screenVerifyDriverDocTypeLabel;
+
+  /// Read-only document type value for national ID.
+  ///
+  /// In en, this message translates to:
+  /// **'National ID'**
+  String get screenVerifyDriverDocTypeNationalId;
+
+  /// Section card title for ID card photos.
+  ///
+  /// In en, this message translates to:
+  /// **'ID Card Photos'**
+  String get screenVerifyDriverIdPhotosSection;
+
+  /// Subtitle for front ID photo slot.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a clear front photo of your ID'**
+  String get screenVerifyDriverIdFrontSubtitle;
+
+  /// Subtitle for back ID photo slot.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a clear back photo of your ID'**
+  String get screenVerifyDriverIdBackSubtitle;
+
+  /// Subtitle for selfie with ID photo slot.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a clear selfie holding your ID card'**
+  String get screenVerifyDriverSelfieSubtitle;
+
+  /// Heading for driving license step.
+  ///
+  /// In en, this message translates to:
+  /// **'Driving License Details'**
+  String get screenVerifyDriverLicenseSectionHeading;
+
+  /// Subtitle for front license photo slot.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to attach front license photo'**
+  String get screenVerifyDriverLicenseFrontSubtitle;
+
+  /// Subtitle for back license photo slot.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to attach back license photo'**
+  String get screenVerifyDriverLicenseBackSubtitle;
+
+  /// Title for commercial guarantee photo slot.
+  ///
+  /// In en, this message translates to:
+  /// **'Commercial Guarantee Document'**
+  String get screenVerifyDriverGuaranteeTitle;
+
+  /// Subtitle for commercial guarantee photo slot.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to attach commercial guarantee'**
+  String get screenVerifyDriverGuaranteeSubtitle;
+
+  /// Button label to replace an attached photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get screenVerifyDriverPhotoReplaceBtn;
+
+  /// Button label to delete an attached photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get screenVerifyDriverPhotoDeleteBtn;
+
+  /// Fallback text when protected photo stream fails to load.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load photo'**
+  String get screenVerifyDriverPhotoLoadError;
+
+  /// Fallback country/nationality label for Yemen.
+  ///
+  /// In en, this message translates to:
+  /// **'Yemen'**
+  String get commonCountryYemen;
 }
 
 class _AppLocalizationsDelegate

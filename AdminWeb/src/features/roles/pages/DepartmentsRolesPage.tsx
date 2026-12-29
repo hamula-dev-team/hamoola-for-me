@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import {
@@ -8,7 +8,7 @@ import {
 import type { PermissionCode } from '../../../shared/admin/types.ts';
 import { resolveApiErrorMessage } from '../../../shared/api/errorMessages.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
-import { useEscapeKey } from '../../../shared/hooks/useEscapeKey.ts';
+import { useEscapeLayer } from '../../../shared/keyboard/useEscapeLayer.ts';
 import {
   PermissionSwitchboard,
   type StaffDepartmentCatalogDto,
@@ -100,8 +100,16 @@ export function DepartmentsRolesPage() {
   const [isCreatingRole, setIsCreatingRole] = useState(false);
   const [workspaceTab, setWorkspaceTab] = useState<'roles' | 'settings'>('roles');
 
-  useEscapeKey(isCreateDeptOpen && !isCreatingDept, () => setIsCreateDeptOpen(false));
-  useEscapeKey(isCreateRoleOpen && !isCreatingRole, () => setIsCreateRoleOpen(false));
+  useEscapeLayer({
+    active: isCreateDeptOpen,
+    canDismiss: !isCreatingDept,
+    onDismiss: () => setIsCreateDeptOpen(false),
+  });
+  useEscapeLayer({
+    active: isCreateRoleOpen,
+    canDismiss: !isCreatingRole,
+    onDismiss: () => setIsCreateRoleOpen(false),
+  });
 
   const syncRoleForm = useCallback(
     (role: StaffRoleCatalogDto | undefined) => {
@@ -152,15 +160,20 @@ export function DepartmentsRolesPage() {
     [syncRoleForm],
   );
 
-  const fetchCatalogs = useCallback(async () => {
-    if (!accessToken) return null;
-    const [deptsRes, rolesRes, permsRes] = await Promise.all([
-      fetchDepartmentsCatalogApi(accessToken, i18n.language),
-      fetchRolesCatalogApi(accessToken, i18n.language),
-      fetchPermissionsCatalogApi(accessToken, i18n.language),
-    ]);
-    return { deptsRes, rolesRes, permsRes };
-  }, [accessToken, i18n.language]);
+  const refreshControllerRef = useRef<AbortController | null>(null);
+
+  const fetchCatalogs = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!accessToken) return null;
+      const [deptsRes, rolesRes, permsRes] = await Promise.all([
+        fetchDepartmentsCatalogApi(accessToken, i18n.language, signal),
+        fetchRolesCatalogApi(accessToken, i18n.language, signal),
+        fetchPermissionsCatalogApi(accessToken, i18n.language, signal),
+      ]);
+      return { deptsRes, rolesRes, permsRes };
+    },
+    [accessToken, i18n.language],
+  );
 
   const applyCatalogs = useCallback(
     (
@@ -202,13 +215,52 @@ export function DepartmentsRolesPage() {
     [selectedDeptCode, selectedRoleCode, syncSelection, t],
   );
 
+  const reloadCatalogs = useCallback(
+    async (options?: {
+      showLoading?: boolean;
+      preferredDeptCode?: string;
+      preferredRoleCode?: string;
+    }) => {
+      if (!accessToken) return;
+      refreshControllerRef.current?.abort();
+      const controller = new AbortController();
+      refreshControllerRef.current = controller;
+      if (options?.showLoading) {
+        setIsLoading(true);
+        setLoadError(null);
+      }
+      try {
+        const bundle = await fetchCatalogs(controller.signal);
+        if (!controller.signal.aborted) {
+          applyCatalogs(bundle, options?.preferredDeptCode, options?.preferredRoleCode);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted && !(err instanceof DOMException && err.name === 'AbortError')) {
+          setLoadError(t('common:errors.unexpected'));
+          setIsLoading(false);
+        }
+      }
+    },
+    [accessToken, applyCatalogs, fetchCatalogs, t],
+  );
+
   useEffect(() => {
-    let active = true;
-    void fetchCatalogs().then((bundle) => {
-      if (active) applyCatalogs(bundle);
-    });
+    const controller = new AbortController();
+    void fetchCatalogs(controller.signal)
+      .then((bundle) => {
+        if (!controller.signal.aborted) {
+          applyCatalogs(bundle);
+        }
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted && !(err instanceof DOMException && err.name === 'AbortError')) {
+          setLoadError(t('common:errors.unexpected'));
+          setIsLoading(false);
+        }
+      });
     return () => {
-      active = false;
+      controller.abort();
+      refreshControllerRef.current?.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken, i18n.language]);
@@ -237,9 +289,7 @@ export function DepartmentsRolesPage() {
       return;
     }
 
-    const defaultRole =
-      rolesInSelectedDept.find((r) => r.code === selectedDept.defaultRoleCode) ??
-      rolesInSelectedDept[0];
+    const defaultRole = roles.find((r) => r.code === selectedDept.defaultRoleCode);
 
     setDeptSaveError(null);
     setDeptSaveSuccess(false);
@@ -252,6 +302,7 @@ export function DepartmentsRolesPage() {
       defaultRoleNameAr: defaultRole?.nameAr ?? selectedDept.defaultRoleNameAr,
       defaultRoleNameEn: defaultRole?.nameEn ?? selectedDept.defaultRoleNameEn,
       permissionCodes: defaultRole?.permissionCodes ?? [],
+      rowVersion: selectedDept.rowVersion,
     });
 
     setIsSavingDept(false);
@@ -266,8 +317,10 @@ export function DepartmentsRolesPage() {
       return;
     }
 
-    const bundle = await fetchCatalogs();
-    applyCatalogs(bundle, selectedDept.code, selectedRoleCode);
+    await reloadCatalogs({
+      preferredDeptCode: selectedDept.code,
+      preferredRoleCode: selectedRoleCode,
+    });
     setDeptSaveSuccess(true);
   };
 
@@ -289,6 +342,7 @@ export function DepartmentsRolesPage() {
       nameEn: roleNameEn.trim(),
       isActive: selectedRole.isSystem ? true : roleActive,
       permissionCodes: roleDraftPerms,
+      rowVersion: selectedRole.rowVersion,
     });
 
     setIsSavingRole(false);
@@ -303,8 +357,10 @@ export function DepartmentsRolesPage() {
       return;
     }
 
-    const bundle = await fetchCatalogs();
-    applyCatalogs(bundle, selectedDept.code, selectedRole.code);
+    await reloadCatalogs({
+      preferredDeptCode: selectedDept.code,
+      preferredRoleCode: selectedRole.code,
+    });
     setRoleSaveSuccess(true);
   };
 
@@ -352,8 +408,7 @@ export function DepartmentsRolesPage() {
     setNewDeptRoleNameAr('');
     setNewDeptRoleNameEn('');
     setNewDeptPerms([]);
-    const bundle = await fetchCatalogs();
-    applyCatalogs(bundle, createdCode);
+    await reloadCatalogs({ preferredDeptCode: createdCode });
   };
 
   const handleCreateRole = async (e: FormEvent) => {
@@ -392,20 +447,22 @@ export function DepartmentsRolesPage() {
     setNewRoleNameAr('');
     setNewRoleNameEn('');
     setNewRolePerms([]);
-    const bundle = await fetchCatalogs();
-    applyCatalogs(bundle, selectedDept.code, createdRoleCode);
+    await reloadCatalogs({
+      preferredDeptCode: selectedDept.code,
+      preferredRoleCode: createdRoleCode,
+    });
   };
 
   const isExecutiveDept = selectedDept?.code === 'EXECUTIVE';
 
   return (
     <div className="mx-auto max-w-[1180px] space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4 dark:border-[#334155]">
         <div>
-          <p className="text-[12px] font-semibold text-[#64748B]">
+          <p className="text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
             {t('admin:nav.groups.internalTeam')}
           </p>
-          <h1 className="mt-1 text-[22px] font-bold text-[#14213D] sm:text-[24px]">
+          <h1 className="mt-1 text-[22px] font-bold text-[#14213D] sm:text-[24px] dark:text-[#F1F5F9]">
             {t('admin:nav.departments')}
           </h1>
         </div>
@@ -413,8 +470,8 @@ export function DepartmentsRolesPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => void fetchCatalogs().then((b) => applyCatalogs(b))}
-            className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#14213D] hover:bg-[#F8FAFC]"
+            onClick={() => void reloadCatalogs({ showLoading: true })}
+            className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#14213D] hover:bg-[#F8FAFC] dark:border-[#475569] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
           >
             <AppIcon name="refreshCw" size="sm" />
             <span>{t('admin:staff.refreshBtn')}</span>
@@ -437,12 +494,23 @@ export function DepartmentsRolesPage() {
       </header>
 
       {isLoading ? (
-        <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-[14px] font-semibold text-[#64748B]">
+        <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-[14px] font-semibold text-[#64748B] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8]">
           {t('admin:roles.loading')}
         </div>
       ) : loadError ? (
-        <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] p-5 text-[13.5px] font-bold text-[#B91C1C]">
-          {loadError}
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] p-5 text-[13.5px] font-bold text-[#B91C1C] dark:border-[#991B1B]/60 dark:bg-[#450A0A]/40 dark:text-[#FCA5A5]"
+        >
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void reloadCatalogs({ showLoading: true })}
+            className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#FCA5A5] bg-[#FFFFFF] px-3.5 py-1.5 text-[12.5px] font-bold text-[#B91C1C] transition-colors hover:bg-[#FEF2F2] dark:border-[#991B1B] dark:bg-[#1E293B] dark:text-[#FCA5A5] dark:hover:bg-[#334155]"
+          >
+            <AppIcon name="refreshCw" size="xs" />
+            <span>{t('admin:staff.retryBtn')}</span>
+          </button>
         </div>
       ) : (
         <div className="space-y-5">
@@ -616,9 +684,11 @@ export function DepartmentsRolesPage() {
                   <div>
                     <label className="mb-1.5 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                       {t('admin:departments.fields.nameAr')}
+                      <span className="text-[#DC2626] dark:text-rose-400"> *</span>
                     </label>
                     <input
                       type="text"
+                      maxLength={100}
                       disabled={!canManage}
                       value={deptNameAr}
                       onFocus={() => setDeptSaveError(null)}
@@ -634,10 +704,12 @@ export function DepartmentsRolesPage() {
                   <div>
                     <label className="mb-1.5 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                       {t('admin:departments.fields.nameEn')}
+                      <span className="text-[#DC2626] dark:text-rose-400"> *</span>
                     </label>
                     <input
                       type="text"
                       dir="ltr"
+                      maxLength={100}
                       disabled={!canManage}
                       value={deptNameEn}
                       onFocus={() => setDeptSaveError(null)}
@@ -731,8 +803,11 @@ export function DepartmentsRolesPage() {
                     {/* Compact Role Identity & Active Bar */}
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 dark:border-[#334155] dark:bg-[#0F172A]/60">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[14px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
-                          {isAr ? selectedRole.nameAr : selectedRole.nameEn}
+                        <span
+                          dir="ltr"
+                          className="rounded bg-[#E2E8F0] px-2 py-0.5 font-mono text-[11.5px] font-bold text-[#334155] dark:bg-[#334155] dark:text-[#E2E8F0]"
+                        >
+                          {selectedRole.code}
                         </span>
                         {selectedRole.isSystem && (
                           <span className="rounded-full bg-[#EAEEF4] px-2.5 py-0.5 text-[11px] font-bold text-[#00468C] dark:bg-[#334155] dark:text-[#B3CDEC]">
@@ -778,9 +853,11 @@ export function DepartmentsRolesPage() {
                       <div>
                         <label className="mb-1.5 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                           {t('admin:departments.fields.roleNameAr')}
+                          <span className="text-[#DC2626] dark:text-rose-400"> *</span>
                         </label>
                         <input
                           type="text"
+                          maxLength={100}
                           disabled={!canManage}
                           value={roleNameAr}
                           onFocus={() => setRoleSaveError(null)}
@@ -796,10 +873,12 @@ export function DepartmentsRolesPage() {
                       <div>
                         <label className="mb-1.5 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                           {t('admin:departments.fields.roleNameEn')}
+                          <span className="text-[#DC2626] dark:text-rose-400"> *</span>
                         </label>
                         <input
                           type="text"
                           dir="ltr"
+                          maxLength={100}
                           disabled={!canManage}
                           value={roleNameEn}
                           onFocus={() => setRoleSaveError(null)}
@@ -872,38 +951,47 @@ export function DepartmentsRolesPage() {
 
       {/* Create New Department Modal (strictly isolated from EXECUTIVE permissions) */}
       {isCreateDeptOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
           <form
             onSubmit={handleCreateDepartment}
             noValidate
-            className="max-h-[90vh] w-full max-w-[620px] space-y-4 overflow-y-auto rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xl"
+            className="max-h-[90vh] w-full max-w-[620px] space-y-4 overflow-y-auto rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xl dark:border-[#334155] dark:bg-[#1E293B]"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
-              <h2 className="text-[17px] font-bold text-[#14213D]">
+            <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3 dark:border-[#334155]">
+              <h2 className="text-[17px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
                 {t('admin:departments.createModalTitle')}
               </h2>
               <button
                 type="button"
                 onClick={() => setIsCreateDeptOpen(false)}
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] text-[#64748B] hover:bg-[#F1F5F9]"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] text-[#64748B] hover:bg-[#F1F5F9] dark:text-[#94A3B8] dark:hover:bg-[#334155]"
               >
                 <AppIcon name="x" size="sm" />
               </button>
             </div>
 
             {createDeptError && (
-              <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] font-bold text-[#B91C1C]">
+              <div
+                role="alert"
+                className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] font-bold text-[#B91C1C] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
+              >
                 {createDeptError}
               </div>
             )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[12.5px] font-bold text-[#14213D]">
+                <label className="mb-1 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                   {t('admin:departments.fields.nameAr')}
+                  <span className="text-[#DC2626] dark:text-rose-400"> *</span>
                 </label>
                 <input
                   type="text"
+                  maxLength={100}
                   value={newDeptNameAr}
                   onFocus={() => setCreateDeptError(null)}
                   onChange={(e) => {
@@ -914,12 +1002,14 @@ export function DepartmentsRolesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[12.5px] font-bold text-[#14213D]">
+                <label className="mb-1 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                   {t('admin:departments.fields.nameEn')}
+                  <span className="text-[#DC2626] dark:text-rose-400"> *</span>
                 </label>
                 <input
                   type="text"
                   dir="ltr"
+                  maxLength={100}
                   value={newDeptNameEn}
                   onFocus={() => setCreateDeptError(null)}
                   onChange={(e) => {
@@ -930,11 +1020,13 @@ export function DepartmentsRolesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[12.5px] font-bold text-[#14213D]">
+                <label className="mb-1 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                   {t('admin:departments.fields.roleNameAr')}
+                  <span className="text-[#DC2626] dark:text-rose-400"> *</span>
                 </label>
                 <input
                   type="text"
+                  maxLength={100}
                   value={newDeptRoleNameAr}
                   onFocus={() => setCreateDeptError(null)}
                   onChange={(e) => {
@@ -945,12 +1037,14 @@ export function DepartmentsRolesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[12.5px] font-bold text-[#14213D]">
+                <label className="mb-1 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                   {t('admin:departments.fields.roleNameEn')}
+                  <span className="text-[#DC2626] dark:text-rose-400"> *</span>
                 </label>
                 <input
                   type="text"
                   dir="ltr"
+                  maxLength={100}
                   value={newDeptRoleNameEn}
                   onFocus={() => setCreateDeptError(null)}
                   onChange={(e) => {
@@ -963,7 +1057,7 @@ export function DepartmentsRolesPage() {
             </div>
 
             <div className="space-y-2.5">
-              <h3 className="text-[13.5px] font-bold text-[#14213D]">
+              <h3 className="text-[13.5px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
                 {t('admin:departments.permissionsTitle')}
               </h3>
               <PermissionSwitchboard
@@ -981,11 +1075,11 @@ export function DepartmentsRolesPage() {
               />
             </div>
 
-            <div className="flex justify-end gap-2.5 border-t border-[#E2E8F0] pt-4">
+            <div className="flex justify-end gap-2.5 border-t border-[#E2E8F0] pt-4 dark:border-[#334155]">
               <button
                 type="button"
                 onClick={() => setIsCreateDeptOpen(false)}
-                className="min-h-[42px] cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#475569]"
+                className="min-h-[42px] cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#475569] hover:bg-[#F8FAFC] dark:border-[#475569] dark:bg-[#0F172A] dark:text-[#CBD5E1] dark:hover:bg-[#334155]"
               >
                 {t('admin:staff.actions.cancel')}
               </button>
@@ -1003,7 +1097,11 @@ export function DepartmentsRolesPage() {
 
       {/* Create New Approved Role Inside Selected Department Modal */}
       {isCreateRoleOpen && selectedDept && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
           <form
             onSubmit={handleCreateRole}
             noValidate
@@ -1026,7 +1124,10 @@ export function DepartmentsRolesPage() {
             </div>
 
             {createRoleError && (
-              <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] font-bold text-[#B91C1C] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
+              <div
+                role="alert"
+                className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] font-bold text-[#B91C1C] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
+              >
                 {createRoleError}
               </div>
             )}
@@ -1035,9 +1136,11 @@ export function DepartmentsRolesPage() {
               <div>
                 <label className="mb-1.5 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                   {t('admin:departments.fields.roleNameAr')}
+                  <span className="text-[#DC2626] dark:text-rose-400"> *</span>
                 </label>
                 <input
                   type="text"
+                  maxLength={100}
                   value={newRoleNameAr}
                   onFocus={() => setCreateRoleError(null)}
                   onChange={(e) => {
@@ -1050,10 +1153,12 @@ export function DepartmentsRolesPage() {
               <div>
                 <label className="mb-1.5 block text-[12.5px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                   {t('admin:departments.fields.roleNameEn')}
+                  <span className="text-[#DC2626] dark:text-rose-400"> *</span>
                 </label>
                 <input
                   type="text"
                   dir="ltr"
+                  maxLength={100}
                   value={newRoleNameEn}
                   onFocus={() => setCreateRoleError(null)}
                   onChange={(e) => {

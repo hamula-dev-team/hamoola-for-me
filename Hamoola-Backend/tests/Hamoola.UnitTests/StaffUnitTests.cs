@@ -109,6 +109,8 @@ public sealed class StaffUnitTests
         Assert.Equal("EXECUTIVE", spyRepo.CapturedDepartmentCode);
         Assert.Equal("ACTIVE", spyRepo.CapturedEmploymentStatus);
         Assert.Equal("superadmin", spyRepo.CapturedSearch);
+        Assert.NotNull(result.Value.StatusCounts);
+        Assert.NotNull(result.Value.DepartmentCounts);
     }
 
     [Fact]
@@ -249,6 +251,50 @@ public sealed class StaffUnitTests
         Assert.Equal(StaffErrors.StaffUnlockAuditReasonRequired, unlockShortAudit.Error.Code);
     }
 
+    [Fact]
+    public async Task UpdatePermissionHandler_MissingOrInvalidRowVersion_ReturnsConflictWithoutCallingRepository()
+    {
+        var repo = new SpyRbacManagementRepository();
+        var handler = new UpdatePermissionHandler(repo);
+        var actorId = Guid.CreateVersion7();
+        var ct = TestContext.Current.CancellationToken;
+
+        foreach (var badRowVersion in new[] { null, "", "   ", "0", "abc", "-1" })
+        {
+            var result = await handler.HandleAsync(
+                new UpdatePermissionCommand(
+                    "verification.view",
+                    "عرض طلبات التوثيق",
+                    "View Verification Requests",
+                    "VERIFICATION",
+                    false,
+                    actorId,
+                    badRowVersion),
+                ct);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(ErrorKind.Conflict, result.Error.Kind);
+            Assert.Equal("Common.Concurrency.InvalidToken", result.Error.Code);
+        }
+
+        Assert.Null(repo.CapturedUpdatePermissionRequest);
+
+        var validResult = await handler.HandleAsync(
+            new UpdatePermissionCommand(
+                "verification.view",
+                "عرض طلبات التوثيق",
+                "View Verification Requests",
+                "VERIFICATION",
+                false,
+                actorId,
+                " 42 "),
+            ct);
+
+        Assert.True(validResult.IsSuccess);
+        Assert.NotNull(repo.CapturedUpdatePermissionRequest);
+        Assert.Equal("42", repo.CapturedUpdatePermissionRequest!.RowVersion);
+    }
+
     private sealed class UnusedStaffWriteRepository : IAdminStaffWriteRepository
     {
         public Task<Result<AdminStaffDetailDto>> CreateStaffAsync(
@@ -292,17 +338,23 @@ public sealed class StaffUnitTests
         public Task<AdminPermissionsCatalogResponse> GetPermissionsCatalogAsync(CancellationToken cancellationToken, Guid? actorStaffId = null)
             => Task.FromResult(new AdminPermissionsCatalogResponse([], []));
 
-        public Task<IReadOnlyList<AdminStaffDirectoryItemDto>> GetStaffDirectoryAsync(
+        public Task<StaffDirectoryReadResult> GetStaffDirectoryAsync(
             string? departmentCode,
             string? employmentStatus,
             string? search,
+            int page,
+            int pageSize,
             CancellationToken cancellationToken,
             Guid? actorStaffId = null)
         {
             CapturedDepartmentCode = departmentCode;
             CapturedEmploymentStatus = employmentStatus;
             CapturedSearch = search;
-            return Task.FromResult<IReadOnlyList<AdminStaffDirectoryItemDto>>([]);
+            return Task.FromResult(new StaffDirectoryReadResult(
+                [],
+                0,
+                new StaffDirectoryStatusCountsDto(0, 0, 0, 0, 0),
+                new Dictionary<string, int>(StringComparer.Ordinal)));
         }
 
         public Task<AdminStaffDetailDto?> GetStaffDetailByIdAsync(Guid staffId, CancellationToken cancellationToken, Guid? actorStaffId = null)
@@ -357,5 +409,46 @@ public sealed class StaffUnitTests
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
             => Task.CompletedTask;
+    }
+
+    private sealed class SpyRbacManagementRepository : IRbacManagementRepository
+    {
+        public UpdatePermissionPersistenceRequest? CapturedUpdatePermissionRequest { get; private set; }
+
+        public Task<Result<AdminDepartmentSummaryDto>> CreateDepartmentAsync(
+            CreateDepartmentPersistenceRequest request,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<Result<AdminDepartmentSummaryDto>> UpdateDepartmentAsync(
+            UpdateDepartmentPersistenceRequest request,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<Result<AdminRoleCatalogDto>> CreateRoleAsync(
+            CreateRolePersistenceRequest request,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<Result<AdminRoleCatalogDto>> UpdateRoleAsync(
+            UpdateRolePersistenceRequest request,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<Result<AdminPermissionCatalogDto>> UpdatePermissionAsync(
+            UpdatePermissionPersistenceRequest request,
+            CancellationToken cancellationToken)
+        {
+            CapturedUpdatePermissionRequest = request;
+            return Task.FromResult(Result.Success(new AdminPermissionCatalogDto(
+                request.PermissionCode,
+                request.DepartmentCode,
+                request.NameAr,
+                request.NameEn,
+                null,
+                null,
+                request.IsActive,
+                "43")));
+        }
     }
 }

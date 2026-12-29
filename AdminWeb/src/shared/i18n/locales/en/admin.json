@@ -6,7 +6,7 @@
     "identityUsers": "Identity Accounts",
     "deletionRequests": "Account Deletions",
     "identityCatalogs": "Identity & Catalogs",
-    "usersDirectory": "Users Directory",
+    "usersDirectory": "Approved Profiles Directory",
     "shippers": "Shippers",
     "drivers": "Drivers",
     "partners": "Transport Partners",
@@ -111,6 +111,7 @@
       "SUBMITTED": "Pending Review",
       "APPROVED": "Approved",
       "REJECTED": "Rejected",
+      "PARTIALLY_REJECTED": "Partially Rejected",
       "CANCELLED": "Administratively Closed"
     },
     "scopeTabs": {
@@ -126,19 +127,149 @@
       "REJECTED": "Rejected"
     },
     "actions": {
-      "startReview": "Review",
-      "resumeReview": "Resume Review",
-      "saveDraft": "Save Draft",
-      "draftSavedToast": "Review draft and notes saved",
+      "startReview": "Pick for Review",
+      "pickForReview": "Pick for Review",
+      "resumeReview": "Open for Review",
+      "openAndReview": "Open & Review",
+      "submitFinalDecision": "Submit Final Decision ({{decided}}/{{total}})",
+      "backToDossier": "Back",
+      "approveSection": "Approve Section",
+      "rejectSection": "Reject Section",
+      "confirmSectionReject": "Confirm Section Rejection",
+      "undoDecision": "Undo",
+      "reopenSection": "Open",
+      "previewSection": "Preview",
+      "manageRejectionReasons": "Rejection Reasons",
       "returnToQueue": "Return to Queue",
-      "releaseLock": "Unlock",
-      "unlockSuccessToast": "Request unlocked and returned to the available queue",
-      "takeoverReview": "Review",
+      "releaseLock": "Release Lock",
+      "unlockSuccessToast": "Request lock released and returned to the available queue",
+      "takeoverReview": "Takeover",
       "closeRequest": "Close Request",
+      "closeSuccessToast": "Verification request closed administratively",
       "closeDrawer": "Close",
       "approve": "Approve",
       "reject": "Reject",
-      "inspectReadOnly": "View"
+      "inspectReadOnly": "Inspect"
+    },
+    "pathwayBadges": {
+      "INITIAL_VERIFICATION": "Initial Verification",
+      "ACCOUNT_UPGRADE": "Account Upgrade",
+      "DOCUMENT_UPDATE": "Document Update"
+    },
+    "canonicalRoles": {
+      "individualShipper": "Individual Shipper",
+      "businessShipper": "Business Shipper",
+      "transportPartner": "Transport Partner",
+      "independentDriver": "Independent Driver",
+      "fleetDriver": "Fleet Driver"
+    },
+    "dossier": {
+      "title": "Customer Verification Dossier",
+      "sectionReviewTitle": "Section Review: {{section}}",
+      "attemptValue": "Attempt #{{count}}",
+      "submittedAtLabel": "Submitted At",
+      "roleLabel": "Role",
+      "phoneLabel": "Phone Number",
+      "attemptLabel": "Attempt",
+      "applicantSummaryTitle": "Applicant Summary",
+      "sectionsTitle": "Verification Sections",
+      "sectionStatuses": {
+        "pendingReview": "Pending Review",
+        "approvedInState": "Approved",
+        "rejectedInState": "Rejected",
+        "previouslyApproved": "Previously Approved",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "finalBan": "Final Ban"
+      },
+      "readOnlyNotice": "All fields are strictly read-only for visual document matching.",
+      "commercialGuaranteeReadOnlyHint": "This section is verified strictly by inspecting the uploaded commercial guarantee attachment.",
+      "documentUpdateExpiryContext": "Previously approved expiry date on file: {{date}}",
+      "submitSuccessToast": "Final dossier decision submitted successfully",
+      "returnSuccessToast": "Dossier closed and lease released back to available queue",
+      "decidedCountBadge": "{{decided}}/{{total}}"
+    },
+    "rejectionModal": {
+      "title": "Select Standardized Rejection Reason",
+      "subtitle": "Choose an approved catalog reason for rejecting \"{{section}}\":",
+      "loading": "Loading rejection reasons catalog...",
+      "empty": "No active rejection reasons available for this section.",
+      "loadError": "Unable to load rejection reasons catalog.",
+      "retry": "Retry",
+      "finalBanBadge": "Final Ban",
+      "retryBadge": "Resubmittable",
+      "selectRequired": "Please select a rejection reason first."
+    },
+    "catalogManager": {
+      "title": "Standardized Rejection Reasons Catalog",
+      "subtitle": "Manage approved rejection reasons and final-ban flags without deleting historical codes.",
+      "addNew": "Add Reason",
+      "editReason": "Edit Rejection Reason",
+      "codeLabel": "Standard Code",
+      "codePlaceholder": "e.g. IMAGE_BLURRY",
+      "titleArLabel": "Arabic Title",
+      "titleEnLabel": "English Title",
+      "descArLabel": "Arabic Description (Optional)",
+      "descEnLabel": "English Description (Optional)",
+      "rejectTypeLabel": "Default Reject Type",
+      "sortOrderLabel": "Sort Order",
+      "activeLabel": "Active in Catalog",
+      "sectionsLabel": "Applicable Sections",
+      "sectionsHint": "Select at least one section where this rejection reason applies.",
+      "selectAllSections": "Select All",
+      "clearSections": "Clear",
+      "searchPlaceholder": "Search by code or title...",
+      "filterAll": "All",
+      "loadError": "Unable to load rejection reasons catalog.",
+      "retryBtn": "Retry",
+      "saveBtn": "Save Reason",
+      "saving": "Saving...",
+      "savedToast": "Rejection reason saved to catalog",
+      "statusActive": "Active",
+      "statusInactive": "Inactive",
+      "editBtn": "Edit",
+      "cancelBtn": "Cancel",
+      "colOrder": "Order",
+      "colCode": "Code",
+      "colTitle": "Reason Title",
+      "colRejectType": "Reject Type",
+      "colSections": "Applicable Sections",
+      "colStatus": "Status",
+      "colAction": "Action",
+      "allSectionsBadge": "All Sections (5)",
+      "validationRequired": "Please enter the code, Arabic title, and English title.",
+      "validationCodeFormat": "Code must contain only uppercase English letters, digits, and underscores (2–60 chars).",
+      "validationSectionRequired": "Please select at least one applicable section.",
+      "empty": "No matching rejection reasons found.",
+      "sections": {
+        "PERSONAL_ID": "Personal ID",
+        "DRIVER_LICENSE": "Driver License",
+        "COMMERCIAL_GUARANTEE": "Commercial Guarantee",
+        "COMPANY_DOCS": "Company Documents",
+        "TRANSPORT_LICENSE": "Transport License"
+      }
+    },
+    "auditTimeline": {
+      "title": "Dossier Audit Events",
+      "toggleShow": "Show Audit Events",
+      "toggleHide": "Hide Audit Events",
+      "loading": "Loading audit events...",
+      "empty": "No audit events recorded for this dossier.",
+      "loadError": "Unable to load audit events.",
+      "sectionLabel": "Section: {{section}}",
+      "actorLabel": "Actor: {{actor}}"
+    },
+    "pagination": {
+      "showing": "Showing {{from}}–{{to}} of {{total}}",
+      "previous": "Previous",
+      "next": "Next",
+      "pageSizeLabel": "Rows"
+    },
+    "filters": {
+      "roleLabel": "Filter Role",
+      "allRoles": "All Types",
+      "pathwayLabel": "Verification Type",
+      "allPathways": "All Types"
     },
     "notices": {
       "title": "Verification Review Notice",
@@ -243,6 +374,8 @@
     },
     "applicantCol": "Applicant",
     "typeDocCol": "Account & Document Type",
+    "accountTypeCol": "Account Type",
+    "verificationTypeCol": "Verification Type",
     "dateCol": "Request Date",
     "statusCol": "Status",
     "actionCol": "Action",
@@ -276,6 +409,7 @@
       "openProfile360": "Open 360° Profile",
       "typoHint": "Click any field only to fix typos against the document.",
       "moduleNames": {
+        "DOSSIER": "Verification Dossier",
         "PERSONAL_ID": "Identity",
         "DRIVER": "License",
         "COMPANY": "Company"
@@ -323,7 +457,15 @@
       "cascadeDriverSummary": "This action will automatically suspend/terminate/cancel {{count}} fleet affiliation(s).",
       "cascadeShipperRevokeSummary": "Shipper account will be permanently REVOKED from creating or managing shipments.",
       "cascadeShipperSuspendSummary": "Shipper account will be SUSPENDED temporarily until reactivated.",
+      "missingRowVersion": "Profile concurrency token is missing; please reload and try again.",
+      "successToast": "Operational status updated successfully.",
       "backendUnavailable": "Operational status change is currently unavailable because the backend admin endpoint is not provisioned yet."
+    },
+    "pagination": {
+      "showing": "Showing {{from}}–{{to}} of {{total}}",
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {{page}} of {{totalPages}}"
     },
     "common": {
       "notFound": "Requested profile could not be found.",
@@ -336,16 +478,28 @@
       "openVehicleBtn": "Open Vehicle",
       "emptyList": "No profiles match the active filters.",
       "none": "None",
-      "backToUsersList": "Back to Users List"
+      "backToUsersList": "Back to Approved Profiles Directory"
     },
     "usersDirectory": {
-      "title": "Users Directory",
+      "title": "Approved Profiles Directory",
       "subtitle": "Unified directory of verified shippers, drivers, and transport partners with in-page category, status, and document expiry filters.",
       "searchPlaceholder": "Search by name, customer code, phone, national ID, license, CR, or company code...",
       "colAccount": "User / Entity",
       "colCustomerCode": "Customer Code",
       "colCategory": "Category",
       "colIdentifier": "ID / License / CR",
+      "columns": {
+        "customerCode": "Customer #",
+        "nameEntity": "Name / Entity",
+        "profileType": "Profile Type",
+        "phone": "Phone",
+        "status": "Status",
+        "action": "Action"
+      },
+      "loading": "Loading approved profiles...",
+      "loadError": "Failed to load approved profiles directory. Please try again.",
+      "retry": "Retry",
+      "refresh": "Refresh",
       "subTypeLabel": "Type:",
       "allSubTypes": "All Types",
       "statusLabel": "Status:",
@@ -366,6 +520,7 @@
     "fields": {
       "fullName": "Verified Full Name",
       "phone": "Mobile Phone",
+      "email": "Email Address",
       "nationality": "Nationality",
       "idNumber": "National ID Number",
       "issuingAuthority": "Issuing Authority",
@@ -525,6 +680,7 @@
       "openInVerificationCenter": "Open in Verification Center",
       "noVerifiedDocs": "No verified documents recorded.",
       "verifiedStamp": "Officially verified on {{date}} by {{staffCode}}",
+      "downloadFile": "Download",
       "closeModal": "Close"
     }
   },
@@ -566,6 +722,12 @@
     "emptyDepartment": "No staff members in this department.",
     "emptySearch": "No matching staff records found.",
     "showAllDepartments": "Show All Departments",
+    "pagination": {
+      "summary": "Showing {{shown}} of {{total}} staff",
+      "pageSize": "Per page",
+      "previous": "Previous",
+      "next": "Next"
+    },
     "actions": {
       "addStaff": "Add New Staff",
       "quickPermissions": "Permissions",
@@ -580,7 +742,12 @@
       "saving": "Processing..."
     },
     "table": {
-      "employee": "Employee"
+      "employeeCode": "Employee ID",
+      "employee": "Employee",
+      "department": "Department",
+      "email": "Email",
+      "status": "Status",
+      "actions": "Action"
     },
     "switchboard": {
       "title": "Permissions Control",
@@ -637,7 +804,10 @@
       "noDirectPermissionsForDept": "No standalone permissions registered under this department yet.",
       "autoImpliedNote": "Automatically granted by dependency rules:",
       "auditReasonLabel": "Audit Reason",
-      "auditReasonPlaceholder": "Enter reason for adding staff...",
+      "auditReasonPlaceholder": "Enter reason for adding staff (min 3 characters)...",
+      "identitySectionTitle": "Staff Identity & Account",
+      "assignmentSectionTitle": "Department & Role Assignment",
+      "passwordHint": "At least 10 characters",
       "submitBtn": "Create & Activate Staff"
     },
     "detail": {
@@ -701,9 +871,12 @@
     },
     "validation": {
       "fullNameArRequired": "Please enter the full name in Arabic.",
+      "fullNameArMaxLength": "Arabic full name must not exceed 150 characters.",
       "fullNameEnRequired": "Please enter the full name in English.",
+      "fullNameEnMaxLength": "English full name must not exceed 150 characters.",
       "emailRequired": "Please enter the corporate email address.",
       "emailInvalid": "Please enter a valid corporate email address.",
+      "emailMaxLength": "Corporate email must not exceed 254 characters.",
       "departmentRequired": "Please select an administrative department.",
       "passwordMinLength": "Password must be at least {{minLength}} characters long.",
       "passwordMismatch": "Password and confirmation password do not match.",
@@ -741,6 +914,25 @@
     "refreshBtn": "Refresh Logs",
     "searchPlaceholder": "Search by staff name, employee code, or details...",
     "filterAll": "All Actions",
+    "schemaAll": "All Modules",
+    "schemas": {
+      "verification": "Verification",
+      "profiles": "Profiles",
+      "identity": "Identity & Accounts",
+      "staff": "Staff",
+      "rbac": "Roles & Permissions",
+      "settings": "Settings"
+    },
+    "actorIdPlaceholder": "Actor Staff ID (UUID)",
+    "targetIdPlaceholder": "Target Record ID (UUID)",
+    "fromDateLabel": "From Date",
+    "toDateLabel": "To Date",
+    "pagination": {
+      "summary": "Showing {{shown}} of {{total}} logs",
+      "pageSize": "Per page",
+      "previous": "Previous",
+      "next": "Next"
+    },
     "categories": {
       "ALL": "All",
       "VERIFICATION": "Verification",
@@ -766,6 +958,37 @@
       "VERIFICATION_APPROVED": "Verification Request Approved",
       "VERIFICATION_REJECTED": "Verification Request Rejected",
       "VERIFICATION_CLOSED": "Verification Request Closed",
+      "VERIFICATION_DOSSIER_DECIDED": "Verification Dossier Decided",
+      "PROFILES_SHIPPER_STATUS_ACTIVE": "Shipper Profile Activated",
+      "PROFILES_SHIPPER_STATUS_SUSPENDED": "Shipper Profile Suspended",
+      "PROFILES_SHIPPER_STATUS_REVOKED": "Shipper Profile Revoked",
+      "PROFILES_DRIVER_STATUS_ACTIVE": "Driver Profile Activated",
+      "PROFILES_DRIVER_STATUS_SUSPENDED": "Driver Profile Suspended",
+      "PROFILES_DRIVER_STATUS_REVOKED": "Driver Profile Revoked",
+      "PROFILES_PARTNER_STATUS_ACTIVE": "Partner Profile Activated",
+      "PROFILES_PARTNER_STATUS_SUSPENDED": "Partner Profile Suspended",
+      "PROFILES_PARTNER_STATUS_REVOKED": "Partner Profile Revoked",
+      "IDENTITY_DELETION_APPROVED": "Account Deletion Approved",
+      "IDENTITY_DELETION_REJECTED": "Account Deletion Rejected",
+      "IDENTITY_PORTAL_TOGGLED": "Portal Status Toggled",
+      "IDENTITY_NATIONALITY_CREATED": "Arab Nationality Created",
+      "IDENTITY_NATIONALITY_UPDATED": "Arab Nationality Updated",
+      "IDENTITY_NATIONALITY_TOGGLED": "Arab Nationality Toggled",
+      "IDENTITY_TERMS_PUBLISHED": "Terms Version Published",
+      "IDENTITY_SESSION_REVOKED": "User Session Revoked",
+      "IDENTITY_SESSIONS_REVOKED_ALL": "All User Sessions Revoked",
+      "IDENTITY_OTP_RATE_LIMIT_RESET": "OTP Rate Limit Reset",
+      "IDENTITY_USER_LOCKED": "User Account Locked",
+      "IDENTITY_USER_UNLOCKED": "User Account Unlocked",
+      "IDENTITY_USER_LOCKOUT_RESET": "User Lockout Counter Reset",
+      "IDENTITY_USER_BANNED": "User Account Banned",
+      "IDENTITY_USER_UNBANNED": "User Account Unbanned",
+      "IDENTITY_USER_PHONE_CHANGED": "User Phone Number Changed",
+      "IDENTITY_USER_LANGUAGE_UPDATED": "User Language Updated",
+      "IDENTITY_ACCOUNT_SUSPENDED": "Portal Account Suspended",
+      "IDENTITY_ACCOUNT_UNSUSPENDED": "Portal Account Unsuspended",
+      "IDENTITY_ACCOUNT_REVOKED": "Portal Account Revoked",
+      "IDENTITY_ACCOUNT_RESTORED": "Portal Account Restored",
       "STAFF_LOGIN_SUCCESS": "Successful Admin Sign-In",
       "STAFF_LOGIN_FAILED": "Rejected Sign-In Attempt",
       "STAFF_LOGIN_LOCKED": "Temporary Account Lockout",
@@ -775,23 +998,42 @@
       "STAFF_CREATED": "Staff Member Created",
       "STAFF_ACCESS_UPDATED": "Staff Access & Department Updated",
       "STAFF_STATUS_UPDATED": "Staff Employment Status Updated",
+      "STAFF_STATUS_CHANGED": "Staff Employment Status Changed",
       "STAFF_PASSWORD_RESET": "Staff Password Reset",
       "STAFF_ACCOUNT_UNLOCKED": "Staff Account Unlocked",
+      "DEPARTMENT_CREATED": "Department Created",
+      "DEPARTMENT_UPDATED": "Department Updated",
+      "ROLE_CREATED": "Role Created",
+      "ROLE_UPDATED": "Role Updated",
+      "PERMISSION_UPDATED": "Permission Updated",
       "SYSTEM_SETTING_UPDATED": "System Policy Updated",
       "ENTITY_SUSPENDED": "Verified Entity Suspended",
       "ENTITY_REVOKED": "Verified Entity Revoked",
-      "ENTITY_ACTIVE": "Verified Entity Reactivated"
+      "ENTITY_ACTIVE": "Verified Entity Reactivated",
+      "GENERIC_ACTION": "Administrative Action ({{actionCode}})"
     },
     "targets": {
       "verification.requests": "Verification Requests",
       "staff.employees": "Admin Staff & Security",
+      "staff.departments": "Administrative Departments",
+      "staff.roles": "Staff Roles",
+      "staff.permissions": "System Permissions",
+      "rbac.roles": "Staff Roles",
+      "rbac.permissions": "System Permissions",
       "settings.entries": "System Policies & Settings",
       "administration.admin_staff": "Admin Staff & Security",
       "administration.system_settings": "System Policies & Settings",
       "profiles.shippers": "Shipper Profiles",
       "profiles.drivers": "Driver Profiles",
       "profiles.partners": "Transport Partner Profiles",
-      "profiles.entities": "Verified Entities"
+      "profiles.entities": "Verified Entities",
+      "identity.users": "User Accounts",
+      "identity.user_portal_accounts": "Portal Accounts",
+      "identity.account_deletion_requests": "Account Deletion Requests",
+      "identity.portals": "Platform Portals",
+      "identity.arab_nationalities": "Arab Nationalities Catalog",
+      "identity.terms_versions": "Terms & Conditions Versions",
+      "identity.refresh_tokens": "Active User Sessions"
     }
   },
   "systemSettings": {
@@ -818,6 +1060,9 @@
       "IDENTITY_AUTH": "Customer Auth & Sessions",
       "STAFF_AUTH": "Staff Auth & Sessions",
       "VERIFICATION_QUEUE": "Verification Queue"
+    },
+    "keys": {
+      "verificationExpiryAlertDays": "Document Expiry Alert Days"
     },
     "providers": {
       "androidSmsGateway": "Android SMS Gateway",
@@ -912,6 +1157,13 @@
     "editBtn": "Edit",
     "editModalTitle": "Edit Permission Details",
     "nameAr": "Arabic Name",
-    "nameEn": "English Name"
+    "nameEn": "English Name",
+    "table": {
+      "permissionName": "Permission",
+      "department": "Department",
+      "code": "Code",
+      "status": "Status",
+      "action": "Action"
+    }
   }
 }

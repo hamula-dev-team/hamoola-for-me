@@ -1,4 +1,5 @@
 using Hamoola.BuildingBlocks.Results;
+using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Domain;
 
@@ -7,7 +8,8 @@ namespace Hamoola.Modules.Identity.Application.Features.Deletion;
 public sealed record RequestAccountDeletionCommand(
     Guid UserId,
     string CurrentPassword,
-    string? Reason);
+    string? Reason,
+    string? CurrentRefreshToken = null);
 
 /// <summary>Submits a user-initiated account deletion request after verifying the current password.</summary>
 public sealed class RequestAccountDeletionHandler(
@@ -35,11 +37,32 @@ public sealed class RequestAccountDeletionHandler(
 
         if (result.IsSuccess)
         {
-            await refreshTokenRepository.RevokeAllForUserAsync(
-                command.UserId,
-                "PENDING_DELETION",
-                now,
-                cancellationToken);
+            Guid? currentFamilyId = null;
+            if (!string.IsNullOrWhiteSpace(command.CurrentRefreshToken))
+            {
+                currentFamilyId = await refreshTokenRepository.ResolveFamilyIdByTokenHashAsync(
+                    RefreshTokenCrypto.HashToken(command.CurrentRefreshToken),
+                    cancellationToken);
+            }
+
+            if (currentFamilyId.HasValue)
+            {
+                await refreshTokenRepository.RevokeAllSecondarySessionsAsync(
+                    command.UserId,
+                    currentFamilyId,
+                    primaryDeviceId: null,
+                    "PENDING_DELETION",
+                    now,
+                    cancellationToken);
+            }
+            else
+            {
+                await refreshTokenRepository.RevokeAllForUserAsync(
+                    command.UserId,
+                    "PENDING_DELETION",
+                    now,
+                    cancellationToken);
+            }
         }
 
         return result;

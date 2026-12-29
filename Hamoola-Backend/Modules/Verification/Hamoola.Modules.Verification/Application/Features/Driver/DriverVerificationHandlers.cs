@@ -71,7 +71,12 @@ public sealed class SubmitDriverVerificationHandler(
         CancellationToken cancellationToken)
     {
         var gate = await ApplicantVerificationShared.ValidateActiveApplicantAsync(
-            command.UserId, command.PortalAccountId, identityReader, cancellationToken);
+            command.UserId,
+            command.PortalAccountId,
+            identityReader,
+            cancellationToken,
+            expectedPrimaryRole: "DRIVER",
+            allowedPortals: ["DRIVER_APP"]);
         if (gate.IsFailure)
         {
             return Result.Failure<MyDriverVerificationDto>(gate.Error);
@@ -79,6 +84,10 @@ public sealed class SubmitDriverVerificationHandler(
 
         var isAlreadyVerified = string.Equals(
             gate.Value.Account.VerificationStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase);
+        var currentState = await repository.GetMyDriverVerificationAsync(
+            command.UserId, command.PortalAccountId, isAlreadyVerified, cancellationToken);
+        var hasExistingSubmission = currentState.DriverDraft is not null &&
+            !string.Equals(currentState.Status, "NOT_SUBMITTED", StringComparison.OrdinalIgnoreCase);
 
         var normalizedDriverType = command.DriverType?.Trim().ToUpperInvariant() ?? string.Empty;
         if (normalizedDriverType is not ("INDEPENDENT" or "FLEET"))
@@ -102,21 +111,19 @@ public sealed class SubmitDriverVerificationHandler(
 
         var now = timeProvider.GetUtcNow();
         var todayUtc = DateOnly.FromDateTime(now.UtcDateTime);
-        if (command.LicenseExpiryDate < todayUtc)
+        var hasLicenseUpload = command.Documents.Any(d =>
+            string.Equals(d.DocumentType?.Trim(), "LICENSE_FRONT", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(d.DocumentType?.Trim(), "LICENSE_BACK", StringComparison.OrdinalIgnoreCase));
+
+        if ((!hasExistingSubmission || hasLicenseUpload) && command.LicenseExpiryDate < todayUtc)
         {
             return Result.Failure<MyDriverVerificationDto>(
                 DomainError.Validation(VerificationErrors.PersonalIdSubmitExpiredDocument));
         }
 
         PersonalIdUpsertFields? validatedIdFields = null;
-        if (!isAlreadyVerified)
+        if (command.PersonalIdFields is not null)
         {
-            if (command.PersonalIdFields is null)
-            {
-                return Result.Failure<MyDriverVerificationDto>(
-                    DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidInput));
-            }
-
             var idValidation = await ApplicantVerificationShared.ValidatePersonalIdAsync(
                 command.UserId, command.PersonalIdFields, todayUtc, identityReader, profilesReader, cancellationToken);
             if (idValidation.IsFailure)
@@ -124,7 +131,19 @@ public sealed class SubmitDriverVerificationHandler(
                 return Result.Failure<MyDriverVerificationDto>(idValidation.Error);
             }
 
+            if ((!hasExistingSubmission || hasLicenseUpload) &&
+                command.LicenseExpiryDate <= command.PersonalIdFields.DateOfBirth)
+            {
+                return Result.Failure<MyDriverVerificationDto>(
+                    DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidDates));
+            }
+
             validatedIdFields = idValidation.Value;
+        }
+        else if (!isAlreadyVerified && !hasExistingSubmission)
+        {
+            return Result.Failure<MyDriverVerificationDto>(
+                DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidInput));
         }
 
         var payloadResult = ApplicantVerificationShared.ValidateDocumentPayloads(
@@ -135,13 +154,7 @@ public sealed class SubmitDriverVerificationHandler(
         }
 
         var docs = payloadResult.Value;
-        if (!docs.ContainsKey("LICENSE_FRONT") || !docs.ContainsKey("LICENSE_BACK"))
-        {
-            return Result.Failure<MyDriverVerificationDto>(
-                DomainError.Validation(VerificationErrors.PersonalIdSubmitMissingDocuments));
-        }
-
-        if (normalizedDriverType == "INDEPENDENT" && !docs.ContainsKey("COMMERCIAL_GUARANTEE"))
+        if (docs.Count == 0)
         {
             return Result.Failure<MyDriverVerificationDto>(
                 DomainError.Validation(VerificationErrors.PersonalIdSubmitMissingDocuments));
@@ -153,16 +166,64 @@ public sealed class SubmitDriverVerificationHandler(
                 DomainError.Validation(VerificationErrors.CompanySubmitForbiddenDocument));
         }
 
-        if (!isAlreadyVerified)
+        if (!hasExistingSubmission)
         {
-            foreach (var reqDoc in IdentityDraft.RequiredPersonalIdDocumentTypes)
+            if (!docs.ContainsKey("LICENSE_FRONT") || !docs.ContainsKey("LICENSE_BACK"))
             {
-                if (!docs.ContainsKey(reqDoc))
+                return Result.Failure<MyDriverVerificationDto>(
+                    DomainError.Validation(VerificationErrors.PersonalIdSubmitMissingDocuments));
+            }
+
+            if (normalizedDriverType == "INDEPENDENT" && !docs.ContainsKey("COMMERCIAL_GUARANTEE"))
+            {
+                return Result.Failure<MyDriverVerificationDto>(
+                    DomainError.Validation(VerificationErrors.PersonalIdSubmitMissingDocuments));
+            }
+
+            if (!isAlreadyVerified)
+            {
+                foreach (var reqDoc in IdentityDraft.RequiredPersonalIdDocumentTypes)
                 {
-                    return Result.Failure<MyDriverVerificationDto>(
-                        DomainError.Validation(VerificationErrors.PersonalIdSubmitMissingDocuments));
+                    if (!docs.ContainsKey(reqDoc))
+                    {
+                        return Result.Failure<MyDriverVerificationDto>(
+                            DomainError.Validation(VerificationErrors.PersonalIdSubmitMissingDocuments));
+                    }
                 }
             }
+        }
+        else
+        {
+            if (validatedIdFields is not null)
+            {
+                foreach (var reqDoc in IdentityDraft.RequiredPersonalIdDocumentTypes)
+                {
+                    if (!docs.ContainsKey(reqDoc))
+                    {
+                        return Result.Failure<MyDriverVerificationDto>(
+                            DomainError.Validation(VerificationErrors.PersonalIdSubmitMissingDocuments));
+                    }
+                }
+            }
+
+            if (docs.ContainsKey("LICENSE_FRONT") != docs.ContainsKey("LICENSE_BACK"))
+            {
+                return Result.Failure<MyDriverVerificationDto>(
+                    DomainError.Validation(VerificationErrors.PersonalIdSubmitMissingDocuments));
+            }
+        }
+
+        var driverFields = new DriverUpsertFields(
+            normalizedDriverType,
+            command.LicenseNumber.Trim(),
+            normalizedCategory,
+            command.LicenseExpiryDate);
+
+        var docHashes = ApplicantVerificationShared.ComputeDocumentHashes(docs);
+        if (await repository.IsDriverSubmissionUnchangedAsync(command.UserId, validatedIdFields, driverFields, docHashes, cancellationToken))
+        {
+            return Result.Failure<MyDriverVerificationDto>(
+                DomainError.Conflict(VerificationErrors.SubmitNoChangesToSubmit));
         }
 
         var idUploadInputs = docs.Values.Where(d => IdentityDraft.RequiredPersonalIdDocumentTypes.Contains(d.DocumentType, StringComparer.Ordinal));
@@ -174,15 +235,10 @@ public sealed class SubmitDriverVerificationHandler(
         var preparedDriverDocs = await ApplicantVerificationShared.SaveToStorageAsync(
             command.UserId, tempGroupId, driverUploadInputs, fileStorage, cancellationToken);
 
+        SubmitBundlePersistenceOutcome outcome;
         try
         {
-            var driverFields = new DriverUpsertFields(
-                normalizedDriverType,
-                command.LicenseNumber.Trim(),
-                normalizedCategory,
-                command.LicenseExpiryDate);
-
-            var outcome = await repository.SaveAndSubmitDriverAsync(
+            outcome = await repository.SaveAndSubmitDriverAsync(
                 command.UserId,
                 command.PortalAccountId,
                 isAlreadyVerified,
@@ -192,37 +248,42 @@ public sealed class SubmitDriverVerificationHandler(
                 preparedDriverDocs,
                 now,
                 cancellationToken);
-
-            if (!outcome.Succeeded)
-            {
-                await ApplicantVerificationShared.CleanupFilesAsync(
-                    preparedIdDocs.Concat(preparedDriverDocs).Select(x => x.StorageKey),
-                    fileStorage, logger, cancellationToken);
-                var err = outcome.ErrorCode == VerificationErrors.PersonalIdSubmitLockedForReview
-                    ? DomainError.Conflict(VerificationErrors.PersonalIdSubmitLockedForReview)
-                    : DomainError.Validation(outcome.ErrorCode ?? VerificationErrors.PersonalIdSubmitInvalidInput);
-                return Result.Failure<MyDriverVerificationDto>(err);
-            }
-
-            await ApplicantVerificationShared.CleanupFilesAsync(
-                outcome.ReplacedOldStorageKeys, fileStorage, logger, cancellationToken);
-
-            if (!isAlreadyVerified)
-            {
-                await identityCoordinator.MarkPortalAccountUnderReviewAsync(command.PortalAccountId, cancellationToken);
-            }
-
-            queueNotifier?.NotifyQueueChanged("REQUEST_SUBMITTED");
-            var updated = await repository.GetMyDriverVerificationAsync(
-                command.UserId, command.PortalAccountId, isAlreadyVerified, cancellationToken);
-            return Result.Success(updated);
         }
         catch
         {
+            // Only clean up newly uploaded files if the DB transaction failed before commit.
             await ApplicantVerificationShared.CleanupFilesAsync(
                 preparedIdDocs.Concat(preparedDriverDocs).Select(x => x.StorageKey),
                 fileStorage, logger, CancellationToken.None);
             throw;
         }
+
+        if (!outcome.Succeeded)
+        {
+            await ApplicantVerificationShared.CleanupFilesAsync(
+                preparedIdDocs.Concat(preparedDriverDocs).Select(x => x.StorageKey),
+                fileStorage, logger, cancellationToken);
+            var err = ApplicantVerificationShared.MapPersistenceError(outcome.ErrorCode);
+            return Result.Failure<MyDriverVerificationDto>(err);
+        }
+
+        await ApplicantVerificationShared.CleanupFilesAsync(
+            outcome.ReplacedOldStorageKeys, fileStorage, logger, cancellationToken);
+
+        if (!isAlreadyVerified)
+        {
+            var driverAccountType = normalizedDriverType == "INDEPENDENT"
+                ? "DRIVER_INDEPENDENT"
+                : "DRIVER_FLEET";
+            await identityCoordinator.MarkPortalAccountUnderReviewAsync(
+                command.PortalAccountId,
+                cancellationToken,
+                driverAccountType);
+        }
+
+        queueNotifier?.NotifyQueueChanged("REQUEST_SUBMITTED");
+        var updated = await repository.GetMyDriverVerificationAsync(
+            command.UserId, command.PortalAccountId, isAlreadyVerified, cancellationToken);
+        return Result.Success(updated);
     }
 }

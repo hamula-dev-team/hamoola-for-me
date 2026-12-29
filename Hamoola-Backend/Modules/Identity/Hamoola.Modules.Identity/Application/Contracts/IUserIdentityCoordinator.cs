@@ -15,5 +15,6 @@ public interface IUserIdentityCoordinator
 
     Task MarkPortalAccountUnderReviewAsync(
         Guid portalAccountId,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? accountType = null);
 }

@@ -110,8 +110,8 @@ export function SettingFieldCard({
   const renderControl = () => {
     if (setting.valueType === 'BOOLEAN') {
       return (
-        <div className="flex min-h-[42px] items-center justify-between gap-3 rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2">
-          <span className="text-[13px] font-semibold text-[#14213D]">
+        <div className="flex min-h-[42px] items-center justify-between gap-3 rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 dark:border-[#334155] dark:bg-[#0F172A]">
+          <span className="text-[13px] font-semibold text-[#14213D] dark:text-[#F1F5F9]">
             {draftValue === 'true'
               ? t('admin:systemSettings.boolean.enabled')
               : t('admin:systemSettings.boolean.disabled')}
@@ -191,10 +191,10 @@ export function SettingFieldCard({
             aria-describedby={hasError ? errorId : undefined}
             onFocus={() => onFocusField(setting.key)}
             onChange={(e) => onChange(setting.key, e.target.value)}
-            className="min-h-[40px] min-w-0 flex-1 bg-transparent px-3 text-start font-mono text-[14px] font-bold tabular-nums text-[#14213D] outline-none disabled:cursor-not-allowed disabled:opacity-60"
+            className="min-h-[40px] min-w-0 flex-1 bg-transparent px-3 text-start font-mono text-[14px] font-bold tabular-nums text-[#14213D] outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:text-[#F1F5F9]"
           />
           {unit && (
-            <span className="flex shrink-0 items-center border-s border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[12px] font-bold text-[#64748B]">
+            <span className="flex shrink-0 items-center border-s border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[12px] font-bold text-[#64748B] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8]">
               {unit}
             </span>
           )}
@@ -207,11 +207,11 @@ export function SettingFieldCard({
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <label
-              className="relative flex h-[42px] w-[42px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF]"
+              className="relative flex h-[42px] w-[42px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] dark:border-[#475569] dark:bg-[#0F172A]"
               title={t('admin:systemSettings.colorPicker.chooseColor')}
             >
               <span
-                className="h-6 w-6 rounded-[6px] border border-black/10"
+                className="h-6 w-6 rounded-[6px] border border-black/10 dark:border-white/15"
                 style={{ backgroundColor: normalizedHexColor }}
               />
               <input
@@ -262,8 +262,8 @@ export function SettingFieldCard({
                     className={[
                       'h-5 w-5 cursor-pointer rounded-full border-2 transition-transform hover:scale-110',
                       isSelected
-                        ? 'border-[#0F172A] ring-2 ring-[#4338CA]/30'
-                        : 'border-[#FFFFFF]',
+                        ? 'border-[#0F172A] ring-2 ring-[#4338CA]/30 dark:border-[#F1F5F9] dark:ring-[#818CF8]/40'
+                        : 'border-[#FFFFFF] dark:border-[#1E293B]',
                     ].join(' ')}
                     style={{ backgroundColor: hex }}
                   />
@@ -321,18 +321,18 @@ export function SettingFieldCard({
             <div className="flex flex-wrap items-center gap-2">
               <label
                 htmlFor={inputId}
-                className="text-[14px] font-bold text-[#14213D]"
+                className="text-[14px] font-bold text-[#14213D] dark:text-[#F1F5F9]"
               >
                 {label}
               </label>
               {isDirty && (
-                <span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-[11px] font-bold text-[#4338CA]">
+                <span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-[11px] font-bold text-[#4338CA] dark:bg-indigo-500/15 dark:text-indigo-300">
                   {t('admin:systemSettings.badges.modified')}
                 </span>
               )}
             </div>
             {description && (
-              <p className="mt-0.5 text-[12.5px] text-[#64748B]">
+              <p className="mt-0.5 text-[12.5px] text-[#64748B] dark:text-[#94A3B8]">
                 {description}
               </p>
             )}
@@ -345,7 +345,7 @@ export function SettingFieldCard({
                 onFocusField(setting.key);
                 onResetToDefault(setting);
               }}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1 text-[11.5px] font-bold text-[#475569] hover:bg-[#F8FAFC]"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1 text-[11.5px] font-bold text-[#475569] hover:bg-[#F8FAFC] dark:border-[#475569] dark:bg-[#0F172A] dark:text-[#CBD5E1] dark:hover:bg-[#334155]"
             >
               <AppIcon name="rotateCcw" size="xs" />
               <span>{t('admin:systemSettings.actions.restoreDefault')}</span>
@@ -375,13 +375,13 @@ export function SettingFieldCard({
         />
 
         {livePreviewText && (
-          <div className="flex flex-wrap items-center gap-2 rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-[12px]">
-            <span className="shrink-0 font-bold text-[#64748B]">
+          <div className="flex flex-wrap items-center gap-2 rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-[12px] dark:border-[#334155] dark:bg-[#0F172A]">
+            <span className="shrink-0 font-bold text-[#64748B] dark:text-[#94A3B8]">
               {t('admin:systemSettings.templateTokens.previewLabel')}:
             </span>
             <span
               dir={setting.key.endsWith('_en') ? 'ltr' : 'rtl'}
-              className="font-semibold text-[#14213D]"
+              className="font-semibold text-[#14213D] dark:text-[#F1F5F9]"
             >
               {livePreviewText}
             </span>
@@ -389,7 +389,7 @@ export function SettingFieldCard({
         )}
 
         <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
-          <span className="font-semibold text-[#64748B]">
+          <span className="font-semibold text-[#64748B] dark:text-[#94A3B8]">
             {t('admin:systemSettings.templateTokens.title')}:
           </span>
           {SMS_TEMPLATE_TOKENS.map((item) => {
@@ -403,8 +403,8 @@ export function SettingFieldCard({
                 className={[
                   'inline-flex min-h-[30px] cursor-pointer items-center rounded-[8px] border px-2.5 py-0.5 text-[11.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
                   item.required
-                    ? 'border-[#C7D2FE] bg-[#EEF2FF] text-[#4338CA] hover:bg-[#E0E7FF]'
-                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9]',
+                    ? 'border-[#C7D2FE] bg-[#EEF2FF] text-[#4338CA] hover:bg-[#E0E7FF] dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25'
+                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#CBD5E1] dark:hover:bg-[#334155]',
                 ].join(' ')}
               >
                 <span>{t(item.labelKey)}</span>
@@ -414,7 +414,7 @@ export function SettingFieldCard({
         </div>
 
         {hasError && error && (
-          <p id={errorId} role="alert" className="text-[12.5px] font-semibold text-[#DC2626]">
+          <p id={errorId} role="alert" className="text-[12.5px] font-semibold text-[#DC2626] dark:text-[#FCA5A5]">
             {error.messageArgs
               ? t(error.messageKey, error.messageArgs)
               : t(error.messageKey)}
@@ -519,7 +519,7 @@ export function SettingFieldCard({
             <p
               id={errorId}
               role="alert"
-              className="text-[12.5px] font-semibold text-[#DC2626]"
+              className="text-[12.5px] font-semibold text-[#DC2626] dark:text-[#FCA5A5]"
             >
               {error.messageArgs
                 ? t(error.messageKey, error.messageArgs)

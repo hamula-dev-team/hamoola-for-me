@@ -36,7 +36,8 @@ internal sealed record IdentityVerifyDeviceOtpRequest(
 internal sealed record IdentityChangePasswordRequest(
     string CurrentPassword,
     string NewPassword,
-    string ConfirmNewPassword);
+    string ConfirmNewPassword,
+    string? RefreshToken = null);
 
 internal sealed record IdentitySetPrimaryDeviceRequest(
     string CurrentPassword);
@@ -75,6 +76,7 @@ internal static class IdentityAuthEndpoints
             return result.ToHttpResult(IdentityErrors.RegistrationStartSuccess, localizer, sharedLocalizer, httpContext);
         })
         .AllowAnonymous()
+        .RequireRateLimiting("auth-strict")
         .WithSummary("Starts external portal registration and dispatches an OTP challenge.")
         .WithDescription("Validates phone number, portal eligibility, full name, and active terms acceptance before sending OTP.");
 
@@ -104,6 +106,7 @@ internal static class IdentityAuthEndpoints
             return result.ToHttpResult(IdentityErrors.OtpVerifySuccess, localizer, sharedLocalizer, httpContext);
         })
         .AllowAnonymous()
+        .RequireRateLimiting("auth-strict")
         .WithSummary("Verifies a 6-digit OTP and returns a scoped setup_password JWT token.");
 
         group.MapPost("/set-password", async (
@@ -155,6 +158,7 @@ internal static class IdentityAuthEndpoints
             return clientResult.ToHttpResult(IdentityErrors.AuthLoginSuccess, localizer, sharedLocalizer, httpContext);
         })
         .AllowAnonymous()
+        .RequireRateLimiting("auth-strict")
         .WithSummary("Authenticates a shipper, driver, or transport partner and issues a scoped JWT Access Token.");
 
         group.MapPost("/refresh", async (
@@ -189,6 +193,7 @@ internal static class IdentityAuthEndpoints
             return clientResult.ToHttpResult(IdentityErrors.AuthRefreshSuccess, localizer, sharedLocalizer, httpContext);
         })
         .AllowAnonymous()
+        .RequireRateLimiting("auth-refresh")
         .WithSummary("Rotates an active external user refresh token and returns a fresh JWT access token.");
 
         group.MapPost("/logout", async (
@@ -226,6 +231,7 @@ internal static class IdentityAuthEndpoints
             return result.ToHttpResult(IdentityErrors.PasswordResetStartSuccess, localizer, sharedLocalizer, httpContext);
         })
         .AllowAnonymous()
+        .RequireRateLimiting("auth-strict")
         .WithSummary("Starts a password reset flow and dispatches an OTP challenge based on system settings.");
 
         group.MapPost("/forgot-password/verify-otp", async (
@@ -242,6 +248,7 @@ internal static class IdentityAuthEndpoints
             return result.ToHttpResult(IdentityErrors.PasswordResetVerifySuccess, localizer, sharedLocalizer, httpContext);
         })
         .AllowAnonymous()
+        .RequireRateLimiting("auth-strict")
         .WithSummary("Verifies a password reset OTP challenge and returns a scoped setup_password JWT token.");
 
         group.MapPost("/forgot-password/reset", async (
@@ -256,6 +263,7 @@ internal static class IdentityAuthEndpoints
             return result.ToHttpResult(IdentityErrors.PasswordResetResetSuccess, localizer, sharedLocalizer, httpContext);
         })
         .AllowAnonymous()
+        .RequireRateLimiting("auth-strict")
         .WithSummary("Resets the user password using a verified PASSWORD_RESET token and revokes all active sessions.");
 
         group.MapGet("/me", async (
@@ -310,10 +318,12 @@ internal static class IdentityAuthEndpoints
             CancellationToken cancellationToken) =>
         {
             var userId = actorContext.ActorUserId ?? Guid.Empty;
-            var currentToken = await RefreshTokenCookieHelper.ResolveIncomingTokenAsync(
-                httpContext,
-                RefreshTokenCrypto.IdentityCookieName,
-                cancellationToken);
+            var currentToken = !string.IsNullOrWhiteSpace(request.RefreshToken)
+                ? request.RefreshToken.Trim()
+                : (httpContext.Request.Cookies.TryGetValue(RefreshTokenCrypto.IdentityCookieName, out var cookieToken) &&
+                   !string.IsNullOrWhiteSpace(cookieToken)
+                    ? cookieToken.Trim()
+                    : null);
             var result = await handler.HandleAsync(
                 new ChangePasswordCommand(
                     userId,

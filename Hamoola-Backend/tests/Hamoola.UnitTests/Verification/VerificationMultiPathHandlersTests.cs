@@ -82,7 +82,7 @@ public sealed class VerificationMultiPathHandlersTests
     {
         var userId = Guid.NewGuid();
         var accId = Guid.NewGuid();
-        var identityReader = new FakeIdentityReader(userId, accId, "ACTIVE", "ACTIVE", "UNVERIFIED");
+        var identityReader = new FakeIdentityReader(userId, accId, "ACTIVE", "ACTIVE", "UNVERIFIED", "DRIVER", "DRIVER_APP");
         var handler = new SubmitDriverVerificationHandler(
             new FakeApplicantRepo(), identityReader, new FakeIdentityCoordinator(), new FakeProfilesReader(),
             new FakeStorage(), TimeProvider.System);
@@ -102,7 +102,7 @@ public sealed class VerificationMultiPathHandlersTests
     {
         var userId = Guid.NewGuid();
         var accId = Guid.NewGuid();
-        var identityReader = new FakeIdentityReader(userId, accId, "ACTIVE", "ACTIVE", "UNVERIFIED");
+        var identityReader = new FakeIdentityReader(userId, accId, "ACTIVE", "ACTIVE", "UNVERIFIED", "DRIVER", "DRIVER_APP");
         var handler = new SubmitDriverVerificationHandler(
             new FakeApplicantRepo(), identityReader, new FakeIdentityCoordinator(), new FakeProfilesReader(),
             new FakeStorage(), TimeProvider.System);
@@ -124,7 +124,7 @@ public sealed class VerificationMultiPathHandlersTests
         var accId = Guid.NewGuid();
         var repo = new FakeApplicantRepo();
         var coord = new FakeIdentityCoordinator();
-        var identityReader = new FakeIdentityReader(userId, accId, "ACTIVE", "ACTIVE", "VERIFIED");
+        var identityReader = new FakeIdentityReader(userId, accId, "ACTIVE", "ACTIVE", "VERIFIED", "DRIVER", "DRIVER_APP");
         var handler = new SubmitDriverVerificationHandler(
             repo, identityReader, coord, new FakeProfilesReader(),
             new FakeStorage(), TimeProvider.System);
@@ -141,11 +141,38 @@ public sealed class VerificationMultiPathHandlersTests
     }
 
     [Fact]
+    public async Task DriverSubmit_PostCommitFailure_DoesNotDeleteCommittedFiles()
+    {
+        var userId = Guid.NewGuid();
+        var accId = Guid.NewGuid();
+        var repo = new FakeApplicantRepo();
+        var storage = new FakeStorage();
+        var coord = new ThrowingUnderReviewCoordinator();
+        var identityReader = new FakeIdentityReader(userId, accId, "ACTIVE", "ACTIVE", "UNVERIFIED", "DRIVER", "DRIVER_APP");
+        var handler = new SubmitDriverVerificationHandler(
+            repo, identityReader, coord, new FakeProfilesReader(),
+            storage, TimeProvider.System);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            handler.HandleAsync(new SubmitDriverCommand(
+                userId, accId, ValidPersonalIdFields(), "INDEPENDENT", "LIC-3", "HEAVY_TRANSPORT",
+                new DateOnly(2030, 1, 1),
+                [
+                    Doc("ID_FRONT"), Doc("ID_BACK"), Doc("SELFIE_WITH_ID"),
+                    Doc("LICENSE_FRONT"), Doc("LICENSE_BACK"), Doc("COMMERCIAL_GUARANTEE")
+                ]),
+                TestContext.Current.CancellationToken));
+
+        Assert.True(repo.DriverSaved);
+        Assert.Empty(storage.DeletedKeys);
+    }
+
+    [Fact]
     public async Task PartnerSubmit_RequiresTransportLicense()
     {
         var userId = Guid.NewGuid();
         var accId = Guid.NewGuid();
-        var identityReader = new FakeIdentityReader(userId, accId, "ACTIVE", "ACTIVE", "UNVERIFIED");
+        var identityReader = new FakeIdentityReader(userId, accId, "ACTIVE", "ACTIVE", "UNVERIFIED", "PARTNER", "PARTNER_WEB");
         var handler = new SubmitPartnerVerificationHandler(
             new FakeApplicantRepo(), identityReader, new FakeIdentityCoordinator(), new FakeProfilesReader(),
             new FakeStorage(), TimeProvider.System);
@@ -167,7 +194,7 @@ public sealed class VerificationMultiPathHandlersTests
         var accId = Guid.NewGuid();
         var repo = new FakeApplicantRepo();
         var coord = new FakeIdentityCoordinator();
-        var identityReader = new FakeIdentityReader(userId, accId, "ACTIVE", "ACTIVE", "VERIFIED");
+        var identityReader = new FakeIdentityReader(userId, accId, "ACTIVE", "ACTIVE", "VERIFIED", "PARTNER", "PARTNER_WEB");
         var handler = new SubmitPartnerVerificationHandler(
             repo, identityReader, coord, new FakeProfilesReader(),
             new FakeStorage(), TimeProvider.System);
@@ -205,16 +232,18 @@ public sealed class VerificationMultiPathHandlersTests
         Guid accountId,
         string globalStatus,
         string accountStatus,
-        string verificationStatus) : IIdentityReader
+        string verificationStatus,
+        string primaryRole = "SHIPPER",
+        string portalCode = "SHIPPER_WEB") : IIdentityReader
     {
         public Task<IdentityUserSummary?> GetUserSummaryAsync(Guid id, CancellationToken ct) =>
             Task.FromResult<IdentityUserSummary?>(id == userId
-                ? new IdentityUserSummary(userId, "HML-001", "+967", "770000000", "SHIPPER", globalStatus, "أحمد", "محمد", "علي", "الحميري", true, "ar")
+                ? new IdentityUserSummary(userId, "HML-001", "+967", "770000000", primaryRole, globalStatus, "أحمد", "محمد", "علي", "الحميري", true, "ar")
                 : null);
 
         public Task<IdentityPortalAccountSummary?> GetPortalAccountSummaryAsync(Guid id, CancellationToken ct) =>
             Task.FromResult<IdentityPortalAccountSummary?>(id == accountId
-                ? new IdentityPortalAccountSummary(accountId, userId, "SHIPPER_WEB", "SHIPPER", verificationStatus, accountStatus, null)
+                ? new IdentityPortalAccountSummary(accountId, userId, portalCode, primaryRole, verificationStatus, accountStatus, null)
                 : null);
 
         public Task<IReadOnlyDictionary<Guid, IdentityUserSummary>> GetUserSummariesByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
@@ -231,11 +260,20 @@ public sealed class VerificationMultiPathHandlersTests
     {
         public bool UnderReviewMarked { get; private set; }
 
-        public Task MarkPortalAccountUnderReviewAsync(Guid portalAccountId, CancellationToken ct)
+        public Task MarkPortalAccountUnderReviewAsync(Guid portalAccountId, CancellationToken ct, string? accountType = null)
         {
             UnderReviewMarked = true;
             return Task.CompletedTask;
         }
+
+        public Task SyncVerifiedFullNameAsync(Guid userId, string firstName, string secondName, string thirdName, string lastName, CancellationToken ct) =>
+            Task.CompletedTask;
+    }
+
+    private sealed class ThrowingUnderReviewCoordinator : IUserIdentityCoordinator
+    {
+        public Task MarkPortalAccountUnderReviewAsync(Guid portalAccountId, CancellationToken ct, string? accountType = null) =>
+            throw new InvalidOperationException("Simulated post-commit coordinator failure.");
 
         public Task SyncVerifiedFullNameAsync(Guid userId, string firstName, string secondName, string thirdName, string lastName, CancellationToken ct) =>
             Task.CompletedTask;
@@ -255,6 +293,7 @@ public sealed class VerificationMultiPathHandlersTests
 
     private sealed class FakeStorage : IFileStorageService
     {
+        public List<string> DeletedKeys { get; } = [];
         public int MaxFileSizeBytes => 10 * 1024 * 1024;
 
         public bool IsAllowedDocumentPayload(ReadOnlySpan<byte> content, string declaredMimeType, out string normalizedMimeType, out string extension)
@@ -270,7 +309,11 @@ public sealed class VerificationMultiPathHandlersTests
         public Task<RetrievedFileStream?> OpenReadAsync(string storageKey, CancellationToken ct) =>
             Task.FromResult<RetrievedFileStream?>(null);
 
-        public Task DeleteIfExistsAsync(string storageKey, CancellationToken ct) => Task.CompletedTask;
+        public Task DeleteIfExistsAsync(string storageKey, CancellationToken ct)
+        {
+            DeletedKeys.Add(storageKey);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FakeApplicantRepo : IVerificationApplicantRepository
@@ -279,7 +322,7 @@ public sealed class VerificationMultiPathHandlersTests
         public bool DriverSaved { get; private set; }
         public bool PartnerSaved { get; private set; }
 
-        public Task<MyPersonalIdVerificationDto> GetMyPersonalIdVerificationAsync(Guid userId, CancellationToken ct) =>
+        public Task<MyPersonalIdVerificationDto> GetMyPersonalIdVerificationAsync(Guid userId, Guid portalAccountId, CancellationToken ct) =>
             Task.FromResult(new MyPersonalIdVerificationDto(null, "NOT_SUBMITTED", 0, null, null, null, false, true, null, []));
 
         public Task<PersonalIdEditEligibility?> GetPersonalIdEditEligibilityAsync(Guid userId, CancellationToken ct) =>
@@ -319,6 +362,9 @@ public sealed class VerificationMultiPathHandlersTests
         }
 
         public Task<StoredDocumentAccessDto?> GetStoredDocumentForAccessAsync(Guid requestId, string documentType, CancellationToken ct) =>
+            Task.FromResult<StoredDocumentAccessDto?>(null);
+
+        public Task<StoredDocumentAccessDto?> GetStoredDocumentByIdAsync(Guid attachmentId, CancellationToken ct) =>
             Task.FromResult<StoredDocumentAccessDto?>(null);
     }
 }

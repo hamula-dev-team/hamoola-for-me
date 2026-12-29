@@ -2,6 +2,7 @@ using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Staff.Application.Abstractions;
 using Hamoola.Modules.Staff.Domain;
+using Hamoola.Modules.Staff.Domain.Entities;
 
 namespace Hamoola.Modules.Staff.Application.Features.SystemSettings;
 
@@ -12,6 +13,17 @@ public sealed record UpdateSystemSettingCommand(
     Guid ActorStaffId,
     string? Reason,
     string? RowVersion = null);
+
+public sealed record BatchUpdateSystemSettingItem(
+    string Key,
+    string ValueText,
+    int ExpectedVersion,
+    string? RowVersion = null);
+
+public sealed record BatchUpdateSystemSettingsCommand(
+    IReadOnlyList<BatchUpdateSystemSettingItem> Items,
+    Guid ActorStaffId,
+    string? Reason);
 
 public sealed class UpdateSystemSettingHandler(
     ISystemSettingsRepository repository,
@@ -95,5 +107,110 @@ public sealed class UpdateSystemSettingHandler(
         return dto is not null
             ? Result.Success(dto)
             : Result.Failure<SystemSettingDto>(DomainError.NotFound(StaffErrors.SystemSettingsUpdateNotFound));
+    }
+
+    public async Task<Result<IReadOnlyList<SystemSettingDto>>> HandleBatchAsync(
+        BatchUpdateSystemSettingsCommand command,
+        CancellationToken cancellationToken)
+    {
+        if (command.Items is not { Count: > 0 })
+        {
+            return Result.Failure<IReadOnlyList<SystemSettingDto>>(
+                DomainError.Validation(StaffErrors.SystemSettingsUpdateInvalidValue));
+        }
+
+        var hasPermission = await repository.StaffHasActivePermissionAsync(
+            command.ActorStaffId,
+            ManagePermission,
+            cancellationToken);
+
+        if (!hasPermission)
+        {
+            return Result.Failure<IReadOnlyList<SystemSettingDto>>(
+                DomainError.Forbidden(StaffErrors.SystemSettingsUpdateForbidden));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var seenKeys = new HashSet<string>(StringComparer.Ordinal);
+        var prepared = new List<(SystemSetting Setting, int ExpectedVersion, string OldValue)>(command.Items.Count);
+        var hasVerificationQueueChange = false;
+
+        foreach (var item in command.Items)
+        {
+            if (string.IsNullOrWhiteSpace(item.Key))
+            {
+                return Result.Failure<IReadOnlyList<SystemSettingDto>>(
+                    DomainError.NotFound(StaffErrors.SystemSettingsUpdateNotFound));
+            }
+
+            var normalizedKey = item.Key.Trim().ToLowerInvariant();
+            if (!seenKeys.Add(normalizedKey))
+            {
+                return Result.Failure<IReadOnlyList<SystemSettingDto>>(
+                    DomainError.Validation(StaffErrors.SystemSettingsUpdateInvalidValue));
+            }
+
+            var entity = await repository.GetTrackedForUpdateAsync(normalizedKey, cancellationToken);
+            if (entity is null)
+            {
+                return Result.Failure<IReadOnlyList<SystemSettingDto>>(
+                    DomainError.NotFound(StaffErrors.SystemSettingsUpdateNotFound));
+            }
+
+            if (entity.Version != item.ExpectedVersion)
+            {
+                return Result.Failure<IReadOnlyList<SystemSettingDto>>(
+                    DomainError.Conflict(StaffErrors.SystemSettingsUpdateConcurrencyConflict));
+            }
+
+            if (item.RowVersion is not null &&
+                (!RowVersionToken.TryParse(item.RowVersion, out var expectedXmin) || entity.RowVersion != expectedXmin))
+            {
+                return Result.Failure<IReadOnlyList<SystemSettingDto>>(
+                    DomainError.Conflict(StaffErrors.SystemSettingsUpdateConcurrencyConflict));
+            }
+
+            var updateResult = entity.TryUpdateValue(item.ValueText, command.ActorStaffId, nowUtc);
+            if (updateResult.IsFailure)
+            {
+                return Result.Failure<IReadOnlyList<SystemSettingDto>>(updateResult.Error);
+            }
+
+            if (string.Equals(entity.Category, "VERIFICATION_QUEUE", StringComparison.OrdinalIgnoreCase))
+            {
+                hasVerificationQueueChange = true;
+            }
+
+            prepared.Add((entity, item.ExpectedVersion, updateResult.Value));
+        }
+
+        var saved = await repository.SaveBatchUpdatedSettingsAsync(
+            prepared,
+            command.ActorStaffId,
+            command.Reason,
+            cancellationToken);
+
+        if (!saved)
+        {
+            return Result.Failure<IReadOnlyList<SystemSettingDto>>(
+                DomainError.Conflict(StaffErrors.SystemSettingsUpdateConcurrencyConflict));
+        }
+
+        if (hasVerificationQueueChange)
+        {
+            queueNotifier?.NotifyQueueChanged("SETTINGS_UPDATED");
+        }
+
+        var updatedDtos = new List<SystemSettingDto>(prepared.Count);
+        foreach (var (setting, _, _) in prepared)
+        {
+            var dto = await repository.GetByKeyAsync(setting.Key, cancellationToken);
+            if (dto is not null)
+            {
+                updatedDtos.Add(dto);
+            }
+        }
+
+        return Result.Success<IReadOnlyList<SystemSettingDto>>(updatedDtos);
     }
 }

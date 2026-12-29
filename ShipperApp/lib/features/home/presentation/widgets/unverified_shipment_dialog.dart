@@ -10,7 +10,6 @@ import 'package:shipper_app/core/theme/shipper_theme.dart';
 Future<void> showUnverifiedShipmentGuardDialog({
   required BuildContext context,
   required ShipperAccountStatus status,
-  required VoidCallback onVerifyNow,
 }) {
   return showDialog<void>(
     context: context,
@@ -85,34 +84,11 @@ Future<void> showUnverifiedShipmentGuardDialog({
                     ),
                   ),
                   child: Text(
-                    l10n.screenHomeUnverifiedGuardLaterBtn,
+                    l10n.dialogAcknowledgeBtn,
                     style: const TextStyle(
                       fontFamily: ShipperTheme.fontFamily,
                       fontWeight: FontWeight.w600,
                       color: ShipperColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(dialogContext).pop();
-                    onVerifyNow();
-                  },
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: Text(
-                    l10n.screenHomeUnverifiedGuardVerifyBtn,
-                    style: const TextStyle(
-                      fontFamily: ShipperTheme.fontFamily,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),

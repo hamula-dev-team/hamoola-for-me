@@ -14,7 +14,8 @@ namespace Hamoola.Modules.Identity.APIs.Endpoints;
 
 internal sealed record RequestAccountDeletionRequest(
     string CurrentPassword,
-    string? Reason);
+    string? Reason,
+    string? RefreshToken = null);
 
 internal static class AccountDeletionEndpoints
 {
@@ -36,8 +37,14 @@ internal static class AccountDeletionEndpoints
             CancellationToken cancellationToken) =>
         {
             var userId = actorContext.ActorUserId ?? Guid.Empty;
+            var currentToken = !string.IsNullOrWhiteSpace(request.RefreshToken)
+                ? request.RefreshToken.Trim()
+                : (httpContext.Request.Cookies.TryGetValue(RefreshTokenCrypto.IdentityCookieName, out var cookieToken) &&
+                   !string.IsNullOrWhiteSpace(cookieToken)
+                    ? cookieToken.Trim()
+                    : null);
             var result = await handler.HandleAsync(
-                new RequestAccountDeletionCommand(userId, request.CurrentPassword, request.Reason),
+                new RequestAccountDeletionCommand(userId, request.CurrentPassword, request.Reason, currentToken),
                 cancellationToken);
             return result.ToHttpResult(IdentityErrors.AccountDeletionRequestSuccess, localizer, sharedLocalizer, httpContext);
         })

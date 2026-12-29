@@ -5,6 +5,7 @@ import 'package:shipper_app/core/icons/app_icon_name.dart';
 import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
+import 'package:shipper_app/features/verification/domain/verification_models.dart';
 
 /// Account verification banner adapting to [ShipperAccountStatus].
 class AccountVerificationBanner extends StatelessWidget {
@@ -12,20 +13,33 @@ class AccountVerificationBanner extends StatelessWidget {
     super.key,
     required this.status,
     required this.onVerifyTap,
+    this.onRejectedTap,
+    this.onSectionTap,
+    this.rejectionReason,
+    this.sections = const <VerificationSectionStatus>[],
   });
 
   final ShipperAccountStatus status;
   final VoidCallback onVerifyTap;
+  final VoidCallback? onRejectedTap;
+  final ValueChanged<String>? onSectionTap;
+  final String? rejectionReason;
+  final List<VerificationSectionStatus> sections;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final hasApprovedSection = sections.any((s) => s.isApproved);
 
     switch (status) {
       case ShipperAccountStatus.active:
+      case ShipperAccountStatus.rejected:
         return const SizedBox.shrink();
 
       case ShipperAccountStatus.underReview:
+        if (hasApprovedSection) {
+          return const SizedBox.shrink();
+        }
         return Container(
           padding: const EdgeInsetsDirectional.all(16),
           decoration: BoxDecoration(

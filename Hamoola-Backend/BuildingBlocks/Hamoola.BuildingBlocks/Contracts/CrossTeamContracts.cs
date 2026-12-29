@@ -122,3 +122,64 @@ internal sealed class NullVerificationQueueRealtimeNotifier : IVerificationQueue
 {
     public void NotifyQueueChanged(string reason = "QUEUE_UPDATED") { }
 }
+
+/// <summary>Shared localization keys for cross-module verification gates.</summary>
+public static class VerificationCrossModuleErrorCodes
+{
+    public const string AccountVerificationDocumentExpired = "Common.Account.VerificationDocumentExpired";
+}
+
+/// <summary>
+/// Operational document-expiry snapshot for a portal account, read from <c>documents.approved_attachments</c>.
+/// </summary>
+public sealed record VerificationOperationalEligibilitySnapshot(
+    bool HasExpiredMandatoryDocument,
+    string? FirstExpiredDocumentType = null,
+    DateOnly? FirstExpiredAt = null);
+
+/// <summary>
+/// Verification-owned cross-module contract checking whether a portal account has any current mandatory document in <c>EXPIRED</c> state.
+/// </summary>
+public interface IVerificationOperationalEligibilityReader
+{
+    Task<VerificationOperationalEligibilitySnapshot> CheckOperationalEligibilityAsync(
+        Guid portalAccountId,
+        CancellationToken cancellationToken);
+}
+
+internal sealed class PermissiveVerificationOperationalEligibilityReader : IVerificationOperationalEligibilityReader
+{
+    public Task<VerificationOperationalEligibilitySnapshot> CheckOperationalEligibilityAsync(
+        Guid portalAccountId,
+        CancellationToken cancellationToken)
+        => Task.FromResult(new VerificationOperationalEligibilitySnapshot(false));
+}
+
+/// <summary>
+/// Notification payload emitted by Verification when a dossier decision or document expiry event occurs.
+/// </summary>
+public sealed record VerificationUserNotificationPayload(
+    Guid UserId,
+    Guid PortalAccountId,
+    Guid RequestId,
+    string EventType,
+    string TitleKey,
+    string BodyKey,
+    string? SectionCode,
+    string? RejectionCode,
+    string? RejectType,
+    DateTimeOffset OccurredAtUtc);
+
+/// <summary>
+/// Cross-module user notification boundary until <c>identity.notifications</c> / Outbox contract is finalized.
+/// </summary>
+public interface IVerificationUserNotifier
+{
+    Task NotifyAsync(VerificationUserNotificationPayload payload, CancellationToken cancellationToken);
+}
+
+internal sealed class NullVerificationUserNotifier : IVerificationUserNotifier
+{
+    public Task NotifyAsync(VerificationUserNotificationPayload payload, CancellationToken cancellationToken)
+        => Task.CompletedTask;
+}

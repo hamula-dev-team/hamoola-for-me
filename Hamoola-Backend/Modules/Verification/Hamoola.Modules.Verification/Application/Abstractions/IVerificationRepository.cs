@@ -17,7 +17,8 @@ public sealed record PreparedVerificationDocument(
     string DocumentType,
     string StorageKey,
     string MimeType,
-    int FileSizeBytes);
+    int FileSizeBytes,
+    string? ChecksumSha256 = null);
 
 public sealed record SubmitPersonalIdPersistenceOutcome(
     bool Succeeded,
@@ -51,6 +52,7 @@ public interface IVerificationApplicantRepository
 {
     Task<MyPersonalIdVerificationDto> GetMyPersonalIdVerificationAsync(
         Guid userId,
+        Guid portalAccountId,
         CancellationToken cancellationToken);
 
     Task<PersonalIdEditEligibility?> GetPersonalIdEditEligibilityAsync(
@@ -69,6 +71,32 @@ public interface IVerificationApplicantRepository
         IReadOnlyList<PreparedVerificationDocument> uploadedDocuments,
         DateTimeOffset submittedAtUtc,
         CancellationToken cancellationToken);
+
+    Task<bool> IsPersonalIdSubmissionUnchangedAsync(
+        Guid userId,
+        PersonalIdUpsertFields fields,
+        IReadOnlyDictionary<string, string> documentHashes,
+        CancellationToken cancellationToken) => Task.FromResult(false);
+
+    Task<bool> IsCompanySubmissionUnchangedAsync(
+        Guid userId,
+        CompanyUpsertFields fields,
+        IReadOnlyDictionary<string, string> documentHashes,
+        CancellationToken cancellationToken) => Task.FromResult(false);
+
+    Task<bool> IsDriverSubmissionUnchangedAsync(
+        Guid userId,
+        PersonalIdUpsertFields? personalIdFields,
+        DriverUpsertFields driverFields,
+        IReadOnlyDictionary<string, string> documentHashes,
+        CancellationToken cancellationToken) => Task.FromResult(false);
+
+    Task<bool> IsPartnerSubmissionUnchangedAsync(
+        Guid userId,
+        PersonalIdUpsertFields? personalIdFields,
+        CompanyUpsertFields partnerFields,
+        IReadOnlyDictionary<string, string> documentHashes,
+        CancellationToken cancellationToken) => Task.FromResult(false);
 
     Task<MyCompanyVerificationDto> GetMyCompanyVerificationAsync(
         Guid userId,
@@ -122,6 +150,10 @@ public interface IVerificationApplicantRepository
         Guid requestId,
         string documentType,
         CancellationToken cancellationToken);
+
+    Task<StoredDocumentAccessDto?> GetStoredDocumentByIdAsync(
+        Guid attachmentId,
+        CancellationToken cancellationToken);
 }
 
 public interface IVerificationQueueRepository
@@ -141,13 +173,16 @@ public interface IVerificationQueueRepository
         Guid requestId,
         CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<AdminVerificationRequestRecord>> ListAdminVerificationRequestsAsync(
+    Task<(IReadOnlyList<AdminVerificationRequestRecord> Items, int TotalCount)> ListAdminVerificationRequestsAsync(
         string? statusFilter,
         string? requestTypeFilter,
         string? scopeFilter,
+        string? pathwayFilter,
         Guid callerStaffId,
         bool canManageQueue,
         IReadOnlyCollection<Guid> superAdminStaffIds,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken);
 
     Task<AdminVerificationRequestRecord?> GetAdminVerificationRequestByIdAsync(
@@ -162,22 +197,10 @@ public interface IVerificationQueueRepository
         bool ignoreMaxLimit,
         CancellationToken cancellationToken);
 
-    Task<QueueOperationOutcome> SaveReviewDraftAtomicAsync(
-        Guid requestId,
-        Guid staffId,
-        int expectedAssignmentVersion,
-        IReadOnlyDictionary<string, string>? draftData,
-        string? notes,
-        CancellationToken cancellationToken);
-
     Task<QueueOperationOutcome> ReturnRequestToQueueAtomicAsync(
         Guid requestId,
         Guid actorStaffId,
         int? expectedAssignmentVersion,
-        IReadOnlyDictionary<string, string>? draftData,
-        string? notes,
-        bool isVoluntaryClose,
-        int cooldownMinutes,
         CancellationToken cancellationToken);
 
     Task<QueueOperationOutcome> TakeoverRequestAtomicAsync(
@@ -199,21 +222,33 @@ public interface IVerificationQueueRepository
     Task<int> ReleaseStaffAssignmentsAsync(
         Guid staffId,
         CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<RejectionReasonDto>> ListRejectionReasonsAsync(
+        bool activeOnly,
+        CancellationToken cancellationToken);
+
+    Task<RejectionReasonDto?> UpsertRejectionReasonAsync(
+        UpsertRejectionReasonRequest request,
+        CancellationToken cancellationToken);
+
+    Task<(IReadOnlyList<VerificationAuditEventDto> Items, int TotalCount)> ListAuditEventsAsync(
+        Guid requestId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken);
+}
+
+public interface IVerificationSubmitRateLimiter
+{
+    bool TryAcquire(Guid key, out int retryAfterSeconds);
 }
 
 public interface IVerificationDecisionRepository
 {
-    Task<ApproveVerificationOutcome> ApproveRequestAtomicAsync(
+    Task<DecideDossierOutcome> DecideDossierAtomicAsync(
         Guid requestId,
         Guid staffId,
-        IReadOnlyDictionary<string, string>? verifiedData,
-        int? expectedAssignmentVersion,
-        CancellationToken cancellationToken);
-
-    Task<RejectVerificationOutcome> RejectRequestAtomicAsync(
-        Guid requestId,
-        Guid staffId,
-        string rejectionReason,
+        IReadOnlyList<AdminSectionDecisionInput> sectionDecisions,
         int? expectedAssignmentVersion,
         CancellationToken cancellationToken);
 }

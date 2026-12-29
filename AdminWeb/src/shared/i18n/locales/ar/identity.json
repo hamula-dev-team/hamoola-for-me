@@ -35,13 +35,50 @@
       "PUBLIC": "بوابة عامة"
     },
     "otpPurpose": {
+      "LOGIN": "تسجيل الدخول",
       "REGISTRATION": "التسجيل",
       "PASSWORD_RESET": "إعادة تعيين كلمة المرور",
-      "DEVICE_VERIFICATION": "التحقق من جهاز جديد"
+      "DEVICE_VERIFICATION": "التحقق من جهاز جديد",
+      "PHONE_CHANGE": "تغيير رقم الهاتف"
+    },
+    "portalCode": {
+      "DRIVER_APP": "تطبيق السائق",
+      "SHIPPER_WEB": "بوابة الشاحن",
+      "SHIPPER_APP": "تطبيق الشاحن",
+      "PARTNER_WEB": "بوابة شريك النقل",
+      "ADMIN_WEB": "بوابة الإدارة"
+    },
+    "accountType": {
+      "SHIPPER_INDIVIDUAL": "الشاحن العادي",
+      "SHIPPER_BUSINESS": "الشاحن التجاري",
+      "TRANSPORT_PARTNER": "شريك النقل",
+      "DRIVER": "سائق",
+      "DRIVER_INDEPENDENT": "سائق مستقل",
+      "DRIVER_FLEET": "سائق أسطول"
+    },
+    "clientPlatform": {
+      "WEB": "الويب",
+      "MOBILE": "الجوال",
+      "MOBILE_ANDROID": "تطبيق أندرويد",
+      "MOBILE_IOS": "تطبيق iOS"
+    },
+    "sessionRevokeReason": {
+      "ADMIN_REVOKED": "إلغاء من الإدارة",
+      "LOGOUT": "تسجيل الخروج",
+      "PASSWORD_RESET": "إعادة تعيين كلمة المرور",
+      "PASSWORD_CHANGED": "تغيير كلمة المرور",
+      "REUSE_DETECTED": "اكتشاف إعادة استخدام الرمز",
+      "ACTOR_SUSPENDED": "تعليق أو تقييد الحساب",
+      "MAX_SESSIONS_EXCEEDED": "تجاوز الحد الأقصى للجلسات",
+      "USER_SESSION_REVOKED": "إلغاء الجلسة من المستخدم",
+      "EXPIRED": "انتهاء الصلاحية",
+      "ROTATED": "تدوير رمز التحديث"
     }
   },
   "validation": {
     "reasonRequired": "يرجى إدخال سبب الإجراء لتوثيقه في سجل التدقيق.",
+    "reasonMinLength": "يجب أن لا يقل سبب الإجراء عن 5 أحرف.",
+    "lockedUntilFuture": "يجب أن يكون تاريخ انتهاء القفل في المستقبل.",
     "countryCodeRequired": "يرجى اختيار رمز الدولة.",
     "phoneRequired": "يرجى إدخال رقم الهاتف الجديد.",
     "phoneInvalid": "صيغة رقم الهاتف غير صحيحة.",
@@ -63,23 +100,28 @@
       "searchPlaceholder": "ابحث بالاسم أو رقم الهاتف أو رمز العميل...",
       "allRoles": "جميع الأدوار",
       "allStatuses": "جميع الحالات",
+      "allVerificationStatuses": "جميع حالات التوثيق",
+      "deletedAccount": "حساب محذوف",
       "refresh": "تحديث",
       "loading": "جاري تحميل دليل حسابات الهوية...",
       "emptyTitle": "لا توجد حسابات مطابقة",
       "emptySubtitle": "جرّب تعديل معايير البحث أو التبويب المحدد.",
       "totalCount": "إجمالي الحسابات: {{count}}",
       "tabs": {
-        "new": "حسابات جديدة (غير موثّقة)",
+        "new": "غير موثّقين",
         "verified": "موثّقون للعمل",
         "pendingDeletion": "بانتظار الحذف",
         "restricted": "مقفلون ومحظورون",
         "deleted": "الأرشيف (المحذوفون)"
       },
       "columns": {
+        "customerCode": "رقم العميل",
         "user": "المستخدم",
         "phone": "رقم الهاتف",
         "roleAndPortal": "الدور والبوابة",
+        "status": "الحالة",
         "globalStatus": "الحالة العامة",
+        "verification": "حالة التوثيق",
         "accountAndVerification": "الحالة والتوثيق",
         "lastLogin": "آخر دخول",
         "actions": "الإجراء"
@@ -88,12 +130,15 @@
       "neverLoggedIn": "لم يسجل دخولاً بعد",
       "prevPage": "السابق",
       "nextPage": "التالي",
-      "pageInfo": "صفحة {{page}} من {{totalPages}}"
+      "pageInfo": "صفحة {{page}} من {{totalPages}}",
+      "showing": "عرض {{from}}–{{to}} من أصل {{total}}",
+      "pageSizeLabel": "عدد الصفوف"
     },
     "IdentityUserDetailScreen": {
       "backToDirectory": "العودة لدليل الحسابات",
       "loading": "جاري تحميل ملف المستخدم...",
       "notFound": "تعذر العثور على ملف المستخدم المطلوب.",
+      "deletedAccount": "حساب محذوف",
       "tabs": {
         "overview": "نظرة عامة وبوابات المستخدم",
         "sessionsAndOtp": "الجلسات النشطة ورموز التحقق",
@@ -115,6 +160,7 @@
         "primaryDevice": "الجهاز الرئيسي",
         "lastLogin": "آخر دخول",
         "createdAt": "تاريخ الإنشاء",
+        "verifiedAt": "تاريخ التوثيق",
         "notProvided": "غير متوفر"
       },
       "actions": {
@@ -147,8 +193,16 @@
       "sessionExpiredBadge": "منتهية",
       "revokeSessionBtn": "إنهاء الجلسة",
       "revokeAllSessionsBtn": "إنهاء جميع الجلسات النشطة",
+      "sessionDeviceId": "معرّف الجهاز",
+      "sessionClientIp": "عنوان الشبكة (IP)",
+      "sessionStartedAt": "بدأت في",
+      "sessionExpiresAt": "تنتهي في",
+      "sessionRevokedAt": "أُلغيت في",
+      "sessionRevokeReasonLabel": "سبب الإلغاء",
+      "sessionUserAgent": "التطبيق / المتصفح",
       "sessionsEmpty": "لا توجد جلسات مسجلة ضمن هذا الفلتر.",
       "otpCardTitle": "سجل تشخيص رموز التحقق (OTP)",
+      "otpPurposeAll": "جميع الأغراض",
       "resetOtpRateLimitBtn": "تصفير حد الإرسال الساعي",
       "otpEmpty": "لا توجد محاولات تحقق مسجلة لهذا المستخدم.",
       "otpColumns": {
@@ -162,6 +216,8 @@
       "otpStatus": {
         "consumed": "مُستخدم",
         "verified": "مُتحقق",
+        "exhausted": "مستنفد المحاولات",
+        "expired": "منتهي الصلاحية",
         "pending": "بانتظار التحقق"
       },
       "termsEmpty": "لا توجد موافقات مسجلة على الشروط والأحكام.",
@@ -171,11 +227,20 @@
         "title": "العنوان",
         "role": "الدور",
         "acceptedAt": "تاريخ الموافقة"
-      }
+      },
+      "prevPage": "السابق",
+      "nextPage": "التالي",
+      "pageInfo": "صفحة {{page}} من {{totalPages}}",
+      "showing": "عرض {{from}}–{{to}} من أصل {{total}}",
+      "pageSizeLabel": "عدد الصفوف"
     },
     "AccountDeletionRequestsScreen": {
       "title": "طلبات حذف الحسابات",
       "subtitle": "مراجعة طلبات الحذف المقدمة من المستخدمين واعتماد التعمية النهائية أو الرفض.",
+      "searchPlaceholder": "ابحث بالاسم أو رقم الهاتف أو رمز العميل...",
+      "allHistoryStatuses": "جميع حالات السجل",
+      "deletedAccount": "حساب محذوف",
+      "retry": "إعادة المحاولة",
       "tabs": {
         "pending": "قيد الانتظار",
         "history": "السجل التاريخي"
@@ -185,7 +250,7 @@
       "emptyHistory": "لا توجد طلبات مراجعة في السجل التاريخي.",
       "columns": {
         "user": "المستخدم",
-        "phone": "الهاتف",
+        "phone": "رقم الهاتف",
         "portal": "البوابة",
         "userReason": "سبب المستخدم",
         "status": "الحالة",
@@ -195,7 +260,11 @@
         "actions": "القرار"
       },
       "approveBtn": "اعتماد الحذف والتعمية",
-      "rejectBtn": "رفض الطلب"
+      "rejectBtn": "رفض الطلب",
+      "totalCount": "إجمالي الطلبات: {{count}}",
+      "pageInfo": "صفحة {{page}} من {{totalPages}}",
+      "prevPage": "السابق",
+      "nextPage": "التالي"
     },
     "IdentityCatalogsScreen": {
       "title": "إعدادات الهوية والكتالوجات",

@@ -310,22 +310,41 @@ abstract interface class AuthRepository {
 class HttpAuthRepository implements AuthRepository {
   HttpAuthRepository({
     http.Client? client,
+    http.Client? authenticatedClient,
+    AuthTokenSnapshot? Function()? tokenProvider,
     Duration timeout = const Duration(seconds: 15),
   }) : this._withFields(
           client: client ?? http.Client(),
           ownsClient: client == null,
+          authenticatedClient: authenticatedClient,
+          tokenProvider: tokenProvider,
           timeout: timeout,
         );
 
   HttpAuthRepository._withFields({
     required this._client,
     required this._ownsClient,
+    this._authenticatedClient,
+    this._tokenProvider,
     required this._timeout,
   });
 
   final http.Client _client;
   final bool _ownsClient;
+  http.Client? _authenticatedClient;
+  AuthTokenSnapshot? Function()? _tokenProvider;
+  String? Function()? _deviceIdProvider;
   final Duration _timeout;
+
+  void bindAuthenticatedClient(
+    http.Client client, {
+    AuthTokenSnapshot? Function()? tokenProvider,
+    String? Function()? deviceIdProvider,
+  }) {
+    _authenticatedClient = client;
+    _tokenProvider = tokenProvider;
+    _deviceIdProvider = deviceIdProvider;
+  }
 
   @override
   Future<void> syncCountries({String languageCode = 'ar'}) async {
@@ -349,6 +368,7 @@ class HttpAuthRepository implements AuthRepository {
           .where((c) => c.dialCode.isNotEmpty)
           .toList(growable: false);
       CountryCodeOption.setSupported(items);
+      unawaited(CountryCodeOption.cacheRawList(data));
     } catch (_) {
       // Keep placeholder/cached list on transient offline errors.
     }
@@ -401,6 +421,7 @@ class HttpAuthRepository implements AuthRepository {
       method: 'POST',
       uri: AppApiConfig.registerUri(),
       languageCode: languageCode,
+      deviceId: _deviceIdProvider?.call(),
       body: <String, dynamic>{
         'portalCode': AppApiConfig.portalCode,
         'firstName': firstName.trim(),
@@ -427,6 +448,7 @@ class HttpAuthRepository implements AuthRepository {
       method: 'POST',
       uri: AppApiConfig.resendOtpUri(),
       languageCode: languageCode,
+      deviceId: _deviceIdProvider?.call(),
       body: <String, dynamic>{
         'portalCode': AppApiConfig.portalCode,
         'countryCode': countryCode.trim(),
@@ -449,6 +471,7 @@ class HttpAuthRepository implements AuthRepository {
       method: 'POST',
       uri: AppApiConfig.verifyOtpUri(),
       languageCode: languageCode,
+      deviceId: _deviceIdProvider?.call(),
       body: <String, dynamic>{
         'portalCode': AppApiConfig.portalCode,
         'countryCode': countryCode.trim(),
@@ -498,6 +521,7 @@ class HttpAuthRepository implements AuthRepository {
       method: 'POST',
       uri: AppApiConfig.forgotPasswordStartUri(),
       languageCode: languageCode,
+      deviceId: _deviceIdProvider?.call(),
       body: <String, dynamic>{
         'portalCode': AppApiConfig.portalCode,
         'countryCode': countryCode.trim(),
@@ -518,6 +542,7 @@ class HttpAuthRepository implements AuthRepository {
       method: 'POST',
       uri: AppApiConfig.forgotPasswordVerifyOtpUri(),
       languageCode: languageCode,
+      deviceId: _deviceIdProvider?.call(),
       body: <String, dynamic>{
         'portalCode': AppApiConfig.portalCode,
         'countryCode': countryCode.trim(),
@@ -539,6 +564,7 @@ class HttpAuthRepository implements AuthRepository {
       method: 'POST',
       uri: AppApiConfig.forgotPasswordResetUri(),
       languageCode: languageCode,
+      deviceId: _deviceIdProvider?.call(),
       body: <String, dynamic>{
         'setupToken': setupToken,
         'password': password,
@@ -614,6 +640,8 @@ class HttpAuthRepository implements AuthRepository {
       method: 'GET',
       uri: AppApiConfig.sessionsUri(),
       languageCode: languageCode,
+      authenticated: true,
+      includeRefreshTokenHeader: true,
       parser: (_, rawBody) {
         final decoded = jsonDecode(rawBody) as Map<String, dynamic>;
         final list = decoded['data'] as List<dynamic>? ?? const <dynamic>[];
@@ -634,6 +662,7 @@ class HttpAuthRepository implements AuthRepository {
       method: 'DELETE',
       uri: AppApiConfig.revokeSessionUri(tokenFamilyId),
       languageCode: languageCode,
+      authenticated: true,
       parser: (_, _) {},
     );
   }
@@ -644,8 +673,10 @@ class HttpAuthRepository implements AuthRepository {
   }) {
     return _sendJson<void>(
       method: 'DELETE',
-      uri: AppApiConfig.sessionsUri(),
+      uri: AppApiConfig.sessionsRevokeOthersUri(),
       languageCode: languageCode,
+      authenticated: true,
+      includeRefreshTokenHeader: true,
       parser: (_, _) {},
     );
   }
@@ -660,6 +691,8 @@ class HttpAuthRepository implements AuthRepository {
       method: 'POST',
       uri: AppApiConfig.primaryDeviceUri(),
       languageCode: languageCode,
+      authenticated: true,
+      deviceId: deviceId,
       body: <String, dynamic>{
         'currentPassword': currentPassword,
         'deviceId': deviceId,
@@ -675,14 +708,18 @@ class HttpAuthRepository implements AuthRepository {
     required String confirmNewPassword,
     required String languageCode,
   }) {
+    final refreshToken = _tokenProvider?.call()?.refreshToken;
     return _sendJson<void>(
       method: 'POST',
       uri: AppApiConfig.changePasswordUri(),
       languageCode: languageCode,
+      authenticated: true,
       body: <String, dynamic>{
         'currentPassword': currentPassword,
         'newPassword': newPassword,
         'confirmNewPassword': confirmNewPassword,
+        if (refreshToken != null && refreshToken.trim().isNotEmpty)
+          'refreshToken': refreshToken.trim(),
       },
       parser: (_, _) {},
     );
@@ -694,13 +731,17 @@ class HttpAuthRepository implements AuthRepository {
     required String? reason,
     required String languageCode,
   }) {
+    final refreshToken = _tokenProvider?.call()?.refreshToken;
     return _sendJson<void>(
       method: 'POST',
       uri: AppApiConfig.requestDeletionUri(),
       languageCode: languageCode,
+      authenticated: true,
       body: <String, dynamic>{
         'currentPassword': currentPassword,
         'reason': reason,
+        if (refreshToken != null && refreshToken.trim().isNotEmpty)
+          'refreshToken': refreshToken.trim(),
       },
       parser: (_, _) {},
     );
@@ -714,6 +755,7 @@ class HttpAuthRepository implements AuthRepository {
       method: 'POST',
       uri: AppApiConfig.cancelDeletionUri(),
       languageCode: languageCode,
+      authenticated: true,
       parser: (_, _) {},
     );
   }
@@ -725,35 +767,54 @@ class HttpAuthRepository implements AuthRepository {
     required T Function(Map<String, dynamic> data, String rawBody) parser,
     Map<String, dynamic>? body,
     String? deviceId,
+    bool authenticated = false,
+    bool includeRefreshTokenHeader = false,
   }) async {
     final lang = languageCode.trim().toLowerCase() == 'en' ? 'en' : 'ar';
+    final tokens = _tokenProvider?.call();
+    final activeClient = authenticated ? (_authenticatedClient ?? _client) : _client;
     final headers = <String, String>{
       'Accept': 'application/json',
       'Accept-Language': lang,
       'X-Client-Platform': AppApiConfig.clientPlatformHeaderValue,
       if (deviceId != null && deviceId.trim().isNotEmpty)
         'X-Device-Id': deviceId.trim(),
+      if (authenticated &&
+          _authenticatedClient == null &&
+          tokens != null &&
+          tokens.accessToken.trim().isNotEmpty)
+        'Authorization': 'Bearer ${tokens.accessToken.trim()}',
+      if (includeRefreshTokenHeader &&
+          tokens != null &&
+          tokens.refreshToken.trim().isNotEmpty)
+        'X-Refresh-Token': tokens.refreshToken.trim(),
       if (body != null) 'Content-Type': 'application/json',
     };
 
     late http.Response response;
     try {
       final future = switch (method) {
-        'GET' => _client.get(uri, headers: headers),
-        'DELETE' => _client.delete(uri, headers: headers),
-        _ => _client.post(
+        'GET' => activeClient.get(uri, headers: headers),
+        'DELETE' => activeClient.delete(uri, headers: headers),
+        _ => activeClient.post(
             uri,
             headers: headers,
             body: body == null ? null : jsonEncode(body),
           ),
       };
       response = await future.timeout(_timeout);
+    } on TransientNetworkException {
+      return ApiResult.error('', code: 'errors.network.offline', isNetworkError: true);
     } on SocketException {
       return ApiResult.error('', code: 'errors.network.offline', isNetworkError: true);
     } on TimeoutException {
       return ApiResult.error('', code: 'errors.network.timeout', isNetworkError: true);
     } on http.ClientException {
       return ApiResult.error('', code: 'errors.network.offline', isNetworkError: true);
+    } on SecurityBlockException catch (e) {
+      return ApiResult.error(e.message, code: 'http.403');
+    } on RevokeTokenException {
+      return ApiResult.error('', code: 'http.401');
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {

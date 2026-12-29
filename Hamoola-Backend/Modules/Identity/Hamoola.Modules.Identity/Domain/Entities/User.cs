@@ -110,12 +110,22 @@ public sealed class User
 
     public void LockAdmin(DateTimeOffset? lockedUntil)
     {
+        if (GlobalStatus is not (UserGlobalStatus.Active or UserGlobalStatus.Locked))
+        {
+            throw new InvalidOperationException($"Cannot lock user in {GlobalStatus} state.");
+        }
+
         GlobalStatus = UserGlobalStatus.Locked;
         LockedUntil = lockedUntil;
     }
 
     public void UnlockAdmin()
     {
+        if (GlobalStatus != UserGlobalStatus.Locked)
+        {
+            throw new InvalidOperationException($"Cannot unlock user in {GlobalStatus} state.");
+        }
+
         GlobalStatus = UserGlobalStatus.Active;
         LockedUntil = null;
         FailedLoginAttempts = 0;
@@ -129,11 +139,21 @@ public sealed class User
 
     public void BanAdmin()
     {
+        if (GlobalStatus == UserGlobalStatus.Deleted)
+        {
+            throw new InvalidOperationException("Cannot ban a deleted user.");
+        }
+
         GlobalStatus = UserGlobalStatus.Banned;
     }
 
     public void UnbanAdmin()
     {
+        if (GlobalStatus != UserGlobalStatus.Banned)
+        {
+            throw new InvalidOperationException($"Cannot unban user in {GlobalStatus} state.");
+        }
+
         GlobalStatus = UserGlobalStatus.Active;
         LockedUntil = null;
         FailedLoginAttempts = 0;
@@ -235,17 +255,17 @@ public sealed class User
             return false;
         }
 
-        var hasUpper = false;
-        var hasLower = false;
-        var hasDigit = false;
         foreach (var ch in password)
         {
-            if (char.IsUpper(ch)) hasUpper = true;
-            else if (char.IsLower(ch)) hasLower = true;
-            else if (char.IsDigit(ch)) hasDigit = true;
+            var isEnglishLetter = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
+            var isDigit = ch >= '0' && ch <= '9';
+            if (!isEnglishLetter && !isDigit)
+            {
+                return false;
+            }
         }
 
-        return hasUpper && hasLower && hasDigit;
+        return true;
     }
 
     public static bool AreValidNames(params string?[] names)

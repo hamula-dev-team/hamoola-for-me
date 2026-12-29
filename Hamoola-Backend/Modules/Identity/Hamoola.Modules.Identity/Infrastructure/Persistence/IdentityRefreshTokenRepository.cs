@@ -101,7 +101,8 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
                 account is null ||
                 !user.IsPhoneVerified ||
                 !user.HasPassword ||
-                user.GlobalStatus != UserGlobalStatus.Active ||
+                (user.GlobalStatus != UserGlobalStatus.Active &&
+                    user.GlobalStatus != UserGlobalStatus.PendingDeletion) ||
                 user.IsTemporarilyLocked(nowUtc) ||
                 account.AccountStatus != PortalAccountStatus.Active)
             {

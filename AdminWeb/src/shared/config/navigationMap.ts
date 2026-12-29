@@ -1,5 +1,4 @@
-import type { PermissionCode } from '../admin/types.ts';
-import type { AdminPortalRole } from '../auth/adminSessionContext.ts';
+import type { AdminPortalRole, PermissionCode } from '../admin/types.ts';
 import type { AppIconName } from '../components/icons/iconNames.ts';
 
 export type NavBadgeKind = 'planned' | 'teammate' | 'advanced';

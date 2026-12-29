@@ -19,6 +19,7 @@ import 'package:shipper_app/features/auth/presentation/widgets/country_code_shee
 import 'package:shipper_app/features/auth/presentation/widgets/phone_country_row.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/support_section.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/terms_conditions_modal.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 /// Shipper registration screen following the Hamoola Design System.
 class RegisterScreen extends StatefulWidget {
@@ -78,17 +79,16 @@ class _RegisterScreenState extends State<RegisterScreen>
     );
   }
 
-  Future<ActiveTermsVersion?> _prefetchActiveTerms() async {
-    if (_activeTerms != null) return _activeTerms;
+  Future<ApiResult<ActiveTermsVersion>> _prefetchActiveTerms() async {
+    if (_activeTerms != null) return ApiResult.ok(_activeTerms!);
     final res = await widget.authRepository.fetchActiveTerms(
       targetRole: 'SHIPPER',
       languageCode: widget.localeController.locale.languageCode,
     );
     if (res is Ok<ActiveTermsVersion>) {
       _activeTerms = res.value;
-      return res.value;
     }
-    return null;
+    return res;
   }
 
   @override
@@ -101,7 +101,11 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   Future<void> _openTermsModal() async {
-    final terms = await _prefetchActiveTerms();
+    final termsRes = await _prefetchActiveTerms();
+    final terms = switch (termsRes) {
+      Ok<ActiveTermsVersion>(:final value) => value,
+      Failure<ActiveTermsVersion>() => null,
+    };
     if (!mounted) return;
     final lang = widget.localeController.locale.languageCode;
     await showTermsConditionsModal(
@@ -162,12 +166,24 @@ class _RegisterScreenState extends State<RegisterScreen>
     setState(() => _isSubmitting = true);
     try {
       final lang = widget.localeController.locale.languageCode;
-      final terms = await _prefetchActiveTerms();
+      final termsRes = await _prefetchActiveTerms();
       if (!mounted) return;
-      if (terms == null) {
-        _showErrorBanner(context.l10n.screenRegisterTermsLoadingError);
+      final terms = switch (termsRes) {
+        Ok<ActiveTermsVersion>(:final value) => value,
+        Failure<ActiveTermsVersion>() => null,
+      };
+      if (termsRes is Failure<ActiveTermsVersion>) {
+        if (termsRes.isNetworkError) {
+          await showShipperOfflineDialog(context);
+        } else {
+          await showShipperSystemErrorDialog(
+            context,
+            message: context.l10n.screenRegisterTermsLoadingError,
+          );
+        }
         return;
       }
+      if (terms == null) return;
 
       final firstName = _controller.firstNameController.text.trim();
       final secondName = _controller.secondNameController.text.trim();
@@ -189,7 +205,14 @@ class _RegisterScreenState extends State<RegisterScreen>
 
       switch (result) {
         case Failure<OtpChallengeResult>():
-          _showErrorBanner(resolveAuthFailureMessage(context.l10n, result));
+          if (result.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, result),
+                );
+          }
           return;
         case Ok<OtpChallengeResult>(value: final challenge):
           final formattedPhone = formatDisplayPhoneNumber(
@@ -228,18 +251,6 @@ class _RegisterScreenState extends State<RegisterScreen>
         setState(() => _isSubmitting = false);
       }
     }
-  }
-
-  void _showErrorBanner(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: ShipperColors.error,
-          content: Text(message),
-        ),
-      );
   }
 
   @override

@@ -35,13 +35,50 @@
       "PUBLIC": "Public Portal"
     },
     "otpPurpose": {
+      "LOGIN": "Login",
       "REGISTRATION": "Registration",
       "PASSWORD_RESET": "Password Reset",
-      "DEVICE_VERIFICATION": "New Device Verification"
+      "DEVICE_VERIFICATION": "New Device Verification",
+      "PHONE_CHANGE": "Phone Change"
+    },
+    "portalCode": {
+      "DRIVER_APP": "Driver App",
+      "SHIPPER_WEB": "Shipper Web",
+      "SHIPPER_APP": "Shipper App",
+      "PARTNER_WEB": "Partner Web",
+      "ADMIN_WEB": "Admin Web"
+    },
+    "accountType": {
+      "SHIPPER_INDIVIDUAL": "Individual Shipper",
+      "SHIPPER_BUSINESS": "Business Shipper",
+      "TRANSPORT_PARTNER": "Transport Partner",
+      "DRIVER": "Driver",
+      "DRIVER_INDEPENDENT": "Independent Driver",
+      "DRIVER_FLEET": "Fleet Driver"
+    },
+    "clientPlatform": {
+      "WEB": "Web",
+      "MOBILE": "Mobile",
+      "MOBILE_ANDROID": "Android App",
+      "MOBILE_IOS": "iOS App"
+    },
+    "sessionRevokeReason": {
+      "ADMIN_REVOKED": "Revoked by Admin",
+      "LOGOUT": "User Logout",
+      "PASSWORD_RESET": "Password Reset",
+      "PASSWORD_CHANGED": "Password Changed",
+      "REUSE_DETECTED": "Token Reuse Detected",
+      "ACTOR_SUSPENDED": "Account Suspended or Restricted",
+      "MAX_SESSIONS_EXCEEDED": "Max Sessions Exceeded",
+      "USER_SESSION_REVOKED": "Revoked by User",
+      "EXPIRED": "Expired",
+      "ROTATED": "Token Rotated"
     }
   },
   "validation": {
     "reasonRequired": "Please enter an audit reason before confirming this action.",
+    "reasonMinLength": "Audit reason must be at least 5 characters.",
+    "lockedUntilFuture": "Lock expiration date must be in the future.",
     "countryCodeRequired": "Please select a country code.",
     "phoneRequired": "Please enter the new phone number.",
     "phoneInvalid": "The phone number format is invalid.",
@@ -63,23 +100,28 @@
       "searchPlaceholder": "Search by name, phone number, or customer code...",
       "allRoles": "All Roles",
       "allStatuses": "All Statuses",
+      "allVerificationStatuses": "All Verification Statuses",
+      "deletedAccount": "Deleted Account",
       "refresh": "Refresh",
       "loading": "Loading identity accounts...",
       "emptyTitle": "No Matching Accounts",
       "emptySubtitle": "Try adjusting your search query or selected tab.",
       "totalCount": "Total accounts: {{count}}",
       "tabs": {
-        "new": "New Accounts (Unverified)",
+        "new": "Unverified",
         "verified": "Verified & Active",
         "pendingDeletion": "Pending Deletion",
         "restricted": "Locked & Banned",
         "deleted": "Deleted Archive"
       },
       "columns": {
+        "customerCode": "Customer Code",
         "user": "User",
         "phone": "Phone",
         "roleAndPortal": "Role & Portal",
+        "status": "Status",
         "globalStatus": "Global Status",
+        "verification": "Verification",
         "accountAndVerification": "Account & KYC",
         "lastLogin": "Last Login",
         "actions": "Action"
@@ -88,12 +130,15 @@
       "neverLoggedIn": "Never signed in",
       "prevPage": "Previous",
       "nextPage": "Next",
-      "pageInfo": "Page {{page}} of {{totalPages}}"
+      "pageInfo": "Page {{page}} of {{totalPages}}",
+      "showing": "Showing {{from}}–{{to}} of {{total}}",
+      "pageSizeLabel": "Rows"
     },
     "IdentityUserDetailScreen": {
       "backToDirectory": "Back to Identity Directory",
       "loading": "Loading user profile...",
       "notFound": "The requested user profile could not be found.",
+      "deletedAccount": "Deleted Account",
       "tabs": {
         "overview": "Overview & User Portals",
         "sessionsAndOtp": "Active Sessions & OTP",
@@ -115,6 +160,7 @@
         "primaryDevice": "Primary Device",
         "lastLogin": "Last Login",
         "createdAt": "Created At",
+        "verifiedAt": "Verified At",
         "notProvided": "Not provided"
       },
       "actions": {
@@ -147,8 +193,16 @@
       "sessionExpiredBadge": "Expired",
       "revokeSessionBtn": "Revoke Session",
       "revokeAllSessionsBtn": "Revoke All Active Sessions",
+      "sessionDeviceId": "Device ID",
+      "sessionClientIp": "IP Address",
+      "sessionStartedAt": "Started At",
+      "sessionExpiresAt": "Expires At",
+      "sessionRevokedAt": "Revoked At",
+      "sessionRevokeReasonLabel": "Revoke Reason",
+      "sessionUserAgent": "App / Browser",
       "sessionsEmpty": "No sessions recorded for this filter.",
       "otpCardTitle": "OTP Diagnostic Logs",
+      "otpPurposeAll": "All Purposes",
       "resetOtpRateLimitBtn": "Reset Hourly OTP Limit",
       "otpEmpty": "No OTP logs recorded for this user.",
       "otpColumns": {
@@ -162,6 +216,8 @@
       "otpStatus": {
         "consumed": "Consumed",
         "verified": "Verified",
+        "exhausted": "Attempts Exhausted",
+        "expired": "Expired",
         "pending": "Pending"
       },
       "termsEmpty": "No terms acceptance records found.",
@@ -171,11 +227,20 @@
         "title": "Title",
         "role": "Role",
         "acceptedAt": "Accepted At"
-      }
+      },
+      "prevPage": "Previous",
+      "nextPage": "Next",
+      "pageInfo": "Page {{page}} of {{totalPages}}",
+      "showing": "Showing {{from}}–{{to}} of {{total}}",
+      "pageSizeLabel": "Rows"
     },
     "AccountDeletionRequestsScreen": {
       "title": "Account Deletion Requests",
       "subtitle": "Review user-submitted deletion requests and approve permanent anonymization or reject.",
+      "searchPlaceholder": "Search by name, phone number, or customer code...",
+      "allHistoryStatuses": "All History Statuses",
+      "deletedAccount": "Deleted Account",
+      "retry": "Retry",
       "tabs": {
         "pending": "Pending Review",
         "history": "History"
@@ -195,7 +260,11 @@
         "actions": "Decision"
       },
       "approveBtn": "Approve & Anonymize",
-      "rejectBtn": "Reject Request"
+      "rejectBtn": "Reject Request",
+      "totalCount": "Total requests: {{count}}",
+      "pageInfo": "Page {{page}} of {{totalPages}}",
+      "prevPage": "Previous",
+      "nextPage": "Next"
     },
     "IdentityCatalogsScreen": {
       "title": "Identity Settings & Catalogs",

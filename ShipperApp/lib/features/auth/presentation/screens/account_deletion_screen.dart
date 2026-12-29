@@ -10,6 +10,7 @@ import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/core/utils/command.dart';
 import 'package:shipper_app/core/validation/form_validators.dart';
 import 'package:shipper_app/features/auth/data/auth_repository.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 /// Account deletion request screen enforcing Rule 09 validation and Rule 13 work preservation.
 class AccountDeletionScreen extends StatefulWidget {
@@ -59,6 +60,7 @@ class _AccountDeletionScreenState extends State<AccountDeletionScreen> {
 
   Future<void> _submit() async {
     if (_submitting) return;
+    FocusManager.instance.primaryFocus?.unfocus();
 
     final pwdKey = FormValidators.validatePassword(_passwordCtrl.text);
     if (pwdKey != null) {
@@ -88,10 +90,14 @@ class _AccountDeletionScreenState extends State<AccountDeletionScreen> {
           widget.sessionController.setPendingDeletionState(true);
           context.go('/pending-deletion');
         case final Failure<void> failure:
-          final msg = resolveAuthFailureMessage(context.l10n, failure);
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(msg)));
+          if (failure.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, failure),
+            );
+          }
       }
     } finally {
       if (mounted) {
@@ -205,8 +211,8 @@ class _AccountDeletionScreenState extends State<AccountDeletionScreen> {
                           ),
                           icon: AppIcon(
                             _obscurePassword
-                                ? AppIconName.eye
-                                : AppIconName.eyeOff,
+                                ? AppIconName.eyeOff
+                                : AppIconName.eye,
                             size: AppIconSize.sm,
                             color: ShipperColors.textSecondary,
                           ),
@@ -254,7 +260,16 @@ class _AccountDeletionScreenState extends State<AccountDeletionScreen> {
                                 BorderRadius.circular(ShipperRadii.button),
                           ),
                         ),
-                        child: Text(l10n.screenAccountDeletionSubmitBtn),
+                        child: _submitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Text(l10n.screenAccountDeletionSubmitBtn),
                       ),
                     ),
                   ],

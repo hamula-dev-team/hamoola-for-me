@@ -2,6 +2,7 @@
 enum OtpPurpose {
   registration,
   passwordReset,
+  deviceVerification,
 }
 
 /// Route arguments passed to [OtpVerificationScreen].
@@ -11,12 +12,22 @@ class OtpVerificationArgs {
     required this.formattedPhone,
     required this.requestId,
     this.driverName,
+    this.countryCode = '+967',
+    this.rawPhoneNumber = '',
+    this.challengeId = '',
+    this.resendCooldownSeconds = 60,
+    this.devPreviewCode,
   });
 
   final OtpPurpose purpose;
   final String formattedPhone;
   final String requestId;
   final String? driverName;
+  final String countryCode;
+  final String rawPhoneNumber;
+  final String challengeId;
+  final int resendCooldownSeconds;
+  final String? devPreviewCode;
 }
 
 /// Formats dial code and digits cleanly for read-only OTP phone display.

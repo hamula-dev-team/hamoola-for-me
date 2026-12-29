@@ -46,7 +46,11 @@ public static class VerificationModuleExtensions
         services.AddSingleton<VerificationQueueRealtimeBroker>();
         services.AddSingleton<IVerificationQueueRealtimeNotifier>(sp => sp.GetRequiredService<VerificationQueueRealtimeBroker>());
         services.AddSingleton<IVerificationQueueRealtimeStream>(sp => sp.GetRequiredService<VerificationQueueRealtimeBroker>());
+        services.AddSingleton<IVerificationSubmitRateLimiter, VerificationSubmitRateLimiter>();
         services.AddHostedService<VerificationLeaseExpiryWatcher>();
+
+        services.Replace(ServiceDescriptor.Scoped<IVerificationOperationalEligibilityReader, VerificationOperationalEligibilityReader>());
+        services.Replace(ServiceDescriptor.Scoped<IVerificationUserNotifier, LoggingVerificationUserNotifier>());
 
         services.AddScoped<IVerificationApplicantRepository, VerificationApplicantRepository>();
         services.AddScoped<IVerificationQueueRepository, VerificationQueueRepository>();
@@ -64,14 +68,14 @@ public static class VerificationModuleExtensions
         services.AddScoped<ListAdminVerificationRequestsHandler>();
         services.AddScoped<GetAdminVerificationRequestDetailHandler>();
         services.AddScoped<PickVerificationRequestHandler>();
-        services.AddScoped<SaveVerificationReviewDraftHandler>();
         services.AddScoped<ReturnVerificationRequestHandler>();
         services.AddScoped<TakeoverVerificationRequestHandler>();
         services.AddScoped<CloseVerificationRequestHandler>();
         services.AddScoped<AcknowledgeStaffQueueNoticeHandler>();
-        services.AddScoped<ApproveVerificationRequestHandler>();
-        services.AddScoped<RejectVerificationRequestHandler>();
+        services.AddScoped<DecideDossierHandler>();
         services.AddScoped<GetVerificationDocumentContentHandler>();
+        services.AddScoped<RejectionReasonsHandler>();
+        services.AddScoped<VerificationAuditEventsHandler>();
 
         services.AddHealthChecks()
             .AddCheck<VerificationDatabaseHealthCheck>("postgresql_verification");

@@ -18,10 +18,19 @@ public sealed record AdminDeletionRequestItemDto(
     DateTimeOffset? ReviewedAtUtc,
     string RowVersion);
 
+public sealed record AdminDeletionRequestsPageDto(
+    IReadOnlyList<AdminDeletionRequestItemDto> Items,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    int PendingCount,
+    int HistoryCount);
+
 /// <summary>ISP-segregated repository for AdminWeb account deletion request queue and review actions.</summary>
 public interface IAccountDeletionAdminRepository
 {
-    Task<AdminPagedResult<AdminDeletionRequestItemDto>> ListDeletionRequestsAsync(
+    Task<AdminDeletionRequestsPageDto> ListDeletionRequestsAsync(
+        string? search,
         string? status,
         int page,
         int pageSize,

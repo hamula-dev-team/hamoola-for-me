@@ -1,4 +1,6 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:shipper_app/core/icons/app_icon.dart';
 import 'package:shipper_app/core/icons/app_icon_name.dart';
@@ -9,6 +11,8 @@ import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/features/home/presentation/widgets/home_tab_view.dart';
 import 'package:shipper_app/features/home/presentation/widgets/secondary_tab_views.dart';
 import 'package:shipper_app/features/shipments/presentation/screens/my_shipments_screen.dart';
+import 'package:shipper_app/features/verification/presentation/controllers/upgrade_business_controller.dart';
+import 'package:shipper_app/features/verification/presentation/controllers/verify_identity_controller.dart';
 
 /// Main Shipper Home Shell featuring a direction-aware 4-tab bottom navigation bar.
 class HomeShellScreen extends StatefulWidget {
@@ -33,6 +37,25 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   void initState() {
     super.initState();
     widget.sessionController.setActiveWork(true);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final pendingIdSlot =
+            prefs.getString(VerifyIdentityController.pendingSlotPrefKey);
+        if (pendingIdSlot != null && pendingIdSlot.isNotEmpty && mounted) {
+          await context.push('/verify-identity');
+          return;
+        }
+        final pendingCompanySlot =
+            prefs.getString(UpgradeBusinessController.pendingSlotPrefKey);
+        if (pendingCompanySlot != null &&
+            pendingCompanySlot.isNotEmpty &&
+            mounted) {
+          await context.push('/upgrade-business');
+        }
+      } catch (_) {}
+    });
   }
 
   @override

@@ -5,18 +5,21 @@ using Hamoola.Modules.Identity.Domain;
 using Hamoola.Modules.Identity.Domain.Entities;
 using Hamoola.Modules.Identity.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Hamoola.Modules.Identity.Infrastructure.Persistence;
 
 internal sealed class IdentityUserAdminRepository(IdentityDbContext dbContext) : IIdentityUserAdminRepository
 {
-    public async Task<AdminPagedResult<AdminIdentityUserListItemDto>> ListUsersAsync(
+    public async Task<AdminIdentityUsersPageDto> ListUsersAsync(
         string? search,
         string? role,
         string? globalStatus,
         int page,
         int pageSize,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? segment = null,
+        string? verificationStatus = null)
     {
         var query = dbContext.Set<User>().AsNoTracking();
 
@@ -25,46 +28,127 @@ internal sealed class IdentityUserAdminRepository(IdentityDbContext dbContext) :
             query = query.Where(u => u.PrimaryRole == parsedRole);
         }
 
-        if (!string.IsNullOrWhiteSpace(globalStatus) && IdentityEnumCodec.TryParse<UserGlobalStatus>(globalStatus, out var parsedStatus))
-        {
-            query = query.Where(u => u.GlobalStatus == parsedStatus);
-        }
-
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
+            var phoneTerm = term.Replace(" ", "").Replace("-", "");
             query = query.Where(u =>
                 u.CustomerCode.ToLower().Contains(term) ||
-                u.PhoneNumber.Contains(term) ||
+                u.PhoneNumber.Contains(phoneTerm) ||
+                (u.CountryCode + u.PhoneNumber).ToLower().Contains(phoneTerm) ||
                 u.FirstName.ToLower().Contains(term) ||
-                u.LastName.ToLower().Contains(term));
+                u.SecondName.ToLower().Contains(term) ||
+                u.ThirdName.ToLower().Contains(term) ||
+                u.LastName.ToLower().Contains(term) ||
+                (u.FirstName + " " + u.SecondName + " " + u.ThirdName + " " + u.LastName).ToLower().Contains(term));
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
+        var baseQuery = query.Select(u => new
+        {
+            u,
+            pa = dbContext.Set<UserPortalAccount>()
+                .AsNoTracking()
+                .Where(pa => pa.UserId == u.Id)
+                .OrderBy(pa => pa.CreatedAt)
+                .FirstOrDefault()
+        });
 
-        var rows = await (
-            from u in query
-            join pa in dbContext.Set<UserPortalAccount>().AsNoTracking() on u.Id equals pa.UserId into accounts
-            from pa in accounts.DefaultIfEmpty()
-            orderby u.CreatedAt descending
-            select new
+        var countsRow = await baseQuery
+            .GroupBy(_ => 1)
+            .Select(g => new
             {
-                u.Id,
-                u.CustomerCode,
-                u.FirstName,
-                u.SecondName,
-                u.ThirdName,
-                u.LastName,
-                u.CountryCode,
-                u.PhoneNumber,
-                u.PrimaryRole,
-                u.GlobalStatus,
-                PortalCode = pa != null ? pa.PortalCode : null,
-                AccountStatus = pa != null ? (PortalAccountStatus?)pa.AccountStatus : null,
-                VerificationStatus = pa != null ? (AccountVerificationStatus?)pa.VerificationStatus : null,
-                u.LastLoginAt,
-                u.CreatedAt,
-                u.RowVersion
+                New = g.Count(x =>
+                    x.u.GlobalStatus != UserGlobalStatus.Deleted &&
+                    x.u.GlobalStatus != UserGlobalStatus.PendingDeletion &&
+                    x.u.GlobalStatus != UserGlobalStatus.Locked &&
+                    x.u.GlobalStatus != UserGlobalStatus.Banned &&
+                    (x.pa == null || x.pa.VerificationStatus != AccountVerificationStatus.Verified)),
+                Verified = g.Count(x =>
+                    x.u.GlobalStatus != UserGlobalStatus.Deleted &&
+                    x.u.GlobalStatus != UserGlobalStatus.PendingDeletion &&
+                    x.u.GlobalStatus != UserGlobalStatus.Locked &&
+                    x.u.GlobalStatus != UserGlobalStatus.Banned &&
+                    x.pa != null &&
+                    x.pa.VerificationStatus == AccountVerificationStatus.Verified),
+                PendingDeletion = g.Count(x => x.u.GlobalStatus == UserGlobalStatus.PendingDeletion),
+                LockedBanned = g.Count(x =>
+                    x.u.GlobalStatus == UserGlobalStatus.Locked ||
+                    x.u.GlobalStatus == UserGlobalStatus.Banned),
+                Archived = g.Count(x => x.u.GlobalStatus == UserGlobalStatus.Deleted)
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var segmentCounts = countsRow is null
+            ? new AdminIdentitySegmentCountsDto(0, 0, 0, 0, 0)
+            : new AdminIdentitySegmentCountsDto(
+                countsRow.New,
+                countsRow.Verified,
+                countsRow.PendingDeletion,
+                countsRow.LockedBanned,
+                countsRow.Archived);
+
+        var filteredQuery = baseQuery;
+
+        if (!string.IsNullOrWhiteSpace(globalStatus) && IdentityEnumCodec.TryParse<UserGlobalStatus>(globalStatus, out var parsedStatus))
+        {
+            filteredQuery = filteredQuery.Where(x => x.u.GlobalStatus == parsedStatus);
+        }
+
+        if (!string.IsNullOrWhiteSpace(verificationStatus) &&
+            !string.Equals(verificationStatus.Trim(), "ALL", StringComparison.OrdinalIgnoreCase) &&
+            IdentityEnumCodec.TryParse<AccountVerificationStatus>(verificationStatus, out var parsedVerificationStatus))
+        {
+            filteredQuery = filteredQuery.Where(x => x.pa != null && x.pa.VerificationStatus == parsedVerificationStatus);
+        }
+
+        if (!string.IsNullOrWhiteSpace(segment))
+        {
+            filteredQuery = segment.Trim() switch
+            {
+                "deleted" => filteredQuery.Where(x => x.u.GlobalStatus == UserGlobalStatus.Deleted),
+                "pendingDeletion" => filteredQuery.Where(x => x.u.GlobalStatus == UserGlobalStatus.PendingDeletion),
+                "restricted" => filteredQuery.Where(x =>
+                    x.u.GlobalStatus == UserGlobalStatus.Locked ||
+                    x.u.GlobalStatus == UserGlobalStatus.Banned),
+                "verified" => filteredQuery.Where(x =>
+                    x.u.GlobalStatus != UserGlobalStatus.Deleted &&
+                    x.u.GlobalStatus != UserGlobalStatus.PendingDeletion &&
+                    x.u.GlobalStatus != UserGlobalStatus.Locked &&
+                    x.u.GlobalStatus != UserGlobalStatus.Banned &&
+                    x.pa != null &&
+                    x.pa.VerificationStatus == AccountVerificationStatus.Verified),
+                "new" => filteredQuery.Where(x =>
+                    x.u.GlobalStatus != UserGlobalStatus.Deleted &&
+                    x.u.GlobalStatus != UserGlobalStatus.PendingDeletion &&
+                    x.u.GlobalStatus != UserGlobalStatus.Locked &&
+                    x.u.GlobalStatus != UserGlobalStatus.Banned &&
+                    (x.pa == null || x.pa.VerificationStatus != AccountVerificationStatus.Verified)),
+                _ => filteredQuery
+            };
+        }
+
+        var totalCount = await filteredQuery.CountAsync(cancellationToken);
+
+        var rows = await filteredQuery
+            .OrderByDescending(x => x.u.CreatedAt)
+            .Select(x => new
+            {
+                x.u.Id,
+                x.u.CustomerCode,
+                x.u.FirstName,
+                x.u.SecondName,
+                x.u.ThirdName,
+                x.u.LastName,
+                x.u.CountryCode,
+                x.u.PhoneNumber,
+                x.u.PrimaryRole,
+                x.u.GlobalStatus,
+                PortalCode = x.pa != null ? x.pa.PortalCode : null,
+                AccountStatus = x.pa != null ? (PortalAccountStatus?)x.pa.AccountStatus : null,
+                VerificationStatus = x.pa != null ? (AccountVerificationStatus?)x.pa.VerificationStatus : null,
+                x.u.LastLoginAt,
+                x.u.CreatedAt,
+                x.u.RowVersion
             })
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -73,10 +157,13 @@ internal sealed class IdentityUserAdminRepository(IdentityDbContext dbContext) :
         var items = rows.Select(r =>
         {
             var isDeleted = r.GlobalStatus == UserGlobalStatus.Deleted;
+            var fullName = isDeleted
+                ? "DELETED"
+                : string.Join(" ", new[] { r.FirstName, r.SecondName, r.ThirdName, r.LastName }.Where(p => !string.IsNullOrWhiteSpace(p)));
             return new AdminIdentityUserListItemDto(
                 r.Id,
                 r.CustomerCode,
-                isDeleted ? "DELETED" : $"{r.FirstName} {r.SecondName} {r.ThirdName} {r.LastName}",
+                fullName,
                 isDeleted ? "***" : r.CountryCode,
                 isDeleted ? "********" : r.PhoneNumber,
                 IdentityEnumCodec.ToDatabaseValue(r.PrimaryRole),
@@ -89,7 +176,7 @@ internal sealed class IdentityUserAdminRepository(IdentityDbContext dbContext) :
                 RowVersionToken.Format(r.RowVersion));
         }).ToList();
 
-        return new AdminPagedResult<AdminIdentityUserListItemDto>(items, page, pageSize, totalCount);
+        return new AdminIdentityUsersPageDto(items, page, pageSize, totalCount, segmentCounts);
     }
 
     public async Task<AdminIdentityUserDetailDto?> GetUserDetailAsync(Guid userId, CancellationToken cancellationToken)
@@ -130,22 +217,36 @@ internal sealed class IdentityUserAdminRepository(IdentityDbContext dbContext) :
             user.FailedLoginAttempts,
             user.LockedUntil,
             user.LastLoginAt,
-            user.PrimaryDeviceId,
+            isDeleted ? null : user.PrimaryDeviceId,
             user.CreatedAt,
             RowVersionToken.Format(user.RowVersion),
             accountItems);
     }
 
     public Task<Result> LockUserAsync(Guid userId, uint expectedRowVersion, DateTimeOffset? lockedUntil, DateTimeOffset nowUtc, CancellationToken cancellationToken)
-        => MutateUserAsync(userId, expectedRowVersion, user =>
-        {
-            user.LockAdmin(lockedUntil);
-            return Result.Success();
-        }, cancellationToken);
+        => MutateUserAsync(
+            userId,
+            expectedRowVersion,
+            user =>
+            {
+                if (user.GlobalStatus is not (UserGlobalStatus.Active or UserGlobalStatus.Locked))
+                {
+                    return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersInvalidStateTransition));
+                }
+                user.LockAdmin(lockedUntil);
+                return Result.Success();
+            },
+            cancellationToken,
+            nowUtc,
+            "ADMIN_LOCKED");
 
     public Task<Result> UnlockUserAsync(Guid userId, uint expectedRowVersion, CancellationToken cancellationToken)
         => MutateUserAsync(userId, expectedRowVersion, user =>
         {
+            if (user.GlobalStatus != UserGlobalStatus.Locked)
+            {
+                return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersInvalidStateTransition));
+            }
             user.UnlockAdmin();
             return Result.Success();
         }, cancellationToken);
@@ -161,21 +262,35 @@ internal sealed class IdentityUserAdminRepository(IdentityDbContext dbContext) :
             return Result.Success();
         }, cancellationToken);
 
-    public Task<Result> BanUserAsync(Guid userId, uint expectedRowVersion, CancellationToken cancellationToken)
-        => MutateUserAsync(userId, expectedRowVersion, user =>
-        {
-            user.BanAdmin();
-            return Result.Success();
-        }, cancellationToken);
+    public Task<Result> BanUserAsync(Guid userId, uint expectedRowVersion, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+        => MutateUserAsync(
+            userId,
+            expectedRowVersion,
+            user =>
+            {
+                if (user.GlobalStatus is UserGlobalStatus.Deleted or UserGlobalStatus.Banned or UserGlobalStatus.PendingDeletion)
+                {
+                    return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersInvalidStateTransition));
+                }
+                user.BanAdmin();
+                return Result.Success();
+            },
+            cancellationToken,
+            nowUtc,
+            "ADMIN_BANNED");
 
     public Task<Result> UnbanUserAsync(Guid userId, uint expectedRowVersion, CancellationToken cancellationToken)
         => MutateUserAsync(userId, expectedRowVersion, user =>
         {
+            if (user.GlobalStatus != UserGlobalStatus.Banned)
+            {
+                return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersInvalidStateTransition));
+            }
             user.UnbanAdmin();
             return Result.Success();
         }, cancellationToken);
 
-    public async Task<Result> ChangePhoneAsync(Guid userId, uint expectedRowVersion, string countryCode, string phoneNumber, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    public async Task<Result<string>> ChangePhoneAsync(Guid userId, uint expectedRowVersion, string countryCode, string phoneNumber, DateTimeOffset nowUtc, CancellationToken cancellationToken)
     {
         var duplicateExists = await dbContext.Set<User>()
             .AsNoTracking()
@@ -185,47 +300,75 @@ internal sealed class IdentityUserAdminRepository(IdentityDbContext dbContext) :
                            x.GlobalStatus != UserGlobalStatus.Deleted, cancellationToken);
         if (duplicateExists)
         {
-            return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersChangePhoneConflict));
+            return Result.Failure<string>(DomainError.Conflict(IdentityErrors.AdminUsersChangePhoneConflict));
         }
 
-        return await MutateUserAsync(userId, expectedRowVersion, user =>
+        string oldPhone = string.Empty;
+        var outcome = await MutateUserAsync(userId, expectedRowVersion, user =>
         {
-            if (user.GlobalStatus is UserGlobalStatus.Banned or UserGlobalStatus.Deleted)
+            if (user.GlobalStatus is UserGlobalStatus.Locked or UserGlobalStatus.Banned or UserGlobalStatus.PendingDeletion or UserGlobalStatus.Deleted)
             {
                 return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersChangePhoneBlockedState));
             }
+            oldPhone = $"{user.CountryCode}{user.PhoneNumber}";
             user.ChangePhoneAdmin(countryCode, phoneNumber);
             return Result.Success();
         }, cancellationToken);
+
+        return outcome.IsFailure
+            ? Result.Failure<string>(outcome.Error)
+            : Result.Success(oldPhone);
     }
 
-    public Task<Result> UpdatePreferredLanguageAsync(Guid userId, uint expectedRowVersion, string preferredLanguage, CancellationToken cancellationToken)
-        => MutateUserAsync(userId, expectedRowVersion, user =>
-        {
-            user.SetPreferredLanguage(preferredLanguage);
-            return Result.Success();
-        }, cancellationToken);
-
     public Task<Result> SuspendPortalAccountAsync(Guid userId, Guid accountId, uint expectedRowVersion, DateTimeOffset nowUtc, CancellationToken cancellationToken)
-        => MutatePortalAccountAsync(userId, accountId, expectedRowVersion, (_, account) =>
-        {
-            account.Suspend();
-            return Result.Success();
-        }, cancellationToken);
+        => MutatePortalAccountAsync(
+            userId,
+            accountId,
+            expectedRowVersion,
+            (user, account) =>
+            {
+                if (user.GlobalStatus is UserGlobalStatus.Deleted or UserGlobalStatus.PendingDeletion or UserGlobalStatus.Banned
+                    || account.AccountStatus != PortalAccountStatus.Active)
+                {
+                    return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersInvalidStateTransition));
+                }
+                account.Suspend();
+                return Result.Success();
+            },
+            cancellationToken,
+            nowUtc,
+            "ACTOR_SUSPENDED");
 
     public Task<Result> UnsuspendPortalAccountAsync(Guid userId, Guid accountId, uint expectedRowVersion, CancellationToken cancellationToken)
-        => MutatePortalAccountAsync(userId, accountId, expectedRowVersion, (_, account) =>
+        => MutatePortalAccountAsync(userId, accountId, expectedRowVersion, (user, account) =>
         {
+            if (user.GlobalStatus is UserGlobalStatus.Deleted or UserGlobalStatus.PendingDeletion or UserGlobalStatus.Banned
+                || account.AccountStatus != PortalAccountStatus.Suspended)
+            {
+                return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersInvalidStateTransition));
+            }
             account.Unsuspend();
             return Result.Success();
         }, cancellationToken);
 
     public Task<Result> RevokePortalAccountAsync(Guid userId, Guid accountId, uint expectedRowVersion, DateTimeOffset nowUtc, CancellationToken cancellationToken)
-        => MutatePortalAccountAsync(userId, accountId, expectedRowVersion, (_, account) =>
-        {
-            account.Revoke();
-            return Result.Success();
-        }, cancellationToken);
+        => MutatePortalAccountAsync(
+            userId,
+            accountId,
+            expectedRowVersion,
+            (user, account) =>
+            {
+                if (user.GlobalStatus is UserGlobalStatus.Deleted or UserGlobalStatus.PendingDeletion
+                    || account.AccountStatus == PortalAccountStatus.Revoked)
+                {
+                    return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersInvalidStateTransition));
+                }
+                account.Revoke();
+                return Result.Success();
+            },
+            cancellationToken,
+            nowUtc,
+            "ACTOR_REVOKED");
 
     public Task<Result> RestorePortalAccountAsync(Guid userId, Guid accountId, uint expectedRowVersion, CancellationToken cancellationToken)
         => MutatePortalAccountAsync(userId, accountId, expectedRowVersion, (user, account) =>
@@ -234,11 +377,22 @@ internal sealed class IdentityUserAdminRepository(IdentityDbContext dbContext) :
             {
                 return Result.Failure(DomainError.Conflict(IdentityErrors.AdminAccountsRestoreBlockedDeleted));
             }
+            if (user.GlobalStatus is UserGlobalStatus.PendingDeletion or UserGlobalStatus.Banned
+                || account.AccountStatus != PortalAccountStatus.Revoked)
+            {
+                return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersInvalidStateTransition));
+            }
             account.Restore();
             return Result.Success();
         }, cancellationToken);
 
-    private async Task<Result> MutateUserAsync(Guid userId, uint expectedRowVersion, Func<User, Result> mutate, CancellationToken cancellationToken)
+    private async Task<Result> MutateUserAsync(
+        Guid userId,
+        uint expectedRowVersion,
+        Func<User, Result> mutate,
+        CancellationToken cancellationToken,
+        DateTimeOffset? revokeTokensAtUtc = null,
+        string? revokeReason = null)
     {
         var user = await dbContext.Set<User>().FirstOrDefaultAsync(x => x.Id == userId, cancellationToken);
         if (user is null)
@@ -257,18 +411,64 @@ internal sealed class IdentityUserAdminRepository(IdentityDbContext dbContext) :
             return outcome;
         }
 
+        await using var ownedTx = revokeTokensAtUtc is not null && revokeReason is not null && dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
         try
         {
+            if (revokeTokensAtUtc is not null && revokeReason is not null)
+            {
+                await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                    $"""
+                    UPDATE identity.refresh_tokens
+                    SET revoked_at = COALESCE(revoked_at, {revokeTokensAtUtc.Value}),
+                        revoke_reason = COALESCE(revoke_reason, {revokeReason})
+                    WHERE user_id = {userId}
+                      AND revoked_at IS NULL;
+                    """,
+                    cancellationToken);
+            }
+
             await dbContext.SaveChangesAsync(cancellationToken);
+            if (ownedTx is not null) await ownedTx.CommitAsync(cancellationToken);
             return Result.Success();
         }
         catch (DbUpdateConcurrencyException)
         {
+            if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
             return Result.Failure(DomainError.Conflict("Common.Concurrency.Conflict"));
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pgEx)
+        {
+            if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
+            if (pgEx.SqlState == PostgresErrorCodes.UniqueViolation &&
+                string.Equals(pgEx.ConstraintName, "uq_users_country_phone", StringComparison.OrdinalIgnoreCase))
+            {
+                return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersChangePhoneConflict));
+            }
+            if (pgEx.SqlState == PostgresErrorCodes.CheckViolation &&
+                string.Equals(pgEx.ConstraintName, "chk_users_phone_number_format", StringComparison.OrdinalIgnoreCase))
+            {
+                return Result.Failure(DomainError.Validation(IdentityErrors.RegistrationStartInvalidPhone));
+            }
+            throw;
+        }
+        catch
+        {
+            if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
+            throw;
         }
     }
 
-    private async Task<Result> MutatePortalAccountAsync(Guid userId, Guid accountId, uint expectedRowVersion, Func<User, UserPortalAccount, Result> mutate, CancellationToken cancellationToken)
+    private async Task<Result> MutatePortalAccountAsync(
+        Guid userId,
+        Guid accountId,
+        uint expectedRowVersion,
+        Func<User, UserPortalAccount, Result> mutate,
+        CancellationToken cancellationToken,
+        DateTimeOffset? revokeTokensAtUtc = null,
+        string? revokeReason = null)
     {
         var user = await dbContext.Set<User>().AsNoTracking().FirstOrDefaultAsync(x => x.Id == userId, cancellationToken);
         if (user is null)
@@ -293,14 +493,38 @@ internal sealed class IdentityUserAdminRepository(IdentityDbContext dbContext) :
             return outcome;
         }
 
+        await using var ownedTx = revokeTokensAtUtc is not null && revokeReason is not null && dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
         try
         {
+            if (revokeTokensAtUtc is not null && revokeReason is not null)
+            {
+                await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                    $"""
+                    UPDATE identity.refresh_tokens
+                    SET revoked_at = COALESCE(revoked_at, {revokeTokensAtUtc.Value}),
+                        revoke_reason = COALESCE(revoke_reason, {revokeReason})
+                    WHERE portal_account_id = {accountId}
+                      AND revoked_at IS NULL;
+                    """,
+                    cancellationToken);
+            }
+
             await dbContext.SaveChangesAsync(cancellationToken);
+            if (ownedTx is not null) await ownedTx.CommitAsync(cancellationToken);
             return Result.Success();
         }
         catch (DbUpdateConcurrencyException)
         {
+            if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
             return Result.Failure(DomainError.Conflict("Common.Concurrency.Conflict"));
+        }
+        catch
+        {
+            if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
+            throw;
         }
     }
 }

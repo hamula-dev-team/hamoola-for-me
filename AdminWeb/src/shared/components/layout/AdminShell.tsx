@@ -1,11 +1,11 @@
 import { type ReactNode, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type NavigateOptions, type To, useLocation, useNavigate } from 'react-router-dom';
-import { AdminStoreContext } from '../../admin/adminStore.ts';
 import {
-  type AdminPortalRole,
-  useAdminSession,
-} from '../../auth/adminSessionContext.ts';
+  AdminStoreContext,
+  deriveAdminPortalRole,
+} from '../../admin/adminStore.ts';
+import type { AdminPortalRole } from '../../admin/types.ts';
 import { filterNavGroupsForRole } from '../../config/navigationMap.ts';
 import { useEscapeLayer } from '../../keyboard/useEscapeLayer.ts';
 import { usePortalShortcuts } from '../../keyboard/usePortalShortcuts.ts';
@@ -54,8 +54,13 @@ export function AdminShell({
   children,
 }: AdminShellProps) {
   const { t } = useTranslation('common');
-  const { role, setRole } = useAdminSession();
   const adminStore = useContext(AdminStoreContext);
+  const role: AdminPortalRole = adminStore?.isAuthenticated
+    ? deriveAdminPortalRole(
+        adminStore.currentStaff.roles,
+        adminStore.currentStaff.departmentCode,
+      )
+    : 'Admin';
   const routerNavigate = useNavigate();
   const navigate = (to: To, options?: NavigateOptions) => {
     if (!onBeforeNavigate || onBeforeNavigate()) routerNavigate(to, options);
@@ -241,7 +246,6 @@ export function AdminShell({
           currentPathname={location.pathname}
           onTogglePin={handleTogglePin}
           onOpenQuickJump={openQuickJump}
-          onChangeRole={setRole}
           onRequestExpandFooter={() => setIsHovered(true)}
           onSignOut={() => {
             if (adminStore?.isAuthenticated) {
@@ -272,7 +276,6 @@ export function AdminShell({
               currentPathname={location.pathname}
               onCloseMobile={() => setMobileMenuOpen(false)}
               onOpenQuickJump={openQuickJump}
-              onChangeRole={setRole}
               onSignOut={() => {
             if (adminStore?.isAuthenticated) {
               void adminStore.signOut();

@@ -60,7 +60,12 @@ public sealed class SubmitCompanyVerificationHandler(
         CancellationToken cancellationToken)
     {
         var gate = await ApplicantVerificationShared.ValidateActiveApplicantAsync(
-            command.UserId, command.PortalAccountId, identityReader, cancellationToken);
+            command.UserId,
+            command.PortalAccountId,
+            identityReader,
+            cancellationToken,
+            expectedPrimaryRole: "SHIPPER",
+            allowedPortals: ["SHIPPER_APP", "SHIPPER_WEB"]);
         if (gate.IsFailure)
         {
             return Result.Failure<MyCompanyVerificationDto>(gate.Error);
@@ -106,51 +111,58 @@ public sealed class SubmitCompanyVerificationHandler(
             return Result.Failure<MyCompanyVerificationDto>(docSetResult.Error);
         }
 
+        var fields = new CompanyUpsertFields(
+            "BUSINESS_SHIPPER",
+            command.EnterpriseName.Trim(),
+            command.CommercialRegistrationNumber.Trim(),
+            command.CrExpiryDate,
+            null,
+            null);
+
+        var docHashes = ApplicantVerificationShared.ComputeDocumentHashes(payloadResult.Value);
+        if (await repository.IsCompanySubmissionUnchangedAsync(command.UserId, fields, docHashes, cancellationToken))
+        {
+            return Result.Failure<MyCompanyVerificationDto>(
+                DomainError.Conflict(VerificationErrors.SubmitNoChangesToSubmit));
+        }
+
         var tempRequestId = Guid.CreateVersion7();
         var prepared = await ApplicantVerificationShared.SaveToStorageAsync(
             command.UserId, tempRequestId, payloadResult.Value.Values, fileStorage, cancellationToken);
 
+        SubmitBundlePersistenceOutcome outcome;
         try
         {
-            var fields = new CompanyUpsertFields(
-                "BUSINESS_SHIPPER",
-                command.EnterpriseName.Trim(),
-                command.CommercialRegistrationNumber.Trim(),
-                command.CrExpiryDate,
-                null,
-                null);
-
-            var outcome = await repository.SaveAndSubmitCompanyAsync(
+            outcome = await repository.SaveAndSubmitCompanyAsync(
                 command.UserId,
                 command.PortalAccountId,
                 fields,
                 prepared,
                 now,
                 cancellationToken);
-
-            if (!outcome.Succeeded)
-            {
-                await ApplicantVerificationShared.CleanupFilesAsync(
-                    prepared.Select(x => x.StorageKey), fileStorage, logger, cancellationToken);
-                var err = outcome.ErrorCode == VerificationErrors.PersonalIdSubmitLockedForReview
-                    ? DomainError.Conflict(VerificationErrors.PersonalIdSubmitLockedForReview)
-                    : DomainError.Validation(outcome.ErrorCode ?? VerificationErrors.PersonalIdSubmitInvalidInput);
-                return Result.Failure<MyCompanyVerificationDto>(err);
-            }
-
-            await ApplicantVerificationShared.CleanupFilesAsync(
-                outcome.ReplacedOldStorageKeys, fileStorage, logger, cancellationToken);
-
-            queueNotifier?.NotifyQueueChanged("REQUEST_SUBMITTED");
-            var updated = await repository.GetMyCompanyVerificationAsync(
-                command.UserId, command.PortalAccountId, isPersonalIdVerified: true, cancellationToken);
-            return Result.Success(updated);
         }
         catch
         {
+            // Only clean up newly uploaded files if the DB transaction failed before commit.
             await ApplicantVerificationShared.CleanupFilesAsync(
                 prepared.Select(x => x.StorageKey), fileStorage, logger, CancellationToken.None);
             throw;
         }
+
+        if (!outcome.Succeeded)
+        {
+            await ApplicantVerificationShared.CleanupFilesAsync(
+                prepared.Select(x => x.StorageKey), fileStorage, logger, cancellationToken);
+            var err = ApplicantVerificationShared.MapPersistenceError(outcome.ErrorCode);
+            return Result.Failure<MyCompanyVerificationDto>(err);
+        }
+
+        await ApplicantVerificationShared.CleanupFilesAsync(
+            outcome.ReplacedOldStorageKeys, fileStorage, logger, cancellationToken);
+
+        queueNotifier?.NotifyQueueChanged("REQUEST_SUBMITTED");
+        var updated = await repository.GetMyCompanyVerificationAsync(
+            command.UserId, command.PortalAccountId, isPersonalIdVerified: true, cancellationToken);
+        return Result.Success(updated);
     }
 }

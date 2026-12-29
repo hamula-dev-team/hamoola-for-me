@@ -8,6 +8,7 @@ import 'package:driver_app/core/session/driver_session_controller.dart';
 import 'package:driver_app/core/theme/driver_theme.dart';
 import 'package:driver_app/features/home/presentation/widgets/account_verification_banner.dart';
 import 'package:driver_app/features/home/presentation/widgets/unverified_orders_dialog.dart';
+import 'package:driver_app/shared/widgets/approval_toast_overlay.dart';
 
 /// Primary Driver Home tab body displaying greeting, verification card, quick actions, and activity.
 class HomeTabView extends StatelessWidget {
@@ -26,7 +27,6 @@ class HomeTabView extends StatelessWidget {
       showUnverifiedOrdersGuardDialog(
         context: context,
         status: sessionController.accountStatus,
-        onVerifyNow: () => context.push('/verify-driver'),
       );
       return;
     }
@@ -42,34 +42,32 @@ class HomeTabView extends StatelessWidget {
   }
 
   void _handleNotificationsTap(BuildContext context) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: DriverColors.navy,
-          content: Text(context.l10n.screenHomeNotificationsEmpty),
-        ),
-      );
+    context.push('/notifications');
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final driverName = sessionController.driverName?.trim().isNotEmpty == true
-        ? sessionController.driverName!.trim()
+    final resolvedDisplayName = sessionController.firstNameForGreeting;
+    final driverName = resolvedDisplayName.isNotEmpty
+        ? resolvedDisplayName
         : l10n.screenHomeDefaultDriverName;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final horizontalPadding = constraints.maxWidth < 360 ? 16.0 : 20.0;
 
-        return SingleChildScrollView(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            horizontalPadding,
-            16,
-            horizontalPadding,
-            24,
-          ),
+        return RefreshIndicator(
+          color: DriverColors.primary,
+          onRefresh: sessionController.syncCurrentUserProfile,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsetsDirectional.fromSTEB(
+              horizontalPadding,
+              16,
+              horizontalPadding,
+              24,
+            ),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(
@@ -133,14 +131,36 @@ class HomeTabView extends StatelessWidget {
                           child: InkWell(
                             onTap: () => _handleNotificationsTap(context),
                             borderRadius: BorderRadius.circular(12),
-                            child: const SizedBox(
+                            child: SizedBox(
                               width: 42,
                               height: 42,
                               child: Center(
-                                child: AppIcon(
-                                  AppIconName.bell,
-                                  size: AppIconSize.md,
-                                  color: DriverColors.textPrimary,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    const AppIcon(
+                                      AppIconName.bell,
+                                      size: AppIconSize.md,
+                                      color: DriverColors.textPrimary,
+                                    ),
+                                    if (sessionController.accountStatus ==
+                                            DriverAccountStatus.rejected ||
+                                        sessionController
+                                            .rejectedVerificationSections
+                                            .isNotEmpty)
+                                      PositionedDirectional(
+                                        top: -2,
+                                        end: -2,
+                                        child: Container(
+                                          width: 8,
+                                          height: 8,
+                                          decoration: const BoxDecoration(
+                                            color: DriverColors.error,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -153,9 +173,42 @@ class HomeTabView extends StatelessWidget {
                     const SizedBox(height: 18),
                     AccountVerificationBanner(
                       status: sessionController.accountStatus,
+                      hasVerifiedBefore: sessionController.hasVerifiedBefore,
+                      rejectionReason: sessionController.rejectionReason,
+                      sections: sessionController.verificationSections,
                       onVerifyTap: () => context.push('/verify-driver'),
+                      onRejectedTap: () => context.push('/notifications'),
+                      onSectionTap: (sectionType) {
+                        final route = switch (sectionType) {
+                          'PERSONAL_ID' => '/profile/national-id',
+                          'DRIVER_LICENSE' => '/profile/driving-license',
+                          'COMMERCIAL_GUARANTEE' =>
+                            '/profile/commercial-guarantee',
+                          _ => '/verify-driver',
+                        };
+                        context.push(route);
+                      },
                     ),
                   ],
+                  DriverApprovalToastTrigger(
+                    isActive: sessionController.isActive,
+                    accountStatus: sessionController.accountStatus,
+                    expiryStatus: sessionController.expiryStatus,
+                    accountKey: sessionController.formattedRegisteredPhone,
+                    sections: sessionController.verificationSections,
+                    sectionLabelBuilder: (sectionType) => switch (sectionType) {
+                      'PERSONAL_ID' => l10n.screenAccountNationalId,
+                      'DRIVER_LICENSE' => l10n.screenAccountDrivingLicense,
+                      'COMMERCIAL_GUARANTEE' =>
+                        l10n.screenAccountCommercialGuarantee,
+                      _ => sectionType,
+                    },
+                    message: l10n.screenHomeApprovedGreeting(
+                      sessionController.firstNameForGreeting.isNotEmpty
+                          ? sessionController.firstNameForGreeting
+                          : l10n.screenHomeDefaultDriverName,
+                    ),
+                  ),
                   const SizedBox(height: 20),
                   IntrinsicHeight(
                     child: Row(
@@ -248,6 +301,7 @@ class HomeTabView extends StatelessWidget {
               ),
             ),
           ),
+        ),
         );
       },
     );

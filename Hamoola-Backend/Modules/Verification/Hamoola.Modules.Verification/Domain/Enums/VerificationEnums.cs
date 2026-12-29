@@ -2,6 +2,7 @@ namespace Hamoola.Modules.Verification.Domain.Enums;
 
 public enum VerificationRequestType
 {
+    Dossier,
     PersonalId,
     Driver,
     Company
@@ -13,7 +14,26 @@ public enum VerificationRequestStatus
     Submitted,
     Approved,
     Rejected,
+    PartiallyRejected,
     Cancelled
+}
+
+public enum VerificationSectionType
+{
+    PersonalId,
+    DriverLicense,
+    CommercialGuarantee,
+    CompanyDocs,
+    TransportLicense
+}
+
+public enum VerificationSectionStatus
+{
+    NotSubmitted,
+    Draft,
+    Submitted,
+    Approved,
+    Rejected
 }
 
 public enum VerificationDocumentType
@@ -61,6 +81,7 @@ public static class VerificationEnumCodec
 {
     public static string ToDatabaseValue(VerificationRequestType value) => value switch
     {
+        VerificationRequestType.Dossier => "DOSSIER",
         VerificationRequestType.PersonalId => "PERSONAL_ID",
         VerificationRequestType.Driver => "DRIVER",
         VerificationRequestType.Company => "COMPANY",
@@ -73,7 +94,28 @@ public static class VerificationEnumCodec
         VerificationRequestStatus.Submitted => "SUBMITTED",
         VerificationRequestStatus.Approved => "APPROVED",
         VerificationRequestStatus.Rejected => "REJECTED",
+        VerificationRequestStatus.PartiallyRejected => "PARTIALLY_REJECTED",
         VerificationRequestStatus.Cancelled => "CANCELLED",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static string ToDatabaseValue(VerificationSectionType value) => value switch
+    {
+        VerificationSectionType.PersonalId => "PERSONAL_ID",
+        VerificationSectionType.DriverLicense => "DRIVER_LICENSE",
+        VerificationSectionType.CommercialGuarantee => "COMMERCIAL_GUARANTEE",
+        VerificationSectionType.CompanyDocs => "COMPANY_DOCS",
+        VerificationSectionType.TransportLicense => "TRANSPORT_LICENSE",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static string ToDatabaseValue(VerificationSectionStatus value) => value switch
+    {
+        VerificationSectionStatus.NotSubmitted => "NOT_SUBMITTED",
+        VerificationSectionStatus.Draft => "DRAFT",
+        VerificationSectionStatus.Submitted => "SUBMITTED",
+        VerificationSectionStatus.Approved => "APPROVED",
+        VerificationSectionStatus.Rejected => "REJECTED",
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
     };
 

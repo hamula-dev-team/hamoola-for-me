@@ -11,9 +11,11 @@ public sealed class RequestDocument
     public Guid Id { get; private set; }
     public Guid RequestId { get; private set; }
     public VerificationDocumentType DocumentType { get; private set; }
+    public string? SectionType { get; private set; }
     public string FileStorageKey { get; private set; } = string.Empty;
     public string MimeType { get; private set; } = string.Empty;
     public int FileSizeBytes { get; private set; }
+    public string? ChecksumSha256 { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
@@ -24,7 +26,8 @@ public sealed class RequestDocument
         string fileStorageKey,
         string mimeType,
         int fileSizeBytes,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        string? checksumSha256 = null)
     {
         return new RequestDocument
         {
@@ -34,16 +37,18 @@ public sealed class RequestDocument
             FileStorageKey = fileStorageKey,
             MimeType = mimeType,
             FileSizeBytes = fileSizeBytes,
+            ChecksumSha256 = checksumSha256,
             CreatedAt = nowUtc,
             UpdatedAt = nowUtc
         };
     }
 
-    public void ReplaceFile(string fileStorageKey, string mimeType, int fileSizeBytes, DateTimeOffset nowUtc)
+    public void ReplaceFile(string fileStorageKey, string mimeType, int fileSizeBytes, DateTimeOffset nowUtc, string? checksumSha256 = null)
     {
         FileStorageKey = fileStorageKey;
         MimeType = mimeType;
         FileSizeBytes = fileSizeBytes;
+        ChecksumSha256 = checksumSha256;
         UpdatedAt = nowUtc;
     }
 }

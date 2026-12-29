@@ -90,6 +90,7 @@ public static class IdentityErrors
     public const string AuthChangePasswordInvalidCurrentPassword = "Identity.Auth.ChangePassword.InvalidCurrentPassword";
     public const string AuthChangePasswordPasswordMismatch = "Identity.Auth.ChangePassword.PasswordMismatch";
     public const string AuthChangePasswordWeakPassword = "Identity.Auth.ChangePassword.WeakPassword";
+    public const string AuthChangePasswordSameAsCurrent = "Identity.Auth.ChangePassword.SameAsCurrent";
 
     public const string AuthSessionsListSuccess = "Identity.Auth.Sessions.List.Success";
     public const string AuthSessionRevokeSuccess = "Identity.Auth.Sessions.Revoke.Success";
@@ -113,9 +114,11 @@ public static class IdentityErrors
     public const string AdminUsersNotFound = "Identity.Admin.Users.NotFound";
     public const string AdminUsersReasonRequired = "Identity.Admin.Users.ReasonRequired";
     public const string AdminUsersLockSuccess = "Identity.Admin.Users.Lock.Success";
+    public const string AdminUsersLockInvalidUntil = "Identity.Admin.Users.Lock.InvalidUntil";
     public const string AdminUsersUnlockSuccess = "Identity.Admin.Users.Unlock.Success";
     public const string AdminUsersResetLockoutSuccess = "Identity.Admin.Users.ResetLockout.Success";
     public const string AdminUsersResetLockoutInvalidState = "Identity.Admin.Users.ResetLockout.InvalidState";
+    public const string AdminUsersInvalidStateTransition = "Identity.Admin.Users.InvalidStateTransition";
     public const string AdminUsersBanSuccess = "Identity.Admin.Users.Ban.Success";
     public const string AdminUsersUnbanSuccess = "Identity.Admin.Users.Unban.Success";
     public const string AdminUsersChangePhoneSuccess = "Identity.Admin.Users.ChangePhone.Success";

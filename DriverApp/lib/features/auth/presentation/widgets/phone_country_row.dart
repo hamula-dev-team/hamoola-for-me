@@ -6,6 +6,7 @@ import 'package:driver_app/core/icons/app_icon_name.dart';
 import 'package:driver_app/core/icons/country_flag_icon.dart';
 import 'package:driver_app/core/l10n/l10n_extension.dart';
 import 'package:driver_app/core/theme/driver_theme.dart';
+import 'package:driver_app/core/validation/form_validators.dart';
 import 'package:driver_app/features/auth/domain/country_code_option.dart';
 
 /// Shared responsive phone and interactive country selector row (~68% / ~32%).
@@ -51,7 +52,7 @@ class DriverPhoneCountryRow extends StatelessWidget {
       textAlign: isRtl ? TextAlign.right : TextAlign.left,
       style: Theme.of(context).textTheme.bodyLarge,
       inputFormatters: [
-        FilteringTextInputFormatter.digitsOnly,
+        const AsciiDigitsInputFormatter(),
         LengthLimitingTextInputFormatter(selectedCountry.maxLength),
       ],
       decoration: InputDecoration(

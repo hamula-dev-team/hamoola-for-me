@@ -1,7 +1,7 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
-import { useEscapeKey } from '../../../shared/hooks/useEscapeKey.ts';
+import { useEscapeLayer } from '../../../shared/keyboard/useEscapeLayer.ts';
 
 export type QueueActionModalMode = 'return' | 'close';
 
@@ -32,7 +32,11 @@ export function QueueActionModal({
   const isAr = !i18n.language.startsWith('en');
   const [reason, setReason] = useState('');
 
-  useEscapeKey(!isSubmitting, onCancel);
+  useEscapeLayer({
+    active: true,
+    canDismiss: !isSubmitting,
+    onDismiss: onCancel,
+  });
 
   const isReturn = mode === 'return';
 

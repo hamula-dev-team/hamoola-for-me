@@ -18,9 +18,15 @@ public static class VerificationErrors
     public const string PersonalIdSubmitInvalidDocumentPayload = "Verification.PersonalId.Submit.InvalidDocumentPayload";
     public const string PersonalIdSubmitAlreadySubmitted = "Verification.PersonalId.Submit.AlreadySubmitted";
     public const string PersonalIdSubmitLockedForReview = "Verification.PersonalId.Submit.LockedForReview";
+    public const string SubmitNoChangesToSubmit = "Verification.Submit.NoChangesToSubmit";
     public const string PersonalIdSubmitAlreadyVerified = "Verification.PersonalId.Submit.AlreadyVerified";
     public const string PersonalIdSubmitDuplicateIdNumber = "Verification.PersonalId.Submit.DuplicateIdNumber";
     public const string PersonalIdSubmitAccountNotActive = "Verification.PersonalId.Submit.AccountNotActive";
+    public const string PersonalIdSubmitUnderAge = "Verification.PersonalId.Submit.UnderAge";
+    public const string SectionFinalRejected = "Verification.Section.FinalRejected";
+    public const string SectionLockedForReview = "Verification.Section.LockedForReview";
+    public const string SubmitRateLimited = "Verification.Submit.RateLimited";
+    public const string DocumentExpired = "Verification.Document.Expired";
 
     public const string CompanyGetMeSuccess = "Verification.Company.GetMe.Success";
     public const string CompanySubmitSuccess = "Verification.Company.Submit.Success";
@@ -54,11 +60,6 @@ public static class VerificationErrors
 
     public const string AdminQueueNoticeAckSuccess = "Verification.AdminQueue.NoticeAck.Success";
 
-    public const string AdminQueueSaveDraftSuccess = "Verification.AdminQueue.SaveDraft.Success";
-    public const string AdminQueueSaveDraftAssignmentStale = "Verification.AdminQueue.SaveDraft.AssignmentStale";
-    public const string AdminQueueSaveDraftInvalidData = "Verification.AdminQueue.SaveDraft.InvalidData";
-    public const string AdminQueueSaveDraftInvalidStatus = "Verification.AdminQueue.SaveDraft.InvalidStatus";
-
     public const string AdminQueueReturnSuccess = "Verification.AdminQueue.Return.Success";
     public const string AdminQueueReturnAssignmentStale = "Verification.AdminQueue.Return.AssignmentStale";
     public const string AdminQueueReturnForbidden = "Verification.AdminQueue.Return.Forbidden";
@@ -84,8 +85,16 @@ public static class VerificationErrors
 
     public const string AdminRejectSuccess = "Verification.AdminReject.Success";
     public const string AdminRejectReasonRequired = "Verification.AdminReject.ReasonRequired";
+    public const string AdminRejectInvalidReasonCode = "Verification.AdminReject.InvalidReasonCode";
+    public const string AdminRejectInvalidRejectType = "Verification.AdminReject.InvalidRejectType";
     public const string AdminRejectInvalidStatus = "Verification.AdminReject.InvalidStatus";
     public const string AdminRejectForbidden = "Verification.AdminReject.Forbidden";
     public const string AdminRejectAssignmentConflict = "Verification.AdminReject.AssignmentConflict";
     public const string AdminRejectAssignmentStale = "Verification.AdminReject.AssignmentStale";
+
+    public const string RejectionReasonsListSuccess = "Verification.RejectionReasons.List.Success";
+    public const string RejectionReasonsUpsertSuccess = "Verification.RejectionReasons.Upsert.Success";
+    public const string RejectionReasonsNotFound = "Verification.RejectionReasons.NotFound";
+    public const string RejectionReasonsInvalidInput = "Verification.RejectionReasons.InvalidInput";
+    public const string RejectionReasonsConcurrencyConflict = "Verification.RejectionReasons.ConcurrencyConflict";
 }

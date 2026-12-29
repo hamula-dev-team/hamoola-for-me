@@ -1,4 +1,4 @@
-﻿import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
@@ -48,7 +48,6 @@ export function StaffDetailPage() {
   const isAr = !i18n.language.startsWith('en');
   const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
   const canManage = hasPermission('staff.manage');
-  const canManageRbac = hasPermission('rbac.manage');
 
   const [detail, setDetail] = useState<StaffDetailDto | null>(null);
   const [departments, setDepartments] = useState<StaffDepartmentCatalogDto[]>([]);
@@ -88,16 +87,19 @@ export function StaffDetailPage() {
     setActiveError(null);
   }, []);
 
-  const fetchAllData = useCallback(async () => {
-    if (!accessToken || !staffId) return null;
-    const [detailRes, deptsRes, rolesRes, permsRes] = await Promise.all([
-      fetchStaffDetailApi(accessToken, i18n.language, staffId),
-      fetchDepartmentsCatalogApi(accessToken, i18n.language),
-      fetchRolesCatalogApi(accessToken, i18n.language),
-      fetchPermissionsCatalogApi(accessToken, i18n.language),
-    ]);
-    return { detailRes, deptsRes, rolesRes, permsRes };
-  }, [accessToken, i18n.language, staffId]);
+  const fetchAllData = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!accessToken || !staffId) return null;
+      const [detailRes, deptsRes, rolesRes, permsRes] = await Promise.all([
+        fetchStaffDetailApi(accessToken, i18n.language, staffId, signal),
+        fetchDepartmentsCatalogApi(accessToken, i18n.language, signal),
+        fetchRolesCatalogApi(accessToken, i18n.language, signal),
+        fetchPermissionsCatalogApi(accessToken, i18n.language, signal),
+      ]);
+      return { detailRes, deptsRes, rolesRes, permsRes };
+    },
+    [accessToken, i18n.language, staffId],
+  );
 
   const applyFetchResults = useCallback(
     (bundle: Awaited<ReturnType<typeof fetchAllData>>) => {
@@ -141,14 +143,24 @@ export function StaffDetailPage() {
   }, [accessToken, applyFetchResults, fetchAllData, staffId]);
 
   useEffect(() => {
-    let active = true;
-    void fetchAllData().then((bundle) => {
-      if (active) {
-        applyFetchResults(bundle);
-      }
-    });
+    const controller = new AbortController();
+    void fetchAllData(controller.signal)
+      .then((bundle) => {
+        if (!controller.signal.aborted) {
+          applyFetchResults(bundle);
+        }
+      })
+      .catch((err: unknown) => {
+        if (
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === 'AbortError')
+        ) {
+          return;
+        }
+        setIsLoading(false);
+      });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [applyFetchResults, fetchAllData]);
 
@@ -205,7 +217,7 @@ export function StaffDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-[1040px] py-12 text-center text-[14px] font-semibold text-[#64748B]">
+      <div className="mx-auto max-w-[1040px] py-12 text-center text-[14px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
         {t('admin:staff.detail.loading')}
       </div>
     );
@@ -213,15 +225,15 @@ export function StaffDetailPage() {
 
   if (loadError || !detail) {
     return (
-      <div className="mx-auto max-w-[720px] space-y-4 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] p-6">
-        <p className="text-[14px] font-bold text-[#B91C1C]">
+      <div className="mx-auto max-w-[720px] space-y-4 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] p-6 dark:border-[#991B1B]/60 dark:bg-[#450A0A]/40">
+        <p className="text-[14px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
           {loadError ?? t('admin:staff.detail.notFound')}
         </p>
         <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
             onClick={() => navigate('/staff')}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#14213D]"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#14213D] hover:bg-[#F8FAFC] dark:border-[#475569] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
           >
             <AppIcon name="arrowLeft" size="sm" flipInRtl />
             <span>{t('admin:staff.actions.backToDirectory')}</span>
@@ -243,11 +255,12 @@ export function StaffDetailPage() {
   const displayDeptName = isAr ? detail.departmentNameAr : detail.departmentNameEn;
   const isTerminated = detail.employmentStatus === 'TERMINATED';
   const isSuspended = detail.employmentStatus === 'SUSPENDED';
-  const canEditAccess = (canManageRbac || canManage) && !isTerminated && !isSuspended;
+  const isSelf = currentStaff?.id === detail.id;
+  const canEditAccess = canManage && !isTerminated && !isSuspended && !isSelf;
   const canUnlock = canManage && !isTerminated && (isLocked || detail.failedLoginAttempts > 0);
   const canResetPassword =
-    canManage && !isTerminated && (!detail.isSystemProtected || currentStaff.id === detail.id);
-  const canChangeStatus = canManage && !isTerminated && !detail.isSystemProtected;
+    canManage && !isTerminated && (!detail.isSystemProtected || isSelf);
+  const canChangeStatus = canManage && !isTerminated && !detail.isSystemProtected && !isSelf;
 
   const handleTogglePermission = (code: PermissionCode) => {
     const fromRole = roleIncludedSet.has(code);
@@ -331,14 +344,14 @@ export function StaffDetailPage() {
   return (
     <div className="mx-auto max-w-[1040px] space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[12px] font-semibold text-[#64748B]">
+        <p className="text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
           {t('admin:staff.detail.breadcrumb')}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => void loadData()}
-            className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#14213D] hover:bg-[#F8FAFC]"
+            className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#14213D] hover:bg-[#F8FAFC] dark:border-[#475569] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
           >
             <AppIcon name="refreshCw" size="sm" />
             <span>{t('admin:staff.actions.refreshProfile')}</span>
@@ -346,7 +359,7 @@ export function StaffDetailPage() {
           <button
             type="button"
             onClick={() => navigate('/staff')}
-            className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#14213D] hover:bg-[#F8FAFC]"
+            className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#14213D] hover:bg-[#F8FAFC] dark:border-[#475569] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
           >
             <AppIcon name="arrowLeft" size="sm" flipInRtl />
             <span>{t('admin:staff.actions.backToDirectory')}</span>
@@ -355,23 +368,23 @@ export function StaffDetailPage() {
       </div>
 
       {/* Compact Identity Header Card (No lastLogin, no verbose status banners) */}
-      <section className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+      <section className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 dark:border-[#334155] dark:bg-[#1E293B]">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-4 dark:border-[#334155]">
           <div className="flex min-w-0 items-start gap-3.5">
             <div
               aria-hidden="true"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#EEF2FF] text-[18px] font-bold text-[#4338CA]"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#EEF2FF] text-[18px] font-bold text-[#4338CA] dark:bg-[#312E81]/60 dark:text-[#C7D2FE]"
             >
               {displayName.trim().slice(0, 1)}
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[19px] font-bold text-[#14213D] sm:text-[21px]">
+                <h1 className="text-[19px] font-bold text-[#14213D] sm:text-[21px] dark:text-[#F1F5F9]">
                   {displayName}
                 </h1>
                 <span
                   dir="ltr"
-                  className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-0.5 font-mono text-[12px] font-bold tabular-nums text-[#14213D]"
+                  className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-0.5 font-mono text-[12px] font-bold tabular-nums text-[#14213D] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9]"
                 >
                   {detail.employeeCode}
                 </span>
@@ -390,7 +403,7 @@ export function StaffDetailPage() {
                 type="button"
                 disabled={!canChangeStatus}
                 onClick={() => setModalKind('status')}
-                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#14213D] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#14213D] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#475569] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
               >
                 <AppIcon name="shield" size="sm" />
                 <span>{t('admin:staff.actions.changeStatus')}</span>
@@ -400,7 +413,7 @@ export function StaffDetailPage() {
                 type="button"
                 disabled={!canResetPassword}
                 onClick={() => setModalKind('resetPassword')}
-                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#14213D] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-bold text-[#14213D] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#475569] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
               >
                 <AppIcon name="key" size="sm" />
                 <span>{t('admin:staff.actions.resetPassword')}</span>
@@ -421,25 +434,25 @@ export function StaffDetailPage() {
         </div>
 
         <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-[6px] bg-[#F8FAFC] px-3.5 py-2.5">
-            <dt className="text-[11.5px] font-semibold text-[#64748B]">
+          <div className="rounded-[6px] bg-[#F8FAFC] px-3.5 py-2.5 dark:bg-[#0F172A]">
+            <dt className="text-[11.5px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
               {t('admin:staff.detail.meta.department')}
             </dt>
-            <dd className="mt-0.5 text-[13.5px] font-bold text-[#14213D]">{displayDeptName}</dd>
+            <dd className="mt-0.5 text-[13.5px] font-bold text-[#14213D] dark:text-[#F1F5F9]">{displayDeptName}</dd>
           </div>
-          <div className="rounded-[6px] bg-[#F8FAFC] px-3.5 py-2.5">
-            <dt className="text-[11.5px] font-semibold text-[#64748B]">
+          <div className="rounded-[6px] bg-[#F8FAFC] px-3.5 py-2.5 dark:bg-[#0F172A]">
+            <dt className="text-[11.5px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
               {t('admin:myProfile.fields.email')}
             </dt>
-            <dd dir="ltr" className="mt-0.5 truncate text-start font-mono text-[13px] font-bold text-[#14213D]">
+            <dd dir="ltr" className="mt-0.5 truncate text-start font-mono text-[13px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
               {detail.email}
             </dd>
           </div>
-          <div className="rounded-[6px] bg-[#F8FAFC] px-3.5 py-2.5">
-            <dt className="text-[11.5px] font-semibold text-[#64748B]">
+          <div className="rounded-[6px] bg-[#F8FAFC] px-3.5 py-2.5 dark:bg-[#0F172A]">
+            <dt className="text-[11.5px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
               {t('admin:staff.detail.meta.hiredAt')}
             </dt>
-            <dd dir="ltr" className="mt-0.5 text-start font-mono text-[13px] font-bold tabular-nums text-[#14213D]">
+            <dd dir="ltr" className="mt-0.5 text-start font-mono text-[13px] font-bold tabular-nums text-[#14213D] dark:text-[#F1F5F9]">
               {detail.hiredAt}
             </dd>
           </div>
@@ -447,14 +460,14 @@ export function StaffDetailPage() {
       </section>
 
       {detail.isSystemProtected ? (
-        <section className="rounded-[6px] border border-[#C7D2FE] bg-[#EEF2FF] p-5">
+        <section className="rounded-[6px] border border-[#C7D2FE] bg-[#EEF2FF] p-5 dark:border-[#4338CA]/50 dark:bg-[#1E1B4B]/60">
           <div className="flex items-start gap-3">
-            <AppIcon name="shield" size="md" className="mt-0.5 shrink-0 text-[#4338CA]" />
+            <AppIcon name="shield" size="md" className="mt-0.5 shrink-0 text-[#4338CA] dark:text-[#A5B4FC]" />
             <div className="space-y-1">
-              <h2 className="text-[15.5px] font-bold text-[#14213D]">
+              <h2 className="text-[15.5px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
                 {t('admin:staff.detail.protectedRoleHint')}
               </h2>
-              <p className="text-[13px] font-semibold text-[#475569]">
+              <p className="text-[13px] font-semibold text-[#475569] dark:text-[#C7D2FE]">
                 {t('admin:staff.detail.protectedNotice')}
               </p>
             </div>
@@ -464,10 +477,10 @@ export function StaffDetailPage() {
         <form
           onSubmit={handleSaveAccess}
           noValidate
-          className="space-y-4 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5"
+          className="space-y-4 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-5 dark:border-[#334155] dark:bg-[#1E293B]"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3.5">
-            <h2 className="text-[16px] font-bold text-[#14213D]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3.5 dark:border-[#334155]">
+            <h2 className="text-[16px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
               {t('admin:staff.switchboard.title')}
             </h2>
 
@@ -489,7 +502,7 @@ export function StaffDetailPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="staff-detail-dept" className="mb-1.5 block text-[13px] font-bold text-[#14213D]">
+              <label htmlFor="staff-detail-dept" className="mb-1.5 block text-[13px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                 {t('admin:staff.createDrawer.departmentLabel')}
               </label>
               <select
@@ -527,14 +540,14 @@ export function StaffDetailPage() {
                 ))}
               </select>
               {activeError?.field === 'departmentCode' && (
-                <p role="alert" className="mt-1.5 text-[12.5px] font-bold text-[#DC2626]">
+                <p role="alert" className="mt-1.5 text-[12.5px] font-bold text-[#DC2626] dark:text-[#FCA5A5]">
                   {t(activeError.messageKey, activeError.messageParams ?? {})}
                 </p>
               )}
             </div>
 
             <div>
-              <label htmlFor="staff-detail-role" className="mb-1.5 block text-[13px] font-bold text-[#14213D]">
+              <label htmlFor="staff-detail-role" className="mb-1.5 block text-[13px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                 {t('admin:staff.createDrawer.roleSelectLabel')}
               </label>
               <select

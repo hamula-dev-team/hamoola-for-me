@@ -264,7 +264,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenHomeGreetingPrefix => 'أهلاً، ';
 
   @override
-  String get screenHomeDefaultShipperName => 'شريك الشحن';
+  String get screenHomeDefaultShipperName => 'شاحن';
 
   @override
   String get screenHomeNotificationsSemantics => 'الإشعارات';
@@ -386,6 +386,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errorValidationNameTooShort => 'يجب إدخال حرفين على الأقل.';
 
   @override
+  String get errorValidationNameTooLong => 'يجب ألا يتجاوز الاسم 50 حرفاً.';
+
+  @override
   String get errorValidationPhoneRequired => 'يرجى إدخال رقم الموبايل.';
 
   @override
@@ -409,7 +412,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get errorValidationPasswordStrength =>
-      'يجب أن تتكون كلمة المرور من 8 خانات على الأقل وتحتوي على حروف وأرقام.';
+      'يجب أن تتكون كلمة المرور من 8 خانات على الأقل باستخدام حروف إنجليزية أو أرقام.';
 
   @override
   String get errorValidationConfirmPasswordRequired =>
@@ -590,9 +593,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get screenShipmentsErrorSubtitle =>
       'حدث خطأ أثناء الاتصال. يرجى المحاولة مرة أخرى.';
-
-  @override
-  String get screenShipmentsRetryBtn => 'إعادة المحاولة';
 
   @override
   String get screenShipmentsOfflineBanner =>
@@ -1603,17 +1603,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenVerifyPhotoProcessingLabel => 'جاري ضغط الصورة وتجهيزها...';
 
   @override
-  String get screenVerifyLockedUnderReviewBanner =>
-      'طلب التوثيق قيد المراجعة حالياً ولا يمكن تعديل البيانات حتى انتهاء التدقيق.';
-
-  @override
-  String get screenVerifyApprovedBanner =>
-      'تم اعتماد هويتك الشخصية بنجاح، وحسابك موثق بالكامل.';
-
-  @override
-  String get screenVerifyRejectedBannerTitle => 'تمت إعادة الطلب للتعديل';
-
-  @override
   String get screenVerifySubmitBtn => 'إرسال';
 
   @override
@@ -1874,4 +1863,251 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get errorValidationActionSuccessFallback => 'تم تنفيذ العملية بنجاح.';
+
+  @override
+  String get screenHomeRejectedTitle => 'تم رفض طلب توثيق الحساب';
+
+  @override
+  String get screenHomeRejectedTapHint => 'اضغط هنا لعرض التفاصيل في الإشعارات';
+
+  @override
+  String screenHomeApprovedGreeting(String firstName) {
+    return 'أهلاً $firstName، تم توثيق حسابك بنجاح';
+  }
+
+  @override
+  String get screenHomeRejectedBodyFallback =>
+      'يرجى مراجعة البيانات والمرفقات المطلوبة ثم إعادة التقديم.';
+
+  @override
+  String get screenHomeRejectedBtn => 'تعديل وإعادة التقديم';
+
+  @override
+  String get screenAccountTypeIndividual => 'شاحن عادي';
+
+  @override
+  String get screenAccountTypeBusiness => 'شاحن تجاري';
+
+  @override
+  String get screenAccountUpgradeBusinessTitle => 'الترقية إلى شاحن تجاري';
+
+  @override
+  String get screenAccountUpgradeBusinessSubtitle =>
+      'توثيق السجل التجاري والبطاقة الضريبية';
+
+  @override
+  String get screenAccountProfileDocumentsTitle => 'ملفي ووثائقي';
+
+  @override
+  String get screenAccountProfileDocumentsSubtitle =>
+      'عرض الوثائق المعتمدة وتجديدها';
+
+  @override
+  String get screenUpgradeBusinessTitle => 'الترقية إلى شاحن تجاري';
+
+  @override
+  String get screenUpgradeBusinessEnterpriseLabel => 'اسم المنشأة / الشركة';
+
+  @override
+  String get screenUpgradeBusinessEnterpriseHint =>
+      'أدخل اسم المنشأة كما في السجل التجاري';
+
+  @override
+  String get screenUpgradeBusinessCrNumberLabel => 'رقم السجل التجاري';
+
+  @override
+  String get screenUpgradeBusinessCrExpiryLabel => 'تاريخ انتهاء السجل التجاري';
+
+  @override
+  String get screenUpgradeBusinessDocsSectionTitle => 'وثائق المنشأة المطلوبة';
+
+  @override
+  String get screenUpgradeBusinessCrModeLabel => 'طريقة إرفاق السجل التجاري';
+
+  @override
+  String get screenUpgradeBusinessCrModeImages => 'صور (أمامي وخلفي)';
+
+  @override
+  String get screenUpgradeBusinessCrModePdf => 'ملف PDF';
+
+  @override
+  String get screenUpgradeBusinessCrFrontLabel => 'السجل التجاري (أمامي)';
+
+  @override
+  String get screenUpgradeBusinessCrBackLabel => 'السجل التجاري (خلفي)';
+
+  @override
+  String get screenUpgradeBusinessCrPdfLabel => 'السجل التجاري (PDF)';
+
+  @override
+  String get screenUpgradeBusinessTaxCardLabel => 'البطاقة الضريبية';
+
+  @override
+  String get screenUpgradeBusinessSubmitBtn => 'إرسال طلب الترقية';
+
+  @override
+  String get screenUpgradeBusinessResubmitBtn => 'إعادة إرسال طلب الترقية';
+
+  @override
+  String get screenUpgradeBusinessSubmitSuccess =>
+      'تم إرسال طلب ترقية المنشأة للمراجعة بنجاح.';
+
+  @override
+  String get screenProfileDocsTitle => 'ملفي ووثائقي';
+
+  @override
+  String get screenProfileDocsPersonalIdTitle => 'الهوية الوطنية';
+
+  @override
+  String get screenProfileDocsCompanyTitle => 'وثائق المنشأة';
+
+  @override
+  String get screenProfileDocsStatusVerified => 'معتمد';
+
+  @override
+  String get screenProfileDocsStatusExpiringSoon => 'تنتهي قريباً';
+
+  @override
+  String get screenProfileDocsStatusExpired => 'منتهي';
+
+  @override
+  String get screenProfileDocsStatusRejected => 'مرفوض';
+
+  @override
+  String get screenProfileDocsUpdateBtn => 'تحديث الوثيقة';
+
+  @override
+  String get screenProfileDocsUpgradeHint =>
+      'يمكنك الترقية إلى شاحن تجاري بعد اعتماد الهوية الوطنية.';
+
+  @override
+  String get errorValidationCompanyEnterpriseRequired =>
+      'يرجى إدخال اسم المنشأة.';
+
+  @override
+  String get errorValidationCompanyCrNumberRequired =>
+      'يرجى إدخال رقم السجل التجاري.';
+
+  @override
+  String get errorValidationCompanyCrExpiryRequired =>
+      'يرجى تحديد تاريخ انتهاء السجل التجاري.';
+
+  @override
+  String get errorValidationCompanyCrExpired =>
+      'تاريخ انتهاء السجل التجاري منتهٍ.';
+
+  @override
+  String get errorValidationCompanyCrFrontRequired =>
+      'يرجى إرفاق صورة السجل التجاري (الأمامية).';
+
+  @override
+  String get errorValidationCompanyCrBackRequired =>
+      'يرجى إرفاق صورة السجل التجاري (الخلفية).';
+
+  @override
+  String get errorValidationCompanyTaxCardRequired =>
+      'يرجى إرفاق صورة البطاقة الضريبية.';
+
+  @override
+  String get errorValidationNoChangesToSubmit =>
+      'لم يتم إجراء أي تعديل على البيانات أو المرفقات.';
+
+  @override
+  String get dialogOfflineMessage => 'انت غير متصل بالانترنت';
+
+  @override
+  String get dialogDataFetchErrorMessage => 'تعذر جلب البيانات';
+
+  @override
+  String get dialogRetryBtn => 'حاول مرة أخرى';
+
+  @override
+  String get dialogAcknowledgeBtn => 'حسنا';
+
+  @override
+  String get toastVerificationRejectedGeneral =>
+      'تم رفض طلب التوثيق — راجع الإشعارات';
+
+  @override
+  String get toastVerificationExpiringSoonGeneral =>
+      'تنتهي صلاحية إحدى وثائقك قريباً — يرجى التحديث';
+
+  @override
+  String get toastVerificationExpiredGeneral =>
+      'انتهت صلاحية إحدى وثائقك — يرجى التحديث';
+
+  @override
+  String toastSectionUpdateRejected(String sectionLabel) {
+    return 'تم رفض تحديث $sectionLabel — راجع الإشعارات';
+  }
+
+  @override
+  String toastSectionUpdateApproved(String sectionLabel) {
+    return 'تم اعتماد تحديث $sectionLabel بنجاح';
+  }
+
+  @override
+  String get dialogSignOutConfirmTitle => 'هل تريد تسجيل الخروج';
+
+  @override
+  String get dialogSignOutBackBtn => 'العودة';
+
+  @override
+  String get dialogSignOutConfirmBtn => 'تأكيد';
+
+  @override
+  String get dialogBackToHomeBtn => 'الرجوع للصفحة الرئيسية';
+
+  @override
+  String get dialogDataUpdatedSuccess => 'تم تحديث البيانات بنجاح';
+
+  @override
+  String get dialogRequestUnderReview => 'الطلب قيد المراجعة';
+
+  @override
+  String get screenVerifyUpdateDataBtn => 'تحديث البيانات';
+
+  @override
+  String get screenVerifyDateDay => 'اليوم';
+
+  @override
+  String get screenVerifyDateMonth => 'الشهر';
+
+  @override
+  String get screenVerifyDateYear => 'السنة';
+
+  @override
+  String get screenVerifyDateCancel => 'إلغاء';
+
+  @override
+  String get screenVerifyDateConfirm => 'تأكيد';
+
+  @override
+  String get errorValidationInvalidIdNumber =>
+      'رقم الهوية يجب أن يحتوي على حروف إنجليزية أو أرقام أو (-) فقط.';
+
+  @override
+  String get errorValidationUnderAge => 'يجب أن لا يقل العمر عن 18 سنة.';
+
+  @override
+  String get errorValidationIssueBeforeBirth =>
+      'تاريخ الإصدار يجب أن يكون بعد تاريخ الميلاد ولا يتجاوز اليوم.';
+
+  @override
+  String get errorValidationIssueInFuture =>
+      'تاريخ الإصدار لا يمكن أن يكون في المستقبل.';
+
+  @override
+  String get errorValidationExpiryBeforeIssue =>
+      'تاريخ الانتهاء يجب أن يكون بعد تاريخ الإصدار.';
+
+  @override
+  String get errorValidationDocumentExpired =>
+      'تاريخ انتهاء الوثيقة منتهي الصلاحية.';
+
+  @override
+  String get screenAccountNationalId => 'البطاقة الشخصية';
+
+  @override
+  String get screenAccountBusinessDocs => 'وثائق النشاط التجاري';
 }

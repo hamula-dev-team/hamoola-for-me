@@ -21,7 +21,8 @@ public sealed record UpdateDepartmentPersistenceRequest(
     string DefaultRoleNameAr,
     string DefaultRoleNameEn,
     IReadOnlyList<string> PermissionCodes,
-    Guid ActorStaffId);
+    Guid ActorStaffId,
+    string? RowVersion = null);
 
 public sealed record CreateRolePersistenceRequest(
     string RoleCode,
@@ -37,7 +38,8 @@ public sealed record UpdateRolePersistenceRequest(
     string NameEn,
     bool IsActive,
     IReadOnlyList<string> PermissionCodes,
-    Guid ActorStaffId);
+    Guid ActorStaffId,
+    string? RowVersion = null);
 
 public sealed record UpdatePermissionPersistenceRequest(
     string PermissionCode,
@@ -45,7 +47,8 @@ public sealed record UpdatePermissionPersistenceRequest(
     string NameEn,
     string DepartmentCode,
     bool IsActive,
-    Guid ActorStaffId);
+    Guid ActorStaffId,
+    string? RowVersion = null);
 
 /// <summary>Persistence contract for managing departments, department-scoped roles, and permission catalog toggles.</summary>
 public interface IRbacManagementRepository

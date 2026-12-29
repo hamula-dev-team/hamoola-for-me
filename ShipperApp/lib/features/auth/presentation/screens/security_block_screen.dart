@@ -28,26 +28,32 @@ class SecurityBlockScreen extends StatefulWidget {
 }
 
 class _SecurityBlockScreenState extends State<SecurityBlockScreen> {
-  late int _remainingSeconds;
+  late DateTime? _unlockAt;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _remainingSeconds = widget.minutes > 0 ? widget.minutes * 60 : 0;
-    if (widget.reason == 'locked' && _remainingSeconds > 0) {
+    if (widget.reason == 'locked' && widget.minutes > 0) {
+      _unlockAt = DateTime.now().add(Duration(minutes: widget.minutes));
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
-        setState(() {
-          if (_remainingSeconds > 0) {
-            _remainingSeconds--;
-          }
-          if (_remainingSeconds <= 0) {
-            _timer?.cancel();
-          }
-        });
+        final remaining = _remainingSeconds();
+        setState(() {});
+        if (remaining <= 0) {
+          _timer?.cancel();
+        }
       });
+    } else {
+      _unlockAt = null;
     }
+  }
+
+  int _remainingSeconds() {
+    final target = _unlockAt;
+    if (target == null) return 0;
+    final diff = target.difference(DateTime.now()).inSeconds;
+    return diff > 0 ? diff : 0;
   }
 
   @override
@@ -76,17 +82,26 @@ class _SecurityBlockScreenState extends State<SecurityBlockScreen> {
           l10n.screenSecurityBlockDeletedTitle,
           l10n.screenSecurityBlockDeletedSubtitle,
         ),
+      'pending_deletion' => (
+          l10n.screenPendingDeletionTitle,
+          l10n.screenPendingDeletionSubtitle,
+        ),
       _ => (
           l10n.screenSecurityBlockLockedTitle,
           l10n.screenSecurityBlockLockedSubtitle,
         ),
     };
 
-    final remainingMinutes =
-        _remainingSeconds > 0 ? (_remainingSeconds / 60).ceil() : 0;
+    final secs = _remainingSeconds();
+    final remainingMinutes = secs > 0 ? (secs / 60).ceil() : 0;
 
     return PopScope(
-      canPop: true,
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          context.go('/login');
+        }
+      },
       child: Scaffold(
         backgroundColor: ShipperColors.background,
         body: SafeArea(

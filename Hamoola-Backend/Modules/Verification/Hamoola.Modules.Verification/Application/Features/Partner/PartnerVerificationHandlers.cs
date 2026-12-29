@@ -67,7 +67,12 @@ public sealed class SubmitPartnerVerificationHandler(
         CancellationToken cancellationToken)
     {
         var gate = await ApplicantVerificationShared.ValidateActiveApplicantAsync(
-            command.UserId, command.PortalAccountId, identityReader, cancellationToken);
+            command.UserId,
+            command.PortalAccountId,
+            identityReader,
+            cancellationToken,
+            expectedPrimaryRole: "PARTNER",
+            allowedPortals: ["PARTNER_WEB"]);
         if (gate.IsFailure)
         {
             return Result.Failure<MyPartnerVerificationDto>(gate.Error);
@@ -75,6 +80,10 @@ public sealed class SubmitPartnerVerificationHandler(
 
         var isAlreadyVerified = string.Equals(
             gate.Value.Account.VerificationStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase);
+        var currentState = await repository.GetMyPartnerVerificationAsync(
+            command.UserId, command.PortalAccountId, isAlreadyVerified, cancellationToken);
+        var hasExistingSubmission = currentState.CompanyDraft is not null &&
+            !string.Equals(currentState.Status, "NOT_SUBMITTED", StringComparison.OrdinalIgnoreCase);
 
         if (string.IsNullOrWhiteSpace(command.EnterpriseName) ||
             string.IsNullOrWhiteSpace(command.CommercialRegistrationNumber) ||
@@ -89,21 +98,26 @@ public sealed class SubmitPartnerVerificationHandler(
 
         var now = timeProvider.GetUtcNow();
         var todayUtc = DateOnly.FromDateTime(now.UtcDateTime);
-        if (command.CrExpiryDate < todayUtc || command.TransportLicenseExpiryDate < todayUtc)
+        var hasCompanyUpload = command.Documents.Any(d =>
+            d.DocumentType?.Trim().ToUpperInvariant() is "CR_PDF" or "CR_FRONT" or "CR_BACK" or "TAX_CARD");
+        var hasTransportLicenseUpload = command.Documents.Any(d =>
+            string.Equals(d.DocumentType?.Trim(), "TRANSPORT_LICENSE", StringComparison.OrdinalIgnoreCase));
+
+        if ((!hasExistingSubmission || hasCompanyUpload) && command.CrExpiryDate < todayUtc)
+        {
+            return Result.Failure<MyPartnerVerificationDto>(
+                DomainError.Validation(VerificationErrors.PersonalIdSubmitExpiredDocument));
+        }
+
+        if ((!hasExistingSubmission || hasTransportLicenseUpload) && command.TransportLicenseExpiryDate < todayUtc)
         {
             return Result.Failure<MyPartnerVerificationDto>(
                 DomainError.Validation(VerificationErrors.PersonalIdSubmitExpiredDocument));
         }
 
         PersonalIdUpsertFields? validatedIdFields = null;
-        if (!isAlreadyVerified)
+        if (command.PersonalIdFields is not null)
         {
-            if (command.PersonalIdFields is null)
-            {
-                return Result.Failure<MyPartnerVerificationDto>(
-                    DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidInput));
-            }
-
             var idValidation = await ApplicantVerificationShared.ValidatePersonalIdAsync(
                 command.UserId, command.PersonalIdFields, todayUtc, identityReader, profilesReader, cancellationToken);
             if (idValidation.IsFailure)
@@ -112,6 +126,11 @@ public sealed class SubmitPartnerVerificationHandler(
             }
 
             validatedIdFields = idValidation.Value;
+        }
+        else if (!isAlreadyVerified && !hasExistingSubmission)
+        {
+            return Result.Failure<MyPartnerVerificationDto>(
+                DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidInput));
         }
 
         var payloadResult = ApplicantVerificationShared.ValidateDocumentPayloads(
@@ -122,14 +141,35 @@ public sealed class SubmitPartnerVerificationHandler(
         }
 
         var docs = payloadResult.Value;
-        var docSetResult = ApplicantVerificationShared.ValidateCompanyDocumentSet(
-            docs, requireTransportLicense: true);
-        if (docSetResult.IsFailure)
+        if (docs.Count == 0)
         {
-            return Result.Failure<MyPartnerVerificationDto>(docSetResult.Error);
+            return Result.Failure<MyPartnerVerificationDto>(
+                DomainError.Validation(VerificationErrors.PersonalIdSubmitMissingDocuments));
         }
 
-        if (!isAlreadyVerified)
+        if (!hasExistingSubmission || hasCompanyUpload || hasTransportLicenseUpload)
+        {
+            if (!hasExistingSubmission)
+            {
+                var docSetResult = ApplicantVerificationShared.ValidateCompanyDocumentSet(
+                    docs, requireTransportLicense: true);
+                if (docSetResult.IsFailure)
+                {
+                    return Result.Failure<MyPartnerVerificationDto>(docSetResult.Error);
+                }
+            }
+            else if (hasCompanyUpload)
+            {
+                var docSetResult = ApplicantVerificationShared.ValidateCompanyDocumentSet(
+                    docs, requireTransportLicense: hasTransportLicenseUpload);
+                if (docSetResult.IsFailure)
+                {
+                    return Result.Failure<MyPartnerVerificationDto>(docSetResult.Error);
+                }
+            }
+        }
+
+        if (!hasExistingSubmission && !isAlreadyVerified || validatedIdFields is not null)
         {
             foreach (var reqDoc in IdentityDraft.RequiredPersonalIdDocumentTypes)
             {
@@ -141,6 +181,21 @@ public sealed class SubmitPartnerVerificationHandler(
             }
         }
 
+        var companyFields = new CompanyUpsertFields(
+            "TRANSPORT_PARTNER",
+            command.EnterpriseName.Trim(),
+            command.CommercialRegistrationNumber.Trim(),
+            command.CrExpiryDate,
+            command.TransportLicenseNumber.Trim(),
+            command.TransportLicenseExpiryDate);
+
+        var docHashes = ApplicantVerificationShared.ComputeDocumentHashes(docs);
+        if (await repository.IsPartnerSubmissionUnchangedAsync(command.UserId, validatedIdFields, companyFields, docHashes, cancellationToken))
+        {
+            return Result.Failure<MyPartnerVerificationDto>(
+                DomainError.Conflict(VerificationErrors.SubmitNoChangesToSubmit));
+        }
+
         var idUploadInputs = docs.Values.Where(d => IdentityDraft.RequiredPersonalIdDocumentTypes.Contains(d.DocumentType, StringComparer.Ordinal));
         var companyUploadInputs = docs.Values.Where(d => !IdentityDraft.RequiredPersonalIdDocumentTypes.Contains(d.DocumentType, StringComparer.Ordinal));
 
@@ -150,17 +205,10 @@ public sealed class SubmitPartnerVerificationHandler(
         var preparedCompanyDocs = await ApplicantVerificationShared.SaveToStorageAsync(
             command.UserId, tempGroupId, companyUploadInputs, fileStorage, cancellationToken);
 
+        SubmitBundlePersistenceOutcome outcome;
         try
         {
-            var companyFields = new CompanyUpsertFields(
-                "TRANSPORT_PARTNER",
-                command.EnterpriseName.Trim(),
-                command.CommercialRegistrationNumber.Trim(),
-                command.CrExpiryDate,
-                command.TransportLicenseNumber.Trim(),
-                command.TransportLicenseExpiryDate);
-
-            var outcome = await repository.SaveAndSubmitPartnerAsync(
+            outcome = await repository.SaveAndSubmitPartnerAsync(
                 command.UserId,
                 command.PortalAccountId,
                 isAlreadyVerified,
@@ -170,37 +218,36 @@ public sealed class SubmitPartnerVerificationHandler(
                 preparedCompanyDocs,
                 now,
                 cancellationToken);
-
-            if (!outcome.Succeeded)
-            {
-                await ApplicantVerificationShared.CleanupFilesAsync(
-                    preparedIdDocs.Concat(preparedCompanyDocs).Select(x => x.StorageKey),
-                    fileStorage, logger, cancellationToken);
-                var err = outcome.ErrorCode == VerificationErrors.PersonalIdSubmitLockedForReview
-                    ? DomainError.Conflict(VerificationErrors.PersonalIdSubmitLockedForReview)
-                    : DomainError.Validation(outcome.ErrorCode ?? VerificationErrors.PersonalIdSubmitInvalidInput);
-                return Result.Failure<MyPartnerVerificationDto>(err);
-            }
-
-            await ApplicantVerificationShared.CleanupFilesAsync(
-                outcome.ReplacedOldStorageKeys, fileStorage, logger, cancellationToken);
-
-            if (!isAlreadyVerified)
-            {
-                await identityCoordinator.MarkPortalAccountUnderReviewAsync(command.PortalAccountId, cancellationToken);
-            }
-
-            queueNotifier?.NotifyQueueChanged("REQUEST_SUBMITTED");
-            var updated = await repository.GetMyPartnerVerificationAsync(
-                command.UserId, command.PortalAccountId, isAlreadyVerified, cancellationToken);
-            return Result.Success(updated);
         }
         catch
         {
+            // Only clean up newly uploaded files if the DB transaction failed before commit.
             await ApplicantVerificationShared.CleanupFilesAsync(
                 preparedIdDocs.Concat(preparedCompanyDocs).Select(x => x.StorageKey),
                 fileStorage, logger, CancellationToken.None);
             throw;
         }
+
+        if (!outcome.Succeeded)
+        {
+            await ApplicantVerificationShared.CleanupFilesAsync(
+                preparedIdDocs.Concat(preparedCompanyDocs).Select(x => x.StorageKey),
+                fileStorage, logger, cancellationToken);
+            var err = ApplicantVerificationShared.MapPersistenceError(outcome.ErrorCode);
+            return Result.Failure<MyPartnerVerificationDto>(err);
+        }
+
+        await ApplicantVerificationShared.CleanupFilesAsync(
+            outcome.ReplacedOldStorageKeys, fileStorage, logger, cancellationToken);
+
+        if (!isAlreadyVerified)
+        {
+            await identityCoordinator.MarkPortalAccountUnderReviewAsync(command.PortalAccountId, cancellationToken);
+        }
+
+        queueNotifier?.NotifyQueueChanged("REQUEST_SUBMITTED");
+        var updated = await repository.GetMyPartnerVerificationAsync(
+            command.UserId, command.PortalAccountId, isAlreadyVerified, cancellationToken);
+        return Result.Success(updated);
     }
 }

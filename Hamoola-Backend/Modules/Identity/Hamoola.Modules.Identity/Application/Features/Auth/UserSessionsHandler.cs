@@ -38,13 +38,19 @@ public sealed class UserSessionsHandler(
             return Result.Failure<IReadOnlyList<UserSessionDto>>(DomainError.Unauthorized(IdentityErrors.AuthMeUnauthorized));
         }
 
-        var (user, _) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
-        if (user is null)
+        var (user, account) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
+        if (user is null || account is null)
         {
             return Result.Failure<IReadOnlyList<UserSessionDto>>(DomainError.NotFound(IdentityErrors.AuthMeAccountNotFound));
         }
 
         var now = timeProvider.GetUtcNow();
+        var accessError = UserAccessGuard.EvaluateMe(user, account, now);
+        if (accessError is not null)
+        {
+            return Result.Failure<IReadOnlyList<UserSessionDto>>(accessError);
+        }
+
         var sessions = await refreshTokenRepository.ListActiveSessionsAsync(userId, now, cancellationToken);
         Guid? currentFamilyId = null;
         if (!string.IsNullOrWhiteSpace(currentRefreshToken))
@@ -80,10 +86,17 @@ public sealed class UserSessionsHandler(
             return Result.Failure(DomainError.NotFound(IdentityErrors.AuthSessionNotFound));
         }
 
-        var (user, _) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
-        if (user is null)
+        var (user, account) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
+        if (user is null || account is null)
         {
             return Result.Failure(DomainError.NotFound(IdentityErrors.AuthMeAccountNotFound));
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var accessError = UserAccessGuard.EvaluateMe(user, account, now);
+        if (accessError is not null)
+        {
+            return Result.Failure(accessError);
         }
 
         var status = await refreshTokenRepository.RevokeSecondarySessionByFamilyAsync(
@@ -91,7 +104,7 @@ public sealed class UserSessionsHandler(
             tokenFamilyId,
             user.PrimaryDeviceId,
             "USER_SESSION_REVOKED",
-            timeProvider.GetUtcNow(),
+            now,
             cancellationToken);
 
         return status switch
@@ -113,10 +126,17 @@ public sealed class UserSessionsHandler(
             return Result.Failure(DomainError.Unauthorized(IdentityErrors.AuthMeUnauthorized));
         }
 
-        var (user, _) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
-        if (user is null)
+        var (user, account) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
+        if (user is null || account is null)
         {
             return Result.Failure(DomainError.NotFound(IdentityErrors.AuthMeAccountNotFound));
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var accessError = UserAccessGuard.EvaluateMe(user, account, now);
+        if (accessError is not null)
+        {
+            return Result.Failure(accessError);
         }
 
         Guid? currentFamilyId = null;

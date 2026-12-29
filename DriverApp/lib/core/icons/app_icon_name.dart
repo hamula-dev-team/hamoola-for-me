@@ -2,6 +2,9 @@
 enum AppIconName {
   hamoulaLogo,
   idCard,
+  camera,
+  documentUpload,
+  calendar,
   chevronDown,
   check,
   lock,
@@ -24,6 +27,19 @@ enum AppIconName {
   flagSaudi,
   flagUae,
   flagOman,
+  arrowBack,
+  chevronUp,
+  copy,
+  keyRound,
+  fingerprint,
+  fileText,
+  headphones,
+  messageSquare,
+  share,
+  phoneCall,
+  mapPin,
+  palette,
+  logOut,
 }
 
 /// Standardized icon dimension tokens.

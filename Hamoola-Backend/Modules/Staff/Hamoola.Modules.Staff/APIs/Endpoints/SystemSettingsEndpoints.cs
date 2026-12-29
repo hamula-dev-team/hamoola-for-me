@@ -21,6 +21,16 @@ internal static class SystemSettingsEndpoints
         string? Reason,
         string? RowVersion = null);
 
+    public sealed record BatchUpdateSystemSettingItemRequest(
+        string Key,
+        string ValueText,
+        int ExpectedVersion,
+        string? RowVersion = null);
+
+    public sealed record BatchUpdateSystemSettingsRequest(
+        IReadOnlyList<BatchUpdateSystemSettingItemRequest> Items,
+        string? Reason);
+
     public static void MapStaffSystemSettingsRoutes(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/staff/system-settings")
@@ -71,6 +81,27 @@ internal static class SystemSettingsEndpoints
             return result.ToHttpResult(StaffErrors.SystemSettingsUpdateSuccess, localizer, sharedLocalizer, httpContext);
         })
         .WithSummary("Updates a system setting value with optimistic version check and audit trail.")
+        .RequireAuthorization($"{HamoolaAuthConstants.AdminPermissionPolicyPrefix}settings.manage");
+
+        group.MapPut("/batch", async (
+            BatchUpdateSystemSettingsRequest request,
+            ICurrentActorContext actorContext,
+            UpdateSystemSettingHandler handler,
+            IStringLocalizer<StaffResource> localizer,
+            IStringLocalizer<SharedResource> sharedLocalizer,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+        {
+            var staffId = actorContext.ActorUserId ?? Guid.Empty;
+            var items = (request.Items ?? [])
+                .Select(i => new BatchUpdateSystemSettingItem(i.Key, i.ValueText, i.ExpectedVersion, i.RowVersion))
+                .ToArray();
+            var result = await handler.HandleBatchAsync(
+                new BatchUpdateSystemSettingsCommand(items, staffId, request.Reason),
+                cancellationToken);
+            return result.ToHttpResult(StaffErrors.SystemSettingsUpdateSuccess, localizer, sharedLocalizer, httpContext);
+        })
+        .WithSummary("Atomically updates multiple system settings in a single transaction with optimistic concurrency and audit trail.")
         .RequireAuthorization($"{HamoolaAuthConstants.AdminPermissionPolicyPrefix}settings.manage");
     }
 }

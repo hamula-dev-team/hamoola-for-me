@@ -141,7 +141,7 @@ internal sealed class SystemSettingsStore(
     {
         var normalized = key.Trim().ToLowerInvariant();
         return dbContext.Set<SystemSetting>()
-            .FirstOrDefaultAsync(x => x.Key == normalized, cancellationToken);
+            .FirstOrDefaultAsync(x => x.Key == normalized && !x.IsSensitive, cancellationToken);
     }
 
     public async Task<bool> StaffHasActivePermissionAsync(
@@ -223,6 +223,86 @@ internal sealed class SystemSettingsStore(
             }
 
             InvalidateCache(setting.Key, setting.Category);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            if (ownedTransaction is not null)
+            {
+                await ownedTransaction.RollbackAsync(cancellationToken);
+            }
+            return false;
+        }
+        catch
+        {
+            if (ownedTransaction is not null)
+            {
+                await ownedTransaction.RollbackAsync(cancellationToken);
+            }
+            throw;
+        }
+    }
+
+    public async Task<bool> SaveBatchUpdatedSettingsAsync(
+        IReadOnlyList<(SystemSetting Setting, int ExpectedVersion, string OldValue)> items,
+        Guid actorStaffId,
+        string? reason,
+        CancellationToken cancellationToken)
+    {
+        if (items.Count == 0)
+        {
+            return true;
+        }
+
+        await using var ownedTransaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        var tx = ownedTransaction ?? dbContext.Database.CurrentTransaction!;
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+            var connection = dbContext.Database.GetDbConnection();
+            var dbTx = tx.GetDbTransaction();
+
+            foreach (var (setting, expectedVersion, oldValue) in items)
+            {
+                var metadata = JsonSerializer.Serialize(new
+                {
+                    setting_key = setting.Key,
+                    category = setting.Category,
+                    old_value = oldValue,
+                    new_value = setting.ValueText,
+                    expected_version = expectedVersion,
+                    new_version = setting.Version
+                });
+
+                await StaffAuditLogSql.InsertAsync(
+                    connection,
+                    dbTx,
+                    new StaffSqlAuditEntry(
+                        actorStaffId,
+                        "settings.manage",
+                        "SYSTEM_SETTING_UPDATED",
+                        "settings",
+                        "entries",
+                        null,
+                        reason,
+                        metadata),
+                    cancellationToken);
+            }
+
+            if (ownedTransaction is not null)
+            {
+                await ownedTransaction.CommitAsync(cancellationToken);
+            }
+
+            foreach (var (setting, _, _) in items)
+            {
+                InvalidateCache(setting.Key, setting.Category);
+            }
+
             return true;
         }
         catch (DbUpdateConcurrencyException)

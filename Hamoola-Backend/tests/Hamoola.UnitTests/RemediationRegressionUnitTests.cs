@@ -8,6 +8,7 @@ using Hamoola.BuildingBlocks.Storage;
 using Hamoola.Modules.Identity.Application.Contracts;
 using Hamoola.Modules.Identity.Infrastructure.Services;
 using Hamoola.Modules.Profiles.Application.Abstractions;
+using Hamoola.Modules.Profiles.Application.Features.Admin;
 using Hamoola.Modules.Profiles.Application.Features.Shippers;
 using Hamoola.Modules.Staff.Domain;
 using Hamoola.Modules.Staff.Domain.Entities;
@@ -97,29 +98,33 @@ public sealed class RemediationRegressionUnitTests
         var handler = new ListShippersForAdminHandler(
             new FakeProfilesQueries(user1, user2, staff1),
             identityReader,
-            new FakeStaffSummaryReader(staff1));
+            new FakeStaffSummaryReader(staff1),
+            new FakeSystemSettingsReader());
 
-        var result = await handler.HandleAsync(TestContext.Current.CancellationToken);
+        var result = await handler.HandleAsync(1, 20, null, null, null, null, TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(2, result.Value.Count);
+        Assert.Equal(2, result.Value.Items.Count);
         Assert.Equal(0, identityReader.SingleCalls);
         Assert.Equal(1, identityReader.BatchCalls);
-        Assert.Equal("HML-CUS-00001", result.Value[0].CustomerCode);
-        Assert.Equal("HML-CUS-00002", result.Value[1].CustomerCode);
-        Assert.Equal("EMP-001", result.Value[0].ApprovedByStaffCode);
+        Assert.Equal("HML-CUS-00001", result.Value.Items[0].CustomerCode);
+        Assert.Equal("HML-CUS-00002", result.Value.Items[1].CustomerCode);
+        Assert.Equal("EMP-001", result.Value.Items[0].ApprovedByStaffCode);
+        Assert.Equal("الموظف الأول", result.Value.Items[0].ApprovedByStaffName);
     }
 
     [Fact]
-    public async Task GetVerificationDocumentContentHandler_EnforcesOwnerIsolationAndAllowsAdminViewer()
+    public async Task GetVerificationDocumentContentHandler_EnforcesOwnerAndPortalAccountIsolationAndAllowsAdminViewer()
     {
         var requestId = Guid.CreateVersion7();
         var ownerId = Guid.CreateVersion7();
+        var ownerPortalAccountId = Guid.CreateVersion7();
+        var otherPortalAccountId = Guid.CreateVersion7();
         var otherUserId = Guid.CreateVersion7();
         var adminStaffId = Guid.CreateVersion7();
 
         var handler = new GetVerificationDocumentContentHandler(
-            new FakeDocApplicantRepository(requestId, ownerId),
+            new FakeDocApplicantRepository(requestId, ownerId, ownerPortalAccountId),
             new FakeInMemoryStorage());
 
         var ownerResult = await handler.HandleAsync(
@@ -127,16 +132,38 @@ public sealed class RemediationRegressionUnitTests
             "ID_FRONT",
             ownerId,
             isAdminViewer: false,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken,
+            callerPortalAccountId: ownerPortalAccountId);
         Assert.True(ownerResult.IsSuccess);
         await ownerResult.Value.Content.DisposeAsync();
+
+        var crossPortalResult = await handler.HandleAsync(
+            requestId,
+            "ID_FRONT",
+            ownerId,
+            isAdminViewer: false,
+            cancellationToken: TestContext.Current.CancellationToken,
+            callerPortalAccountId: otherPortalAccountId);
+        Assert.True(crossPortalResult.IsFailure);
+        Assert.Equal(VerificationErrors.DocumentsGetForbidden, crossPortalResult.Error.Code);
+
+        var missingPortalResult = await handler.HandleAsync(
+            requestId,
+            "ID_FRONT",
+            ownerId,
+            isAdminViewer: false,
+            cancellationToken: TestContext.Current.CancellationToken,
+            callerPortalAccountId: Guid.Empty);
+        Assert.True(missingPortalResult.IsFailure);
+        Assert.Equal(VerificationErrors.DocumentsGetForbidden, missingPortalResult.Error.Code);
 
         var nonOwnerResult = await handler.HandleAsync(
             requestId,
             "ID_FRONT",
             otherUserId,
             isAdminViewer: false,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken,
+            callerPortalAccountId: ownerPortalAccountId);
         Assert.True(nonOwnerResult.IsFailure);
         Assert.Equal(VerificationErrors.DocumentsGetForbidden, nonOwnerResult.Error.Code);
 
@@ -145,7 +172,7 @@ public sealed class RemediationRegressionUnitTests
             "ID_FRONT",
             adminStaffId,
             isAdminViewer: true,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(adminResult.IsSuccess);
         await adminResult.Value.Content.DisposeAsync();
     }
@@ -210,11 +237,63 @@ public sealed class RemediationRegressionUnitTests
 
     private sealed class FakeProfilesQueries(Guid user1, Guid user2, Guid staff1) : IProfilesQueries
     {
-        public Task<IReadOnlyList<AdminShipperListItemDto>> ListShippersAsync(CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<AdminShipperListItemDto>>([
-                CreateItem(user1, staff1),
-                CreateItem(user2, staff1)
-            ]);
+        public Task<PagedProfilesResponseDto<AdminShipperListItemDto>> ListShippersPagedAsync(
+            AdminShippersListFilter filter,
+            DateOnly todayUtc,
+            int alertDays,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new PagedProfilesResponseDto<AdminShipperListItemDto>(
+                [CreateItem(user1, staff1), CreateItem(user2, staff1)],
+                new AdminProfilesPaginationDto(filter.Page, filter.PageSize, 2, false)));
+
+        public Task<AdminShipperListItemDto?> GetShipperByIdAsync(Guid shipperId, DateOnly todayUtc, int alertDays, CancellationToken cancellationToken) =>
+            Task.FromResult<AdminShipperListItemDto?>(null);
+
+        public Task<PagedProfilesResponseDto<AdminDriverListItemDto>> ListDriversPagedAsync(
+            AdminDriversListFilter filter,
+            DateOnly todayUtc,
+            int alertDays,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new PagedProfilesResponseDto<AdminDriverListItemDto>(
+                [],
+                new AdminProfilesPaginationDto(filter.Page, filter.PageSize, 0, false)));
+
+        public Task<AdminDriverListItemDto?> GetDriverByIdAsync(Guid driverId, DateOnly todayUtc, int alertDays, CancellationToken cancellationToken) =>
+            Task.FromResult<AdminDriverListItemDto?>(null);
+
+        public Task<PagedProfilesResponseDto<AdminPartnerListItemDto>> ListPartnersPagedAsync(
+            AdminProfilesListFilter filter,
+            DateOnly todayUtc,
+            int alertDays,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new PagedProfilesResponseDto<AdminPartnerListItemDto>(
+                [],
+                new AdminProfilesPaginationDto(filter.Page, filter.PageSize, 0, false)));
+
+        public Task<AdminPartnerListItemDto?> GetPartnerByIdAsync(Guid partnerId, DateOnly todayUtc, int alertDays, CancellationToken cancellationToken) =>
+            Task.FromResult<AdminPartnerListItemDto?>(null);
+
+        public Task<AdminProfilesSummaryDto> GetAdminSummaryAsync(DateOnly todayUtc, int alertDays, CancellationToken cancellationToken) =>
+            Task.FromResult(new AdminProfilesSummaryDto(
+                0,
+                0,
+                0,
+                0,
+                0,
+                new CategoryExpirySummaryDto(
+                    new ExpiryRadarCountsDto(0, 0, 0),
+                    new ExpiryRadarCountsDto(0, 0, 0),
+                    new ExpiryRadarCountsDto(0, 0, 0),
+                    new ExpiryRadarCountsDto(0, 0, 0))));
+
+        public Task<PagedProfilesResponseDto<AdminUnifiedProfileItemDto>> ListUnifiedDirectoryPagedAsync(
+            AdminUnifiedDirectoryFilter filter,
+            DateOnly todayUtc,
+            int alertDays,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new PagedProfilesResponseDto<AdminUnifiedProfileItemDto>(
+                [],
+                new AdminProfilesPaginationDto(filter.Page, filter.PageSize, 0, false)));
 
         public Task<StoredApprovedDocumentDto?> GetApprovedDocumentByIdAsync(Guid documentId, CancellationToken cancellationToken) =>
             Task.FromResult<StoredApprovedDocumentDto?>(null);
@@ -245,13 +324,26 @@ public sealed class RemediationRegressionUnitTests
             null,
             null,
             null,
+            null,
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             staffId,
             null,
+            null,
             DateTimeOffset.UtcNow,
+            "VALID",
+            new DateOnly(2030, 1, 1),
+            "1001",
             [],
             []);
+    }
+
+    private sealed class FakeSystemSettingsReader : ISystemSettingsReader
+    {
+        public Task<string?> GetRawValueAsync(string key, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+        public Task<int> GetInt32Async(string key, int fallback, CancellationToken cancellationToken) => Task.FromResult(fallback);
+        public Task<IReadOnlyDictionary<string, string>> GetCategoryValuesAsync(string category, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
     }
 
     private sealed class FakeStaffSummaryReader(Guid staff1) : IStaffSummaryReader
@@ -267,7 +359,10 @@ public sealed class RemediationRegressionUnitTests
         public Task<IReadOnlyDictionary<Guid, StaffDisplaySummary>> GetStaffDisplaySummariesByIdsAsync(
             IReadOnlyCollection<Guid> staffIds,
             CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyDictionary<Guid, StaffDisplaySummary>>(new Dictionary<Guid, StaffDisplaySummary>());
+            Task.FromResult<IReadOnlyDictionary<Guid, StaffDisplaySummary>>(new Dictionary<Guid, StaffDisplaySummary>
+            {
+                [staff1] = new(staff1, "EMP-001", "الموظف الأول", "First Staff", false)
+            });
 
         public Task<bool> IsSuperAdminAsync(Guid staffId, CancellationToken cancellationToken) => Task.FromResult(false);
 
@@ -275,9 +370,9 @@ public sealed class RemediationRegressionUnitTests
             => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
     }
 
-    private sealed class FakeDocApplicantRepository(Guid requestId, Guid ownerId) : IVerificationApplicantRepository
+    private sealed class FakeDocApplicantRepository(Guid requestId, Guid ownerId, Guid portalAccountId) : IVerificationApplicantRepository
     {
-        public Task<MyPersonalIdVerificationDto> GetMyPersonalIdVerificationAsync(Guid userId, CancellationToken cancellationToken) =>
+        public Task<MyPersonalIdVerificationDto> GetMyPersonalIdVerificationAsync(Guid userId, Guid portalAccountId, CancellationToken cancellationToken) =>
             Task.FromResult(new MyPersonalIdVerificationDto(null, "NOT_SUBMITTED", 0, null, null, null, false, true, null, []));
 
         public Task<PersonalIdEditEligibility?> GetPersonalIdEditEligibilityAsync(Guid userId, CancellationToken cancellationToken) =>
@@ -312,7 +407,12 @@ public sealed class RemediationRegressionUnitTests
         public Task<StoredDocumentAccessDto?> GetStoredDocumentForAccessAsync(
             Guid id, string documentType, CancellationToken cancellationToken) =>
             Task.FromResult<StoredDocumentAccessDto?>(new StoredDocumentAccessDto(
-                requestId, ownerId, documentType, "doc/key.jpg", "image/jpeg"));
+                requestId, ownerId, documentType, "doc/key.jpg", "image/jpeg", PortalAccountId: portalAccountId));
+
+        public Task<StoredDocumentAccessDto?> GetStoredDocumentByIdAsync(
+            Guid attachmentId, CancellationToken cancellationToken) =>
+            Task.FromResult<StoredDocumentAccessDto?>(new StoredDocumentAccessDto(
+                requestId, ownerId, "ID_FRONT", "doc/key.jpg", "image/jpeg", PortalAccountId: portalAccountId));
     }
 
     private sealed class FakeInMemoryStorage : IFileStorageService

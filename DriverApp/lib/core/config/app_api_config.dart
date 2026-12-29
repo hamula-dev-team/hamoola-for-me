@@ -17,16 +17,58 @@ abstract final class AppApiConfig {
     }
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:5246';
+      return 'http://10.0.2.2:5232';
     }
 
-    return 'http://localhost:5246';
+    return 'http://localhost:5232';
   }
 
   static Uri loginUri() => Uri.parse('$baseUrl/api/v1/identity/auth/login');
+  static Uri termsActiveUri({String targetRole = 'DRIVER'}) =>
+      Uri.parse('$baseUrl/api/v1/identity/terms/active?targetRole=$targetRole');
+  static Uri registerUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/auth/register');
+  static Uri resendOtpUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/auth/resend-otp');
+  static Uri verifyOtpUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/auth/verify-otp');
+  static Uri setPasswordUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/auth/set-password');
+  static Uri verifyDeviceOtpUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/auth/verify-device-otp');
+  static Uri forgotPasswordStartUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/auth/forgot-password/start');
+  static Uri forgotPasswordVerifyOtpUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/auth/forgot-password/verify-otp');
+  static Uri forgotPasswordResetUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/auth/forgot-password/reset');
+  static Uri meUri() => Uri.parse('$baseUrl/api/v1/identity/auth/me');
   static Uri refreshUri() => Uri.parse('$baseUrl/api/v1/identity/auth/refresh');
   static Uri logoutUri() => Uri.parse('$baseUrl/api/v1/identity/auth/logout');
+  static Uri sessionsUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/auth/sessions');
+  static Uri sessionRevokeUri(String tokenFamilyId) => Uri.parse(
+        '$baseUrl/api/v1/identity/auth/sessions/${Uri.encodeComponent(tokenFamilyId)}',
+      );
+  static Uri sessionsRevokeOthersUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/auth/sessions/others');
+  static Uri sessionsSetPrimaryUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/auth/sessions/set-primary');
+  static Uri changePasswordUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/auth/change-password');
+  static Uri requestDeletionUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/account/deletion/request');
+  static Uri cancelDeletionUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/account/deletion/cancel');
   static Uri countriesUri() => Uri.parse('$baseUrl/api/v1/identity/countries');
+  static Uri nationalitiesUri({bool includeInactive = false}) => Uri.parse(
+        '$baseUrl/api/v1/identity/nationalities'
+        '${includeInactive ? '?includeInactive=true' : ''}',
+      );
+  static Uri verificationDriverMeUri() =>
+      Uri.parse('$baseUrl/api/v1/verification/driver/me');
+  static Uri verificationDriverSubmitUri() =>
+      Uri.parse('$baseUrl/api/v1/verification/driver/submit');
 
   /// Canonical X-Client-Platform header expected by Hamoola-Backend RefreshTokenCrypto.
   static String get clientPlatformHeaderValue {

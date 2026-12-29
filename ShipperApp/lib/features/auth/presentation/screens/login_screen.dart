@@ -20,6 +20,7 @@ import 'package:shipper_app/features/auth/presentation/widgets/auth_header_row.d
 import 'package:shipper_app/features/auth/presentation/widgets/country_code_sheet.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/phone_country_row.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/support_section.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 /// Shipper Login screen following the Hamoola Design System and Rule 09 validation.
 class LoginScreen extends StatefulWidget {
@@ -151,6 +152,14 @@ class _LoginScreenState extends State<LoginScreen> {
       switch (result) {
         case final Failure failure:
           if (failure.code == 'Identity.Auth.Login.DeviceOtpRequired') {
+            final policyRes = await widget.authRepository.fetchAuthPolicy(
+              languageCode: widget.localeController.locale.languageCode,
+            );
+            if (!mounted) return;
+            final policy = switch (policyRes) {
+              Ok<PublicAuthPolicy>(:final value) => value,
+              Failure<PublicAuthPolicy>() => const PublicAuthPolicy(),
+            };
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
               ..showSnackBar(
@@ -166,6 +175,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 requestId: '${DateTime.now().microsecondsSinceEpoch}',
                 countryCode: _controller.selectedCountry.dialCode,
                 rawPhoneNumber: rawDigits,
+                otpLength: policy.otpLength,
+                resendCooldownSeconds: policy.otpResendCooldownSeconds,
               ),
             );
             return;
@@ -176,23 +187,35 @@ class _LoginScreenState extends State<LoginScreen> {
             'Identity.Auth.Login.AccountSuspended': 'suspended',
             'Identity.Auth.Login.AccountRevoked': 'revoked',
             'Identity.Auth.Login.AccountDeleted': 'deleted',
+            'Identity.Auth.Login.AccountPendingDeletion': 'pending_deletion',
           };
           final blockReason = blockReasonMap[failure.code];
           if (blockReason != null) {
-            context.go('/security-block?reason=$blockReason');
+            final match = RegExp(r'(\d+)').firstMatch(failure.message);
+            final minutes = match != null ? int.tryParse(match.group(1) ?? '') ?? 0 : 0;
+            final uri = Uri(
+              path: '/security-block',
+              queryParameters: <String, String>{
+                'reason': blockReason,
+                if (blockReason == 'locked' && minutes > 0)
+                  'minutes': '$minutes',
+              },
+            );
+            context.go(uri.toString());
             return;
           }
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                backgroundColor: ShipperColors.error,
-                content: Text(resolveAuthFailureMessage(context.l10n, failure)),
-              ),
-            );
+          if (failure.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, failure),
+                );
+          }
           return;
         case Ok(value: final envelope):
           await widget.sessionController.applyAuthenticatedEnvelope(envelope);
+          unawaited(widget.sessionController.syncCurrentUserProfile());
           if (!mounted) return;
           final candidate = widget.returnTo?.trim();
           final target =

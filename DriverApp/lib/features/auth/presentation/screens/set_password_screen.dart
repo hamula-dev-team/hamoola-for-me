@@ -5,13 +5,16 @@ import 'package:driver_app/core/icons/app_icon.dart';
 import 'package:driver_app/core/icons/app_icon_name.dart';
 import 'package:driver_app/core/l10n/l10n_extension.dart';
 import 'package:driver_app/core/l10n/locale_controller.dart';
+import 'package:driver_app/core/network/auth_http_client.dart';
 import 'package:driver_app/core/session/driver_session_controller.dart';
 import 'package:driver_app/core/theme/driver_theme.dart';
 import 'package:driver_app/core/validation/form_validators.dart';
+import 'package:driver_app/features/auth/data/driver_auth_repository.dart';
 import 'package:driver_app/features/auth/domain/set_password_args.dart';
 import 'package:driver_app/features/auth/presentation/controllers/set_password_controller.dart';
 import 'package:driver_app/features/auth/presentation/widgets/auth_header_row.dart';
 import 'package:driver_app/features/auth/presentation/widgets/support_section.dart';
+import 'package:driver_app/shared/widgets/system_message_dialog.dart';
 
 /// Driver screen for setting a new password during registration or password reset.
 class SetPasswordScreen extends StatefulWidget {
@@ -20,11 +23,13 @@ class SetPasswordScreen extends StatefulWidget {
     required this.localeController,
     required this.sessionController,
     required this.args,
+    this.authRepository,
   });
 
   final LocaleController localeController;
   final DriverSessionController sessionController;
   final SetPasswordArgs args;
+  final DriverAuthRepository? authRepository;
 
   @override
   State<SetPasswordScreen> createState() => _SetPasswordScreenState();
@@ -36,6 +41,9 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
   };
 
   late final SetPasswordController _controller;
+  late final DriverAuthRepository _authRepository =
+      widget.authRepository ?? DriverAuthRepository();
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -62,7 +70,8 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
     });
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
+    if (_isSubmitting) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
     final isValid = _controller.submit();
@@ -73,23 +82,88 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
     }
 
     if (!mounted) return;
-    if (widget.args.purpose == PasswordPurpose.createAccount) {
-      widget.sessionController.completeAccountCreation(
-        driverName: widget.args.driverName,
+    final setupToken = widget.args.setupToken;
+    if (setupToken == null || setupToken.isEmpty) {
+      await showDriverSystemErrorDialog(
+        context,
+        message: context.l10n.errorUnknown,
       );
-      context.go('/home');
       return;
     }
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: DriverColors.success,
-          content: Text(context.l10n.screenSetPasswordResetSuccess),
-        ),
+    if (widget.args.purpose == PasswordPurpose.createAccount) {
+      setState(() => _isSubmitting = true);
+      try {
+        final result = await _authRepository.setPassword(
+          setupToken: setupToken,
+          password: _controller.passwordController.text,
+          confirmPassword: _controller.confirmPasswordController.text,
+          languageCode: widget.localeController.locale.languageCode,
+          deviceId: widget.sessionController.deviceId,
+        );
+        if (!mounted) return;
+
+        if (result is DriverAuthFailure<IdentityAuthEnvelope>) {
+          if (result.isNetworkError) {
+            await showDriverOfflineDialog(context);
+          } else {
+            await showDriverSystemErrorDialog(
+              context,
+              message: result.message,
+            );
+          }
+          return;
+        }
+
+        final envelope = (result as DriverAuthOk<IdentityAuthEnvelope>).value;
+        await widget.sessionController.applyAuthenticatedEnvelope(envelope);
+        if (!mounted) return;
+        context.go('/home');
+      } finally {
+        if (mounted) {
+          setState(() => _isSubmitting = false);
+        }
+      }
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      final result = await _authRepository.resetForgotPassword(
+        resetToken: setupToken,
+        newPassword: _controller.passwordController.text,
+        confirmPassword: _controller.confirmPasswordController.text,
+        languageCode: widget.localeController.locale.languageCode,
+        deviceId: widget.sessionController.deviceId,
       );
-    context.go('/login');
+      if (!mounted) return;
+
+      if (result is DriverAuthFailure<void>) {
+        if (result.isNetworkError) {
+          await showDriverOfflineDialog(context);
+        } else {
+          await showDriverSystemErrorDialog(
+            context,
+            message: result.message,
+          );
+        }
+        return;
+      }
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: DriverColors.success,
+            content: Text(context.l10n.screenSetPasswordResetSuccess),
+          ),
+        );
+      context.go('/login');
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   @override
@@ -237,8 +311,17 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
                           ),
                           const SizedBox(height: 24),
                           ElevatedButton(
-                            onPressed: _handleSubmit,
-                            child: Text(ctaText),
+                            onPressed: _isSubmitting ? null : _handleSubmit,
+                            child: _isSubmitting
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(ctaText),
                           ),
                           const SizedBox(height: 28),
                           const SupportSection(),

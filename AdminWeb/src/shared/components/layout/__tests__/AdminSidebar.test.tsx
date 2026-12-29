@@ -1,9 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../../../i18n/index.ts';
-import { AdminSessionProvider } from '../../../auth/adminSession.tsx';
 import { ThemeProvider } from '../../../theme/ThemeProvider.tsx';
 import { AdminShell } from '../AdminShell.tsx';
 
@@ -11,26 +10,49 @@ function renderShell() {
   return render(
     <I18nextProvider i18n={i18n}>
       <ThemeProvider>
-        <AdminSessionProvider>
-          <MemoryRouter initialEntries={['/catalogs/geography']}>
-            <AdminShell allowedRoles={['Admin', 'SuperAdmin']} breadcrumb={['الرئيسية', 'الجغرافيا']}>
-              <div>Workspace Body</div>
-            </AdminShell>
-          </MemoryRouter>
-        </AdminSessionProvider>
+        <MemoryRouter initialEntries={['/catalogs/geography']}>
+          <AdminShell allowedRoles={['Admin', 'SuperAdmin']} breadcrumb={['الرئيسية', 'الجغرافيا']}>
+            <div>Workspace Body</div>
+          </AdminShell>
+        </MemoryRouter>
       </ThemeProvider>
     </I18nextProvider>,
   );
 }
 
+function createMemoryStorage(): Storage {
+  const store = new Map<string, string>();
+  return {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key: string) {
+      return store.get(key) ?? null;
+    },
+    key(index: number) {
+      return Array.from(store.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(key);
+    },
+    setItem(key: string, value: string) {
+      store.set(key, value);
+    },
+  };
+}
+
 describe('AdminShell Collapsible Mini-Sidebar', () => {
   beforeEach(async () => {
-    window.localStorage.clear();
+    vi.stubGlobal('localStorage', createMemoryStorage());
     await i18n.changeLanguage('ar');
   });
 
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
   });
 
   it('starts collapsed at 72px when unpinned, expands on hover without shifting workspace, and adapts mini-mode UI', () => {

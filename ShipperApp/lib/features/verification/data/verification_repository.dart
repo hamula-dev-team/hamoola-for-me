@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -33,6 +34,22 @@ abstract interface class VerificationRepository {
     required String dateOfBirth,
     required Map<IdentityPhotoSlot, CapturedIdentityPhoto> photos,
     required String languageCode,
+  });
+
+  Future<ApiResult<CompanyVerificationState>> fetchMyCompanyVerification({
+    required String languageCode,
+  });
+
+  Future<ApiResult<CompanyVerificationState>> submitCompanyVerification({
+    required String enterpriseName,
+    required String commercialRegistrationNumber,
+    required String crExpiryDate,
+    required Map<CompanyPhotoSlot, CapturedCompanyDocument> documents,
+    required String languageCode,
+  });
+
+  Future<ApiResult<Uint8List>> fetchDocumentBytes({
+    required String attachmentIdOrUrl,
   });
 }
 
@@ -142,6 +159,98 @@ class HttpVerificationRepository implements VerificationRepository {
           }
           return PersonalIdVerificationState.fromJson(data);
         },
+      );
+    });
+  }
+
+  @override
+  Future<ApiResult<CompanyVerificationState>> fetchMyCompanyVerification({
+    required String languageCode,
+  }) {
+    return _executeSafely<CompanyVerificationState>(() async {
+      final response = await httpClient.get(
+        AppApiConfig.verificationCompanyMeUri(),
+      );
+      return _decodeEnvelope<CompanyVerificationState>(
+        statusCode: response.statusCode,
+        body: response.body,
+        parser: (data) {
+          if (data is! Map<String, dynamic>) {
+            return const CompanyVerificationState(status: 'NOT_SUBMITTED');
+          }
+          return CompanyVerificationState.fromJson(data);
+        },
+      );
+    });
+  }
+
+  @override
+  Future<ApiResult<CompanyVerificationState>> submitCompanyVerification({
+    required String enterpriseName,
+    required String commercialRegistrationNumber,
+    required String crExpiryDate,
+    required Map<CompanyPhotoSlot, CapturedCompanyDocument> documents,
+    required String languageCode,
+  }) {
+    return _executeSafely<CompanyVerificationState>(() async {
+      final streamed = await httpClient.sendMultipart(() {
+        final req = http.MultipartRequest(
+          'POST',
+          AppApiConfig.verificationCompanySubmitUri(),
+        );
+        req.fields['enterpriseName'] = enterpriseName;
+        req.fields['commercialRegistrationNumber'] =
+            commercialRegistrationNumber;
+        req.fields['crExpiryDate'] = crExpiryDate;
+
+        for (final entry in documents.entries) {
+          final doc = entry.value;
+          req.files.add(
+            http.MultipartFile.fromBytes(
+              entry.key.formFieldName,
+              doc.bytes,
+              filename: doc.fileName,
+              contentType: http.MediaType.parse(doc.mimeType),
+            ),
+          );
+        }
+        return req;
+      });
+
+      final response = await http.Response.fromStream(streamed);
+      return _decodeEnvelope<CompanyVerificationState>(
+        statusCode: response.statusCode,
+        body: response.body,
+        parser: (data) {
+          if (data is! Map<String, dynamic>) {
+            return const CompanyVerificationState(status: 'SUBMITTED');
+          }
+          return CompanyVerificationState.fromJson(data);
+        },
+      );
+    });
+  }
+
+  @override
+  Future<ApiResult<Uint8List>> fetchDocumentBytes({
+    required String attachmentIdOrUrl,
+  }) {
+    return _executeSafely<Uint8List>(() async {
+      final trimmed = attachmentIdOrUrl.trim();
+      if (trimmed.isEmpty) {
+        return Failure<Uint8List>('', code: 'http.404');
+      }
+      final uri = trimmed.contains('/')
+          ? AppApiConfig.resolveUri(trimmed)
+          : AppApiConfig.verificationDocumentStreamUri(trimmed);
+      final response = await httpClient.get(uri);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return Ok<Uint8List>(response.bodyBytes);
+      }
+      return Failure<Uint8List>(
+        extractApiMessage(response.body) ?? '',
+        code:
+            extractApiErrorCode(response.body) ?? 'http.${response.statusCode}',
       );
     });
   }

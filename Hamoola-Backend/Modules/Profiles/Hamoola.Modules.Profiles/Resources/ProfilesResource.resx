@@ -21,7 +21,70 @@
   <data name="Profiles.Shippers.List.Success" xml:space="preserve">
     <value>Verified shippers directory retrieved successfully.</value>
   </data>
+  <data name="Profiles.Summary.Get.Success" xml:space="preserve">
+    <value>Verified profiles summary retrieved successfully.</value>
+  </data>
+  <data name="Profiles.Directory.List.Success" xml:space="preserve">
+    <value>Unified verified profiles directory retrieved successfully.</value>
+  </data>
+  <data name="Profiles.Shippers.Get.Success" xml:space="preserve">
+    <value>Verified shipper profile retrieved successfully.</value>
+  </data>
+  <data name="Profiles.Shippers.Get.NotFound" xml:space="preserve">
+    <value>Verified shipper profile was not found.</value>
+  </data>
+  <data name="Profiles.Drivers.List.Success" xml:space="preserve">
+    <value>Verified drivers directory retrieved successfully.</value>
+  </data>
+  <data name="Profiles.Drivers.Get.Success" xml:space="preserve">
+    <value>Verified driver profile retrieved successfully.</value>
+  </data>
+  <data name="Profiles.Drivers.Get.NotFound" xml:space="preserve">
+    <value>Verified driver profile was not found.</value>
+  </data>
+  <data name="Profiles.Partners.List.Success" xml:space="preserve">
+    <value>Verified transport partners directory retrieved successfully.</value>
+  </data>
+  <data name="Profiles.Partners.Get.Success" xml:space="preserve">
+    <value>Verified transport partner profile retrieved successfully.</value>
+  </data>
+  <data name="Profiles.Partners.Get.NotFound" xml:space="preserve">
+    <value>Verified transport partner profile was not found.</value>
+  </data>
   <data name="Profiles.Documents.Get.NotFound" xml:space="preserve">
     <value>Approved document not found.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.Update.Success" xml:space="preserve">
+    <value>Operational status updated successfully.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.Invalid" xml:space="preserve">
+    <value>Operational status must be ACTIVE, SUSPENDED, or REVOKED.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.ReasonRequired" xml:space="preserve">
+    <value>A compliance reason is required when suspending or revoking a profile.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.RowVersionInvalid" xml:space="preserve">
+    <value>A valid rowVersion concurrency token is required.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.ConcurrencyConflict" xml:space="preserve">
+    <value>This profile was modified by another administrator. Please reload and try again.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.ParentUserBlocked" xml:space="preserve">
+    <value>Operational status cannot be changed because the parent user account is banned, deleted, or pending deletion.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.ParentUserLocked" xml:space="preserve">
+    <value>Cannot activate this profile while the parent user account is locked.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.NoOpTransition" xml:space="preserve">
+    <value>The profile is already in the requested operational status.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.RevokedToSuspendedNotAllowed" xml:space="preserve">
+    <value>A revoked profile cannot be transitioned to suspended.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.SuperAdminRequired" xml:space="preserve">
+    <value>Only a Super Admin can reactivate a revoked profile.</value>
+  </data>
+  <data name="Profiles.EntityType.Unsupported" xml:space="preserve">
+    <value>Unsupported profile entity type. Allowed values: shippers, drivers, partners.</value>
   </data>
 </root>

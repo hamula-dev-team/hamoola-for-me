@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// State controller for 6-digit OTP entry, 5-minute countdown, and Rule 09 validation.
+/// State controller for 6-digit OTP entry, dynamic countdown, and Rule 09 validation.
 class OtpController extends ChangeNotifier {
-  OtpController() {
+  OtpController({int? initialSeconds}) {
     for (var i = 0; i < otpLength; i++) {
       final controller = TextEditingController();
       final focusNode = FocusNode(
@@ -21,7 +21,7 @@ class OtpController extends ChangeNotifier {
       focusNodes.add(focusNode);
       _previousValues.add('');
     }
-    _startTimer();
+    _startTimer(initialSeconds ?? initialCountdownSeconds);
   }
 
   static const int otpLength = 6;
@@ -49,9 +49,9 @@ class OtpController extends ChangeNotifier {
 
   String get code => digitControllers.map((c) => c.text.trim()).join();
 
-  void _startTimer() {
+  void _startTimer([int seconds = initialCountdownSeconds]) {
     _timer?.cancel();
-    _remainingSeconds = initialCountdownSeconds;
+    _remainingSeconds = seconds > 0 ? seconds : initialCountdownSeconds;
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_remainingSeconds <= 1) {
         _remainingSeconds = 0;
@@ -149,12 +149,12 @@ class OtpController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Resets the 5-minute countdown timer after resending a verification code.
-  void resendCode() {
+  /// Resets the countdown timer after resending a verification code.
+  void resendCode({int? seconds}) {
     if (!canResend) return;
     _hasError = false;
     _firstEmptyErrorIndex = null;
-    _startTimer();
+    _startTimer(seconds ?? initialCountdownSeconds);
     notifyListeners();
   }
 

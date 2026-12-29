@@ -143,11 +143,12 @@ public sealed class LoginHandler(
                 PersistChanges: false);
         }
 
-        var accessError = UserAccessGuard.EvaluateLogin(user, account, now);
-        if (accessError is not null)
+        if (user.IsTemporarilyLocked(now))
         {
+            var remainingMinutes = Math.Max(1, (int)Math.Ceiling((user.LockedUntil!.Value - now).TotalMinutes));
             return new LoginEvaluationOutcome<AuthSessionResponse>(
-                Result.Failure<AuthSessionResponse>(accessError),
+                Result.Failure<AuthSessionResponse>(
+                    DomainError.TooManyRequests(IdentityErrors.AuthLoginAccountLocked, remainingMinutes)),
                 PersistChanges: false);
         }
 
@@ -165,6 +166,14 @@ public sealed class LoginHandler(
             return new LoginEvaluationOutcome<AuthSessionResponse>(
                 Result.Failure<AuthSessionResponse>(error),
                 PersistChanges: true);
+        }
+
+        var accessError = UserAccessGuard.EvaluateLogin(user, account, now);
+        if (accessError is not null)
+        {
+            return new LoginEvaluationOutcome<AuthSessionResponse>(
+                Result.Failure<AuthSessionResponse>(accessError),
+                PersistChanges: false);
         }
 
         if (needsRehash)

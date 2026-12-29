@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:shipper_app/core/config/app_api_config.dart';
@@ -12,14 +14,16 @@ import 'package:shipper_app/core/router/app_router.dart';
 import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/features/auth/data/auth_repository.dart';
+import 'package:shipper_app/features/auth/domain/country_code_option.dart';
+import 'package:shipper_app/features/verification/domain/verification_models.dart';
 import 'package:shipper_app/features/verification/data/identity_photo_capture_service.dart';
 import 'package:shipper_app/features/verification/data/verification_repository.dart';
 import 'package:shipper_app/l10n/generated/app_localizations.dart';
-import 'package:shipper_app/shared/widgets/connectivity_banner.dart';
 import 'package:shipper_app/shared/widgets/session_expired_reauth_sheet.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 40 << 20;
   final appDatabase = AppDatabase();
   final localeController = LocaleController();
   final authRepository = HttpAuthRepository();
@@ -31,6 +35,7 @@ Future<void> main() async {
   final connectivityService = ConnectivityService();
 
   await Future.wait<void>([
+    CountryCodeOption.loadCachedOrDefault(),
     sessionController.restoreSession(),
     connectivityService.start(),
   ]);
@@ -121,6 +126,14 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
       tokenDelegate: _sessionController,
       languageCodeProvider: () => _localeController.locale.languageCode,
     );
+    final authRepo = _authRepository;
+    if (authRepo is HttpAuthRepository) {
+      authRepo.bindAuthenticatedClient(
+        _authHttpClient,
+        tokenProvider: () => _sessionController.currentTokens,
+        deviceIdProvider: () => _sessionController.deviceId,
+      );
+    }
 
     if (widget.sessionController == null || widget.ownsControllers) {
       _sessionController.setProfileSynchronizer(_fetchCurrentUserProfile);
@@ -155,10 +168,110 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
 
   Future<IdentityUserSnapshot?> _fetchCurrentUserProfile() async {
     final response = await _authHttpClient.get(AppApiConfig.meUri());
+    if (response.statusCode == 403) {
+      final code = extractApiErrorCode(response.body);
+      await _sessionController.handleSecurityBlock(
+        mapSecurityBlockReasonFromCode(code),
+      );
+      return null;
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       return null;
     }
-    return IdentityUserSnapshot.tryParseResponseBody(response.body);
+    final syncGen = _sessionController.tokenSessionGeneration;
+    final snapshot = IdentityUserSnapshot.tryParseResponseBody(response.body);
+    final normVerif = snapshot?.verificationStatus?.trim().toUpperCase();
+    if (snapshot != null &&
+        (normVerif == 'REJECTED' ||
+            normVerif == 'UNDER_REVIEW' ||
+            normVerif == 'VERIFIED' ||
+            normVerif == 'APPROVED')) {
+      try {
+        final responses = await Future.wait([
+          _authHttpClient.get(AppApiConfig.verificationPersonalIdMeUri()),
+          _authHttpClient
+              .get(AppApiConfig.verificationCompanyMeUri())
+              .catchError((_) => http.Response('', 404)),
+        ]);
+        if (syncGen != _sessionController.tokenSessionGeneration) {
+          return snapshot;
+        }
+        final pidRes = responses[0];
+        final cmpRes = responses[1];
+
+        final mergedByType = <String, VerificationSectionStatus>{};
+
+        if (pidRes.statusCode >= 200 && pidRes.statusCode < 300) {
+          final decoded = jsonDecode(pidRes.body);
+          final data = decoded is Map<String, dynamic> ? decoded['data'] : null;
+          if (data is Map<String, dynamic>) {
+            final pidState = PersonalIdVerificationState.fromJson(data);
+            for (final sec in pidState.sections) {
+              mergedByType[sec.sectionType] = sec;
+            }
+            final existingPid = mergedByType['PERSONAL_ID'];
+            if (existingPid != null) {
+              mergedByType['PERSONAL_ID'] = existingPid.copyWith(
+                expiryStatus: pidState.expiryStatus,
+                expiryDate: pidState.nextDocumentExpiry,
+                canUpdate: pidState.canUpdate,
+              );
+            } else if (pidState.status.toUpperCase() != 'NOT_SUBMITTED') {
+              mergedByType['PERSONAL_ID'] = VerificationSectionStatus(
+                sectionType: 'PERSONAL_ID',
+                status: pidState.status.toUpperCase(),
+                submittedAt: pidState.submittedAt,
+                reviewedAt: pidState.reviewedAt,
+                canEdit: pidState.canEdit,
+                expiryStatus: pidState.expiryStatus,
+                expiryDate: pidState.nextDocumentExpiry,
+                canUpdate: pidState.canUpdate,
+              );
+            }
+          }
+        }
+
+        if (cmpRes.statusCode >= 200 && cmpRes.statusCode < 300) {
+          final decoded = jsonDecode(cmpRes.body);
+          final data = decoded is Map<String, dynamic> ? decoded['data'] : null;
+          if (data is Map<String, dynamic>) {
+            final cmpState = CompanyVerificationState.fromJson(data);
+            for (final sec in cmpState.sections) {
+              mergedByType.putIfAbsent(sec.sectionType, () => sec);
+            }
+            final existingCmp = mergedByType['COMPANY_DOCS'];
+            if (existingCmp != null) {
+              mergedByType['COMPANY_DOCS'] = existingCmp.copyWith(
+                expiryStatus: cmpState.expiryStatus,
+                expiryDate: cmpState.nextDocumentExpiry,
+                canUpdate: cmpState.canUpdate,
+              );
+            } else if (cmpState.status.toUpperCase() != 'NOT_SUBMITTED') {
+              mergedByType['COMPANY_DOCS'] = VerificationSectionStatus(
+                sectionType: 'COMPANY_DOCS',
+                status: cmpState.status.toUpperCase(),
+                submittedAt: cmpState.submittedAt,
+                reviewedAt: cmpState.reviewedAt,
+                canEdit: cmpState.canEdit,
+                expiryStatus: cmpState.expiryStatus,
+                expiryDate: cmpState.nextDocumentExpiry,
+                canUpdate: cmpState.canUpdate,
+              );
+            }
+          }
+        }
+
+        _sessionController.setVerificationSections(
+          mergedByType.values.toList(growable: false),
+        );
+        _sessionController.setRejectionReason(null);
+      } catch (_) {}
+    } else if (snapshot != null &&
+        syncGen == _sessionController.tokenSessionGeneration) {
+      _sessionController.setVerificationSections(const []);
+      _sessionController.setRejectionReason(null);
+    }
+    return snapshot;
   }
 
   void _onConnectivityChanged() {
@@ -189,6 +302,21 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
 
   void _onSessionStateChanged() {
     if (!mounted) return;
+    final pendingBlock = _sessionController.consumePendingSecurityBlock();
+    if (pendingBlock != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final uri = Uri(
+          path: '/security-block',
+          queryParameters: <String, String>{
+            'reason': pendingBlock.reason,
+            if (pendingBlock.minutes > 0) 'minutes': '${pendingBlock.minutes}',
+          },
+        );
+        _router.go(uri.toString());
+      });
+      return;
+    }
     if (_sessionController.authStatus == SessionAuthStatus.reauthRequired &&
         !_isReauthSheetOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openReauthSheet());
@@ -261,11 +389,10 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
                   fontFamily: ShipperTheme.fontFamily,
                 ),
           ),
-          builder: (context, child) => Column(
-            children: [
-              ConnectivityBanner(connectivityService: _connectivityService),
-              Expanded(child: child ?? const SizedBox.shrink()),
-            ],
+          darkTheme: ShipperTheme.dark().copyWith(
+            textTheme: ShipperTheme.dark().textTheme.apply(
+                  fontFamily: ShipperTheme.fontFamily,
+                ),
           ),
           routerConfig: _router,
         );

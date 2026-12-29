@@ -1,20 +1,25 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:driver_app/core/config/app_api_config.dart';
 import 'package:driver_app/core/l10n/locale_controller.dart';
 import 'package:driver_app/core/network/auth_http_client.dart';
 import 'package:driver_app/core/network/connectivity_service.dart';
 import 'package:driver_app/core/router/app_router.dart';
 import 'package:driver_app/core/session/driver_session_controller.dart';
 import 'package:driver_app/core/theme/driver_theme.dart';
+import 'package:driver_app/features/auth/domain/country_code_option.dart';
+import 'package:driver_app/features/verification/domain/driver_verification_models.dart';
 import 'package:driver_app/l10n/generated/app_localizations.dart';
-import 'package:driver_app/shared/widgets/connectivity_banner.dart';
 import 'package:driver_app/shared/widgets/session_expired_reauth_sheet.dart';
+import 'package:driver_app/shared/widgets/system_message_dialog.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 40 << 20;
   final localeController = LocaleController();
   final sessionController = DriverSessionController(
     languageCodeProvider: () => localeController.locale.languageCode,
@@ -23,6 +28,7 @@ Future<void> main() async {
   final connectivityService = ConnectivityService();
 
   await Future.wait<void>([
+    CountryCodeOption.loadCachedOrDefault(),
     sessionController.restoreSession(),
     connectivityService.start(),
   ]);
@@ -74,6 +80,7 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
   late final bool _ownsSession;
   late final bool _ownsConnectivity;
   bool _isReauthSheetOpen = false;
+  bool _wasOffline = false;
 
   @override
   void initState() {
@@ -101,11 +108,146 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
     _router = createAppRouter(
       _localeController,
       _sessionController,
+      httpClient: _authHttpClient,
       initialLocation: widget.initialLocation,
       navigatorKey: _rootNavigatorKey,
     );
 
     _sessionController.addListener(_onSessionStateChanged);
+    if (widget.sessionController == null || widget.ownsControllers) {
+      _sessionController.setProfileSynchronizer(_fetchCurrentUserProfile);
+    }
+    _wasOffline = _connectivityService.isOffline;
+    _connectivityService.addListener(_onConnectivityChanged);
+    if (_sessionController.authStatus == SessionAuthStatus.authenticated &&
+        _sessionController.currentTokens != null &&
+        !_connectivityService.isOffline) {
+      unawaited(_sessionController.syncCurrentUserProfile());
+    }
+  }
+
+  Future<DriverIdentityUserSnapshot?> _fetchCurrentUserProfile() async {
+    final response = await _authHttpClient.get(AppApiConfig.meUri());
+    if (response.statusCode == 403) {
+      String? serverMsg;
+      try {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          serverMsg = decoded['message']?.toString().trim();
+        }
+      } catch (_) {}
+      await _sessionController.signOut();
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final navContext = _rootNavigatorKey.currentContext;
+          if (navContext != null &&
+              navContext.mounted &&
+              serverMsg != null &&
+              serverMsg.isNotEmpty) {
+            unawaited(
+              showDriverSystemErrorDialog(
+                navContext,
+                message: serverMsg,
+              ),
+            );
+          }
+        });
+      }
+      return null;
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      return null;
+    }
+    var snapshot = DriverIdentityUserSnapshot.tryParseResponseBody(response.body);
+    if (snapshot == null) return null;
+
+    final normalizedStatus = snapshot.verificationStatus?.trim().toUpperCase();
+    if (normalizedStatus == 'REJECTED' ||
+        normalizedStatus == 'UNDER_REVIEW' ||
+        normalizedStatus == 'APPROVED' ||
+        normalizedStatus == 'VERIFIED' ||
+        snapshot.driverType == null) {
+      try {
+        final drvRes =
+            await _authHttpClient.get(AppApiConfig.verificationDriverMeUri());
+        if (drvRes.statusCode >= 200 && drvRes.statusCode < 300) {
+          final decoded = jsonDecode(drvRes.body);
+          final data = decoded is Map<String, dynamic> ? decoded['data'] : null;
+          if (data is Map<String, dynamic>) {
+            final driverDraft = data['driverDraft'];
+            final drvType = driverDraft is Map<String, dynamic>
+                ? driverDraft['driverType']?.toString()
+                : null;
+            final dossierExpiry =
+                (data['expiryStatus'] ?? 'VALID').toString().trim().toUpperCase();
+            final idDraft = data['personalIdDraft'];
+            final idExpiry = idDraft is Map<String, dynamic> &&
+                    idDraft['idExpiryDate'] != null
+                ? DateTime.tryParse(idDraft['idExpiryDate'].toString())
+                : null;
+            final licExpiry = driverDraft is Map<String, dynamic> &&
+                    driverDraft['licenseExpiryDate'] != null
+                ? DateTime.tryParse(driverDraft['licenseExpiryDate'].toString())
+                : null;
+            final nowUtc = DateTime.now().toUtc();
+            final today = DateTime(nowUtc.year, nowUtc.month, nowUtc.day);
+            final alertCutoff = today.add(const Duration(days: 30));
+
+            String? computeSectionExpiry(String sectionType, String? raw) {
+              if (raw != null && raw.isNotEmpty) return raw;
+              if (dossierExpiry == 'VALID') return 'VALID';
+              final date = switch (sectionType) {
+                'PERSONAL_ID' => idExpiry,
+                'DRIVER_LICENSE' => licExpiry,
+                _ => null,
+              };
+              if (date == null) return null;
+              if (date.isBefore(today)) return 'EXPIRED';
+              if (!date.isAfter(alertCutoff)) return 'EXPIRING_SOON';
+              return 'VALID';
+            }
+
+            final rawSections = data['sections'];
+            final parsedSections = <DriverVerificationSectionStatus>[];
+            if (rawSections is List) {
+              for (final sec in rawSections) {
+                if (sec is Map<String, dynamic>) {
+                  final parsed = DriverVerificationSectionStatus.fromJson(sec);
+                  final effectiveExpiry = parsed.isApproved
+                      ? computeSectionExpiry(
+                          parsed.sectionType,
+                          parsed.expiryStatus,
+                        )
+                      : parsed.expiryStatus;
+                  parsedSections.add(
+                    parsed.copyWith(expiryStatus: effectiveExpiry),
+                  );
+                }
+              }
+            }
+            snapshot = snapshot.copyWith(
+              rejectionReason: data['rejectionReason']?.toString(),
+              driverType: drvType ?? snapshot.driverType,
+              isAlreadyVerified: data['isAlreadyVerified'] as bool?,
+              expiryStatus: dossierExpiry,
+              verificationSections: parsedSections,
+            );
+          }
+        }
+      } catch (_) {}
+    }
+    return snapshot;
+  }
+
+  void _onConnectivityChanged() {
+    final isOffline = _connectivityService.isOffline;
+    final recoveredOnline = _wasOffline && !isOffline;
+    _wasOffline = isOffline;
+    if (recoveredOnline &&
+        _sessionController.authStatus == SessionAuthStatus.authenticated &&
+        _sessionController.currentTokens != null) {
+      unawaited(_sessionController.syncCurrentUserProfile());
+    }
   }
 
   @override
@@ -113,9 +255,14 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       unawaited(_connectivityService.refreshNow());
       if (!_connectivityService.isOffline) {
-        unawaited(_sessionController.refreshIfExpiringOnResume());
+        unawaited(_refreshAndSyncOnResume());
       }
     }
+  }
+
+  Future<void> _refreshAndSyncOnResume() async {
+    await _sessionController.refreshIfExpiringOnResume();
+    await _sessionController.syncCurrentUserProfile();
   }
 
   void _onSessionStateChanged() {
@@ -151,6 +298,7 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _connectivityService.removeListener(_onConnectivityChanged);
     _sessionController.removeListener(_onSessionStateChanged);
     _authHttpClient.close();
     _router.dispose();
@@ -185,12 +333,6 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
             textTheme: theme.textTheme.apply(
               fontFamily: DriverTheme.fontFamily,
             ),
-          ),
-          builder: (context, child) => Column(
-            children: [
-              ConnectivityBanner(connectivityService: _connectivityService),
-              Expanded(child: child ?? const SizedBox.shrink()),
-            ],
           ),
           routerConfig: _router,
         );

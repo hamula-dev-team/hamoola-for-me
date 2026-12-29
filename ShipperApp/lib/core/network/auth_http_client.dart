@@ -1,18 +1,45 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
 import 'package:shipper_app/core/config/app_api_config.dart';
 
-/// Exception indicating the server explicitly rejected the refresh/access credentials (401/403).
+/// Exception indicating the server explicitly rejected the refresh/access credentials (401).
 class RevokeTokenException implements Exception {
   const RevokeTokenException([this.message = 'Refresh token revoked or invalid.']);
   final String message;
 
   @override
   String toString() => 'RevokeTokenException: $message';
+}
+
+/// Exception indicating the user/account is security-blocked (403: locked, banned, suspended, revoked, deleted).
+class SecurityBlockException extends RevokeTokenException {
+  const SecurityBlockException(
+    super.message, {
+    required this.reason,
+    this.minutes = 0,
+  });
+
+  final String reason;
+  final int minutes;
+
+  @override
+  String toString() => 'SecurityBlockException($reason, minutes: $minutes): $message';
+}
+
+/// Maps backend Identity error codes to `/security-block` route reasons.
+String mapSecurityBlockReasonFromCode(String? code) {
+  final normalized = (code ?? '').trim();
+  if (normalized.contains('AccountLocked')) return 'locked';
+  if (normalized.contains('AccountBanned')) return 'banned';
+  if (normalized.contains('AccountSuspended')) return 'suspended';
+  if (normalized.contains('Revoked')) return 'revoked';
+  if (normalized.contains('AccountDeleted')) return 'deleted';
+  return 'suspended';
 }
 
 /// Exception indicating a transient network, timeout, or gateway unavailability (never clears session).
@@ -139,6 +166,8 @@ class AuthHttpClient extends http.BaseClient {
       final retryRequest = await buildRequest();
       _attachStandardHeaders(retryRequest, refreshedToken);
       return await _sendSafely(retryRequest);
+    } on SecurityBlockException {
+      return response;
     } on RevokeTokenException {
       if (_tokenDelegate.tokenSessionGeneration == sentGeneration) {
         _tokenDelegate.handleTerminalUnauthorized();
@@ -157,6 +186,8 @@ class AuthHttpClient extends http.BaseClient {
         await _tokenDelegate.refreshAccessTokenSingleFlight(
           failedWithToken: snapshot.accessToken,
         );
+      } on SecurityBlockException {
+        // Security block transition already dispatched by ShipperSessionController.
       } on RevokeTokenException {
         _tokenDelegate.handleTerminalUnauthorized();
       } on TransientNetworkException {
@@ -211,6 +242,15 @@ class AuthHttpClient extends http.BaseClient {
       ..headers.addAll(original.headers)
       ..bodyBytes = bytes;
     return copy;
+  }
+
+  /// Fetches protected binary content (e.g. verification document stream) with auth headers.
+  Future<Uint8List?> getBytes(Uri url) async {
+    final response = await get(url);
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return response.bodyBytes;
+    }
+    return null;
   }
 
   @override

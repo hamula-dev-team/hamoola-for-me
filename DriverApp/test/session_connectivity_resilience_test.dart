@@ -373,16 +373,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Connectivity banner visible with zero overflow on 320px viewport
-      expect(find.text('لا يوجد اتصال بالإنترنت'), findsOneWidget);
-      expect(find.text('أهلاً، أحمد السائق'), findsOneWidget);
+      // Persistent connectivity banner removed: offline notice only appears on network action failure
+      expect(find.text('لا يوجد اتصال بالإنترنت'), findsNothing);
+      expect(find.text('أهلاً، أحمد'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // Simulate terminal refresh rejection -> must KEEP /home open and show re-auth modal
       session.handleTerminalUnauthorized();
       await tester.pumpAndSettle();
 
-      expect(find.text('أهلاً، أحمد السائق'), findsOneWidget);
+      expect(find.text('أهلاً، أحمد'), findsOneWidget);
       expect(find.text('انتهت صلاحية الجلسة'), findsOneWidget);
       expect(find.text('+967 771234567'), findsOneWidget);
 
@@ -405,7 +405,7 @@ void main() {
       expect(transport.loginCalls, 1);
       expect(session.authStatus, SessionAuthStatus.authenticated);
       expect(find.text('انتهت صلاحية الجلسة'), findsNothing);
-      expect(find.text('أهلاً، سالم القحطاني'), findsOneWidget);
+      expect(find.text('أهلاً، سالم'), findsOneWidget);
 
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();

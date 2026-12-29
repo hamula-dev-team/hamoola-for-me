@@ -5,14 +5,23 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import 'package:driver_app/core/config/app_api_config.dart';
+import 'package:driver_app/features/verification/domain/driver_verification_models.dart';
 
-/// Exception indicating the server explicitly rejected the refresh/access credentials (401/403).
+/// Exception indicating the server explicitly rejected the refresh/access credentials (401).
 class RevokeTokenException implements Exception {
   const RevokeTokenException([this.message = 'Refresh token revoked or invalid.']);
   final String message;
 
   @override
   String toString() => 'RevokeTokenException: $message';
+}
+
+/// Exception indicating the user/account is security-blocked (403: locked, banned, suspended, revoked, deleted).
+class SecurityBlockException extends RevokeTokenException {
+  const SecurityBlockException([super.message = 'Account access blocked.']);
+
+  @override
+  String toString() => 'SecurityBlockException: $message';
 }
 
 /// Exception indicating a transient network, timeout, or gateway unavailability (never clears session).
@@ -100,6 +109,9 @@ class AuthHttpClient extends http.BaseClient {
     );
   }
 
+  /// Fetches protected binary content (e.g. verification document stream) with auth headers.
+  Future<http.Response> getBytes(Uri url) => get(url);
+
   Future<http.StreamedResponse> _sendWithRetry({
     required Future<http.BaseRequest> Function() buildRequest,
   }) async {
@@ -140,6 +152,8 @@ class AuthHttpClient extends http.BaseClient {
       final retryRequest = await buildRequest();
       _attachStandardHeaders(retryRequest, refreshedToken);
       return await _sendSafely(retryRequest);
+    } on SecurityBlockException {
+      return response;
     } on RevokeTokenException {
       if (_tokenDelegate.tokenSessionGeneration == sentGeneration) {
         _tokenDelegate.handleTerminalUnauthorized();
@@ -158,6 +172,8 @@ class AuthHttpClient extends http.BaseClient {
         await _tokenDelegate.refreshAccessTokenSingleFlight(
           failedWithToken: snapshot.accessToken,
         );
+      } on SecurityBlockException {
+        // Security block transition already cleared session.
       } on RevokeTokenException {
         _tokenDelegate.handleTerminalUnauthorized();
       } on TransientNetworkException {
@@ -222,6 +238,92 @@ class AuthHttpClient extends http.BaseClient {
 }
 
 /// Pure JSON payload parser helper for Identity /login and /refresh envelopes.
+/// Snapshot of authenticated driver identity returned by GET /api/v1/identity/auth/me.
+class DriverIdentityUserSnapshot {
+  const DriverIdentityUserSnapshot({
+    this.userId,
+    this.portalAccountId,
+    this.fullName,
+    this.countryCode,
+    this.phoneNumber,
+    this.accountType,
+    this.verificationStatus,
+    this.accountStatus,
+    this.globalStatus,
+    this.rejectionReason,
+    this.driverType,
+    this.isAlreadyVerified,
+    this.expiryStatus,
+    this.verificationSections,
+  });
+
+  final String? userId;
+  final String? portalAccountId;
+  final String? fullName;
+  final String? countryCode;
+  final String? phoneNumber;
+  final String? accountType;
+  final String? verificationStatus;
+  final String? accountStatus;
+  final String? globalStatus;
+  final String? rejectionReason;
+  final String? driverType;
+  final bool? isAlreadyVerified;
+  final String? expiryStatus;
+  final List<DriverVerificationSectionStatus>? verificationSections;
+
+  DriverIdentityUserSnapshot copyWith({
+    String? rejectionReason,
+    String? driverType,
+    bool? isAlreadyVerified,
+    String? expiryStatus,
+    List<DriverVerificationSectionStatus>? verificationSections,
+  }) {
+    return DriverIdentityUserSnapshot(
+      userId: userId,
+      portalAccountId: portalAccountId,
+      fullName: fullName,
+      countryCode: countryCode,
+      phoneNumber: phoneNumber,
+      accountType: accountType,
+      verificationStatus: verificationStatus,
+      accountStatus: accountStatus,
+      globalStatus: globalStatus,
+      rejectionReason: rejectionReason ?? this.rejectionReason,
+      driverType: driverType ?? this.driverType,
+      isAlreadyVerified: isAlreadyVerified ?? this.isAlreadyVerified,
+      expiryStatus: expiryStatus ?? this.expiryStatus,
+      verificationSections: verificationSections ?? this.verificationSections,
+    );
+  }
+
+  static DriverIdentityUserSnapshot? tryParseResponseBody(String body) {
+    if (body.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is! Map<String, dynamic> || decoded['success'] == false) {
+        return null;
+      }
+      final data = decoded['data'];
+      if (data is! Map<String, dynamic>) return null;
+      return DriverIdentityUserSnapshot(
+        userId: data['userId']?.toString(),
+        portalAccountId: data['portalAccountId']?.toString(),
+        fullName: data['fullName'] as String?,
+        countryCode: data['countryCode'] as String?,
+        phoneNumber: data['phoneNumber'] as String?,
+        accountType: data['accountType'] as String?,
+        verificationStatus: data['verificationStatus'] as String?,
+        accountStatus: data['accountStatus'] as String?,
+        globalStatus: data['globalStatus'] as String?,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// Authenticated token and user metadata payload returned by /login and /refresh.
 class IdentityAuthEnvelope {
   const IdentityAuthEnvelope({
     required this.accessToken,
@@ -233,7 +335,9 @@ class IdentityAuthEnvelope {
     this.fullName,
     this.countryCode,
     this.phoneNumber,
+    this.accountType,
     this.verificationStatus,
+    this.globalStatus,
   });
 
   final String accessToken;
@@ -245,7 +349,9 @@ class IdentityAuthEnvelope {
   final String? fullName;
   final String? countryCode;
   final String? phoneNumber;
+  final String? accountType;
   final String? verificationStatus;
+  final String? globalStatus;
 
   static IdentityAuthEnvelope? tryParseResponseBody(String body) {
     if (body.trim().isEmpty) return null;
@@ -281,7 +387,9 @@ class IdentityAuthEnvelope {
         fullName: user?['fullName'] as String?,
         countryCode: user?['countryCode'] as String?,
         phoneNumber: user?['phoneNumber'] as String?,
+        accountType: user?['accountType'] as String?,
         verificationStatus: user?['verificationStatus'] as String?,
+        globalStatus: user?['globalStatus'] as String?,
       );
     } catch (_) {
       return null;

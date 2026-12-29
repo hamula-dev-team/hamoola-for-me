@@ -8,6 +8,7 @@ import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/features/home/presentation/widgets/account_verification_banner.dart';
 import 'package:shipper_app/features/home/presentation/widgets/unverified_shipment_dialog.dart';
+import 'package:shipper_app/shared/widgets/approval_toast_overlay.dart';
 
 /// Primary Home tab body displaying greeting, verification card, quick actions, and activity.
 class HomeTabView extends StatelessWidget {
@@ -26,7 +27,6 @@ class HomeTabView extends StatelessWidget {
       showUnverifiedShipmentGuardDialog(
         context: context,
         status: sessionController.accountStatus,
-        onVerifyNow: () => context.push('/verify-identity'),
       );
       return;
     }
@@ -42,14 +42,7 @@ class HomeTabView extends StatelessWidget {
   }
 
   void _handleNotificationsTap(BuildContext context) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: ShipperColors.primary,
-          content: Text(context.l10n.screenHomeNotificationsEmpty),
-        ),
-      );
+    context.push('/notifications');
   }
 
   @override
@@ -59,7 +52,7 @@ class HomeTabView extends StatelessWidget {
     return ListenableBuilder(
       listenable: sessionController,
       builder: (context, _) {
-        final resolvedDisplayName = sessionController.displayFirstAndLastName;
+        final resolvedDisplayName = sessionController.firstNameForGreeting;
         final shipperName = resolvedDisplayName.isNotEmpty
             ? resolvedDisplayName
             : l10n.screenHomeDefaultShipperName;
@@ -68,13 +61,17 @@ class HomeTabView extends StatelessWidget {
       builder: (context, constraints) {
         final horizontalPadding = constraints.maxWidth < 360 ? 16.0 : 20.0;
 
-        return SingleChildScrollView(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            horizontalPadding,
-            16,
-            horizontalPadding,
-            24,
-          ),
+        return RefreshIndicator(
+          color: ShipperColors.primary,
+          onRefresh: sessionController.syncCurrentUserProfile,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsetsDirectional.fromSTEB(
+              horizontalPadding,
+              16,
+              horizontalPadding,
+              24,
+            ),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(
@@ -138,14 +135,36 @@ class HomeTabView extends StatelessWidget {
                           child: InkWell(
                             onTap: () => _handleNotificationsTap(context),
                             borderRadius: BorderRadius.circular(12),
-                            child: const SizedBox(
+                            child: SizedBox(
                               width: 42,
                               height: 42,
                               child: Center(
-                                child: AppIcon(
-                                  AppIconName.bell,
-                                  size: AppIconSize.md,
-                                  color: ShipperColors.textPrimary,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    const AppIcon(
+                                      AppIconName.bell,
+                                      size: AppIconSize.md,
+                                      color: ShipperColors.textPrimary,
+                                    ),
+                                    if (sessionController.accountStatus ==
+                                            ShipperAccountStatus.rejected ||
+                                        sessionController
+                                            .rejectedVerificationSections
+                                            .isNotEmpty)
+                                      PositionedDirectional(
+                                        top: -2,
+                                        end: -2,
+                                        child: Container(
+                                          width: 8,
+                                          height: 8,
+                                          decoration: const BoxDecoration(
+                                            color: ShipperColors.error,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -154,13 +173,43 @@ class HomeTabView extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (!sessionController.isActive) ...[
+                  if (sessionController.accountStatus ==
+                          ShipperAccountStatus.unverified ||
+                      (sessionController.accountStatus ==
+                              ShipperAccountStatus.underReview &&
+                          !sessionController.verificationSections
+                              .any((s) => s.isApproved))) ...[
                     const SizedBox(height: 18),
                     AccountVerificationBanner(
                       status: sessionController.accountStatus,
+                      rejectionReason: sessionController.rejectionReason,
+                      sections: sessionController.verificationSections,
                       onVerifyTap: () => context.push('/verify-identity'),
+                      onRejectedTap: () => context.push('/notifications'),
+                      onSectionTap: (sectionType) {
+                        final route = sectionType == 'COMPANY_DOCS'
+                            ? '/upgrade-business'
+                            : '/verify-identity';
+                        context.push(route);
+                      },
                     ),
                   ],
+                  ShipperApprovalToastTrigger(
+                    isActive: sessionController.isActive,
+                    accountStatus: sessionController.accountStatus,
+                    accountKey: sessionController.formattedRegisteredPhone,
+                    sections: sessionController.verificationSections,
+                    sectionLabelBuilder: (sectionType) => switch (sectionType) {
+                      'PERSONAL_ID' => l10n.screenProfileDocsPersonalIdTitle,
+                      'COMPANY_DOCS' => l10n.screenProfileDocsCompanyTitle,
+                      _ => sectionType,
+                    },
+                    message: l10n.screenHomeApprovedGreeting(
+                      sessionController.firstNameForGreeting.isNotEmpty
+                          ? sessionController.firstNameForGreeting
+                          : l10n.screenHomeDefaultShipperName,
+                    ),
+                  ),
                   const SizedBox(height: 20),
                   IntrinsicHeight(
                     child: Row(
@@ -253,6 +302,7 @@ class HomeTabView extends StatelessWidget {
               ),
             ),
           ),
+        ),
         );
       },
     );

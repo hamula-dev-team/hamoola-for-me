@@ -32,6 +32,7 @@ internal sealed class ApprovedAttachmentConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.FileStorageKey).IsRequired();
         builder.Property(x => x.MimeType).HasMaxLength(100).IsRequired();
         builder.Property(x => x.FileSizeBytes).IsRequired();
+        builder.Property(x => x.ChecksumSha256).HasMaxLength(64);
         builder.Property(x => x.ApprovedByStaffId).IsRequired();
         builder.Property(x => x.ApprovedAt).IsRequired();
         builder.Property(x => x.ExpiryDate).HasColumnType("date");

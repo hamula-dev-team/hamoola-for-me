@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +7,7 @@ import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/l10n/locale_controller.dart';
 import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
+import 'package:shipper_app/core/validation/form_validators.dart';
 import 'package:shipper_app/core/utils/command.dart';
 import 'package:shipper_app/features/auth/data/auth_repository.dart';
 import 'package:shipper_app/features/auth/domain/otp_verification_args.dart';
@@ -15,6 +15,7 @@ import 'package:shipper_app/features/auth/domain/set_password_args.dart';
 import 'package:shipper_app/features/auth/presentation/controllers/otp_controller.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/auth_header_row.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/support_section.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 /// OTP Verification Screen supporting registration and password reset flows.
 class OtpVerificationScreen extends StatefulWidget {
@@ -87,6 +88,26 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     });
   }
 
+  Future<void> _handleOtpFailure(Failure<dynamic> failure) async {
+    if (failure.isNetworkError) {
+      await showShipperOfflineDialog(context);
+      return;
+    }
+    final message = resolveAuthFailureMessage(context.l10n, failure);
+    final code = failure.code ?? '';
+    final shouldClearDigits = code.contains('MaxAttemptsExceeded') ||
+        code.contains('Expired') ||
+        code == 'http.429' ||
+        code.contains('TooManyRequests');
+    if (shouldClearDigits) {
+      for (final ctrl in _controller.digitControllers) {
+        ctrl.clear();
+      }
+    }
+    setState(() => _serverError = message);
+    await showShipperSystemErrorDialog(context, message: message);
+  }
+
   Future<void> _handleSubmit() async {
     if (_isSubmitting) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -124,9 +145,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
         if (!mounted) return;
         switch (deviceResult) {
           case Failure():
-            setState(() {
-              _serverError = resolveAuthFailureMessage(context.l10n, deviceResult);
-            });
+            await _handleOtpFailure(deviceResult);
             return;
           case Ok(value: final envelope):
             await widget.sessionController?.applyAuthenticatedEnvelope(envelope);
@@ -154,9 +173,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       if (!mounted) return;
       switch (result) {
         case Failure<VerifyOtpResult>():
-          setState(() {
-            _serverError = resolveAuthFailureMessage(context.l10n, result);
-          });
+          await _handleOtpFailure(result);
           return;
         case Ok<VerifyOtpResult>(value: final verifyData):
           final passwordArgs = isRegistration
@@ -177,7 +194,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   passwordMinLength: verifyData.passwordMinLength,
                   formattedPhone: widget.args.formattedPhone,
                 );
-          await context.push('/set-password', extra: passwordArgs);
+          context.pushReplacement('/set-password', extra: passwordArgs);
       }
     } finally {
       if (mounted) {
@@ -212,9 +229,14 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       if (!mounted) return;
       switch (result) {
         case Failure<OtpChallengeResult>():
-          setState(() {
-            _serverError = resolveAuthFailureMessage(context.l10n, result);
-          });
+          if (result.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, result),
+            );
+          }
           return;
         case Ok<OtpChallengeResult>(value: final challenge):
           _controller.resendCode(
@@ -547,7 +569,7 @@ class _OtpDigitsRow extends StatelessWidget {
                               ? TextInputAction.next
                               : TextInputAction.done,
                           inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
+                            const AsciiDigitsInputFormatter(),
                           ],
                           style: const TextStyle(
                             fontFamily: ShipperTheme.fontFamily,

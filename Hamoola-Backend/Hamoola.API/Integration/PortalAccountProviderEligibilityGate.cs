@@ -11,7 +11,8 @@ namespace Hamoola.API.Integration;
 /// </summary>
 internal sealed class PortalAccountProviderEligibilityGate(
     IPortalAccountReader portalAccountReader,
-    INetworkMembershipReader networkMembershipReader) : IProviderEligibilityGate
+    INetworkMembershipReader networkMembershipReader,
+    IVerificationOperationalEligibilityReader verificationEligibilityReader) : IProviderEligibilityGate
 {
     public async Task<Result<ProviderBidEligibilityDto>> EnsureCanSubmitBidAsync(
         Guid actorUserId,
@@ -36,6 +37,13 @@ internal sealed class PortalAccountProviderEligibilityGate(
         {
             return Result.Failure<ProviderBidEligibilityDto>(
                 DomainError.Forbidden(CrossTeamErrorCodes.AccountVerificationRequired));
+        }
+
+        var eligibility = await verificationEligibilityReader.CheckOperationalEligibilityAsync(bidderAccountId, ct);
+        if (eligibility.HasExpiredMandatoryDocument)
+        {
+            return Result.Failure<ProviderBidEligibilityDto>(
+                DomainError.Forbidden(VerificationCrossModuleErrorCodes.AccountVerificationDocumentExpired));
         }
 
         var isNetworkMember = networkOwnerAccountId.HasValue

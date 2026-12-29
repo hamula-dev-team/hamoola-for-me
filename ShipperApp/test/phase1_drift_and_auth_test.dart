@@ -1,5 +1,4 @@
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:drift/native.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -322,7 +321,7 @@ class _Phase1MockAuthRepository implements AuthRepository {
 }
 
 void main() {
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  sqfliteFfiInit();
 
   test(
       'Drift persists remembered phone across signOut, restores cached profile, and clears on explicit clearRememberedPhone',
@@ -330,7 +329,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{
       AppApiConfig.hasRunBeforePrefKey: true,
     });
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     final tokenStorage = SecureTokenStorage(store: _MemoryKeyValueStore());
     final transport = _NoopIdentityAuthTransport();
 
@@ -425,7 +424,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{
       AppApiConfig.hasRunBeforePrefKey: true,
     });
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     await db.saveRememberedPhone(
       countryCode: '+967',
       phoneNumber: '771234567',
@@ -459,7 +458,7 @@ void main() {
       'PasswordResetScreen flows through dynamic 4-digit OTP and password reset to Login',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     final authRepo = _Phase1MockAuthRepository(
       otpLength: 4,
       passwordMinLength: 10,
@@ -519,7 +518,7 @@ void main() {
       'PasswordResetScreen validates phone only on submit and dismisses on field focus',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     final authRepo = _Phase1MockAuthRepository();
 
     await tester.pumpWidget(

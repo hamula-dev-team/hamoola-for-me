@@ -186,4 +186,73 @@
   <data name="Verification.PersonalId.Submit.Success" xml:space="preserve">
     <value>Personal identity verification request submitted for review successfully.</value>
   </data>
+  <data name="Verification.Submit.NoChangesToSubmit" xml:space="preserve">
+    <value>No changes were detected compared to your current submitted or verified data.</value>
+  </data>
+  <data name="Verification.Company.GetMe.Success" xml:space="preserve">
+    <value>Company verification status loaded successfully.</value>
+  </data>
+  <data name="Verification.Company.Submit.Success" xml:space="preserve">
+    <value>Company verification request submitted for review successfully.</value>
+  </data>
+  <data name="Verification.Company.Submit.PersonalIdRequired" xml:space="preserve">
+    <value>Personal identity verification must be approved before submitting company details.</value>
+  </data>
+  <data name="Verification.Company.Submit.ForbiddenDocument" xml:space="preserve">
+    <value>The attached document type is not allowed for this path.</value>
+  </data>
+  <data name="Verification.Driver.GetMe.Success" xml:space="preserve">
+    <value>Driver verification status loaded successfully.</value>
+  </data>
+  <data name="Verification.Driver.Submit.Success" xml:space="preserve">
+    <value>Driver verification request submitted for review successfully.</value>
+  </data>
+  <data name="Verification.Driver.Submit.InvalidDriverType" xml:space="preserve">
+    <value>Invalid driver type selected.</value>
+  </data>
+  <data name="Verification.Driver.Submit.InvalidLicenseCategory" xml:space="preserve">
+    <value>Invalid driving license category selected.</value>
+  </data>
+  <data name="Verification.Partner.GetMe.Success" xml:space="preserve">
+    <value>Transport partner verification status loaded successfully.</value>
+  </data>
+  <data name="Verification.Partner.Submit.Success" xml:space="preserve">
+    <value>Transport partner verification request submitted for review successfully.</value>
+  </data>
+  <data name="Verification.Partner.Submit.TransportLicenseRequired" xml:space="preserve">
+    <value>Transport license document is required for transport partner verification.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.UnderAge" xml:space="preserve">
+    <value>Applicant must be at least 18 years old.</value>
+  </data>
+  <data name="Verification.Section.FinalRejected" xml:space="preserve">
+    <value>This verification section has been permanently rejected and cannot be resubmitted.</value>
+  </data>
+  <data name="Verification.Section.LockedForReview" xml:space="preserve">
+    <value>This verification section is currently locked for administrative review.</value>
+  </data>
+  <data name="Verification.Submit.RateLimited" xml:space="preserve">
+    <value>Too many verification submission attempts. Please wait and try again later.</value>
+  </data>
+  <data name="Verification.Document.Expired" xml:space="preserve">
+    <value>This verification document has expired and must be renewed.</value>
+  </data>
+  <data name="Verification.AdminReject.InvalidReasonCode" xml:space="preserve">
+    <value>The specified rejection reason code is invalid or inactive.</value>
+  </data>
+  <data name="Verification.AdminReject.InvalidRejectType" xml:space="preserve">
+    <value>The specified rejection type is not allowed for this rejection reason.</value>
+  </data>
+  <data name="Verification.RejectionReasons.List.Success" xml:space="preserve">
+    <value>Rejection reasons loaded successfully.</value>
+  </data>
+  <data name="Verification.RejectionReasons.Upsert.Success" xml:space="preserve">
+    <value>Rejection reason saved successfully.</value>
+  </data>
+  <data name="Verification.RejectionReasons.NotFound" xml:space="preserve">
+    <value>Rejection reason was not found.</value>
+  </data>
+  <data name="Verification.RejectionReasons.InvalidInput" xml:space="preserve">
+    <value>Please provide valid rejection reason details.</value>
+  </data>
 </root>

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,8 +8,10 @@ import 'package:driver_app/core/icons/app_icon.dart';
 import 'package:driver_app/core/icons/app_icon_name.dart';
 import 'package:driver_app/core/l10n/l10n_extension.dart';
 import 'package:driver_app/core/l10n/locale_controller.dart';
+import 'package:driver_app/core/session/driver_session_controller.dart';
 import 'package:driver_app/core/theme/driver_theme.dart';
 import 'package:driver_app/core/validation/form_validators.dart';
+import 'package:driver_app/features/auth/data/driver_auth_repository.dart';
 import 'package:driver_app/features/auth/domain/otp_verification_args.dart';
 import 'package:driver_app/features/auth/presentation/controllers/register_controller.dart';
 import 'package:driver_app/features/auth/presentation/widgets/auth_header_row.dart';
@@ -15,15 +19,20 @@ import 'package:driver_app/features/auth/presentation/widgets/country_code_sheet
 import 'package:driver_app/features/auth/presentation/widgets/phone_country_row.dart';
 import 'package:driver_app/features/auth/presentation/widgets/support_section.dart';
 import 'package:driver_app/features/auth/presentation/widgets/terms_conditions_modal.dart';
+import 'package:driver_app/shared/widgets/system_message_dialog.dart';
 
 /// Driver Registration screen following DriverApp Design System and Rule 09 validation.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({
     super.key,
     required this.localeController,
+    this.sessionController,
+    this.authRepository,
   });
 
   final LocaleController localeController;
+  final DriverSessionController? sessionController;
+  final DriverAuthRepository? authRepository;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -36,12 +45,15 @@ class _RegisterScreenState extends State<RegisterScreen>
   };
 
   late final RegisterController _controller;
+  late final DriverAuthRepository _authRepository =
+      widget.authRepository ?? DriverAuthRepository();
   late final AnimationController _shakeController;
   late final Animation<double> _shakeAnimation;
   late final TapGestureRecognizer _termsLinkRecognizer;
   late final TapGestureRecognizer _loginLinkRecognizer;
   int _lastHandledShakeTick = 0;
   int _otpRequestCounter = 0;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -62,6 +74,11 @@ class _RegisterScreenState extends State<RegisterScreen>
     );
     _termsLinkRecognizer = TapGestureRecognizer()..onTap = _openTermsModal;
     _loginLinkRecognizer = TapGestureRecognizer()..onTap = _navigateToLogin;
+    unawaited(
+      _authRepository.syncCountries(
+        languageCode: widget.localeController.locale.languageCode,
+      ),
+    );
   }
 
   @override
@@ -117,7 +134,8 @@ class _RegisterScreenState extends State<RegisterScreen>
     });
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
+    if (_isSubmitting) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
     final isValid = _controller.submit();
@@ -132,17 +150,70 @@ class _RegisterScreenState extends State<RegisterScreen>
       return;
     }
 
-    if (isValid && mounted) {
+    if (!isValid || !mounted) return;
+    setState(() => _isSubmitting = true);
+
+    try {
+      final lang = widget.localeController.locale.languageCode;
+      final termsResult = await _authRepository.fetchActiveTermsId(
+        targetRole: 'DRIVER',
+        languageCode: lang,
+      );
+      if (!mounted) return;
+
+      if (termsResult is DriverAuthFailure<String>) {
+        if (termsResult.isNetworkError) {
+          await showDriverOfflineDialog(context);
+        } else {
+          await showDriverSystemErrorDialog(
+            context,
+            message: termsResult.message,
+            );
+        }
+        return;
+      }
+
+      final termsVersionId = (termsResult as DriverAuthOk<String>).value;
+      final rawPhone =
+          _controller.phoneController.text.replaceAll(RegExp(r'\s+'), '');
+      final regResult = await _authRepository.startRegistration(
+        firstName: _controller.firstNameController.text,
+        secondName: _controller.secondNameController.text,
+        thirdName: _controller.thirdNameController.text,
+        lastName: _controller.lastNameController.text,
+        countryCode: _controller.selectedCountry.dialCode,
+        phoneNumber: rawPhone,
+        termsVersionId: termsVersionId,
+        languageCode: lang,
+        deviceId: widget.sessionController?.deviceId,
+      );
+      if (!mounted) return;
+
+      if (regResult is DriverAuthFailure<DriverOtpChallenge>) {
+        if (regResult.isNetworkError) {
+          await showDriverOfflineDialog(context);
+        } else {
+          await showDriverSystemErrorDialog(
+            context,
+            message: regResult.message,
+            );
+        }
+        return;
+      }
+
+      final challenge = (regResult as DriverAuthOk<DriverOtpChallenge>).value;
       final formattedPhone = formatDisplayPhoneNumber(
         dialCode: _controller.selectedCountry.dialCode,
-        rawDigits: _controller.phoneController.text,
+        rawDigits: rawPhone,
       );
       final driverName = [
         _controller.firstNameController.text.trim(),
-        _controller.secondNameController.text.trim(),
+        _controller.lastNameController.text.trim(),
       ].where((part) => part.isNotEmpty).join(' ');
-      final requestId =
-          '${DateTime.now().microsecondsSinceEpoch}-${++_otpRequestCounter}';
+      final requestId = challenge.challengeId.isNotEmpty
+          ? challenge.challengeId
+          : '${DateTime.now().microsecondsSinceEpoch}-${++_otpRequestCounter}';
+
       context.push(
         '/otp',
         extra: OtpVerificationArgs(
@@ -150,8 +221,17 @@ class _RegisterScreenState extends State<RegisterScreen>
           formattedPhone: formattedPhone,
           requestId: requestId,
           driverName: driverName,
+          countryCode: _controller.selectedCountry.dialCode,
+          rawPhoneNumber: rawPhone,
+          challengeId: challenge.challengeId,
+          resendCooldownSeconds: challenge.resendCooldownSeconds,
+          devPreviewCode: challenge.devPreviewCode,
         ),
       );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
@@ -272,8 +352,17 @@ class _RegisterScreenState extends State<RegisterScreen>
                           ),
                           const SizedBox(height: 22),
                           ElevatedButton(
-                            onPressed: _handleSubmit,
-                            child: Text(l10n.screenRegisterSubmitBtn),
+                            onPressed: _isSubmitting ? null : _handleSubmit,
+                            child: _isSubmitting
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(l10n.screenRegisterSubmitBtn),
                           ),
                           const SizedBox(height: 16),
                           Center(

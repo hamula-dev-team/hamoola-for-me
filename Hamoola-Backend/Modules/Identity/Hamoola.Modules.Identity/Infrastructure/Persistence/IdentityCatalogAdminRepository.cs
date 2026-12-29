@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Domain;
@@ -11,17 +12,27 @@ internal sealed class IdentityCatalogAdminRepository(IdentityDbContext dbContext
 {
     public async Task<IReadOnlyList<AdminPortalCatalogItemDto>> ListPortalsAsync(CancellationToken cancellationToken)
     {
-        return await dbContext.Set<Portal>()
+        var rows = await dbContext.Set<Portal>()
             .AsNoTracking()
             .OrderBy(x => x.Code)
-            .Select(x => new AdminPortalCatalogItemDto(
+            .Select(x => new
+            {
                 x.Code,
                 x.NameAr,
                 x.NameEn,
-                IdentityEnumCodec.ToDatabaseValue(x.PortalCategory),
+                x.PortalCategory,
                 x.IsActive,
-                x.UpdatedAt.ToUnixTimeMilliseconds().ToString()))
+                x.RowVersion
+            })
             .ToListAsync(cancellationToken);
+
+        return rows.Select(x => new AdminPortalCatalogItemDto(
+            x.Code,
+            x.NameAr,
+            x.NameEn,
+            IdentityEnumCodec.ToDatabaseValue(x.PortalCategory),
+            x.IsActive,
+            RowVersionToken.Format(x.RowVersion))).ToList();
     }
 
     public async Task<Result> TogglePortalAsync(string portalCode, uint expectedRowVersion, CancellationToken cancellationToken)
@@ -38,9 +49,21 @@ internal sealed class IdentityCatalogAdminRepository(IdentityDbContext dbContext
             return Result.Failure(DomainError.NotFound(IdentityErrors.AdminPortalsNotFound));
         }
 
+        if (portal.RowVersion != expectedRowVersion)
+        {
+            return Result.Failure(DomainError.Conflict("Common.Concurrency.Conflict"));
+        }
+
         portal.ToggleActive();
-        await dbContext.SaveChangesAsync(cancellationToken);
-        return Result.Success();
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return Result.Success();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure(DomainError.Conflict("Common.Concurrency.Conflict"));
+        }
     }
 
     public async Task<AdminPagedResult<AdminNationalityCatalogItemDto>> ListNationalitiesAsync(
@@ -50,12 +73,19 @@ internal sealed class IdentityCatalogAdminRepository(IdentityDbContext dbContext
     {
         var query = dbContext.Set<ArabNationality>().AsNoTracking();
         var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
+        var rows = await query
             .OrderBy(x => x.Code)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(x => new AdminNationalityCatalogItemDto(x.Code, x.NameAr, x.NameEn, x.IsActive))
+            .Select(x => new { x.Code, x.NameAr, x.NameEn, x.IsActive, x.RowVersion })
             .ToListAsync(cancellationToken);
+
+        var items = rows.Select(x => new AdminNationalityCatalogItemDto(
+            x.Code,
+            x.NameAr,
+            x.NameEn,
+            x.IsActive,
+            RowVersionToken.Format(x.RowVersion))).ToList();
 
         return new AdminPagedResult<AdminNationalityCatalogItemDto>(items, page, pageSize, totalCount);
     }
@@ -75,21 +105,33 @@ internal sealed class IdentityCatalogAdminRepository(IdentityDbContext dbContext
         return Result.Success(entity.Code);
     }
 
-    public async Task<Result> UpdateNationalityAsync(string code, string nameAr, string nameEn, CancellationToken cancellationToken)
+    public async Task<Result> UpdateNationalityAsync(string code, uint expectedRowVersion, string nameAr, string nameEn, CancellationToken cancellationToken)
     {
         var normalized = code.Trim().ToUpperInvariant();
         var entity = await dbContext.Set<ArabNationality>().FirstOrDefaultAsync(x => x.Code == normalized, cancellationToken);
         if (entity is null)
         {
             return Result.Failure(DomainError.NotFound(IdentityErrors.AdminNationalitiesNotFound));
+        }
+
+        if (entity.RowVersion != expectedRowVersion)
+        {
+            return Result.Failure(DomainError.Conflict("Common.Concurrency.Conflict"));
         }
 
         entity.Update(nameAr, nameEn);
-        await dbContext.SaveChangesAsync(cancellationToken);
-        return Result.Success();
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return Result.Success();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure(DomainError.Conflict("Common.Concurrency.Conflict"));
+        }
     }
 
-    public async Task<Result> ToggleNationalityAsync(string code, CancellationToken cancellationToken)
+    public async Task<Result> ToggleNationalityAsync(string code, uint expectedRowVersion, CancellationToken cancellationToken)
     {
         var normalized = code.Trim().ToUpperInvariant();
         var entity = await dbContext.Set<ArabNationality>().FirstOrDefaultAsync(x => x.Code == normalized, cancellationToken);
@@ -98,9 +140,21 @@ internal sealed class IdentityCatalogAdminRepository(IdentityDbContext dbContext
             return Result.Failure(DomainError.NotFound(IdentityErrors.AdminNationalitiesNotFound));
         }
 
+        if (entity.RowVersion != expectedRowVersion)
+        {
+            return Result.Failure(DomainError.Conflict("Common.Concurrency.Conflict"));
+        }
+
         entity.ToggleActive();
-        await dbContext.SaveChangesAsync(cancellationToken);
-        return Result.Success();
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return Result.Success();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure(DomainError.Conflict("Common.Concurrency.Conflict"));
+        }
     }
 
     public async Task<AdminPagedResult<AdminTermsVersionItemDto>> ListTermsAsync(

@@ -14,6 +14,7 @@ import 'package:shipper_app/features/auth/domain/set_password_args.dart';
 import 'package:shipper_app/features/auth/presentation/controllers/set_password_controller.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/auth_header_row.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/support_section.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 /// Screen for setting a new password during account creation or password reset.
 class SetPasswordScreen extends StatefulWidget {
@@ -81,6 +82,13 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
     }
 
     if (!isValid || !mounted) return;
+    if (widget.args.setupToken.trim().isEmpty) {
+      await showShipperSystemErrorDialog(
+        context,
+        message: context.l10n.errorUnknown,
+      );
+      return;
+    }
     setState(() => _isSubmitting = true);
 
     try {
@@ -100,14 +108,14 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
 
         switch (result) {
           case final Failure failure:
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  backgroundColor: ShipperColors.error,
-                  content: Text(resolveAuthFailureMessage(context.l10n, failure)),
-                ),
+            if (failure.isNetworkError) {
+              await showShipperOfflineDialog(context);
+            } else {
+              await showShipperSystemErrorDialog(
+                context,
+                message: resolveAuthFailureMessage(context.l10n, failure),
               );
+            }
             return;
           case Ok(value: final envelope):
             await widget.sessionController.applyAuthenticatedEnvelope(envelope);
@@ -127,16 +135,14 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
 
       switch (resetResult) {
         case Failure<void>():
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                backgroundColor: ShipperColors.error,
-                content: Text(
-                  resolveAuthFailureMessage(context.l10n, resetResult),
-                ),
-              ),
+          if (resetResult.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, resetResult),
             );
+          }
           return;
         case Ok<void>():
           await widget.sessionController

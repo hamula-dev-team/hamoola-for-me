@@ -10,6 +10,7 @@ import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/core/utils/command.dart';
 import 'package:shipper_app/core/validation/form_validators.dart';
 import 'package:shipper_app/features/auth/data/auth_repository.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 /// Active sessions and primary-device management screen for ShipperApp.
 class SessionsScreen extends StatefulWidget {
@@ -53,11 +54,14 @@ class _SessionsScreenState extends State<SessionsScreen> {
         });
       case final Failure<List<UserSessionItem>> failure:
         setState(() => _loading = false);
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(content: Text(resolveAuthFailureMessage(context.l10n, failure))),
+        if (failure.isNetworkError) {
+          await showShipperDataFetchErrorDialog(context);
+        } else {
+          await showShipperSystemErrorDialog(
+            context,
+            message: resolveAuthFailureMessage(context.l10n, failure),
           );
+        }
     }
   }
 
@@ -79,11 +83,14 @@ class _SessionsScreenState extends State<SessionsScreen> {
           );
         _loadSessions();
       case final Failure<void> failure:
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(content: Text(resolveAuthFailureMessage(context.l10n, failure))),
+        if (failure.isNetworkError) {
+          await showShipperOfflineDialog(context);
+        } else {
+          await showShipperSystemErrorDialog(
+            context,
+            message: resolveAuthFailureMessage(context.l10n, failure),
           );
+        }
     }
   }
 
@@ -104,19 +111,30 @@ class _SessionsScreenState extends State<SessionsScreen> {
           );
         _loadSessions();
       case final Failure<void> failure:
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(content: Text(resolveAuthFailureMessage(context.l10n, failure))),
+        if (failure.isNetworkError) {
+          await showShipperOfflineDialog(context);
+        } else {
+          await showShipperSystemErrorDialog(
+            context,
+            message: resolveAuthFailureMessage(context.l10n, failure),
           );
+        }
     }
   }
 
   Future<void> _showPromoteDialog() async {
+    if (_mutating) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     widget.sessionController.setActiveWork(true);
     final passwordCtrl = TextEditingController();
     final passwordFocus = FocusNode();
     ValidationErrorKey? errorKey;
+    StateSetter? dialogSetState;
+    passwordFocus.addListener(() {
+      if (passwordFocus.hasFocus && errorKey != null) {
+        dialogSetState?.call(() => errorKey = null);
+      }
+    });
 
     try {
       final confirmed = await showDialog<bool>(
@@ -124,11 +142,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
         builder: (dialogCtx) {
           return StatefulBuilder(
             builder: (ctx, setDialogState) {
-              passwordFocus.addListener(() {
-                if (passwordFocus.hasFocus && errorKey != null) {
-                  setDialogState(() => errorKey = null);
-                }
-              });
+              dialogSetState = setDialogState;
               final l10n = ctx.l10n;
               final errText = FormValidators.resolveValidationError(l10n, errorKey);
               return PopScope(
@@ -178,12 +192,14 @@ class _SessionsScreenState extends State<SessionsScreen> {
       );
 
       if (confirmed == true && mounted) {
+        setState(() => _mutating = true);
         final result = await widget.authRepository.setPrimaryDevice(
           currentPassword: passwordCtrl.text,
           deviceId: widget.sessionController.deviceId,
           languageCode: widget.localeController.locale.languageCode,
         );
         if (!mounted) return;
+        setState(() => _mutating = false);
         switch (result) {
           case Ok<void>():
             ScaffoldMessenger.of(context)
@@ -193,11 +209,14 @@ class _SessionsScreenState extends State<SessionsScreen> {
               );
             _loadSessions();
           case final Failure<void> failure:
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(content: Text(resolveAuthFailureMessage(context.l10n, failure))),
+            if (failure.isNetworkError) {
+              await showShipperOfflineDialog(context);
+            } else {
+              await showShipperSystemErrorDialog(
+                context,
+                message: resolveAuthFailureMessage(context.l10n, failure),
               );
+            }
         }
       }
     } finally {
@@ -256,7 +275,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
                       const SizedBox(height: 14),
                       if (!currentIsPrimary && _sessions.isNotEmpty) ...[
                         OutlinedButton(
-                          onPressed: _showPromoteDialog,
+                          onPressed: _mutating ? null : _showPromoteDialog,
                           style: OutlinedButton.styleFrom(
                             foregroundColor: ShipperColors.primary,
                             side: const BorderSide(color: ShipperColors.primary),
@@ -364,7 +383,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
                                     color: ShipperColors.textSecondary,
                                   ),
                                 ),
-                                if (!s.isPrimaryDevice) ...[
+                                if (!s.isCurrentSession && !s.isPrimaryDevice) ...[
                                   const SizedBox(height: 10),
                                   Align(
                                     alignment: AlignmentDirectional.centerEnd,

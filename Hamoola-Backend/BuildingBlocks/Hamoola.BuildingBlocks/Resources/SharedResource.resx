@@ -57,4 +57,7 @@
   <data name="Common.Account.VerificationRequired" xml:space="preserve">
     <value>Account verification must be completed before performing this operation.</value>
   </data>
+  <data name="Common.Account.VerificationDocumentExpired" xml:space="preserve">
+    <value>One or more mandatory verification documents have expired. Please renew them to continue.</value>
+  </data>
 </root>

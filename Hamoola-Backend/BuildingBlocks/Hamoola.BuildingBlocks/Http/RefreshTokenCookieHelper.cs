@@ -25,10 +25,7 @@ public static class RefreshTokenCookieHelper
         var deviceId = RefreshTokenCrypto.NormalizeDeviceId(
             httpContext.Request.Headers[RefreshTokenCrypto.DeviceIdHeader].FirstOrDefault());
 
-        var forwardedFor = httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-        var ip = !string.IsNullOrWhiteSpace(forwardedFor)
-            ? forwardedFor.Split(',')[0].Trim()
-            : httpContext.Connection.RemoteIpAddress?.ToString();
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString();
         if (!string.IsNullOrWhiteSpace(ip) && ip.Length > 64)
         {
             ip = ip[..64];
@@ -70,6 +67,15 @@ public static class RefreshTokenCookieHelper
             catch (JsonException)
             {
                 // Ignore empty/malformed optional JSON body and fall back to HttpOnly cookie.
+            }
+        }
+
+        if (httpContext.Request.Headers.TryGetValue("X-Refresh-Token", out var headerValues))
+        {
+            var headerToken = headerValues.FirstOrDefault()?.Trim();
+            if (!string.IsNullOrWhiteSpace(headerToken))
+            {
+                return headerToken;
             }
         }
 

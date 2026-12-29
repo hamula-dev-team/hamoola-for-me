@@ -315,6 +315,9 @@
   <data name="Identity.Auth.ChangePassword.WeakPassword" xml:space="preserve">
     <value>يجب أن لا تقل كلمة المرور عن {0} أحرف وتحتوي على حرف كبير وصغير ورقم.</value>
   </data>
+  <data name="Identity.Auth.ChangePassword.SameAsCurrent" xml:space="preserve">
+    <value>يجب أن تكون كلمة المرور الجديدة مختلفة عن كلمة المرور الحالية.</value>
+  </data>
   <data name="Identity.Auth.Sessions.List.Success" xml:space="preserve">
     <value>تم تحميل الجلسات النشطة بنجاح.</value>
   </data>
@@ -494,5 +497,8 @@
   </data>
   <data name="Identity.Admin.Terms.Conflict" xml:space="preserve">
     <value>يوجد رقم نسخة مطابق لنفس الدور المستهدف مسبقاً.</value>
+  </data>
+  <data name="Identity.Admin.Users.InvalidStateTransition" xml:space="preserve">
+    <value>لا يمكن تنفيذ هذا الإجراء في الحالة الحالية للمستخدم.</value>
   </data>
 </root>

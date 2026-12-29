@@ -15,12 +15,12 @@ namespace Hamoola.Modules.Identity.APIs.Endpoints;
 internal sealed record AdminUserActionRequest(string? RowVersion, string? Reason);
 internal sealed record AdminLockUserRequest(string? RowVersion, DateTimeOffset? LockedUntil, string? Reason);
 internal sealed record AdminChangePhoneRequest(string? RowVersion, string? CountryCode, string? PhoneNumber, string? Reason);
-internal sealed record AdminUpdateLanguageRequest(string? RowVersion, string? PreferredLanguage, string? Reason);
 internal sealed record AdminSessionReasonRequest(string? Reason);
 internal sealed record AdminDeletionReviewRequest(string? RowVersion, string? ReasonOrNote);
 internal sealed record AdminTogglePortalRequest(string? RowVersion);
 internal sealed record AdminCreateNationalityRequest(string? Code, string? NameAr, string? NameEn);
-internal sealed record AdminUpdateNationalityRequest(string? NameAr, string? NameEn);
+internal sealed record AdminUpdateNationalityRequest(string? RowVersion, string? NameAr, string? NameEn);
+internal sealed record AdminToggleNationalityRequest(string? RowVersion);
 internal sealed record AdminPublishTermsRequest(
     string? TargetRole,
     string? VersionCode,
@@ -55,6 +55,8 @@ internal static class AdminIdentityEndpoints
             string? search,
             string? role,
             string? globalStatus,
+            string? segment,
+            string? verificationStatus,
             int page,
             int pageSize,
             AdminUserManagementHandler handler,
@@ -63,7 +65,7 @@ internal static class AdminIdentityEndpoints
             HttpContext httpContext,
             CancellationToken ct) =>
         {
-            var result = await handler.ListUsersAsync(search, role, globalStatus, page, pageSize, ct);
+            var result = await handler.ListUsersAsync(search, role, globalStatus, page, pageSize, ct, segment, verificationStatus);
             return result.ToHttpResult(IdentityErrors.AdminUsersListSuccess, localizer, sharedLocalizer, httpContext);
         })
         .RequireAuthorization(Perm("identity.users.view"))
@@ -178,22 +180,6 @@ internal static class AdminIdentityEndpoints
         })
         .RequireAuthorization(Perm("identity.users.change_phone"))
         .WithSummary("Changes a user's verified phone number and revokes all active sessions.");
-
-        group.MapPatch("/users/{userId:guid}/preferred-language", async (
-            Guid userId,
-            AdminUpdateLanguageRequest request,
-            ICurrentActorContext actor,
-            AdminUserManagementHandler handler,
-            IStringLocalizer<IdentityResource> localizer,
-            IStringLocalizer<SharedResource> sharedLocalizer,
-            HttpContext httpContext,
-            CancellationToken ct) =>
-        {
-            var result = await handler.UpdatePreferredLanguageAsync(StaffId(actor), userId, request.RowVersion, request.PreferredLanguage, request.Reason, ct);
-            return result.ToHttpResult(IdentityErrors.AdminUsersLanguageSuccess, localizer, sharedLocalizer, httpContext);
-        })
-        .RequireAuthorization(Perm("identity.users.view"))
-        .WithSummary("Updates a user's preferred notification and interface language.");
 
         group.MapPost("/users/{userId:guid}/accounts/{accountId:guid}/suspend", async (
             Guid userId,
@@ -369,6 +355,7 @@ internal static class AdminIdentityEndpoints
     private static void MapDeletionAndCatalogEndpoints(RouteGroupBuilder group)
     {
         group.MapGet("/deletion-requests", async (
+            string? search,
             string? status,
             int page,
             int pageSize,
@@ -378,11 +365,11 @@ internal static class AdminIdentityEndpoints
             HttpContext httpContext,
             CancellationToken ct) =>
         {
-            var result = await handler.ListDeletionRequestsAsync(status, page, pageSize, ct);
+            var result = await handler.ListDeletionRequestsAsync(search, status, page, pageSize, ct);
             return result.ToHttpResult(IdentityErrors.AdminDeletionListSuccess, localizer, sharedLocalizer, httpContext);
         })
         .RequireAuthorization(Perm("identity.deletion.manage"))
-        .WithSummary("Lists account deletion requests with status filtering and pagination.");
+        .WithSummary("Lists account deletion requests with search, status filtering, tab counts, and pagination.");
 
         group.MapPost("/deletion-requests/{requestId:guid}/reject", async (
             Guid requestId,
@@ -485,7 +472,7 @@ internal static class AdminIdentityEndpoints
             HttpContext httpContext,
             CancellationToken ct) =>
         {
-            var result = await handler.UpdateNationalityAsync(StaffId(actor), code, request.NameAr, request.NameEn, ct);
+            var result = await handler.UpdateNationalityAsync(StaffId(actor), code, request.RowVersion, request.NameAr, request.NameEn, ct);
             return result.ToHttpResult(IdentityErrors.AdminNationalitiesUpdateSuccess, localizer, sharedLocalizer, httpContext);
         })
         .RequireAuthorization(Perm("identity.catalogs.manage"))
@@ -493,6 +480,7 @@ internal static class AdminIdentityEndpoints
 
         group.MapPost("/nationalities/{code}/toggle", async (
             string code,
+            AdminToggleNationalityRequest? request,
             ICurrentActorContext actor,
             AdminDeletionAndCatalogHandler handler,
             IStringLocalizer<IdentityResource> localizer,
@@ -500,7 +488,7 @@ internal static class AdminIdentityEndpoints
             HttpContext httpContext,
             CancellationToken ct) =>
         {
-            var result = await handler.ToggleNationalityAsync(StaffId(actor), code, ct);
+            var result = await handler.ToggleNationalityAsync(StaffId(actor), code, request?.RowVersion, ct);
             return result.ToHttpResult(IdentityErrors.AdminNationalitiesToggleSuccess, localizer, sharedLocalizer, httpContext);
         })
         .RequireAuthorization(Perm("identity.catalogs.manage"))

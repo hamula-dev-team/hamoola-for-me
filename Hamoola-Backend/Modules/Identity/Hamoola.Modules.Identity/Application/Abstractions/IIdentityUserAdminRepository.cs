@@ -8,6 +8,20 @@ public sealed record AdminPagedResult<T>(
     int PageSize,
     int TotalCount);
 
+public sealed record AdminIdentitySegmentCountsDto(
+    int New,
+    int Verified,
+    int PendingDeletion,
+    int LockedBanned,
+    int Archived);
+
+public sealed record AdminIdentityUsersPageDto(
+    IReadOnlyList<AdminIdentityUserListItemDto> Items,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    AdminIdentitySegmentCountsDto SegmentCounts);
+
 public sealed record AdminIdentityUserListItemDto(
     Guid UserId,
     string CustomerCode,
@@ -54,13 +68,15 @@ public sealed record AdminIdentityUserDetailDto(
 /// <summary>ISP-segregated repository for AdminWeb identity user directory, profile, and account actions.</summary>
 public interface IIdentityUserAdminRepository
 {
-    Task<AdminPagedResult<AdminIdentityUserListItemDto>> ListUsersAsync(
+    Task<AdminIdentityUsersPageDto> ListUsersAsync(
         string? search,
         string? role,
         string? globalStatus,
         int page,
         int pageSize,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? segment = null,
+        string? verificationStatus = null);
 
     Task<AdminIdentityUserDetailDto?> GetUserDetailAsync(
         Guid userId,
@@ -69,10 +85,9 @@ public interface IIdentityUserAdminRepository
     Task<Result> LockUserAsync(Guid userId, uint expectedRowVersion, DateTimeOffset? lockedUntil, DateTimeOffset nowUtc, CancellationToken cancellationToken);
     Task<Result> UnlockUserAsync(Guid userId, uint expectedRowVersion, CancellationToken cancellationToken);
     Task<Result> ResetLoginLockoutAsync(Guid userId, uint expectedRowVersion, CancellationToken cancellationToken);
-    Task<Result> BanUserAsync(Guid userId, uint expectedRowVersion, CancellationToken cancellationToken);
+    Task<Result> BanUserAsync(Guid userId, uint expectedRowVersion, DateTimeOffset nowUtc, CancellationToken cancellationToken);
     Task<Result> UnbanUserAsync(Guid userId, uint expectedRowVersion, CancellationToken cancellationToken);
-    Task<Result> ChangePhoneAsync(Guid userId, uint expectedRowVersion, string countryCode, string phoneNumber, DateTimeOffset nowUtc, CancellationToken cancellationToken);
-    Task<Result> UpdatePreferredLanguageAsync(Guid userId, uint expectedRowVersion, string preferredLanguage, CancellationToken cancellationToken);
+    Task<Result<string>> ChangePhoneAsync(Guid userId, uint expectedRowVersion, string countryCode, string phoneNumber, DateTimeOffset nowUtc, CancellationToken cancellationToken);
 
     Task<Result> SuspendPortalAccountAsync(Guid userId, Guid accountId, uint expectedRowVersion, DateTimeOffset nowUtc, CancellationToken cancellationToken);
     Task<Result> UnsuspendPortalAccountAsync(Guid userId, Guid accountId, uint expectedRowVersion, CancellationToken cancellationToken);

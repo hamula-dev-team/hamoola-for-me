@@ -327,7 +327,7 @@
   "@screenHomeGreetingPrefix": {
     "description": "Greeting prefix shown before the shipper name in HomeScreen top bar."
   },
-  "screenHomeDefaultShipperName": "Shipper Partner",
+  "screenHomeDefaultShipperName": "Shipper",
   "@screenHomeDefaultShipperName": {
     "description": "Default shipper name displayed in HomeScreen greeting when none is set."
   },
@@ -476,6 +476,7 @@
     "description": "Generic required field validation error."
   },
   "errorValidationNameTooShort": "Enter at least 2 characters.",
+  "errorValidationNameTooLong": "Name must not exceed 50 characters.",
   "@errorValidationNameTooShort": {
     "description": "Validation error when an identity name part is shorter than 2 characters."
   },
@@ -503,7 +504,7 @@
   "@errorValidationPasswordTooShort": {
     "description": "Validation error when password is shorter than 6 characters on LoginScreen."
   },
-  "errorValidationPasswordStrength": "Password must be at least 8 characters and include letters and numbers.",
+  "errorValidationPasswordStrength": "Password must be at least 8 characters using English letters or numbers.",
   "@errorValidationPasswordStrength": {
     "description": "Validation error when new password on SetPasswordScreen does not meet strength rules."
   },
@@ -764,10 +765,6 @@
   "screenShipmentsErrorSubtitle": "A connection error occurred. Please try again.",
   "@screenShipmentsErrorSubtitle": {
     "description": "Error state subtitle on MyShipmentsScreen."
-  },
-  "screenShipmentsRetryBtn": "Retry",
-  "@screenShipmentsRetryBtn": {
-    "description": "Retry action button on error state."
   },
   "screenShipmentsOfflineBanner": "You are offline · You can continue working on local drafts",
   "@screenShipmentsOfflineBanner": {
@@ -2132,18 +2129,6 @@
   "@screenVerifyPhotoProcessingLabel": {
     "description": "Loading label shown while compressing an identity photo on VerifyIdentityScreen."
   },
-  "screenVerifyLockedUnderReviewBanner": "Your verification request is currently under review and cannot be edited until review completes.",
-  "@screenVerifyLockedUnderReviewBanner": {
-    "description": "Banner shown on VerifyIdentityScreen when an active verification request is locked under review."
-  },
-  "screenVerifyApprovedBanner": "Your personal identity has been approved and your account is verified.",
-  "@screenVerifyApprovedBanner": {
-    "description": "Banner shown on VerifyIdentityScreen when identity verification is already approved."
-  },
-  "screenVerifyRejectedBannerTitle": "Updates Required",
-  "@screenVerifyRejectedBannerTitle": {
-    "description": "Header title for the rejection reason banner on VerifyIdentityScreen."
-  },
   "screenVerifySubmitBtn": "Submit",
   "@screenVerifySubmitBtn": {
     "description": "Primary CTA button text on VerifyIdentityScreen."
@@ -2480,5 +2465,152 @@
   "errorValidationActionSuccessFallback": "Action completed successfully.",
   "@errorValidationActionSuccessFallback": {
     "description": "Fallback success feedback when server message is empty."
-  }
+  },
+  "screenHomeRejectedTitle": "Account Verification Rejected",
+  "@screenHomeRejectedTitle": { "description": "Title on home banner when verification was rejected." },
+  "screenHomeRejectedTapHint": "Tap here to view details in Notifications",
+  "screenHomeApprovedGreeting": "Welcome {firstName}, your account is verified",
+  "@screenHomeApprovedGreeting": {
+    "placeholders": {
+      "firstName": { "type": "String" }
+    }
+  },
+  "screenHomeRejectedBodyFallback": "Please review your details and attachments, then resubmit.",
+  "@screenHomeRejectedBodyFallback": { "description": "Fallback body on home banner when rejection reason is empty." },
+  "screenHomeRejectedBtn": "Edit & Resubmit",
+  "@screenHomeRejectedBtn": { "description": "CTA button on home banner when rejected." },
+  "screenAccountTypeIndividual": "Individual Shipper",
+  "@screenAccountTypeIndividual": { "description": "Role label for individual shipper." },
+  "screenAccountTypeBusiness": "Business Shipper",
+  "@screenAccountTypeBusiness": { "description": "Role label for business shipper." },
+  "screenAccountUpgradeBusinessTitle": "Upgrade to Business Shipper",
+  "@screenAccountUpgradeBusinessTitle": { "description": "Menu title to upgrade to business shipper." },
+  "screenAccountUpgradeBusinessSubtitle": "Verify commercial registration & tax card",
+  "@screenAccountUpgradeBusinessSubtitle": { "description": "Menu subtitle for business shipper upgrade." },
+  "screenAccountProfileDocumentsTitle": "My Profile & Documents",
+  "@screenAccountProfileDocumentsTitle": { "description": "Menu title for profile & documents." },
+  "screenAccountProfileDocumentsSubtitle": "View approved documents & submit renewals",
+  "@screenAccountProfileDocumentsSubtitle": { "description": "Menu subtitle for profile & documents." },
+  "screenUpgradeBusinessTitle": "Upgrade to Business Shipper",
+  "@screenUpgradeBusinessTitle": { "description": "Page title for business shipper upgrade." },
+  "screenUpgradeBusinessEnterpriseLabel": "Enterprise / Company Name",
+  "@screenUpgradeBusinessEnterpriseLabel": { "description": "Enterprise name field label." },
+  "screenUpgradeBusinessEnterpriseHint": "Enter enterprise name as in commercial registration",
+  "@screenUpgradeBusinessEnterpriseHint": { "description": "Enterprise name field hint." },
+  "screenUpgradeBusinessCrNumberLabel": "Commercial Registration Number",
+  "@screenUpgradeBusinessCrNumberLabel": { "description": "CR number field label." },
+  "screenUpgradeBusinessCrExpiryLabel": "CR Expiry Date",
+  "@screenUpgradeBusinessCrExpiryLabel": { "description": "CR expiry date field label." },
+  "screenUpgradeBusinessDocsSectionTitle": "Required Company Documents",
+  "@screenUpgradeBusinessDocsSectionTitle": { "description": "Section title for company documents." },
+  "screenUpgradeBusinessCrModeLabel": "Commercial Registration Format",
+  "@screenUpgradeBusinessCrModeLabel": { "description": "CR format selector label." },
+  "screenUpgradeBusinessCrModeImages": "Images (Front & Back)",
+  "@screenUpgradeBusinessCrModeImages": { "description": "CR front/back images option." },
+  "screenUpgradeBusinessCrModePdf": "PDF File",
+  "@screenUpgradeBusinessCrModePdf": { "description": "CR PDF option." },
+  "screenUpgradeBusinessCrFrontLabel": "Commercial Registration (Front)",
+  "@screenUpgradeBusinessCrFrontLabel": { "description": "CR front photo label." },
+  "screenUpgradeBusinessCrBackLabel": "Commercial Registration (Back)",
+  "@screenUpgradeBusinessCrBackLabel": { "description": "CR back photo label." },
+  "screenUpgradeBusinessCrPdfLabel": "Commercial Registration (PDF)",
+  "@screenUpgradeBusinessCrPdfLabel": { "description": "CR PDF label." },
+  "screenUpgradeBusinessTaxCardLabel": "Tax Card",
+  "@screenUpgradeBusinessTaxCardLabel": { "description": "Tax card photo label." },
+  "screenUpgradeBusinessSubmitBtn": "Submit Upgrade Request",
+  "@screenUpgradeBusinessSubmitBtn": { "description": "Submit button for business upgrade." },
+  "screenUpgradeBusinessResubmitBtn": "Resubmit Upgrade Request",
+  "@screenUpgradeBusinessResubmitBtn": { "description": "Resubmit button for business upgrade." },
+  "screenUpgradeBusinessSubmitSuccess": "Business upgrade request submitted for review.",
+  "@screenUpgradeBusinessSubmitSuccess": { "description": "Snackbar after submitting business upgrade." },
+  "screenProfileDocsTitle": "My Profile & Documents",
+  "@screenProfileDocsTitle": { "description": "Title for profile documents screen." },
+  "screenProfileDocsPersonalIdTitle": "National ID",
+  "@screenProfileDocsPersonalIdTitle": { "description": "Personal ID card title." },
+  "screenProfileDocsCompanyTitle": "Company Documents",
+  "@screenProfileDocsCompanyTitle": { "description": "Company documents card title." },
+  "screenProfileDocsStatusVerified": "Verified",
+  "@screenProfileDocsStatusVerified": { "description": "Verified badge label." },
+  "screenProfileDocsStatusExpiringSoon": "Expiring Soon",
+  "@screenProfileDocsStatusExpiringSoon": { "description": "Expiring soon badge label." },
+  "screenProfileDocsStatusExpired": "Expired",
+  "@screenProfileDocsStatusExpired": { "description": "Expired badge label." },
+  "screenProfileDocsStatusRejected": "Rejected",
+  "@screenProfileDocsStatusRejected": { "description": "Rejected badge label." },
+  "screenProfileDocsUpdateBtn": "Update Document",
+  "@screenProfileDocsUpdateBtn": { "description": "Button to update/renew a document." },
+  "screenProfileDocsUpgradeHint": "You can upgrade to Business Shipper after Personal ID approval.",
+  "@screenProfileDocsUpgradeHint": { "description": "Hint on profile documents when unverified." },
+  "errorValidationCompanyEnterpriseRequired": "Please enter the enterprise name.",
+  "@errorValidationCompanyEnterpriseRequired": { "description": "Validation error for empty enterprise name." },
+  "errorValidationCompanyCrNumberRequired": "Please enter the commercial registration number.",
+  "@errorValidationCompanyCrNumberRequired": { "description": "Validation error for empty CR number." },
+  "errorValidationCompanyCrExpiryRequired": "Please select the CR expiry date.",
+  "@errorValidationCompanyCrExpiryRequired": { "description": "Validation error for empty CR expiry date." },
+  "errorValidationCompanyCrExpired": "Commercial registration expiry date cannot be in the past.",
+  "@errorValidationCompanyCrExpired": { "description": "Validation error for expired CR date." },
+  "errorValidationCompanyCrFrontRequired": "Please attach the commercial registration (front) photo.",
+  "@errorValidationCompanyCrFrontRequired": { "description": "Validation error for missing CR front photo." },
+  "errorValidationCompanyCrBackRequired": "Please attach the commercial registration (back) photo.",
+  "@errorValidationCompanyCrBackRequired": { "description": "Validation error for missing CR back photo." },
+  "errorValidationCompanyTaxCardRequired": "Please attach the tax card photo.",
+  "@errorValidationCompanyTaxCardRequired": { "description": "Validation error for missing tax card photo." },
+  "errorValidationNoChangesToSubmit": "No changes were made to the data or attachments.",
+  "@errorValidationNoChangesToSubmit": { "description": "Validation error when submitting unchanged draft." },
+  "dialogOfflineMessage": "You are offline",
+  "@dialogOfflineMessage": { "description": "Rule 20 offline modal message." },
+  "dialogDataFetchErrorMessage": "Unable to fetch data",
+  "@dialogDataFetchErrorMessage": { "description": "Rule 17 modal message when initial data fetch fails offline." },
+  "dialogRetryBtn": "Try again",
+  "@dialogRetryBtn": { "description": "Rule 17 single dismiss button label on offline and data-fetch failure modals." },
+  "dialogAcknowledgeBtn": "OK",
+  "@dialogAcknowledgeBtn": { "description": "Rule 20 single acknowledgement button." },
+  "toastVerificationRejectedGeneral": "Verification request rejected — check notifications",
+  "@toastVerificationRejectedGeneral": { "description": "One-time general rejection toast shown on Home." },
+  "toastVerificationExpiringSoonGeneral": "One of your documents is expiring soon — please update",
+  "@toastVerificationExpiringSoonGeneral": { "description": "One-time general expiring soon toast shown on Home." },
+  "toastVerificationExpiredGeneral": "One of your documents has expired — please update",
+  "@toastVerificationExpiredGeneral": { "description": "One-time general expired toast shown on Home." },
+  "toastSectionUpdateRejected": "Update rejected for {sectionLabel} — check notifications",
+  "@toastSectionUpdateRejected": {
+    "description": "One-time toast when a post-approval section update is rejected.",
+    "placeholders": {
+      "sectionLabel": { "type": "String" }
+    }
+  },
+  "toastSectionUpdateApproved": "Update approved for {sectionLabel}",
+  "@toastSectionUpdateApproved": {
+    "description": "One-time toast when a post-approval section update is approved.",
+    "placeholders": {
+      "sectionLabel": { "type": "String" }
+    }
+  },
+  "dialogSignOutConfirmTitle": "Do you want to sign out?",
+  "dialogSignOutBackBtn": "Back",
+  "dialogSignOutConfirmBtn": "Confirm",
+  "dialogBackToHomeBtn": "Back to Home",
+  "dialogDataUpdatedSuccess": "Data updated successfully",
+  "dialogRequestUnderReview": "The request is under review",
+  "screenVerifyUpdateDataBtn": "Update Data",
+  "screenVerifyDateDay": "Day",
+  "screenVerifyDateMonth": "Month",
+  "screenVerifyDateYear": "Year",
+  "screenVerifyDateCancel": "Cancel",
+  "screenVerifyDateConfirm": "Confirm",
+  "errorValidationInvalidIdNumber": "ID number must contain only letters, digits, or '-'.",
+  "@errorValidationInvalidIdNumber": { "description": "ID number format validation." },
+  "errorValidationUnderAge": "Applicant must be at least 18 years old.",
+  "@errorValidationUnderAge": { "description": "Minimum 18+ age validation." },
+  "errorValidationIssueBeforeBirth": "Issue date must be after birth date and not in the future.",
+  "@errorValidationIssueBeforeBirth": { "description": "Issue date vs birth date validation." },
+  "errorValidationIssueInFuture": "Issue date cannot be in the future.",
+  "@errorValidationIssueInFuture": { "description": "Issue date future validation." },
+  "errorValidationExpiryBeforeIssue": "Expiry date must be after issue date.",
+  "@errorValidationExpiryBeforeIssue": { "description": "Expiry date vs issue date validation." },
+  "errorValidationDocumentExpired": "Document expiry date cannot be in the past.",
+  "@errorValidationDocumentExpired": { "description": "Expired ID date validation." },
+  "screenAccountNationalId": "National ID",
+  "@screenAccountNationalId": { "description": "National ID option inside Shipper Profile accordion." },
+  "screenAccountBusinessDocs": "Business Documents",
+  "@screenAccountBusinessDocs": { "description": "Business documents option inside Shipper Profile accordion." }
 }

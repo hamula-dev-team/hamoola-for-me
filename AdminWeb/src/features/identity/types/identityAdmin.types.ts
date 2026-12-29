@@ -22,6 +22,18 @@ export interface AdminPagedResult<T> {
   totalCount: number;
 }
 
+export interface AdminIdentitySegmentCounts {
+  new: number;
+  verified: number;
+  pendingDeletion: number;
+  lockedBanned: number;
+  archived: number;
+}
+
+export interface AdminIdentityUsersPage extends AdminPagedResult<AdminIdentityUserListItem> {
+  segmentCounts: AdminIdentitySegmentCounts;
+}
+
 export interface AdminIdentityUserListItem {
   userId: string;
   customerCode: string;
@@ -79,6 +91,7 @@ export interface AdminUserSessionItem {
   revokedAt: string | null;
   revokeReason: string | null;
   isPrimaryDevice: boolean;
+  userAgent?: string | null;
 }
 
 export interface AdminOtpLogItem {
@@ -90,6 +103,7 @@ export interface AdminOtpLogItem {
   createdAt: string;
   expiresAt: string;
   attemptCount: number;
+  maxAttempts?: number;
   verifiedAt: string | null;
   consumedAt: string | null;
 }
@@ -120,6 +134,11 @@ export interface AdminDeletionRequestItem {
   rowVersion: string;
 }
 
+export interface AdminDeletionRequestsPage extends AdminPagedResult<AdminDeletionRequestItem> {
+  pendingCount: number;
+  historyCount: number;
+}
+
 export interface AdminPortalCatalogItem {
   code: string;
   nameAr: string;
@@ -134,6 +153,7 @@ export interface AdminNationalityCatalogItem {
   nameAr: string;
   nameEn: string;
   isActive: boolean;
+  rowVersion: string;
 }
 
 export interface AdminTermsVersionItem {

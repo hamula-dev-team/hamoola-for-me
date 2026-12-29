@@ -151,11 +151,13 @@ function RouteLoadingFallback() {
 function ProtectedModule({
   anyPermission,
   requireSuperAdmin = false,
+  requireFinanceRole = false,
   withShell = true,
   children,
 }: {
   anyPermission?: PermissionCode[];
   requireSuperAdmin?: boolean;
+  requireFinanceRole?: boolean;
   withShell?: boolean;
   children: ReactNode;
 }) {
@@ -198,6 +200,13 @@ function ProtectedModule({
   }
 
   if (requireSuperAdmin && !currentStaff.roles.includes('SUPER_ADMIN')) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  const isFinanceRole =
+    currentStaff.roles.includes('SUPER_ADMIN') ||
+    currentStaff.roles.includes('FINANCE_AUDITOR') ||
+    currentStaff.departmentCode === 'FINANCE';
+  if (requireFinanceRole && !isFinanceRole) {
     return <Navigate to="/dashboard" replace />;
   }
   if (
@@ -438,7 +447,7 @@ export function AppRouter() {
           <Route
             path="/catalogs/geography/maps-center"
             element={
-              <ProtectedModule withShell={false}>
+              <ProtectedModule requireSuperAdmin withShell={false}>
                 <AdvancedGeographyToolsPage />
               </ProtectedModule>
             }
@@ -478,7 +487,7 @@ export function AppRouter() {
           <Route
             path="/finance/currencies"
             element={
-              <ProtectedModule withShell={false}>
+              <ProtectedModule requireFinanceRole withShell={false}>
                 <CurrenciesPricingPage />
               </ProtectedModule>
             }
@@ -486,7 +495,7 @@ export function AppRouter() {
           <Route
             path="/finance/providers"
             element={
-              <ProtectedModule withShell={false}>
+              <ProtectedModule requireFinanceRole withShell={false}>
                 <FinanceProvidersPage />
               </ProtectedModule>
             }
@@ -494,7 +503,7 @@ export function AppRouter() {
           <Route
             path="/finance/topups-payouts"
             element={
-              <ProtectedModule withShell={false}>
+              <ProtectedModule requireFinanceRole withShell={false}>
                 <TopUpsPayoutsPage />
               </ProtectedModule>
             }
@@ -502,7 +511,7 @@ export function AppRouter() {
           <Route
             path="/finance/ledger-sagas"
             element={
-              <ProtectedModule withShell={false}>
+              <ProtectedModule requireFinanceRole withShell={false}>
                 <LedgerSagasPage />
               </ProtectedModule>
             }

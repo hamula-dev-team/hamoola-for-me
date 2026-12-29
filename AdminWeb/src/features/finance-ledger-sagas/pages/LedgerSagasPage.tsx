@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
+import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import {
@@ -51,8 +51,8 @@ const TABS: readonly LedgerSagasTabKey[] = [
 /** Screen: Double-Entry Ledger, Compensation Sagas, Outbox & Wallet Reconciliation (FinanceAdmin & SuperAdmin Only). */
 export function LedgerSagasPage() {
   const { t } = useTranslation(['ledgerSagas', 'common']);
-  const { role } = useAdminSession();
-  const isSuperAdmin = role === 'SuperAdmin';
+  const { currentStaff } = useAdminStore();
+  const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
 
   const [activeTab, setActiveTab] = useState<LedgerSagasTabKey>('ledger');
   const [filterChip, setFilterChip] = useState<LedgerSagasFilterKey>('all');

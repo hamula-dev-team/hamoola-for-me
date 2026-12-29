@@ -70,39 +70,48 @@ export function DashboardIdentityCommandHub() {
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  const loadUsers = useCallback(async () => {
-    if (!canViewUsers) return;
-    const gen = ++listGen.current;
-    setListLoading(true);
-    const res = await identityAdminApi.listUsers(locale, {
-      search: debouncedSearch || undefined,
-      globalStatus: statusFilter === 'ALL' ? undefined : statusFilter,
-      page: 1,
-      pageSize: 5,
-    });
-    if (gen !== listGen.current) return;
-    if (res.ok && res.data) {
-      setUsers(res.data.items);
-      if (
-        res.data.items.length > 0 &&
-        (!selectedUserId || !res.data.items.some((u) => u.userId === selectedUserId))
-      ) {
-        setSelectedUserId(res.data.items[0].userId);
+  const loadUsers = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!canViewUsers) return;
+      const gen = ++listGen.current;
+      setListLoading(true);
+      const res = await identityAdminApi.listUsers(
+        locale,
+        {
+          search: debouncedSearch || undefined,
+          globalStatus: statusFilter === 'ALL' ? undefined : statusFilter,
+          page: 1,
+          pageSize: 5,
+        },
+        signal,
+      );
+      if (signal?.aborted || gen !== listGen.current) return;
+      if (res.ok && res.data) {
+        setUsers(res.data.items);
+        if (
+          res.data.items.length > 0 &&
+          (!selectedUserId || !res.data.items.some((u) => u.userId === selectedUserId))
+        ) {
+          setSelectedUserId(res.data.items[0].userId);
+        }
       }
-    }
-    setListLoading(false);
-  }, [canViewUsers, debouncedSearch, locale, selectedUserId, statusFilter]);
+      setListLoading(false);
+    },
+    [canViewUsers, debouncedSearch, locale, selectedUserId, statusFilter],
+  );
 
   useEffect(() => {
-    void loadUsers();
+    const controller = new AbortController();
+    void loadUsers(controller.signal);
+    return () => controller.abort();
   }, [loadUsers]);
 
   const loadDetail = useCallback(
-    async (userId: string) => {
+    async (userId: string, signal?: AbortSignal) => {
       const gen = ++detailGen.current;
       setDetailLoading(true);
-      const res = await identityAdminApi.getUserDetail(locale, userId);
-      if (gen !== detailGen.current) return;
+      const res = await identityAdminApi.getUserDetail(locale, userId, signal);
+      if (signal?.aborted || gen !== detailGen.current) return;
       if (res.ok && res.data) {
         setSelectedDetail(res.data);
       } else {
@@ -118,7 +127,9 @@ export function DashboardIdentityCommandHub() {
       setSelectedDetail(null);
       return;
     }
-    void loadDetail(selectedUserId);
+    const controller = new AbortController();
+    void loadDetail(selectedUserId, controller.signal);
+    return () => controller.abort();
   }, [canViewUsers, loadDetail, selectedUserId]);
 
   if (!canViewUsers) {
@@ -162,38 +173,46 @@ export function DashboardIdentityCommandHub() {
           reason: payload.reason,
         });
         break;
-      case 'suspendPortal':
+      case 'suspendPortal': {
+        const acc = selectedDetail.portalAccounts.find((a) => a.accountId === confirmModal.accountId);
         res = await identityAdminApi.suspendPortalAccount(
           locale,
           selectedDetail.userId,
           confirmModal.accountId,
-          { rowVersion: selectedDetail.rowVersion, reason: payload.reason },
+          { rowVersion: acc?.rowVersion ?? selectedDetail.rowVersion, reason: payload.reason },
         );
         break;
-      case 'unsuspendPortal':
+      }
+      case 'unsuspendPortal': {
+        const acc = selectedDetail.portalAccounts.find((a) => a.accountId === confirmModal.accountId);
         res = await identityAdminApi.unsuspendPortalAccount(
           locale,
           selectedDetail.userId,
           confirmModal.accountId,
-          { rowVersion: selectedDetail.rowVersion, reason: payload.reason },
+          { rowVersion: acc?.rowVersion ?? selectedDetail.rowVersion, reason: payload.reason },
         );
         break;
-      case 'revokePortal':
+      }
+      case 'revokePortal': {
+        const acc = selectedDetail.portalAccounts.find((a) => a.accountId === confirmModal.accountId);
         res = await identityAdminApi.revokePortalAccount(
           locale,
           selectedDetail.userId,
           confirmModal.accountId,
-          { rowVersion: selectedDetail.rowVersion, reason: payload.reason },
+          { rowVersion: acc?.rowVersion ?? selectedDetail.rowVersion, reason: payload.reason },
         );
         break;
-      case 'restorePortal':
+      }
+      case 'restorePortal': {
+        const acc = selectedDetail.portalAccounts.find((a) => a.accountId === confirmModal.accountId);
         res = await identityAdminApi.restorePortalAccount(
           locale,
           selectedDetail.userId,
           confirmModal.accountId,
-          { rowVersion: selectedDetail.rowVersion, reason: payload.reason },
+          { rowVersion: acc?.rowVersion ?? selectedDetail.rowVersion, reason: payload.reason },
         );
         break;
+      }
       case 'revokeAllSessions':
         res = await identityAdminApi.revokeAllSessions(
           locale,
@@ -217,6 +236,10 @@ export function DashboardIdentityCommandHub() {
       await Promise.all([loadDetail(selectedDetail.userId), loadUsers()]);
     } else {
       showToast(resolveApiErrorMessage(res, t), 'error');
+      if (res.status === 409) {
+        setConfirmModal(null);
+        await Promise.all([loadDetail(selectedDetail.userId), loadUsers()]);
+      }
     }
   };
 
@@ -240,6 +263,10 @@ export function DashboardIdentityCommandHub() {
       await Promise.all([loadDetail(selectedDetail.userId), loadUsers()]);
     } else {
       showToast(resolveApiErrorMessage(res, t), 'error');
+      if (res.status === 409) {
+        setChangePhoneOpen(false);
+        await Promise.all([loadDetail(selectedDetail.userId), loadUsers()]);
+      }
     }
   };
 
@@ -259,9 +286,7 @@ export function DashboardIdentityCommandHub() {
     confirmModal?.kind === 'ban' ||
     confirmModal?.kind === 'revokePortal' ||
     confirmModal?.kind === 'revokeAllSessions';
-  const modalReasonOptional =
-    confirmModal?.kind === 'revokeAllSessions' ||
-    confirmModal?.kind === 'resetOtpRateLimit';
+  const modalReasonOptional = false;
 
   return (
     <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">

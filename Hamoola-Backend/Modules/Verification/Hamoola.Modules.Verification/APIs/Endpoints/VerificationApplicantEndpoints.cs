@@ -36,7 +36,8 @@ internal static class VerificationApplicantEndpoints
             CancellationToken cancellationToken) =>
         {
             var userId = actorContext.ActorUserId ?? Guid.Empty;
-            var result = await handler.HandleAsync(userId, cancellationToken);
+            var portalAccountId = actorContext.AccountId ?? Guid.Empty;
+            var result = await handler.HandleAsync(userId, portalAccountId, cancellationToken);
             return result.ToHttpResult(VerificationErrors.PersonalIdGetMeSuccess, localizer, sharedLocalizer, httpContext);
         })
         .WithSummary("Gets the caller's latest personal national-ID verification request, lock status, and documents.")
@@ -46,6 +47,7 @@ internal static class VerificationApplicantEndpoints
             HttpContext httpContext,
             ICurrentActorContext actorContext,
             IFileStorageService fileStorage,
+            IVerificationSubmitRateLimiter rateLimiter,
             SubmitPersonalIdVerificationHandler handler,
             IStringLocalizer<VerificationResource> localizer,
             IStringLocalizer<SharedResource> sharedLocalizer,
@@ -53,6 +55,13 @@ internal static class VerificationApplicantEndpoints
         {
             var userId = actorContext.ActorUserId ?? Guid.Empty;
             var portalAccountId = actorContext.AccountId ?? Guid.Empty;
+
+            if (!rateLimiter.TryAcquire(portalAccountId != Guid.Empty ? portalAccountId : userId, out var retryAfter))
+            {
+                httpContext.Response.Headers.RetryAfter = retryAfter.ToString();
+                return DomainError.TooManyRequests(VerificationErrors.SubmitRateLimited)
+                    .ToErrorHttpResult(localizer, sharedLocalizer, httpContext);
+            }
 
             if (!httpContext.Request.HasFormContentType)
             {
@@ -144,7 +153,9 @@ internal static class VerificationApplicantEndpoints
         {
             var purpose = actorContext.TokenPurpose;
             var callerId = actorContext.ActorUserId ?? Guid.Empty;
+            var callerPortalAccountId = actorContext.AccountId ?? Guid.Empty;
             var isAdminViewer = string.Equals(purpose, HamoolaAuthConstants.AdminAccessTokenPurpose, StringComparison.Ordinal);
+            var isSuperAdmin = false;
 
             if (isAdminViewer)
             {
@@ -156,6 +167,10 @@ internal static class VerificationApplicantEndpoints
                         .Forbidden(VerificationErrors.DocumentsGetForbidden)
                         .ToErrorHttpResult(localizer, sharedLocalizer, httpContext);
                 }
+
+                isSuperAdmin = (await authorizationService.AuthorizeAsync(
+                    httpContext.User,
+                    HamoolaAuthConstants.PolicyAdminSuperAdmin)).Succeeded;
             }
             else if (!string.Equals(purpose, HamoolaAuthConstants.AccessTokenPurpose, StringComparison.Ordinal))
             {
@@ -163,7 +178,14 @@ internal static class VerificationApplicantEndpoints
                     .ToErrorHttpResult(localizer, sharedLocalizer, httpContext);
             }
 
-            var result = await handler.HandleAsync(requestId, documentType, callerId, isAdminViewer, cancellationToken);
+            var result = await handler.HandleAsync(
+                requestId,
+                documentType,
+                callerId,
+                isAdminViewer,
+                isSuperAdmin,
+                cancellationToken,
+                callerPortalAccountId);
             if (result.IsFailure)
             {
                 return result.Error.ToErrorHttpResult(localizer, sharedLocalizer, httpContext);
@@ -173,6 +195,61 @@ internal static class VerificationApplicantEndpoints
             return Results.File(result.Value.Content, result.Value.MimeType);
         })
         .WithSummary("Streams protected verification attachment bytes for the owning user or authorized staff.")
+        .RequireAuthorization();
+
+        group.MapGet("/documents/{attachmentId:guid}/stream", async (
+            Guid attachmentId,
+            HttpContext httpContext,
+            ICurrentActorContext actorContext,
+            IAuthorizationService authorizationService,
+            GetVerificationDocumentContentHandler handler,
+            IStringLocalizer<VerificationResource> localizer,
+            IStringLocalizer<SharedResource> sharedLocalizer,
+            CancellationToken cancellationToken) =>
+        {
+            var purpose = actorContext.TokenPurpose;
+            var callerId = actorContext.ActorUserId ?? Guid.Empty;
+            var callerPortalAccountId = actorContext.AccountId ?? Guid.Empty;
+            var isAdminViewer = string.Equals(purpose, HamoolaAuthConstants.AdminAccessTokenPurpose, StringComparison.Ordinal);
+            var isSuperAdmin = false;
+
+            if (isAdminViewer)
+            {
+                var viewPolicy = $"{HamoolaAuthConstants.AdminPermissionPolicyPrefix}verification.view";
+                var authResult = await authorizationService.AuthorizeAsync(httpContext.User, viewPolicy);
+                if (!authResult.Succeeded)
+                {
+                    return DomainError
+                        .Forbidden(VerificationErrors.DocumentsGetForbidden)
+                        .ToErrorHttpResult(localizer, sharedLocalizer, httpContext);
+                }
+
+                isSuperAdmin = (await authorizationService.AuthorizeAsync(
+                    httpContext.User,
+                    HamoolaAuthConstants.PolicyAdminSuperAdmin)).Succeeded;
+            }
+            else if (!string.Equals(purpose, HamoolaAuthConstants.AccessTokenPurpose, StringComparison.Ordinal))
+            {
+                return DomainError.Unauthorized("Common.Auth.Unauthorized")
+                    .ToErrorHttpResult(localizer, sharedLocalizer, httpContext);
+            }
+
+            var result = await handler.HandleByIdAsync(
+                attachmentId,
+                callerId,
+                isAdminViewer,
+                isSuperAdmin,
+                cancellationToken,
+                callerPortalAccountId);
+            if (result.IsFailure)
+            {
+                return result.Error.ToErrorHttpResult(localizer, sharedLocalizer, httpContext);
+            }
+
+            httpContext.Response.Headers.CacheControl = "no-store";
+            return Results.File(result.Value.Content, result.Value.MimeType);
+        })
+        .WithSummary("Streams protected verification attachment bytes by attachment ID for the owning user or authorized staff.")
         .RequireAuthorization();
 
         group.MapGet("/company/me", async (
@@ -196,11 +273,20 @@ internal static class VerificationApplicantEndpoints
             HttpContext httpContext,
             ICurrentActorContext actorContext,
             IFileStorageService fileStorage,
+            IVerificationSubmitRateLimiter rateLimiter,
             SubmitCompanyVerificationHandler handler,
             IStringLocalizer<VerificationResource> localizer,
             IStringLocalizer<SharedResource> sharedLocalizer,
             CancellationToken cancellationToken) =>
         {
+            var rateKey = actorContext.AccountId ?? actorContext.ActorUserId ?? Guid.Empty;
+            if (!rateLimiter.TryAcquire(rateKey, out var retryAfter))
+            {
+                httpContext.Response.Headers.RetryAfter = retryAfter.ToString();
+                return DomainError.TooManyRequests(VerificationErrors.SubmitRateLimited)
+                    .ToErrorHttpResult(localizer, sharedLocalizer, httpContext);
+            }
+
             if (!httpContext.Request.HasFormContentType)
             {
                 return Result
@@ -272,11 +358,20 @@ internal static class VerificationApplicantEndpoints
             HttpContext httpContext,
             ICurrentActorContext actorContext,
             IFileStorageService fileStorage,
+            IVerificationSubmitRateLimiter rateLimiter,
             SubmitDriverVerificationHandler handler,
             IStringLocalizer<VerificationResource> localizer,
             IStringLocalizer<SharedResource> sharedLocalizer,
             CancellationToken cancellationToken) =>
         {
+            var rateKey = actorContext.AccountId ?? actorContext.ActorUserId ?? Guid.Empty;
+            if (!rateLimiter.TryAcquire(rateKey, out var retryAfter))
+            {
+                httpContext.Response.Headers.RetryAfter = retryAfter.ToString();
+                return DomainError.TooManyRequests(VerificationErrors.SubmitRateLimited)
+                    .ToErrorHttpResult(localizer, sharedLocalizer, httpContext);
+            }
+
             if (!httpContext.Request.HasFormContentType)
             {
                 return Result
@@ -377,11 +472,20 @@ internal static class VerificationApplicantEndpoints
             HttpContext httpContext,
             ICurrentActorContext actorContext,
             IFileStorageService fileStorage,
+            IVerificationSubmitRateLimiter rateLimiter,
             SubmitPartnerVerificationHandler handler,
             IStringLocalizer<VerificationResource> localizer,
             IStringLocalizer<SharedResource> sharedLocalizer,
             CancellationToken cancellationToken) =>
         {
+            var rateKey = actorContext.AccountId ?? actorContext.ActorUserId ?? Guid.Empty;
+            if (!rateLimiter.TryAcquire(rateKey, out var retryAfter))
+            {
+                httpContext.Response.Headers.RetryAfter = retryAfter.ToString();
+                return DomainError.TooManyRequests(VerificationErrors.SubmitRateLimited)
+                    .ToErrorHttpResult(localizer, sharedLocalizer, httpContext);
+            }
+
             if (!httpContext.Request.HasFormContentType)
             {
                 return Result

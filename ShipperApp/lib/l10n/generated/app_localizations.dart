@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
@@ -78,7 +78,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,7 +87,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -566,7 +569,7 @@ abstract class AppLocalizations {
   /// Default shipper name displayed in HomeScreen greeting when none is set.
   ///
   /// In en, this message translates to:
-  /// **'Shipper Partner'**
+  /// **'Shipper'**
   String get screenHomeDefaultShipperName;
 
   /// Accessibility label for the notification bell button on HomeScreen.
@@ -791,6 +794,12 @@ abstract class AppLocalizations {
   /// **'Enter at least 2 characters.'**
   String get errorValidationNameTooShort;
 
+  /// No description provided for @errorValidationNameTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Name must not exceed 50 characters.'**
+  String get errorValidationNameTooLong;
+
   /// Validation error when mobile number is empty.
   ///
   /// In en, this message translates to:
@@ -830,7 +839,7 @@ abstract class AppLocalizations {
   /// Validation error when new password on SetPasswordScreen does not meet strength rules.
   ///
   /// In en, this message translates to:
-  /// **'Password must be at least 8 characters and include letters and numbers.'**
+  /// **'Password must be at least 8 characters using English letters or numbers.'**
   String get errorValidationPasswordStrength;
 
   /// Validation error when confirm password field is empty on SetPasswordScreen.
@@ -1114,12 +1123,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A connection error occurred. Please try again.'**
   String get screenShipmentsErrorSubtitle;
-
-  /// Retry action button on error state.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry'**
-  String get screenShipmentsRetryBtn;
 
   /// Offline banner shown when connectivity is unavailable.
   ///
@@ -2933,24 +2936,6 @@ abstract class AppLocalizations {
   /// **'Optimizing photo...'**
   String get screenVerifyPhotoProcessingLabel;
 
-  /// Banner shown on VerifyIdentityScreen when an active verification request is locked under review.
-  ///
-  /// In en, this message translates to:
-  /// **'Your verification request is currently under review and cannot be edited until review completes.'**
-  String get screenVerifyLockedUnderReviewBanner;
-
-  /// Banner shown on VerifyIdentityScreen when identity verification is already approved.
-  ///
-  /// In en, this message translates to:
-  /// **'Your personal identity has been approved and your account is verified.'**
-  String get screenVerifyApprovedBanner;
-
-  /// Header title for the rejection reason banner on VerifyIdentityScreen.
-  ///
-  /// In en, this message translates to:
-  /// **'Updates Required'**
-  String get screenVerifyRejectedBannerTitle;
-
   /// Primary CTA button text on VerifyIdentityScreen.
   ///
   /// In en, this message translates to:
@@ -3418,6 +3403,444 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Action completed successfully.'**
   String get errorValidationActionSuccessFallback;
+
+  /// Title on home banner when verification was rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Verification Rejected'**
+  String get screenHomeRejectedTitle;
+
+  /// No description provided for @screenHomeRejectedTapHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap here to view details in Notifications'**
+  String get screenHomeRejectedTapHint;
+
+  /// No description provided for @screenHomeApprovedGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome {firstName}, your account is verified'**
+  String screenHomeApprovedGreeting(String firstName);
+
+  /// Fallback body on home banner when rejection reason is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Please review your details and attachments, then resubmit.'**
+  String get screenHomeRejectedBodyFallback;
+
+  /// CTA button on home banner when rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit & Resubmit'**
+  String get screenHomeRejectedBtn;
+
+  /// Role label for individual shipper.
+  ///
+  /// In en, this message translates to:
+  /// **'Individual Shipper'**
+  String get screenAccountTypeIndividual;
+
+  /// Role label for business shipper.
+  ///
+  /// In en, this message translates to:
+  /// **'Business Shipper'**
+  String get screenAccountTypeBusiness;
+
+  /// Menu title to upgrade to business shipper.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade to Business Shipper'**
+  String get screenAccountUpgradeBusinessTitle;
+
+  /// Menu subtitle for business shipper upgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify commercial registration & tax card'**
+  String get screenAccountUpgradeBusinessSubtitle;
+
+  /// Menu title for profile & documents.
+  ///
+  /// In en, this message translates to:
+  /// **'My Profile & Documents'**
+  String get screenAccountProfileDocumentsTitle;
+
+  /// Menu subtitle for profile & documents.
+  ///
+  /// In en, this message translates to:
+  /// **'View approved documents & submit renewals'**
+  String get screenAccountProfileDocumentsSubtitle;
+
+  /// Page title for business shipper upgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade to Business Shipper'**
+  String get screenUpgradeBusinessTitle;
+
+  /// Enterprise name field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Enterprise / Company Name'**
+  String get screenUpgradeBusinessEnterpriseLabel;
+
+  /// Enterprise name field hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter enterprise name as in commercial registration'**
+  String get screenUpgradeBusinessEnterpriseHint;
+
+  /// CR number field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Commercial Registration Number'**
+  String get screenUpgradeBusinessCrNumberLabel;
+
+  /// CR expiry date field label.
+  ///
+  /// In en, this message translates to:
+  /// **'CR Expiry Date'**
+  String get screenUpgradeBusinessCrExpiryLabel;
+
+  /// Section title for company documents.
+  ///
+  /// In en, this message translates to:
+  /// **'Required Company Documents'**
+  String get screenUpgradeBusinessDocsSectionTitle;
+
+  /// CR format selector label.
+  ///
+  /// In en, this message translates to:
+  /// **'Commercial Registration Format'**
+  String get screenUpgradeBusinessCrModeLabel;
+
+  /// CR front/back images option.
+  ///
+  /// In en, this message translates to:
+  /// **'Images (Front & Back)'**
+  String get screenUpgradeBusinessCrModeImages;
+
+  /// CR PDF option.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF File'**
+  String get screenUpgradeBusinessCrModePdf;
+
+  /// CR front photo label.
+  ///
+  /// In en, this message translates to:
+  /// **'Commercial Registration (Front)'**
+  String get screenUpgradeBusinessCrFrontLabel;
+
+  /// CR back photo label.
+  ///
+  /// In en, this message translates to:
+  /// **'Commercial Registration (Back)'**
+  String get screenUpgradeBusinessCrBackLabel;
+
+  /// CR PDF label.
+  ///
+  /// In en, this message translates to:
+  /// **'Commercial Registration (PDF)'**
+  String get screenUpgradeBusinessCrPdfLabel;
+
+  /// Tax card photo label.
+  ///
+  /// In en, this message translates to:
+  /// **'Tax Card'**
+  String get screenUpgradeBusinessTaxCardLabel;
+
+  /// Submit button for business upgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Upgrade Request'**
+  String get screenUpgradeBusinessSubmitBtn;
+
+  /// Resubmit button for business upgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Resubmit Upgrade Request'**
+  String get screenUpgradeBusinessResubmitBtn;
+
+  /// Snackbar after submitting business upgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Business upgrade request submitted for review.'**
+  String get screenUpgradeBusinessSubmitSuccess;
+
+  /// Title for profile documents screen.
+  ///
+  /// In en, this message translates to:
+  /// **'My Profile & Documents'**
+  String get screenProfileDocsTitle;
+
+  /// Personal ID card title.
+  ///
+  /// In en, this message translates to:
+  /// **'National ID'**
+  String get screenProfileDocsPersonalIdTitle;
+
+  /// Company documents card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Company Documents'**
+  String get screenProfileDocsCompanyTitle;
+
+  /// Verified badge label.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get screenProfileDocsStatusVerified;
+
+  /// Expiring soon badge label.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiring Soon'**
+  String get screenProfileDocsStatusExpiringSoon;
+
+  /// Expired badge label.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get screenProfileDocsStatusExpired;
+
+  /// Rejected badge label.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get screenProfileDocsStatusRejected;
+
+  /// Button to update/renew a document.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Document'**
+  String get screenProfileDocsUpdateBtn;
+
+  /// Hint on profile documents when unverified.
+  ///
+  /// In en, this message translates to:
+  /// **'You can upgrade to Business Shipper after Personal ID approval.'**
+  String get screenProfileDocsUpgradeHint;
+
+  /// Validation error for empty enterprise name.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the enterprise name.'**
+  String get errorValidationCompanyEnterpriseRequired;
+
+  /// Validation error for empty CR number.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the commercial registration number.'**
+  String get errorValidationCompanyCrNumberRequired;
+
+  /// Validation error for empty CR expiry date.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select the CR expiry date.'**
+  String get errorValidationCompanyCrExpiryRequired;
+
+  /// Validation error for expired CR date.
+  ///
+  /// In en, this message translates to:
+  /// **'Commercial registration expiry date cannot be in the past.'**
+  String get errorValidationCompanyCrExpired;
+
+  /// Validation error for missing CR front photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Please attach the commercial registration (front) photo.'**
+  String get errorValidationCompanyCrFrontRequired;
+
+  /// Validation error for missing CR back photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Please attach the commercial registration (back) photo.'**
+  String get errorValidationCompanyCrBackRequired;
+
+  /// Validation error for missing tax card photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Please attach the tax card photo.'**
+  String get errorValidationCompanyTaxCardRequired;
+
+  /// Validation error when submitting unchanged draft.
+  ///
+  /// In en, this message translates to:
+  /// **'No changes were made to the data or attachments.'**
+  String get errorValidationNoChangesToSubmit;
+
+  /// Rule 20 offline modal message.
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline'**
+  String get dialogOfflineMessage;
+
+  /// Rule 17 modal message when initial data fetch fails offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to fetch data'**
+  String get dialogDataFetchErrorMessage;
+
+  /// Rule 17 single dismiss button label on offline and data-fetch failure modals.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get dialogRetryBtn;
+
+  /// Rule 20 single acknowledgement button.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get dialogAcknowledgeBtn;
+
+  /// One-time general rejection toast shown on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification request rejected — check notifications'**
+  String get toastVerificationRejectedGeneral;
+
+  /// One-time general expiring soon toast shown on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'One of your documents is expiring soon — please update'**
+  String get toastVerificationExpiringSoonGeneral;
+
+  /// One-time general expired toast shown on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'One of your documents has expired — please update'**
+  String get toastVerificationExpiredGeneral;
+
+  /// One-time toast when a post-approval section update is rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Update rejected for {sectionLabel} — check notifications'**
+  String toastSectionUpdateRejected(String sectionLabel);
+
+  /// One-time toast when a post-approval section update is approved.
+  ///
+  /// In en, this message translates to:
+  /// **'Update approved for {sectionLabel}'**
+  String toastSectionUpdateApproved(String sectionLabel);
+
+  /// No description provided for @dialogSignOutConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to sign out?'**
+  String get dialogSignOutConfirmTitle;
+
+  /// No description provided for @dialogSignOutBackBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get dialogSignOutBackBtn;
+
+  /// No description provided for @dialogSignOutConfirmBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get dialogSignOutConfirmBtn;
+
+  /// No description provided for @dialogBackToHomeBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Home'**
+  String get dialogBackToHomeBtn;
+
+  /// No description provided for @dialogDataUpdatedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Data updated successfully'**
+  String get dialogDataUpdatedSuccess;
+
+  /// No description provided for @dialogRequestUnderReview.
+  ///
+  /// In en, this message translates to:
+  /// **'The request is under review'**
+  String get dialogRequestUnderReview;
+
+  /// No description provided for @screenVerifyUpdateDataBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Data'**
+  String get screenVerifyUpdateDataBtn;
+
+  /// No description provided for @screenVerifyDateDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get screenVerifyDateDay;
+
+  /// No description provided for @screenVerifyDateMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get screenVerifyDateMonth;
+
+  /// No description provided for @screenVerifyDateYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get screenVerifyDateYear;
+
+  /// No description provided for @screenVerifyDateCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get screenVerifyDateCancel;
+
+  /// No description provided for @screenVerifyDateConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get screenVerifyDateConfirm;
+
+  /// ID number format validation.
+  ///
+  /// In en, this message translates to:
+  /// **'ID number must contain only letters, digits, or \'-\'.'**
+  String get errorValidationInvalidIdNumber;
+
+  /// Minimum 18+ age validation.
+  ///
+  /// In en, this message translates to:
+  /// **'Applicant must be at least 18 years old.'**
+  String get errorValidationUnderAge;
+
+  /// Issue date vs birth date validation.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue date must be after birth date and not in the future.'**
+  String get errorValidationIssueBeforeBirth;
+
+  /// Issue date future validation.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue date cannot be in the future.'**
+  String get errorValidationIssueInFuture;
+
+  /// Expiry date vs issue date validation.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry date must be after issue date.'**
+  String get errorValidationExpiryBeforeIssue;
+
+  /// Expired ID date validation.
+  ///
+  /// In en, this message translates to:
+  /// **'Document expiry date cannot be in the past.'**
+  String get errorValidationDocumentExpired;
+
+  /// National ID option inside Shipper Profile accordion.
+  ///
+  /// In en, this message translates to:
+  /// **'National ID'**
+  String get screenAccountNationalId;
+
+  /// Business documents option inside Shipper Profile accordion.
+  ///
+  /// In en, this message translates to:
+  /// **'Business Documents'**
+  String get screenAccountBusinessDocs;
 }
 
 class _AppLocalizationsDelegate

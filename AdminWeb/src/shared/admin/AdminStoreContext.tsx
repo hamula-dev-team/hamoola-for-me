@@ -19,18 +19,22 @@ import {
   consumeAdminSseStream,
 } from '../api/httpClient.ts';
 import {
+  fetchAdminDriversPagedApi,
+  fetchAdminPartnersPagedApi,
+  fetchAdminShippersPagedApi,
+  updateAdminProfileOperationalStatusApi,
+} from '../api/profilesAdminApi.ts';
+import {
+  type AdminAuditLogsQueryParams,
   acknowledgeAdminQueueNoticeApi,
-  approveAdminVerificationRequestApi,
   closeAdminVerificationRequestApi,
+  decideAdminVerificationDossierApi,
   fetchAdminAuditLogsApi,
-  fetchAdminShippersApi,
   fetchAdminVerificationQueueSummaryApi,
   fetchAdminVerificationRequestsApi,
   pickAdminVerificationRequestApi,
-  rejectAdminVerificationRequestApi,
   returnAdminVerificationRequestApi,
   returnAdminVerificationRequestKeepaliveApi,
-  saveAdminVerificationDraftApi,
   takeoverAdminVerificationRequestApi,
 } from '../api/verificationAdminApi.ts';
 import {
@@ -38,7 +42,9 @@ import {
   broadcastAdminSessionRefreshed,
   broadcastAdminSignedOut,
   configureAdminSessionHandlers,
+  getActiveAdminToken,
   setActiveAdminToken,
+  tryRefreshAdminSession,
 } from '../auth/sessionManager.ts';
 import {
   getConnectivityOnline,
@@ -47,6 +53,8 @@ import {
 import {
   UNAUTHENTICATED_STAFF,
   mapServerAuditLogs,
+  mapServerDrivers,
+  mapServerPartners,
   mapServerProfileToStaff,
   mapServerRequestToItem,
   mapServerShippers,
@@ -58,7 +66,9 @@ import {
   type AdminStoreValue,
 } from './adminStore.ts';
 import type {
+  AdminAuditLogActionOption,
   AdminAuditLogItem,
+  AdminAuditLogKpis,
   AdminQueueNotice,
   AdminStaffMember,
   AdminVerificationQueueSummary,
@@ -92,40 +102,43 @@ function unauthenticatedResult(): AdminActionResult {
 
 export function AdminStoreProvider({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation(['admin', 'common']);
-  const [accessToken, setAccessToken] = useState<string | null>(() => {
-    try {
-      const stored = localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
-      if (stored) {
-        setActiveAdminToken(stored);
-      }
-      return stored;
-    } catch {
-      return null;
-    }
-  });
+  const [accessToken, setAccessToken] = useState<string | null>(() => getActiveAdminToken());
   const [authProfile, setAuthProfile] = useState<ServerAdminStaffProfile | null>(null);
   const [reauthRequired, setReauthRequired] = useState<boolean>(false);
   const [isOnline, setIsOnline] = useState<boolean>(() => getConnectivityOnline());
   const wasOnlineRef = useRef<boolean>(isOnline);
-  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(() => {
-    try {
-      return Boolean(localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY));
-    } catch {
-      return false;
-    }
-  });
+  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(() => !getActiveAdminToken());
+  const bootstrapAttemptedRef = useRef(false);
 
   const [requests, setRequests] = useState<VerificationRequestItem[]>([]);
+  const [verificationRevision, setVerificationRevision] = useState(0);
   const [queueSummary, setQueueSummary] =
     useState<AdminVerificationQueueSummary | null>(null);
   const [entities, setEntities] = useState<VerifiedEntityItem[]>([]);
   const [identities, setIdentities] = useState<VerifiedIdentityRecord[]>([]);
   const [companies, setCompanies] = useState<VerifiedCompanyRecord[]>([]);
   const [shippers, setShippers] = useState<VerifiedShipperProfile[]>([]);
-  const [drivers] = useState<VerifiedDriverProfile[]>([]);
-  const [partners] = useState<VerifiedPartnerProfile[]>([]);
+  const [drivers, setDrivers] = useState<VerifiedDriverProfile[]>([]);
+  const [partners, setPartners] = useState<VerifiedPartnerProfile[]>([]);
   const [affiliations] = useState<FleetAffiliationItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogItem[]>([]);
+  const [auditLogsAvailableActionCodes, setAuditLogsAvailableActionCodes] = useState<string[]>([]);
+  const [auditLogsAvailableActions, setAuditLogsAvailableActions] = useState<
+    AdminAuditLogActionOption[]
+  >([]);
+  const [auditLogsKpis, setAuditLogsKpis] = useState<AdminAuditLogKpis | null>(null);
+  const [auditLogsPagination, setAuditLogsPagination] = useState<{
+    page: number;
+    pageSize: number;
+    totalCount: number;
+    hasNextPage: boolean;
+  }>({
+    page: 1,
+    pageSize: 20,
+    totalCount: 0,
+    hasNextPage: false,
+  });
+  const auditQueryRef = useRef<AdminAuditLogsQueryParams>({ page: 1, pageSize: 20 });
 
   const isAuthenticated = Boolean(accessToken && authProfile);
 
@@ -169,9 +182,14 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     setQueueSummary(null);
     setEntities([]);
     setShippers([]);
+    setDrivers([]);
+    setPartners([]);
     setIdentities([]);
     setCompanies([]);
     setAuditLogs([]);
+    setAuditLogsAvailableActionCodes([]);
+    setAuditLogsAvailableActions([]);
+    setAuditLogsKpis(null);
     setIsAuthChecking(false);
   }, []);
 
@@ -200,6 +218,37 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     });
     return () => configureAdminSessionHandlers(null);
   }, [resetLocalSessionState]);
+
+  useEffect(() => {
+    if (bootstrapAttemptedRef.current) {
+      return;
+    }
+    bootstrapAttemptedRef.current = true;
+
+    try {
+      window.localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+
+    if (getActiveAdminToken()) {
+      return;
+    }
+
+    let cancelled = false;
+    void tryRefreshAdminSession(i18n.language, null, {
+      silentOnUnauthorized: true,
+    }).then((result) => {
+      if (cancelled) return;
+      if (result.outcome !== 'refreshed') {
+        setIsAuthChecking(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [i18n.language]);
 
   useEffect(() => {
     if (!accessToken || authProfile) {
@@ -236,7 +285,7 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const [sumRes, reqRes, shpRes] = await Promise.all([
+      const [sumRes, reqRes, shpRes, drvRes, prtRes] = await Promise.all([
         canViewRequests
           ? fetchAdminVerificationQueueSummaryApi(accessToken, i18n.language)
           : Promise.resolve({ ok: false, data: null }),
@@ -244,7 +293,13 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
           ? fetchAdminVerificationRequestsApi(accessToken, i18n.language)
           : Promise.resolve({ ok: false, data: null }),
         canViewProfiles
-          ? fetchAdminShippersApi(accessToken, i18n.language)
+          ? fetchAdminShippersPagedApi(accessToken, i18n.language, { page: 1, pageSize: 100 })
+          : Promise.resolve({ ok: false, data: null }),
+        canViewProfiles
+          ? fetchAdminDriversPagedApi(accessToken, i18n.language, { page: 1, pageSize: 100 })
+          : Promise.resolve({ ok: false, data: null }),
+        canViewProfiles
+          ? fetchAdminPartnersPagedApi(accessToken, i18n.language, { page: 1, pageSize: 100 })
           : Promise.resolve({ ok: false, data: null }),
       ]);
 
@@ -254,34 +309,69 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
         setQueueSummary(sumRes.data);
       }
       if (reqRes.ok && reqRes.data) {
-        setRequests(reqRes.data.map(mapServerRequestToItem));
+        setRequests(reqRes.data.items.map(mapServerRequestToItem));
       }
-      if (shpRes.ok && shpRes.data) {
-        const mapped = mapServerShippers(shpRes.data);
-        setShippers(mapped.shippers);
-        setIdentities(mapped.identities);
-        setCompanies(mapped.companies);
-        setEntities((prev) => [
-          ...mapped.entities,
-          ...prev.filter((e) => e.entityKind !== 'SHIPPER'),
-        ]);
+      setVerificationRevision((prev) => prev + 1);
+
+      if (canViewProfiles) {
+        const mappedShippers =
+          shpRes.ok && shpRes.data ? mapServerShippers(shpRes.data.items) : null;
+        const mappedDrivers =
+          drvRes.ok && drvRes.data ? mapServerDrivers(drvRes.data.items) : null;
+        const mappedPartners =
+          prtRes.ok && prtRes.data ? mapServerPartners(prtRes.data.items) : null;
+
+        if (mappedShippers) setShippers(mappedShippers.shippers);
+        if (mappedDrivers) setDrivers(mappedDrivers.drivers);
+        if (mappedPartners) setPartners(mappedPartners.partners);
+
+        if (mappedShippers || mappedDrivers || mappedPartners) {
+          setIdentities([
+            ...(mappedShippers?.identities ?? []),
+            ...(mappedDrivers?.identities ?? []),
+            ...(mappedPartners?.identities ?? []),
+          ]);
+          setCompanies([
+            ...(mappedShippers?.companies ?? []),
+            ...(mappedPartners?.companies ?? []),
+          ]);
+          setEntities([
+            ...(mappedShippers?.entities ?? []),
+            ...(mappedDrivers?.entities ?? []),
+            ...(mappedPartners?.entities ?? []),
+          ]);
+        }
       }
     },
     [accessToken, hasPermission, i18n.language],
   );
 
   const applyAuditSnapshot = useCallback(
-    async (isCancelled?: () => boolean) => {
+    async (
+      isCancelled?: () => boolean,
+      query?: AdminAuditLogsQueryParams,
+      signal?: AbortSignal,
+    ) => {
       if (!accessToken || !hasPermission('audit.view') || !getConnectivityOnline()) {
         return;
       }
 
-      const res = await fetchAdminAuditLogsApi(accessToken, i18n.language);
-      if (isCancelled?.()) return;
+      const effectiveQuery = query ?? auditQueryRef.current;
+      const res = await fetchAdminAuditLogsApi(
+        accessToken,
+        i18n.language,
+        effectiveQuery,
+        signal,
+      );
+      if (isCancelled?.() || signal?.aborted) return;
       if (res.ok && res.data) {
         setAuditLogs(
-          mapServerAuditLogs(res.data, i18n.language.toLowerCase().startsWith('en')),
+          mapServerAuditLogs(res.data.items, i18n.language.toLowerCase().startsWith('en')),
         );
+        setAuditLogsPagination(res.data.pagination);
+        setAuditLogsAvailableActionCodes(res.data.availableActionCodes ?? []);
+        setAuditLogsAvailableActions(res.data.availableActions ?? []);
+        setAuditLogsKpis(res.data.kpis ?? null);
       }
     },
     [accessToken, hasPermission, i18n.language],
@@ -291,9 +381,15 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     await applyVerificationSnapshot();
   }, [applyVerificationSnapshot]);
 
-  const refreshAuditLogs = useCallback(async () => {
-    await applyAuditSnapshot();
-  }, [applyAuditSnapshot]);
+  const refreshAuditLogs = useCallback(
+    async (query?: AdminAuditLogsQueryParams, signal?: AbortSignal) => {
+      if (query) {
+        auditQueryRef.current = query;
+      }
+      await applyAuditSnapshot(undefined, query, signal);
+    },
+    [applyAuditSnapshot],
+  );
 
   useEffect(() => {
     if (!accessToken || !authProfile) {
@@ -447,77 +543,27 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     resetLocalSessionState();
   }, [accessToken, i18n.language, resetLocalSessionState]);
 
-  const approveRequestBatch = useCallback(
-    async (
-      entries: Array<{
-        requestId: string;
-        verifiedData: Record<string, string>;
-        assignmentVersion?: number | null;
-      }>,
-    ): Promise<AdminActionResult> => {
-      if (entries.length === 0) return { ok: true };
-      if (!accessToken) return unauthenticatedResult();
-
-      for (const entry of entries) {
-        const currentVer =
-          entry.assignmentVersion ??
-          requests.find((r) => r.id === entry.requestId)?.assignmentVersion ??
-          null;
-        const res = await approveAdminVerificationRequestApi(
-          accessToken,
-          entry.requestId,
-          entry.verifiedData,
-          i18n.language,
-          currentVer,
-        );
-        if (!res.ok) {
-          return toActionFailure(res);
-        }
-      }
-
-      await Promise.all([refreshVerificationData(), refreshAuditLogs()]);
-      return { ok: true };
-    },
-    [accessToken, i18n.language, refreshAuditLogs, refreshVerificationData, requests],
-  );
-
-  const approveRequest = useCallback(
+  const decideDossier = useCallback(
     async (
       requestId: string,
-      verifiedData: Record<string, string>,
-      assignmentVersion?: number | null,
-    ): Promise<AdminActionResult> =>
-      approveRequestBatch([{ requestId, verifiedData, assignmentVersion }]),
-    [approveRequestBatch],
-  );
-
-  const rejectRequest = useCallback(
-    async (
-      requestId: string,
-      reason: string,
+      sectionDecisions: import('./types.ts').AdminSectionDecisionInput[],
       assignmentVersion?: number | null,
     ): Promise<AdminActionResult> => {
-      const clean = reason.trim();
-      if (!clean) {
-        return { ok: false, fallbackKey: 'admin:queue.rejectPlaceholder' };
-      }
       if (!accessToken) return unauthenticatedResult();
-
       const currentVer =
         assignmentVersion ??
         requests.find((r) => r.id === requestId)?.assignmentVersion ??
         null;
-      const res = await rejectAdminVerificationRequestApi(
+      const res = await decideAdminVerificationDossierApi(
         accessToken,
         requestId,
-        clean,
-        i18n.language,
+        sectionDecisions,
         currentVer,
+        i18n.language,
       );
       if (!res.ok) {
         return toActionFailure(res);
       }
-
       await Promise.all([refreshVerificationData(), refreshAuditLogs()]);
       return { ok: true };
     },
@@ -543,39 +589,11 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     [accessToken, i18n.language, refreshVerificationData],
   );
 
-  const saveReviewDraft = useCallback(
-    async (
-      requestId: string,
-      assignmentVersion: number,
-      draftData: Record<string, string> | null,
-      notes: string | null,
-    ): Promise<AdminItemActionResult> => {
-      if (!accessToken) return unauthenticatedResult();
-      const res = await saveAdminVerificationDraftApi(
-        accessToken,
-        requestId,
-        assignmentVersion,
-        draftData,
-        notes,
-        i18n.language,
-      );
-      if (!res.ok || !res.data) {
-        return toActionFailure(res);
-      }
-      const mapped = mapServerRequestToItem(res.data);
-      setRequests((prev) => prev.map((r) => (r.id === mapped.id ? mapped : r)));
-      return { ok: true, item: mapped };
-    },
-    [accessToken, i18n.language],
-  );
-
   const returnRequestToQueue = useCallback(
     async (
       requestId: string,
       payload: {
         assignmentVersion?: number | null;
-        draftData?: Record<string, string> | null;
-        notes?: string | null;
         voluntaryClose?: boolean;
       },
     ): Promise<AdminActionResult> => {
@@ -736,11 +754,72 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const updateProfileStatus = useCallback(
-    async (): Promise<AdminActionResult> => ({
-      ok: false,
-      fallbackKey: 'admin:profiles.statusModal.backendUnavailable',
-    }),
-    [],
+    async (
+      kind: ProfileEntityKind,
+      profileId: string,
+      nextStatus: OperationalStatus,
+      reason?: string,
+      rowVersion?: string,
+    ): Promise<AdminActionResult> => {
+      if (!accessToken) {
+        return { ok: false, fallbackKey: 'common:errors.auth.unauthorized' };
+      }
+
+      const entityType =
+        kind === 'SHIPPER'
+          ? 'shippers'
+          : kind === 'DRIVER'
+            ? 'drivers'
+            : 'partners';
+
+      const currentRowVersion =
+        rowVersion ??
+        (kind === 'SHIPPER'
+          ? shippers.find((s) => s.id === profileId)?.rowVersion
+          : kind === 'DRIVER'
+            ? drivers.find((d) => d.id === profileId)?.rowVersion
+            : partners.find((p) => p.id === profileId)?.rowVersion);
+
+      if (!currentRowVersion) {
+        return {
+          ok: false,
+          fallbackKey: 'admin:profiles.statusModal.missingRowVersion',
+        };
+      }
+
+      const res = await updateAdminProfileOperationalStatusApi(
+        entityType,
+        profileId,
+        {
+          operationalStatus: nextStatus,
+          reason: reason?.trim() ? reason.trim() : null,
+          rowVersion: currentRowVersion,
+        },
+        accessToken,
+        i18n.language,
+      );
+
+      if (!res.ok) {
+        return {
+          ok: false,
+          code: res.code,
+          message: res.message,
+          fallbackKey: res.fallbackKey ?? 'common:errors.network.serverError',
+        };
+      }
+
+      await Promise.all([refreshVerificationData(), refreshAuditLogs()]);
+      return { ok: true };
+    },
+    [
+      accessToken,
+      drivers,
+      i18n.language,
+      partners,
+      refreshAuditLogs,
+      refreshVerificationData,
+      shippers,
+    ],
   );
 
   const pendingNotices: AdminQueueNotice[] =
@@ -756,6 +835,7 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     effectivePermissions,
     hasPermission,
     requests,
+    verificationRevision,
     queueSummary,
     pendingNotices,
     entities,
@@ -766,15 +846,16 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     partners,
     affiliations,
     auditLogs,
+    auditLogsPagination,
+    auditLogsAvailableActionCodes,
+    auditLogsAvailableActions,
+    auditLogsKpis,
     loginWithCredentials,
     reauthenticateSession,
     signOut,
     releaseVerificationRequestInBackground,
-    approveRequest,
-    approveRequestBatch,
-    rejectRequest,
+    decideDossier,
     pickRequest,
-    saveReviewDraft,
     returnRequestToQueue,
     acknowledgeQueueNotice,
     takeoverRequest,

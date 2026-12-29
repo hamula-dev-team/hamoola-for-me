@@ -1,6 +1,5 @@
-import { SearchableSelect } from '../ui/SearchableSelect.tsx';
 import { useTranslation } from 'react-i18next';
-import type { AdminPortalRole } from '../../auth/adminSessionContext.ts';
+import type { AdminPortalRole } from '../../admin/types.ts';
 import type { AdminNavGroup } from '../../config/navigationMap.ts';
 import { getModKeySymbol } from '../../keyboard/keyboardUtils.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
@@ -16,18 +15,11 @@ export interface AdminSidebarProps {
   onTogglePin?: () => void;
   onCloseMobile?: () => void;
   onOpenQuickJump: () => void;
-  onChangeRole: (role: AdminPortalRole) => void;
   onRequestExpandFooter?: () => void;
   onSignOut: () => void;
   onItemSelect: () => void;
 }
 
-const ALL_ROLES: AdminPortalRole[] = ['Admin', 'FinanceAdmin', 'SuperAdmin'];
-
-/**
- * Full sidebar anatomy supporting Mini (72px centered icons), Hover-Overlay (260px),
- * and Pinned-Push (260px) states with smooth width/opacity transitions and header Pin toggle.
- */
 export function AdminSidebar({
   isExpanded,
   isPinned,
@@ -38,7 +30,6 @@ export function AdminSidebar({
   onTogglePin,
   onCloseMobile,
   onOpenQuickJump,
-  onChangeRole,
   onRequestExpandFooter,
   onSignOut,
   onItemSelect,
@@ -146,20 +137,9 @@ export function AdminSidebar({
               <p className="truncate text-[11px] font-semibold text-ink-muted">
                 {t('roles.switchRoleLabel')}
               </p>
-              <SearchableSelect
-                id="admin-role-preview"
-                name="activeRole"
-                aria-label={t('roles.switchRoleLabel')}
-                value={role}
-                onValueChange={(value) => onChangeRole(value as AdminPortalRole)}
-                className="mt-1.5 min-h-[38px] w-full cursor-pointer rounded-[10px] border border-line bg-surface px-2.5 text-[12.5px] font-bold text-ink focus-visible:outline-2 focus-visible:outline-primary"
-              >
-                {ALL_ROLES.map((itemRole) => (
-                  <option key={itemRole} value={itemRole}>
-                    {t(`roles.${itemRole}`)}
-                  </option>
-                ))}
-              </SearchableSelect>
+              <p className="mt-1 truncate text-[12.5px] font-bold text-ink">
+                {t(`roles.${role}`)}
+              </p>
             </div>
 
             <button

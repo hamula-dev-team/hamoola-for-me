@@ -1,8 +1,8 @@
-﻿import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EmploymentStatus } from '../../../shared/admin/types.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
-import { useEscapeKey } from '../../../shared/hooks/useEscapeKey.ts';
+import { useEscapeLayer } from '../../../shared/keyboard/useEscapeLayer.ts';
 import {
   type StaffDetailDto,
   changeAdminStaffStatusApi,
@@ -63,7 +63,11 @@ export function StaffLifecycleModals({
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEscapeKey(Boolean(modalKind) && !isSubmitting, onClose);
+  useEscapeLayer({
+    active: Boolean(modalKind),
+    canDismiss: !isSubmitting,
+    onDismiss: onClose,
+  });
 
   const fieldRefs = useRef<Partial<Record<StaffFormField, HTMLElement | null>>>({});
   const registerRef = (field: StaffFormField) => (el: HTMLElement | null) => {
@@ -89,7 +93,7 @@ export function StaffLifecycleModals({
   const renderFieldError = (field: StaffFormField) => {
     if (activeError?.field !== field) return null;
     return (
-      <p role="alert" className="mt-1.5 text-[12.5px] font-bold text-[#DC2626]">
+      <p role="alert" className="mt-1.5 text-[12.5px] font-bold text-[#DC2626] dark:text-[#FCA5A5]">
         {t(activeError.messageKey, activeError.messageParams ?? {})}
       </p>
     );
@@ -223,19 +227,19 @@ export function StaffLifecycleModals({
       aria-labelledby="staff-lifecycle-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-[1px]"
     >
-      <div className="w-full max-w-[500px] rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] shadow-xl">
-        <header className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] px-6 py-4">
+      <div className="w-full max-w-[500px] rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] shadow-xl dark:border-[#334155] dark:bg-[#1E293B]">
+        <header className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] px-6 py-4 dark:border-[#334155]">
           <div>
-            <h2 id="staff-lifecycle-modal-title" className="text-[17px] font-bold text-[#14213D]">
+            <h2 id="staff-lifecycle-modal-title" className="text-[17px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
               {t(titleKey)}
             </h2>
-            <p className="mt-1 text-[13px] text-[#64748B]">{t(subtitleKey)}</p>
+            <p className="mt-1 text-[13px] text-[#64748B] dark:text-[#94A3B8]">{t(subtitleKey)}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t('admin:staff.actions.cancel')}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC]"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC] dark:border-[#334155] dark:text-[#CBD5E1] dark:hover:bg-[#334155]"
           >
             <AppIcon name="x" size="sm" />
           </button>
@@ -245,7 +249,7 @@ export function StaffLifecycleModals({
           {serverError && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] font-bold text-[#B91C1C]"
+              className="flex items-start gap-2.5 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] font-bold text-[#B91C1C] dark:border-[#991B1B]/60 dark:bg-[#450A0A]/40 dark:text-[#FCA5A5]"
             >
               <AppIcon name="shieldWarning" size="sm" className="mt-0.5 shrink-0" />
               <span>{serverError}</span>
@@ -255,7 +259,7 @@ export function StaffLifecycleModals({
           {modalKind === 'status' && (
             <>
               <div>
-                <p className="mb-2 text-[13px] font-bold text-[#14213D]">
+                <p className="mb-2 text-[13px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                   {t('admin:staff.modals.targetStatusLabel')}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
@@ -275,8 +279,8 @@ export function StaffLifecycleModals({
                         className={[
                           'min-h-[44px] cursor-pointer rounded-[6px] border px-3 py-2 text-[13px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45',
                           selected
-                            ? 'border-[#0054A6] dark:border-[#7C3AED] bg-[#EEF2FF] text-[#312E81]'
-                            : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#14213D] hover:border-[#CBD5E1]',
+                            ? 'border-[#0054A6] bg-[#EEF2FF] text-[#312E81] dark:border-[#7C3AED] dark:bg-[#312E81]/60 dark:text-[#E0E7FF]'
+                            : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#14213D] hover:border-[#CBD5E1] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:hover:border-[#475569]',
                         ].join(' ')}
                       >
                         {t(`admin:staff.statuses.${status}`)}
@@ -287,20 +291,20 @@ export function StaffLifecycleModals({
               </div>
 
               {targetStatus === 'SUSPENDED' && (
-                <p className="rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2.5 text-[12.5px] font-medium text-[#92400E]">
+                <p className="rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2.5 text-[12.5px] font-medium text-[#92400E] dark:border-[#92400E]/60 dark:bg-[#451A03]/40 dark:text-[#FDE68A]">
                   {t('admin:staff.modals.suspendedHint')}
                 </p>
               )}
 
               {targetStatus === 'TERMINATED' && (
-                <p className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[12.5px] font-bold text-[#B91C1C]">
+                <p className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[12.5px] font-bold text-[#B91C1C] dark:border-[#991B1B]/60 dark:bg-[#450A0A]/40 dark:text-[#FCA5A5]">
                   {t('admin:staff.modals.terminatedWarning')}
                 </p>
               )}
 
               {targetStatus !== 'ACTIVE' && (
                 <div>
-                  <label htmlFor="modal-status-reason" className="mb-1.5 block text-[13px] font-bold text-[#14213D]">
+                  <label htmlFor="modal-status-reason" className="mb-1.5 block text-[13px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                     {t('admin:staff.modals.statusReasonLabel')}
                   </label>
                   <input
@@ -325,7 +329,7 @@ export function StaffLifecycleModals({
           {modalKind === 'resetPassword' && (
             <>
               <div>
-                <label htmlFor="modal-new-password" className="mb-1.5 block text-[13px] font-bold text-[#14213D]">
+                <label htmlFor="modal-new-password" className="mb-1.5 block text-[13px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                   {t('admin:staff.modals.newPasswordLabel')}
                 </label>
                 <div className="relative">
@@ -360,7 +364,7 @@ export function StaffLifecycleModals({
                         ? t('admin:staff.createDrawer.hidePassword')
                         : t('admin:staff.createDrawer.showPassword')
                     }
-                    className="absolute inset-y-0 end-1.5 my-auto flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] text-[#64748B] hover:bg-[#F1F5F9]"
+                    className="absolute inset-y-0 end-1.5 my-auto flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] text-[#64748B] hover:bg-[#F1F5F9] dark:text-[#94A3B8] dark:hover:bg-[#334155] dark:hover:text-[#F1F5F9]"
                   >
                     <AppIcon name={showNewPassword ? 'eyeOff' : 'eye'} size="sm" />
                   </button>
@@ -369,7 +373,7 @@ export function StaffLifecycleModals({
               </div>
 
               <div>
-                <label htmlFor="modal-confirm-password" className="mb-1.5 block text-[13px] font-bold text-[#14213D]">
+                <label htmlFor="modal-confirm-password" className="mb-1.5 block text-[13px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
                   {t('admin:staff.modals.confirmPasswordLabel')}
                 </label>
                 <input
@@ -400,7 +404,7 @@ export function StaffLifecycleModals({
           )}
 
           <div>
-            <label htmlFor="modal-audit-reason" className="mb-1.5 block text-[13px] font-bold text-[#14213D]">
+            <label htmlFor="modal-audit-reason" className="mb-1.5 block text-[13px] font-bold text-[#14213D] dark:text-[#E2E8F0]">
               {t('admin:staff.modals.auditReasonLabel')}
             </label>
             <textarea
@@ -419,12 +423,12 @@ export function StaffLifecycleModals({
             {renderFieldError('auditReason')}
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E2E8F0] pt-4">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E2E8F0] pt-4 dark:border-[#334155]">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="min-h-[44px] cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13.5px] font-bold text-[#475569] hover:bg-[#F8FAFC]"
+              className="min-h-[44px] cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13.5px] font-bold text-[#475569] hover:bg-[#F8FAFC] dark:border-[#475569] dark:bg-[#0F172A] dark:text-[#CBD5E1] dark:hover:bg-[#334155]"
             >
               {t('admin:staff.actions.cancel')}
             </button>
