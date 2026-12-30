@@ -94,6 +94,7 @@ public static class AdministrationModuleExtensions
         services.AddScoped<MeasurementUnitsService>();
         services.AddScoped<PackagingUnitsService>();
         services.AddScoped<DocumentTypesService>();
+        services.AddScoped<DocumentRequirementRulesService>();
         services.AddScoped<PublicCargoCatalogSyncService>();
         services.AddScoped<TruckTypesService>();
         services.AddScoped<BodyTypesService>();

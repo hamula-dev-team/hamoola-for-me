@@ -153,6 +153,9 @@
   <data name="TransportRequests.Loads.CargoPhotoRequiredForCategory" xml:space="preserve">
     <value>فئة البضاعة المختارة تتطلب إرفاق صورة واحدة صالحة على الأقل قبل النشر.</value>
   </data>
+  <data name="TransportRequests.Loads.RequiredDocumentMissingForPublish" xml:space="preserve">
+    <value>تتطلب هذه الشحنة إرفاق وثيقة إلزامية قبل النشر ({0}).</value>
+  </data>
   <data name="TransportRequests.Loads.AttachmentMultipartRequired" xml:space="preserve">
     <value>يتطلب رفع المرفق إرسال طلب بصيغة multipart/form-data يتضمن الملف.</value>
   </data>

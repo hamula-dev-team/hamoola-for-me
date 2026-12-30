@@ -133,17 +133,31 @@ internal sealed class PublicCargoCatalogSyncService(
         }
 
         IReadOnlyList<DocumentTypeDto>? docs = null;
+        IReadOnlyList<DocumentRequirementRuleDto>? docRules = null;
         if (clientDocumentsVersion < versions.DocumentTypes)
         {
-            docs = await db.DocumentTypes
+            var docRows = await db.DocumentTypes
                 .AsNoTracking()
                 .Where(d => d.IsActive)
                 .OrderBy(d => d.SortOrder)
-                .Select(d => DocumentTypesService.ToDto(d))
                 .ToListAsync(ct);
+
+            docs = docRows.Select(DocumentTypesService.ToDto).ToList();
+            var docLookup = docRows.ToDictionary(d => d.DocumentTypeId);
+
+            var ruleRows = await db.DocumentRequirementRules
+                .AsNoTracking()
+                .Where(r => r.IsActive)
+                .OrderBy(r => r.SortOrder)
+                .ToListAsync(ct);
+
+            docRules = ruleRows
+                .Where(r => docLookup.ContainsKey(r.DocumentTypeId))
+                .Select(r => DocumentRequirementRulesService.ToDto(r, docLookup[r.DocumentTypeId], null, null))
+                .ToList();
         }
 
         return Result<PublicCargoCatalogSyncResponse>.Success(
-            new PublicCargoCatalogSyncResponse(versions, fullSyncRequired, cargo, units, packaging, docs, itemTypes));
+            new PublicCargoCatalogSyncResponse(versions, fullSyncRequired, cargo, units, packaging, docs, itemTypes, docRules));
     }
 }

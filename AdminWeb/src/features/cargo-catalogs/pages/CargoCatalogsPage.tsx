@@ -25,6 +25,7 @@ import { CargoCatalogsTable } from '../components/CargoCatalogsTable.tsx';
 import { CargoItemSuggestionsPanel } from '../components/CargoItemSuggestionsPanel.tsx';
 import { CargoItemTypeDrawer } from '../components/CargoItemTypeDrawer.tsx';
 import { CargoItemTypesTable } from '../components/CargoItemTypesTable.tsx';
+import { DocumentRequirementRulesPanel } from '../components/DocumentRequirementRulesPanel.tsx';
 import { MeasurementUnitDrawer } from '../components/MeasurementUnitDrawer.tsx';
 import { PackagingDocumentDrawer } from '../components/PackagingDocumentDrawer.tsx';
 import {
@@ -964,24 +965,33 @@ export function CargoCatalogsPage() {
             onReviewAction={handleSuggestionReviewAction}
           />
         ) : (
-          <CargoCatalogsTable
-            tab={activeTab}
-            rows={filteredRows}
-            totalCount={activeRows.length}
-            loading={loading}
-            apiUnavailable={apiUnavailable}
-            hasActiveFilters={hasActiveFilters}
-            canDragReorder={!hasActiveFilters}
-            onEdit={handleOpenEdit}
-            onRequestToggle={handleRequestToggle}
-            onReorderIds={(ids) => void handleReorderIds(ids)}
-            onAddNew={handleOpenCreate}
-            onResetFilters={() => {
-              setFilter('all');
-              setSearchQuery('');
-            }}
-            onRetryFetch={() => void loadAllCatalogs()}
-          />
+          <div className="space-y-5">
+            <CargoCatalogsTable
+              tab={activeTab}
+              rows={filteredRows}
+              totalCount={activeRows.length}
+              loading={loading}
+              apiUnavailable={apiUnavailable}
+              hasActiveFilters={hasActiveFilters}
+              canDragReorder={!hasActiveFilters}
+              onEdit={handleOpenEdit}
+              onRequestToggle={handleRequestToggle}
+              onReorderIds={(ids) => void handleReorderIds(ids)}
+              onAddNew={handleOpenCreate}
+              onResetFilters={() => {
+                setFilter('all');
+                setSearchQuery('');
+              }}
+              onRetryFetch={() => void loadAllCatalogs()}
+            />
+            {activeTab === 'documents' && (
+              <DocumentRequirementRulesPanel
+                categories={cargoItems}
+                documentTypes={documentItems}
+                onNotify={(tone, msg) => pushToast(tone, msg)}
+              />
+            )}
+          </div>
         )}
       </div>
 

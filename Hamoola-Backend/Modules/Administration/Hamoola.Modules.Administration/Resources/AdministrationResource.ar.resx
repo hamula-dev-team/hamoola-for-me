@@ -129,6 +129,12 @@
   <data name="Administration.CargoCatalogs.DocumentNotFound" xml:space="preserve">
     <value>نوع الوثيقة المطلوب غير موجود.</value>
   </data>
+  <data name="Administration.CargoCatalogs.DuplicateRule" xml:space="preserve">
+    <value>توجد قاعدة نشطة مطابقة لهذا المحفز ونوع الوثيقة بالفعل.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.InvalidRule" xml:space="preserve">
+    <value>بيانات قاعدة إلزامية الوثيقة غير مكتملة أو غير صالحة.</value>
+  </data>
   <data name="Administration.Vehicles.InvalidImageUrl" xml:space="preserve">
     <value>رابط صورة المركبة يجب أن يكون رابط HTTP/HTTPS صحيحاً أو مسار ملف محلياً.</value>
   </data>

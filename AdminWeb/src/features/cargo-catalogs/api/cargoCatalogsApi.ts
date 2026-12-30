@@ -10,6 +10,8 @@ import type {
   CargoSuggestionReviewAction,
   CargoTabKey,
   CatalogVersionsMap,
+  DocumentRequirementRuleDto,
+  DocumentRequirementRuleFormInput,
   DocumentTypeDto,
   MeasurementUnitDto,
   MeasurementUnitFormInput,
@@ -234,6 +236,54 @@ export const cargoCatalogsApi = {
     return requestJson<boolean>(`/${TAB_ENDPOINT[tab]}/reorder`, {
       method: 'PUT',
       body: JSON.stringify({ orderedIds }),
+    });
+  },
+
+  listDocumentRules(signal?: AbortSignal): Promise<DocumentRequirementRuleDto[]> {
+    return requestJson<DocumentRequirementRuleDto[]>('/document-requirement-rules', { signal });
+  },
+  createDocumentRule(
+    payload: DocumentRequirementRuleFormInput,
+  ): Promise<DocumentRequirementRuleDto> {
+    return requestJson<DocumentRequirementRuleDto>('/document-requirement-rules', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...payload,
+        triggerRefId: payload.triggerRefId || null,
+        notesAr: payload.notesAr.trim() || null,
+        notesEn: payload.notesEn.trim() || null,
+      }),
+    });
+  },
+  updateDocumentRule(
+    id: string,
+    payload: DocumentRequirementRuleFormInput,
+    rowVersion?: string,
+  ): Promise<DocumentRequirementRuleDto> {
+    return requestJson<DocumentRequirementRuleDto>(`/document-requirement-rules/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        ...payload,
+        triggerRefId: payload.triggerRefId || null,
+        notesAr: payload.notesAr.trim() || null,
+        notesEn: payload.notesEn.trim() || null,
+        rowVersion,
+      }),
+    });
+  },
+  toggleDocumentRuleActive(
+    id: string,
+    isActive: boolean,
+    rowVersion?: string,
+  ): Promise<boolean> {
+    return requestJson<boolean>(`/document-requirement-rules/${id}/active`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isActive, rowVersion }),
+    });
+  },
+  deleteDocumentRule(id: string): Promise<boolean> {
+    return requestJson<boolean>(`/document-requirement-rules/${id}`, {
+      method: 'DELETE',
     });
   },
 };

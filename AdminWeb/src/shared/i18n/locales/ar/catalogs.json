@@ -1,5 +1,45 @@
 {
   "pageTitle": "البضائع والوثائق",
+  "docRules": {
+    "title": "قواعد إلزامية الوثائق الشرطية",
+    "subtitle": "حدّد الوثائق المطلوبة أو الموصى بها بناءً على البضاعة أو الميناء أو التصريح الخاص دون إبطاء الحمولات الجافة العادية.",
+    "addBtn": "إضافة قاعدة",
+    "empty": "لا توجد قواعد وثائق مضافة بعد.",
+    "colTrigger": "المحفّز",
+    "colDocument": "الوثيقة",
+    "colStage": "مرحلة الإلزام",
+    "refLabel": "العنصر المرتبط",
+    "selectRef": "اختر العنصر...",
+    "selectDocument": "اختر نوع الوثيقة...",
+    "notesAr": "ملاحظة توجيهية (عربي)",
+    "notesEn": "ملاحظة توجيهية (إنجليزي)",
+    "createTitle": "إضافة قاعدة وثيقة شرطية",
+    "editTitle": "تعديل قاعدة الوثيقة",
+    "activate": "تفعيل",
+    "deactivate": "إيقاف",
+    "deleteBtn": "حذف",
+    "deleteTitle": "حذف قاعدة الوثيقة",
+    "deleteDesc": "سيتم حذف هذه القاعدة من نظام التوجيه والتزامن الفوري مع بوابة الشاحن.",
+    "validationDocRequired": "يرجى اختيار نوع الوثيقة.",
+    "validationRefRequired": "يرجى تحديد الفئة أو الهيكل أو المقطورة لهذا المحفز.",
+    "createdToast": "تمت إضافة قاعدة الوثيقة بنجاح.",
+    "updatedToast": "تم تحديث قاعدة الوثيقة بنجاح.",
+    "deletedToast": "تم حذف قاعدة الوثيقة بنجاح.",
+    "triggers": {
+      "CargoCategory": "فئة البضاعة",
+      "CargoHazardous": "مواد خطرة / كيميائية",
+      "PortPickup": "استلام من ميناء",
+      "SpecialPermit": "تصريح خاص",
+      "TemperatureControl": "تحكم حراري (براد)",
+      "BodyType": "نوع الهيكل",
+      "TrailerType": "نوع المقطورة"
+    },
+    "stages": {
+      "Recommended": "موصى بها",
+      "RequiredBeforeDispatch": "مطلوبة قبل الانطلاق",
+      "RequiredBeforePublish": "إلزامية قبل النشر"
+    }
+  },
   "breadcrumbSection": "التشغيل والبيانات",
   "syncLabel": "محدّث",
   "tabs": {

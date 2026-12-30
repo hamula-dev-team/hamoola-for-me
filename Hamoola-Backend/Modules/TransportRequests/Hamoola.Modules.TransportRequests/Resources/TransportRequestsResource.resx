@@ -153,6 +153,9 @@
   <data name="TransportRequests.Loads.CargoPhotoRequiredForCategory" xml:space="preserve">
     <value>At least one valid cargo photo is required for the selected cargo category before publishing.</value>
   </data>
+  <data name="TransportRequests.Loads.RequiredDocumentMissingForPublish" xml:space="preserve">
+    <value>A required supporting document must be attached before publishing ({0}).</value>
+  </data>
   <data name="TransportRequests.Loads.AttachmentMultipartRequired" xml:space="preserve">
     <value>Attachment upload requires a multipart/form-data request containing a file.</value>
   </data>

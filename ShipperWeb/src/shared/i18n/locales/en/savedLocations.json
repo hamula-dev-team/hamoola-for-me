@@ -73,7 +73,7 @@
   },
   "picker": {
     "title": "Pick from Saved Locations",
-    "placeholder": "Quick-fill from saved locations...",
+    "placeholder": "Saved locations",
     "quickRouteBtn": "Quick-Fill Default Route ({{pickup}} → {{dropoff}})",
     "appliedBadge": "Filled from \"{{label}}\" • Edits here apply only to this load and won't alter your saved facility.",
     "saveCheckbox": "Save this site to \"Saved Locations\" for one-click reuse later",

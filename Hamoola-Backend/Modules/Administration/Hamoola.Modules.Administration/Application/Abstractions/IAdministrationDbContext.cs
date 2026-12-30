@@ -33,6 +33,7 @@ internal interface IAdministrationDbContext
     DbSet<MeasurementUnit> MeasurementUnits { get; }
     DbSet<PackagingUnit> PackagingUnits { get; }
     DbSet<DocumentType> DocumentTypes { get; }
+    DbSet<DocumentRequirementRule> DocumentRequirementRules { get; }
     DbSet<TruckType> TruckTypes { get; }
     DbSet<BodyType> BodyTypes { get; }
     DbSet<TrailerType> TrailerTypes { get; }

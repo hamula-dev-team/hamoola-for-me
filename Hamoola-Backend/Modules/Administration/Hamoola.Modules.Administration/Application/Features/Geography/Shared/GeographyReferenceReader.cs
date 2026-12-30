@@ -413,6 +413,24 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
             .FirstOrDefaultAsync(ct);
     }
 
+    public async Task<IReadOnlyList<CatalogDocumentRequirementRuleSummary>> GetActiveDocumentRequirementRulesAsync(
+        CancellationToken ct = default)
+    {
+        return await (
+            from r in db.DocumentRequirementRules.AsNoTracking()
+            join d in db.DocumentTypes.AsNoTracking() on r.DocumentTypeId equals d.DocumentTypeId
+            where r.IsActive && d.IsActive
+            orderby r.SortOrder
+            select new CatalogDocumentRequirementRuleSummary(
+                r.RuleId,
+                r.DocumentTypeId,
+                d.Code,
+                r.TriggerKind,
+                r.TriggerRefId,
+                r.RequirementStage)
+        ).ToListAsync(ct);
+    }
+
     public async Task<CatalogSearchMatchIds> FindCatalogIdsBySearchTermAsync(string searchTerm, CancellationToken ct = default)
     {
         var term = searchTerm?.Trim() ?? string.Empty;

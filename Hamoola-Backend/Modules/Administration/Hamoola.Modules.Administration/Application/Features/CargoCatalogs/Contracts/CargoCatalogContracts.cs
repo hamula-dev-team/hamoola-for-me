@@ -191,6 +191,35 @@ public sealed record CatalogToggleActiveRequest(
 public sealed record CatalogReorderRequest(
     IReadOnlyList<Guid> OrderedIds);
 
+/// <summary>Conditional rule linking a freight DocumentType to a cargo, route, permit, or vehicle trigger.</summary>
+public sealed record DocumentRequirementRuleDto(
+    Guid RuleId,
+    Guid DocumentTypeId,
+    string DocumentTypeCode,
+    string DocumentTypeNameAr,
+    string DocumentTypeNameEn,
+    string TriggerKind,
+    Guid? TriggerRefId,
+    string? TriggerRefNameAr,
+    string? TriggerRefNameEn,
+    string RequirementStage,
+    string? NotesAr,
+    string? NotesEn,
+    int SortOrder,
+    bool IsActive,
+    string RowVersion);
+
+/// <summary>Request payload for creating or updating a conditional document requirement rule.</summary>
+public sealed record DocumentRequirementRuleUpsertRequest(
+    Guid DocumentTypeId,
+    string TriggerKind,
+    Guid? TriggerRefId,
+    string RequirementStage,
+    string? NotesAr,
+    string? NotesEn,
+    int SortOrder,
+    string? RowVersion);
+
 /// <summary>Delta synchronization response for offline-first ShipperApp and DriverApp cargo catalogs.</summary>
 public sealed record PublicCargoCatalogSyncResponse(
     CargoCatalogVersionsDto Versions,
@@ -199,4 +228,5 @@ public sealed record PublicCargoCatalogSyncResponse(
     IReadOnlyList<MeasurementUnitDto>? MeasurementUnits,
     IReadOnlyList<PackagingUnitDto>? PackagingUnits,
     IReadOnlyList<DocumentTypeDto>? DocumentTypes,
-    IReadOnlyList<CargoItemTypeDto>? ItemTypes = null);
+    IReadOnlyList<CargoItemTypeDto>? ItemTypes = null,
+    IReadOnlyList<DocumentRequirementRuleDto>? DocumentRequirementRules = null);

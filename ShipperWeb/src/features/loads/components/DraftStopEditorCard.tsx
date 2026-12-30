@@ -472,7 +472,7 @@ export function DraftStopEditorCard({
 
         <div className="flex flex-wrap items-center gap-2">
           {!readOnly && matchingSavedLocations.length > 0 && (
-            <div className="min-w-[210px] max-w-[280px]">
+            <div className="min-w-[165px] max-w-[260px]">
               <SearchableSelect
                 aria-label={t('savedLocations:picker.title')}
                 value=""

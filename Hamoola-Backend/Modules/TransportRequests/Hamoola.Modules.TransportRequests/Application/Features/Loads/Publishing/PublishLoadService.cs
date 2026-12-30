@@ -341,20 +341,38 @@ internal sealed class PublishLoadService(
                 new DomainError("TransportRequests.Loads.CargoCategoryNotActive", ErrorKind.Unprocessable));
         }
 
-        var cleanPhotos = await db.LoadAttachments
+        var allCleanAttachments = await db.LoadAttachments
             .AsNoTracking()
             .Where(a => a.LoadId == load.LoadId
                      && !a.IsDeleted
-                     && a.AttachmentCategory == "CargoPhoto"
                      && a.UploadStatus == "Uploaded"
                      && a.ScanStatus == "Clean")
             .OrderBy(a => a.DisplayOrder)
             .ToListAsync(ct);
 
+        var cleanPhotos = allCleanAttachments
+            .Where(a => a.AttachmentCategory == "CargoPhoto")
+            .ToList();
+
         if (cargoCat.IsPhotoRequired && cleanPhotos.Count == 0)
         {
             return Result<PreparedPublishContext>.Failure(
                 new DomainError("TransportRequests.Loads.CargoPhotoRequiredForCategory", ErrorKind.Unprocessable));
+        }
+
+        var stopsForRules = await db.LoadLocations
+            .AsNoTracking()
+            .Where(l => l.LoadId == load.LoadId)
+            .OrderBy(l => l.SequenceOrder)
+            .ToListAsync(ct);
+
+        var evaluatedDocs = await DocumentRequirementRuleEvaluator.EvaluateAsync(
+            geoReader, load, stopsForRules, storedItems, cargoCat, allCleanAttachments, ct);
+        if (evaluatedDocs.MissingBeforePublish.Count > 0)
+        {
+            var codes = string.Join(", ", evaluatedDocs.MissingBeforePublish.Select(r => r.DocumentTypeCode));
+            return Result<PreparedPublishContext>.Failure(
+                new DomainError("TransportRequests.Loads.RequiredDocumentMissingForPublish", ErrorKind.Unprocessable, null, codes));
         }
 
         var gov = await governanceReader.GetPublishingContextAsync(ct);

@@ -22,6 +22,7 @@ import { VehicleHandlingStep } from '../components/VehicleHandlingStep.tsx';
 import { useLoadDraftWorkspace } from '../hooks/useLoadDraftWorkspace.ts';
 import { formatCompactDateTime } from '../utils/draftFormatting.ts';
 import { createDefaultStop } from '../utils/draftMappers.ts';
+import { evaluateDocumentSuggestions } from '../utils/documentRulesEvaluator.ts';
 
 type EditorStepKey = 'locations' | 'cargo' | 'vehicle' | 'pricing' | 'attachments';
 const STEP_KEYS: readonly EditorStepKey[] = [
@@ -115,6 +116,84 @@ export function LoadDraftWorkspacePage() {
         : false,
     [selectedPickupFacility, ws.payload.pickupWindowStartUtc],
   );
+
+  const suggestedDocs = useMemo(() => {
+    const attachedIds = new Set(
+      ws.attachments
+        .filter((a) => a.attachmentCategory === 'SupportingDocument' && a.documentTypeId)
+        .map((a) => a.documentTypeId!),
+    );
+    return evaluateDocumentSuggestions({
+      rules: ws.catalogs?.cargo.documentRequirementRules ?? [],
+      documentTypes: ws.documentTypes,
+      payload: ws.payload,
+      cargoCategories: ws.cargoCategories,
+      cargoItemTypes: ws.catalogs?.cargo.itemTypes ?? [],
+      logisticsHubs: ws.catalogs?.geography.logisticsHubs ?? [],
+      selectedBody: ws.selectedBody,
+      selectedTrailer: ws.selectedTrailer,
+      attachedDocumentTypeIds: attachedIds,
+    });
+  }, [
+    ws.attachments,
+    ws.cargoCategories,
+    ws.catalogs,
+    ws.documentTypes,
+    ws.payload,
+    ws.selectedBody,
+    ws.selectedTrailer,
+  ]);
+
+  const missingDispatchDocNames = useMemo(
+    () =>
+      suggestedDocs
+        .filter((d) => d.requirementStage === 'RequiredBeforeDispatch' && !d.isAttached)
+        .map((d) => (lang === 'en' ? d.nameEn : d.nameAr)),
+    [suggestedDocs, lang],
+  );
+
+  const missingPublishDocsCount = useMemo(
+    () =>
+      suggestedDocs.filter(
+        (d) => d.requirementStage === 'RequiredBeforePublish' && !d.isAttached,
+      ).length,
+    [suggestedDocs],
+  );
+
+  const itemAdvisoryNotes = useMemo(() => {
+    const selectedIds = new Set(
+      (ws.payload.items ?? [])
+        .map((i) => i.cargoItemTypeId)
+        .filter((id): id is string => Boolean(id)),
+    );
+    const notes = new Set<string>();
+    for (const it of ws.catalogs?.cargo.itemTypes ?? []) {
+      if (!selectedIds.has(it.cargoItemTypeId)) continue;
+      const n = lang === 'en' ? it.advisoryNotesEn : it.advisoryNotesAr;
+      if (n && n.trim()) notes.add(n.trim());
+    }
+    return Array.from(notes);
+  }, [ws.catalogs?.cargo.itemTypes, ws.payload.items, lang]);
+
+  const stepStatus = (idx: number): 'ok' | 'warn' | 'idle' => {
+    if (idx === 0) return ws.readiness.stopsOk ? 'ok' : 'idle';
+    if (idx === 1) return ws.readiness.cargoOk ? 'ok' : 'idle';
+    if (idx === 2) {
+      if (ws.pricingMode === 'FixedPriceInstantBook' && !ws.readiness.fixedPricingOk) {
+        return ws.payload.truckTypeId ? 'idle' : 'warn';
+      }
+      return ws.payload.truckTypeId ? 'ok' : 'idle';
+    }
+    if (idx === 3) {
+      return ws.readiness.windowsOk && ws.readiness.fixedPricingOk ? 'ok' : 'idle';
+    }
+    if (idx === 4) {
+      if (!ws.readiness.photosOk || missingPublishDocsCount > 0) return 'warn';
+      if (ws.attachments.length > 0) return 'ok';
+      return 'idle';
+    }
+    return 'idle';
+  };
 
   // Rule 09: Scroll & focus first offending control whenever sequential validation fires.
   useEffect(() => {
@@ -275,22 +354,44 @@ export function LoadDraftWorkspacePage() {
           className="shipper-surface-card rounded-[14px] p-2"
         >
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-            {STEP_KEYS.map((key, idx) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={ws.activeStep === idx}
-                onClick={() => ws.setActiveStep(idx)}
-                className={`min-h-[40px] cursor-pointer rounded-[10px] px-3 text-[12.5px] font-bold transition-colors ${
-                  ws.activeStep === idx
-                    ? 'bg-primary text-on-accent shadow-xs'
-                    : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink'
-                }`}
-              >
-                {idx + 1}. {t(`loads:editor.steps.${key}`)}
-              </button>
-            ))}
+            {STEP_KEYS.map((key, idx) => {
+              const status = stepStatus(idx);
+              const isActive = ws.activeStep === idx;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => ws.setActiveStep(idx)}
+                  className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-3 text-[12.5px] font-bold transition-colors ${
+                    isActive
+                      ? 'bg-primary text-on-accent shadow-xs'
+                      : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink'
+                  }`}
+                >
+                  <span>{idx + 1}. {t(`loads:editor.steps.${key}`)}</span>
+                  {status === 'ok' && (
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
+                        isActive ? 'bg-white/25 text-on-accent' : 'bg-success-soft text-success-strong'
+                      }`}
+                    >
+                      <AppIcon name="check" size="xs" />
+                    </span>
+                  )}
+                  {status === 'warn' && (
+                    <span
+                      aria-hidden="true"
+                      className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+                        isActive ? 'bg-warning-soft' : 'bg-warning'
+                      }`}
+                    />
+                  )}
+                </button>
+              );
+            })}
           </div>
         </nav>
 
@@ -499,6 +600,9 @@ export function LoadDraftWorkspacePage() {
             allowedPricingModes={ws.allowedPricingModes}
             allowedAudiences={ws.allowedAudiences}
             readiness={ws.readiness}
+            cargoPhotoRequired={ws.selectedCategoryPhotoRequired}
+            missingDispatchDocNames={missingDispatchDocNames}
+            onJumpToAttachments={() => ws.setActiveStep(4)}
             ownerCommissionRate={
               ws.catalogs?.governance?.commissionRates?.find(
                 (r) =>
@@ -531,11 +635,12 @@ export function LoadDraftWorkspacePage() {
               isEditing={ws.isEditing}
               uploading={ws.uploadingAttachment}
               cargoPhotoRequired={ws.selectedCategoryPhotoRequired}
+              suggestedDocs={suggestedDocs}
+              advisoryNotes={itemAdvisoryNotes}
               limits={ws.attachmentLimits}
               onUpload={ws.handleUploadAttachment}
               onUpdateCustomDocName={ws.handleUpdateAttachmentCustomName}
               onDelete={ws.handleDeleteAttachment}
-              onPreview={ws.handlePreviewAttachment}
             />
           </section>
         )}

@@ -42,6 +42,7 @@ internal sealed class AdministrationDbContext(
     public DbSet<MeasurementUnit> MeasurementUnits => Set<MeasurementUnit>();
     public DbSet<PackagingUnit> PackagingUnits => Set<PackagingUnit>();
     public DbSet<DocumentType> DocumentTypes => Set<DocumentType>();
+    public DbSet<DocumentRequirementRule> DocumentRequirementRules => Set<DocumentRequirementRule>();
     public DbSet<TruckType> TruckTypes => Set<TruckType>();
     public DbSet<BodyType> BodyTypes => Set<BodyType>();
     public DbSet<TrailerType> TrailerTypes => Set<TrailerType>();

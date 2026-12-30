@@ -8,7 +8,7 @@ import type {
   CurrencyItem,
   PublicGovernancePolicyItem,
 } from '../types/loads.types.ts';
-import { formatCompactDateTime } from '../utils/draftFormatting.ts';
+import { PickupSchedulePicker } from './PickupSchedulePicker.tsx';
 
 export interface SchedulePricingStepProps {
   payload: LocalDraftPayload;
@@ -21,6 +21,9 @@ export interface SchedulePricingStepProps {
   allowedAudiences: PublicGovernancePolicyItem[];
   readiness: PublishReadinessSummary;
   ownerCommissionRate?: number;
+  cargoPhotoRequired?: boolean;
+  missingDispatchDocNames?: string[];
+  onJumpToAttachments?: () => void;
   onChangePricingMode: (
     nextMode: 'OpenBidding' | 'FixedPriceInstantBook',
   ) => void;
@@ -31,17 +34,8 @@ export interface SchedulePricingStepProps {
 }
 
 function toDatetimeLocalValue(iso: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function fromDatetimeLocalValue(val: string): string | null {
-  if (!val) return null;
-  const d = new Date(val);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  void iso;
+  return '';
 }
 
 export function SchedulePricingStep({
@@ -55,12 +49,16 @@ export function SchedulePricingStep({
   allowedAudiences,
   readiness,
   ownerCommissionRate = 0,
+  cargoPhotoRequired = false,
+  missingDispatchDocNames = [],
+  onJumpToAttachments,
   onChangePricingMode,
   onChangeAudience,
   onUpdatePayload,
 }: SchedulePricingStepProps) {
   const { t } = useTranslation('loads');
   const uid = useId();
+  void toDatetimeLocalValue;
 
   const ratePctLabel = `${Number((ownerCommissionRate * 100).toFixed(2))}%`;
   const rawFreight =
@@ -71,9 +69,12 @@ export function SchedulePricingStep({
   const previewTotal = Math.round((rawFreight + previewFee) * 100) / 100;
   const currencyLabel = payload.loadCurrency ?? 'YER';
 
-  const checklistItems = [
+  const checklistItems: Array<{ ok: boolean; key: string; jumpToAttachments?: boolean }> = [
     { ok: readiness.stopsOk, key: 'checkStops' },
-    { ok: readiness.cargoOk && readiness.photosOk, key: 'checkCargo' },
+    { ok: readiness.cargoOk, key: 'checkCargo' },
+    ...(cargoPhotoRequired
+      ? [{ ok: readiness.photosOk, key: 'checkPhotos', jumpToAttachments: true }]
+      : []),
     { ok: readiness.windowsOk, key: 'checkWindows' },
     ...(pricingMode === 'FixedPriceInstantBook'
       ? [{ ok: readiness.fixedPricingOk, key: 'checkFixed' }]
@@ -82,97 +83,23 @@ export function SchedulePricingStep({
 
   return (
     <section className="shipper-surface-card space-y-5 rounded-[16px] border border-line-subtle bg-surface p-5">
+      <PickupSchedulePicker
+        pickupStartUtc={payload.pickupWindowStartUtc}
+        pickupEndUtc={payload.pickupWindowEndUtc}
+        deliveryDeadlineUtc={payload.deliveryDeadlineUtc}
+        lang={lang}
+        disabled={!isEditing}
+        onChange={(next) =>
+          onUpdatePayload((prev) => ({
+            ...prev,
+            pickupWindowStartUtc: next.pickupWindowStartUtc,
+            pickupWindowEndUtc: next.pickupWindowEndUtc,
+            deliveryDeadlineUtc: next.deliveryDeadlineUtc,
+          }))
+        }
+      />
+
       <div className="grid gap-4 sm:grid-cols-3">
-        <div>
-          <label
-            htmlFor={`${uid}-pickup-start`}
-            className="mb-1 block text-[13px] font-bold text-ink-secondary"
-          >
-            {t('editor.pricing.pickupStart')}
-          </label>
-          <input
-            id={`${uid}-pickup-start`}
-            name="pickupWindowStartUtc"
-            data-validation-field="pickupWindowStartUtc"
-            type="datetime-local"
-            dir="ltr"
-            disabled={!isEditing}
-            value={toDatetimeLocalValue(payload.pickupWindowStartUtc)}
-            onChange={(e) =>
-              onUpdatePayload((prev) => ({
-                ...prev,
-                pickupWindowStartUtc: fromDatetimeLocalValue(e.target.value),
-              }))
-            }
-            className="shipper-input px-3 text-[13.5px] tabular-nums"
-          />
-          {payload.pickupWindowStartUtc && (
-            <p className="mt-1 text-[11.5px] font-medium text-ink-muted tabular-nums">
-              {formatCompactDateTime(payload.pickupWindowStartUtc, lang)}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label
-            htmlFor={`${uid}-pickup-end`}
-            className="mb-1 block text-[13px] font-bold text-ink-secondary"
-          >
-            {t('editor.pricing.pickupEnd')}
-          </label>
-          <input
-            id={`${uid}-pickup-end`}
-            name="pickupWindowEndUtc"
-            data-validation-field="pickupWindowEndUtc"
-            type="datetime-local"
-            dir="ltr"
-            disabled={!isEditing}
-            value={toDatetimeLocalValue(payload.pickupWindowEndUtc)}
-            onChange={(e) =>
-              onUpdatePayload((prev) => ({
-                ...prev,
-                pickupWindowEndUtc: fromDatetimeLocalValue(e.target.value),
-              }))
-            }
-            className="shipper-input px-3 text-[13.5px] tabular-nums"
-          />
-          {payload.pickupWindowEndUtc && (
-            <p className="mt-1 text-[11.5px] font-medium text-ink-muted tabular-nums">
-              {formatCompactDateTime(payload.pickupWindowEndUtc, lang)}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label
-            htmlFor={`${uid}-delivery-deadline`}
-            className="mb-1 block text-[13px] font-bold text-ink-secondary"
-          >
-            {t('editor.pricing.deliveryDeadline')}
-          </label>
-          <input
-            id={`${uid}-delivery-deadline`}
-            name="deliveryDeadlineUtc"
-            data-validation-field="deliveryDeadlineUtc"
-            type="datetime-local"
-            dir="ltr"
-            disabled={!isEditing}
-            value={toDatetimeLocalValue(payload.deliveryDeadlineUtc)}
-            onChange={(e) =>
-              onUpdatePayload((prev) => ({
-                ...prev,
-                deliveryDeadlineUtc: fromDatetimeLocalValue(e.target.value),
-              }))
-            }
-            className="shipper-input px-3 text-[13.5px] tabular-nums"
-          />
-          {payload.deliveryDeadlineUtc && (
-            <p className="mt-1 text-[11.5px] font-medium text-ink-muted tabular-nums">
-              {formatCompactDateTime(payload.deliveryDeadlineUtc, lang)}
-            </p>
-          )}
-        </div>
-
         <div>
           <label
             htmlFor={`${uid}-currency`}
@@ -370,7 +297,7 @@ export function SchedulePricingStep({
         </h3>
         <ul className="mt-2.5 space-y-1.5 text-[13px]">
           {checklistItems.map((chk) => (
-            <li key={chk.key} className="flex items-center gap-2">
+            <li key={chk.key} className="flex flex-wrap items-center gap-2">
               <span
                 className={`inline-flex h-5 w-5 items-center justify-center rounded-full ${
                   chk.ok
@@ -383,9 +310,36 @@ export function SchedulePricingStep({
               <span className={chk.ok ? 'text-ink' : 'text-ink-muted'}>
                 {t(`editor.pricing.${chk.key}`)}
               </span>
+              {!chk.ok && chk.jumpToAttachments && onJumpToAttachments && (
+                <button
+                  type="button"
+                  onClick={onJumpToAttachments}
+                  className="cursor-pointer text-[12px] font-bold text-primary-text hover:underline"
+                >
+                  {lang === 'en' ? 'Go to Photos & Docs' : 'الانتقال للصور والوثائق'}
+                </button>
+              )}
             </li>
           ))}
         </ul>
+        {missingDispatchDocNames.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-info-border bg-info-soft px-3 py-2 text-[12px] font-semibold text-info-strong">
+            <span>
+              {lang === 'en'
+                ? `Can publish now — recommended/required before dispatch: ${missingDispatchDocNames.join(', ')}`
+                : `يمكنك النشر الآن — وثائق مطلوبة قبل انطلاق الشاحنة: ${missingDispatchDocNames.join('، ')}`}
+            </span>
+            {onJumpToAttachments && (
+              <button
+                type="button"
+                onClick={onJumpToAttachments}
+                className="cursor-pointer font-bold underline"
+              >
+                {lang === 'en' ? 'Attach' : 'إرفاق'}
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

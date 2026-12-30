@@ -129,6 +129,12 @@
   <data name="Administration.CargoCatalogs.DocumentNotFound" xml:space="preserve">
     <value>The requested freight document type was not found.</value>
   </data>
+  <data name="Administration.CargoCatalogs.DuplicateRule" xml:space="preserve">
+    <value>An active rule with the same trigger and document type already exists.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.InvalidRule" xml:space="preserve">
+    <value>The document requirement rule details are incomplete or invalid.</value>
+  </data>
   <data name="Administration.Vehicles.InvalidImageUrl" xml:space="preserve">
     <value>Vehicle image URL must be a valid HTTP/HTTPS link or local relative asset path.</value>
   </data>

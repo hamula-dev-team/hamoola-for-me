@@ -302,6 +302,73 @@ internal static class CargoCatalogEndpoints
             .WithSummary("Reorders document types while keeping protected OTHER last.")
             .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
 
+        // Conditional Document Requirement Rules
+        catalogs.MapGet("/document-requirement-rules", async (
+            DocumentRequirementRulesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListAsync(ct), http, loc, shared))
+            .WithName("ListDocumentRequirementRules")
+            .WithSummary("Lists declarative document requirement rules linked to cargo, port, permit, or vehicle triggers.")
+            .Produces<ApiResponse<IReadOnlyList<DocumentRequirementRuleDto>>>(StatusCodes.Status200OK);
+
+        catalogs.MapPost("/document-requirement-rules", async (
+            DocumentRequirementRuleUpsertRequest request,
+            DocumentRequirementRulesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToCreated(
+                await svc.CreateAsync(request, ct),
+                r => $"/api/v1/admin/catalogs/document-requirement-rules/{r.RuleId}",
+                http, loc, shared))
+            .WithName("CreateDocumentRequirementRule")
+            .WithSummary("Creates a conditional document requirement rule.")
+            .Produces<ApiResponse<DocumentRequirementRuleDto>>(StatusCodes.Status201Created)
+            .Produces<ApiResponse<DocumentRequirementRuleDto>>(StatusCodes.Status409Conflict);
+
+        catalogs.MapPut("/document-requirement-rules/{id:guid}", async (
+            Guid id,
+            DocumentRequirementRuleUpsertRequest request,
+            DocumentRequirementRulesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.UpdateAsync(id, request, ct), http, loc, shared))
+            .WithName("UpdateDocumentRequirementRule")
+            .WithSummary("Updates a conditional document requirement rule.")
+            .Produces<ApiResponse<DocumentRequirementRuleDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<DocumentRequirementRuleDto>>(StatusCodes.Status409Conflict);
+
+        catalogs.MapPatch("/document-requirement-rules/{id:guid}/active", async (
+            Guid id,
+            CatalogToggleActiveRequest request,
+            DocumentRequirementRulesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ToggleActiveAsync(id, request, ct), http, loc, shared))
+            .WithName("ToggleDocumentRequirementRuleActive")
+            .WithSummary("Activates or deactivates a document requirement rule.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
+
+        catalogs.MapDelete("/document-requirement-rules/{id:guid}", async (
+            Guid id,
+            DocumentRequirementRulesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.DeleteAsync(id, ct), http, loc, shared))
+            .WithName("DeleteDocumentRequirementRule")
+            .WithSummary("Deletes a document requirement rule.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
+
         // Cargo Item Types (sub-level official catalog)
         catalogs.MapGet("/cargo-item-types", async (
             Guid? cargoCategoryId,

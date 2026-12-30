@@ -205,12 +205,42 @@ export interface CargoItemSuggestionCheckResult {
   occurrenceCount: number | null;
 }
 
+export type DocumentTriggerKind =
+  | 'CargoCategory'
+  | 'CargoHazardous'
+  | 'PortPickup'
+  | 'SpecialPermit'
+  | 'TemperatureControl'
+  | 'BodyType'
+  | 'TrailerType';
+
+export type DocumentRequirementStage =
+  | 'Recommended'
+  | 'RequiredBeforePublish'
+  | 'RequiredBeforeDispatch';
+
+export interface DocumentRequirementRuleItem {
+  ruleId: string;
+  documentTypeId: string;
+  documentTypeCode: string;
+  documentTypeNameAr: string;
+  documentTypeNameEn: string;
+  triggerKind: DocumentTriggerKind;
+  triggerRefId?: string | null;
+  requirementStage: DocumentRequirementStage;
+  notesAr?: string | null;
+  notesEn?: string | null;
+  sortOrder: number;
+  isActive: boolean;
+}
+
 export interface CachedCargoCatalog {
   cargoCategories: CargoCategoryItem[];
   itemTypes?: CargoItemTypeItem[];
   measurementUnits: MeasurementUnitItem[];
   packagingUnits?: PackagingUnitItem[];
   documentTypes?: DocumentTypeItem[];
+  documentRequirementRules?: DocumentRequirementRuleItem[];
 }
 
 export interface VehiclePresetItem {

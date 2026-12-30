@@ -59,9 +59,12 @@ export function StopLocationFields({
 }: StopLocationFieldsProps) {
   const { t } = useTranslation(['loads']);
 
+  const showCountrySelect = (catalogs?.geography.countries ?? []).length > 1;
+
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
+        {showCountrySelect && (
         <div>
           <label
             htmlFor={`${uid}-country`}
@@ -96,6 +99,7 @@ export function StopLocationFields({
             ))}
           </SearchableSelect>
         </div>
+        )}
 
         <div>
           <label

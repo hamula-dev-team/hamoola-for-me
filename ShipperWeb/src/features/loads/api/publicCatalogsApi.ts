@@ -31,6 +31,7 @@ interface CargoSyncResponse {
   measurementUnits: CachedCargoCatalog['measurementUnits'] | null;
   packagingUnits: CachedCargoCatalog['packagingUnits'] | null;
   documentTypes: CachedCargoCatalog['documentTypes'] | null;
+  documentRequirementRules?: CachedCargoCatalog['documentRequirementRules'] | null;
 }
 
 interface VehiclesSyncResponse {
@@ -102,6 +103,7 @@ async function syncCargoCatalog(): Promise<CachedCargoCatalog> {
   const v = cached?.versions ?? {};
   const missingPackaging = !cached?.data.packagingUnits?.length;
   const missingDocuments = !cached?.data.documentTypes?.length;
+  const missingDocRules = !cached?.data.documentRequirementRules;
   const missingItemTypes = !cached?.data.itemTypes?.length;
 
   const qs = new URLSearchParams({
@@ -109,7 +111,7 @@ async function syncCargoCatalog(): Promise<CachedCargoCatalog> {
     itemTypesVersion: String(missingItemTypes ? 0 : (v.cargoItemTypes ?? 0)),
     unitsVersion: String(v.measurementUnits ?? 0),
     packagingVersion: String(missingPackaging ? 0 : (v.packagingUnits ?? 0)),
-    documentsVersion: String(missingDocuments ? 0 : (v.documentTypes ?? 0)),
+    documentsVersion: String(missingDocuments || missingDocRules ? 0 : (v.documentTypes ?? 0)),
   });
 
   try {
@@ -124,6 +126,8 @@ async function syncCargoCatalog(): Promise<CachedCargoCatalog> {
         res.measurementUnits ?? cached?.data.measurementUnits ?? [],
       packagingUnits: res.packagingUnits ?? cached?.data.packagingUnits ?? [],
       documentTypes: res.documentTypes ?? cached?.data.documentTypes ?? [],
+      documentRequirementRules:
+        res.documentRequirementRules ?? cached?.data.documentRequirementRules ?? [],
     };
 
     if (
@@ -133,7 +137,8 @@ async function syncCargoCatalog(): Promise<CachedCargoCatalog> {
       res.itemTypes ||
       res.measurementUnits ||
       res.packagingUnits ||
-      res.documentTypes
+      res.documentTypes ||
+      res.documentRequirementRules
     ) {
       await shipperIndexedDb.putCachedCatalog({
         catalogKey: 'CARGO',

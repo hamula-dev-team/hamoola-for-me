@@ -5,6 +5,7 @@ import { useShipperSession } from '../../../shared/auth/shipperSessionContext.ts
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import type { DocumentTypeItem, LoadAttachmentDto } from '../types/loads.types.ts';
+import type { EvaluatedDocumentSuggestion } from '../utils/documentRulesEvaluator.ts';
 import {
   AttachmentLightboxModal,
   type LightboxItem,
@@ -18,6 +19,8 @@ export interface LoadAttachmentsSectionProps {
   uploading: boolean;
   cargoPhotoRequired: boolean;
   isEscrowFunded?: boolean;
+  suggestedDocs?: EvaluatedDocumentSuggestion[];
+  advisoryNotes?: string[];
   limits: {
     maxPhotos: number;
     maxDocs: number;
@@ -69,6 +72,8 @@ export function LoadAttachmentsSection({
   uploading,
   cargoPhotoRequired,
   isEscrowFunded = false,
+  suggestedDocs = [],
+  advisoryNotes = [],
   limits,
   onUpload,
   onUpdateCustomDocName,
@@ -81,7 +86,9 @@ export function LoadAttachmentsSection({
   const docInputRef = useRef<HTMLInputElement | null>(null);
 
   const [selectedDocTypeId, setSelectedDocTypeId] = useState<string>('');
+  const [quickUploadDocTypeId, setQuickUploadDocTypeId] = useState<string | null>(null);
   const [customDocName, setCustomDocName] = useState<string>('');
+  const quickDocInputRef = useRef<HTMLInputElement | null>(null);
   const [editingDocId, setEditingDocId] = useState<string | null>(null);
   const [editingDocName, setEditingDocName] = useState<string>('');
   const [thumbs, setThumbs] = useState<Record<string, ThumbState>>({});
@@ -483,8 +490,119 @@ export function LoadAttachmentsSection({
           </span>
         </div>
 
+        {suggestedDocs.length > 0 && (
+          <div className="mb-4 space-y-2.5 rounded-[14px] border border-primary-border bg-primary-soft/30 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[13px] font-extrabold text-ink">
+                {lang === 'en'
+                  ? 'Recommended & required for this shipment'
+                  : 'الوثائق المطلوبة والمقترحة لهذه الشحنة'}
+              </p>
+            </div>
+            <div className="space-y-2">
+              {suggestedDocs.map((s) => {
+                const badgeClass = s.isAttached
+                  ? 'bg-success-soft text-success-strong'
+                  : s.requirementStage === 'RequiredBeforePublish'
+                    ? 'bg-danger-soft text-danger-strong'
+                    : s.requirementStage === 'RequiredBeforeDispatch'
+                      ? 'bg-warning-soft text-warning-strong'
+                      : 'bg-info-soft text-info-strong';
+                const badgeText = s.isAttached
+                  ? lang === 'en'
+                    ? 'Attached'
+                    : 'مُرفقة'
+                  : s.requirementStage === 'RequiredBeforePublish'
+                    ? lang === 'en'
+                      ? 'Required to publish'
+                      : 'إلزامية قبل النشر'
+                    : s.requirementStage === 'RequiredBeforeDispatch'
+                      ? lang === 'en'
+                        ? 'Before dispatch'
+                        : 'مطلوبة قبل الانطلاق'
+                      : lang === 'en'
+                        ? 'Recommended'
+                        : 'موصى بها';
+                return (
+                  <div
+                    key={s.ruleId}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line-subtle bg-surface px-3 py-2.5"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[13px] font-bold text-ink">
+                          {lang === 'en' ? s.nameEn : s.nameAr}
+                        </span>
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${badgeClass}`}>
+                          {badgeText}
+                        </span>
+                      </div>
+                      {(lang === 'en' ? s.notesEn : s.notesAr) && (
+                        <p className="text-[11.5px] text-ink-muted">
+                          {lang === 'en' ? s.notesEn : s.notesAr}
+                        </p>
+                      )}
+                    </div>
+                    {isEditing && onUpload && !s.isAttached && docs.length < limits.maxDocs && (
+                      <button
+                        type="button"
+                        disabled={uploading}
+                        onClick={() => {
+                          setQuickUploadDocTypeId(s.documentTypeId);
+                          window.setTimeout(() => quickDocInputRef.current?.click(), 0);
+                        }}
+                        className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-[8px] border border-primary bg-primary-soft px-3 text-[12px] font-bold text-primary-text hover:bg-primary hover:text-on-accent disabled:opacity-50"
+                      >
+                        <AppIcon name="plus" size="xs" />
+                        <span>{lang === 'en' ? 'Upload now' : 'رفع الآن'}</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <input
+              ref={quickDocInputRef}
+              id={`${uid}-quick-doc-file`}
+              name="quickSupportingDocumentFile"
+              aria-label={lang === 'en' ? 'Upload suggested document' : 'رفع الوثيقة المقترحة'}
+              type="file"
+              accept="application/pdf,image/jpeg,image/png"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                const targetDocId = quickUploadDocTypeId;
+                setQuickUploadDocTypeId(null);
+                if (!file || !targetDocId || !onUpload) return;
+                void onUpload('SupportingDocument', file, targetDocId, null);
+              }}
+            />
+          </div>
+        )}
+
+        {advisoryNotes.length > 0 && (
+          <div className="mb-4 rounded-[12px] border border-warning-border bg-warning-soft/45 px-3.5 py-2.5 text-[12px] font-semibold text-warning-strong">
+            <ul className="list-disc space-y-1 ps-4">
+              {advisoryNotes.map((note, idx) => (
+                <li key={idx}>{note}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {isEditing && onUpload && docs.length < limits.maxDocs && (
-          <div className="mb-4 grid gap-2.5 sm:grid-cols-12">
+          <details open={suggestedDocs.length === 0} className="mb-4 rounded-[12px] border border-line-subtle bg-surface-subtle p-3">
+            <summary className="cursor-pointer text-[12.5px] font-bold text-ink-secondary">
+              {suggestedDocs.length === 0
+                ? lang === 'en'
+                  ? 'Add a supporting document (optional)'
+                  : 'إضافة وثيقة داعمة (اختياري)'
+                : lang === 'en'
+                  ? 'Add another document (optional)'
+                  : 'إضافة وثيقة أخرى (اختياري)'}
+            </summary>
+            <div className="mt-3 grid gap-2.5 sm:grid-cols-12">
             <div className="sm:col-span-5">
               <label
                 htmlFor={`${uid}-doc-type`}
@@ -551,6 +669,7 @@ export function LoadAttachmentsSection({
               </button>
             </div>
           </div>
+          </details>
         )}
 
         {docs.length === 0 ? (

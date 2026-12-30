@@ -132,6 +132,48 @@ export interface DocumentTypeDto {
   rowVersion?: string;
 }
 
+export type DocumentTriggerKind =
+  | 'CargoCategory'
+  | 'CargoHazardous'
+  | 'PortPickup'
+  | 'SpecialPermit'
+  | 'TemperatureControl'
+  | 'BodyType'
+  | 'TrailerType';
+
+export type DocumentRequirementStage =
+  | 'Recommended'
+  | 'RequiredBeforePublish'
+  | 'RequiredBeforeDispatch';
+
+export interface DocumentRequirementRuleDto {
+  ruleId: string;
+  documentTypeId: string;
+  documentTypeCode: string;
+  documentTypeNameAr: string;
+  documentTypeNameEn: string;
+  triggerKind: DocumentTriggerKind;
+  triggerRefId?: string | null;
+  triggerRefNameAr?: string | null;
+  triggerRefNameEn?: string | null;
+  requirementStage: DocumentRequirementStage;
+  notesAr?: string | null;
+  notesEn?: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  rowVersion?: string;
+}
+
+export interface DocumentRequirementRuleFormInput {
+  documentTypeId: string;
+  triggerKind: DocumentTriggerKind;
+  triggerRefId: string;
+  requirementStage: DocumentRequirementStage;
+  notesAr: string;
+  notesEn: string;
+  sortOrder: number;
+}
+
 export interface CargoCategoryFormInput {
   code: string;
   nameAr: string;

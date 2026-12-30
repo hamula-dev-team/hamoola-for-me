@@ -1150,8 +1150,10 @@ internal sealed class LoadDraftsService(
         }
 
         var gov = await governanceReader.GetPublishingContextAsync(ct);
-        var hasActiveCategory = !load.PrimaryCargoCategoryId.HasValue
-            || (await geoReader.GetActiveCargoCategoryAsync(load.PrimaryCargoCategoryId.Value, ct)) is not null;
+        var activeCategory = load.PrimaryCargoCategoryId.HasValue
+            ? await geoReader.GetActiveCargoCategoryAsync(load.PrimaryCargoCategoryId.Value, ct)
+            : null;
+        var hasActiveCategory = !load.PrimaryCargoCategoryId.HasValue || activeCategory is not null;
         var roleCode = GovernancePolicyEnforcement.ResolveActorRoleCode(actor, load.LoadSource);
         var stopGovErr = stops.Count >= 2
             ? GovernancePolicyEnforcement.ValidateStopsGovernance(gov.SystemSettings, roleCode, stops.Count)
@@ -1168,8 +1170,19 @@ internal sealed class LoadDraftsService(
             hasActiveCategory: hasActiveCategory,
             missingHandlingCustomDescription: missingHandlingCustomDesc,
             stopsCountOutOfRange: stopGovErr is not null);
+        var mergedIssues = new List<string>(readiness.Issues);
+        var docEval = await DocumentRequirementRuleEvaluator.EvaluateAsync(
+            geoReader, load, stops, loadItems, activeCategory, attachments, ct);
+        foreach (var reqRule in docEval.MissingBeforePublish)
+        {
+            mergedIssues.Add($"MissingRequiredDoc:{reqRule.DocumentTypeCode}");
+        }
+        foreach (var dispRule in docEval.MissingBeforeDispatch)
+        {
+            mergedIssues.Add($"MissingDispatchDoc:{dispRule.DocumentTypeCode}");
+        }
         return Result<LoadDetailDto>.Success(
-            ToDto(load, stops, loadItems, attachments, isPhotoRequired, handlingRows, readiness.Issues));
+            ToDto(load, stops, loadItems, attachments, isPhotoRequired, handlingRows, mergedIssues));
     }
 
     private bool IsCommercialShipperEligible() =>
@@ -1601,7 +1614,7 @@ internal sealed class LoadDraftsService(
         FreightPriceAmount: load.FreightPriceAmount,
         LoadCurrency: load.LoadCurrency,
         IsReadyToPublish: readinessIssues is not null
-            ? readinessIssues.Count == 0
+            ? readinessIssues.All(i => i.StartsWith("MissingDispatchDoc:", StringComparison.Ordinal))
             : IsReadyToPublish(load, stops, items, attachments, isPhotoRequired),
         Items: items.OrderBy(i => i.ItemOrder).Select(LoadItemsProcessor.ToDto).ToList(),
         Attachments: (attachments ?? []).Select(LoadAttachmentsService.ToDto).ToList(),
