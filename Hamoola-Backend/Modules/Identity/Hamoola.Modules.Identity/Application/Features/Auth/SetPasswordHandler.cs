@@ -14,11 +14,13 @@ public sealed record SetPasswordCommand(
 
 public sealed class SetPasswordHandler(
     IAuthRepository repository,
+    ITrustedDeviceRepository trustedDeviceRepository,
     IIdentityRefreshTokenRepository refreshTokenRepository,
     IAuthPolicyProvider policyProvider,
     ISetupTokenValidator setupTokenValidator,
     IPasswordHashingService passwordHashingService,
     IAccessTokenIssuer accessTokenIssuer,
+    IDeviceMetadataResolver deviceMetadataResolver,
     TimeProvider timeProvider)
 {
     public async Task<Result<AuthSessionResponse>> HandleAsync(
@@ -88,10 +90,39 @@ public sealed class SetPasswordHandler(
         CancellationToken cancellationToken)
     {
         var meta = metadata ?? new IdentityRefreshMetadata("WEB", null, null, null);
+        var resolved = deviceMetadataResolver.Resolve(meta);
+        Guid? trustedDeviceId = null;
+
         if (!string.IsNullOrWhiteSpace(meta.DeviceId))
         {
-            await repository.SetPrimaryDeviceIfUnsetAsync(user.Id, meta.DeviceId, cancellationToken);
-            user.AssignPrimaryDeviceIfUnset(meta.DeviceId);
+            var existing = await trustedDeviceRepository.GetActiveByUserAndDeviceIdAsync(
+                user.Id,
+                meta.DeviceId,
+                cancellationToken);
+
+            if (existing is not null)
+            {
+                trustedDeviceId = existing.Id;
+            }
+            else
+            {
+                var hasPrimary = (await trustedDeviceRepository.GetActivePrimaryByUserAsync(user.Id, cancellationToken)) is not null;
+                var device = TrustedDevice.Create(
+                    user.Id,
+                    meta.DeviceId,
+                    resolved.DeviceName,
+                    resolved.DeviceModel,
+                    resolved.OsName,
+                    resolved.ClientPlatform,
+                    isPrimary: !hasPrimary,
+                    trustSource: "INITIAL_REGISTRATION",
+                    trustExpiresAt: null,
+                    lastSeenIp: meta.ClientIp,
+                    nowUtc: now);
+
+                await trustedDeviceRepository.AddAsync(device, cancellationToken);
+                trustedDeviceId = device.Id;
+            }
         }
 
         var token = accessTokenIssuer.IssueAccessToken(user, account, policy.AccessTokenMinutes);
@@ -105,8 +136,9 @@ public sealed class SetPasswordHandler(
             absoluteExpiresAt,
             now,
             policy.ResolveMaxActiveSessions(user.PrimaryRole),
-            user.PrimaryDeviceId,
-            cancellationToken);
+            cancellationToken,
+            trustedDeviceId,
+            resolved.DeviceName);
 
         return Result.Success(new AuthSessionResponse(
             token.Token,

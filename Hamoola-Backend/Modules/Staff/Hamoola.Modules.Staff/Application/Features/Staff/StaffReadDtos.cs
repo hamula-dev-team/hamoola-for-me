@@ -12,7 +12,8 @@ public sealed record AdminDepartmentSummaryDto(
     string DefaultRoleNameAr,
     string DefaultRoleNameEn,
     int StaffCount,
-    int ActiveStaffCount);
+    int ActiveStaffCount,
+    string? RowVersion = null);
 
 /// <summary>Administrative role catalog item with owning department, hierarchy tier, and bundled permissions.</summary>
 public sealed record AdminRoleCatalogDto(
@@ -25,7 +26,8 @@ public sealed record AdminRoleCatalogDto(
     bool IsActive,
     IReadOnlyList<string> PermissionCodes,
     string DepartmentCode = "",
-    int HierarchyLevel = 10);
+    int HierarchyLevel = 10,
+    string? RowVersion = null);
 
 /// <summary>Granular operational permission definition scoped to a department.</summary>
 public sealed record AdminPermissionCatalogDto(
@@ -35,7 +37,8 @@ public sealed record AdminPermissionCatalogDto(
     string NameEn,
     string? DescriptionAr,
     string? DescriptionEn,
-    bool IsActive);
+    bool IsActive,
+    string RowVersion = "");
 
 /// <summary>Automatic permission dependency rule linking a permission to its required prerequisite.</summary>
 public sealed record AdminPermissionDependencyDto(

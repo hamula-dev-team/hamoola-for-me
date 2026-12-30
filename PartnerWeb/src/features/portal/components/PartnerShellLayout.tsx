@@ -9,7 +9,9 @@ export function PartnerShellLayout({ children }: { children: ReactNode }) {
 
   const breadcrumbLabel = location.pathname.startsWith('/account/security')
     ? t('common:nav.items.accountSecurity')
-    : t('common:nav.items.dashboard');
+    : location.pathname.startsWith('/verify-partner')
+      ? t('portal:screens.PartnerShell.navVerification')
+      : t('common:nav.items.dashboard');
 
   return <PartnerShell breadcrumb={[breadcrumbLabel]}>{children}</PartnerShell>;
 }

@@ -6,7 +6,7 @@
     "identityUsers": "دليل حسابات الهوية",
     "deletionRequests": "طلبات حذف الحسابات",
     "identityCatalogs": "إعدادات الهوية والكتالوجات",
-    "usersDirectory": "قائمة المستخدمين",
+    "usersDirectory": "دليل الملفات المعتمدة",
     "shippers": "الشاحنون",
     "drivers": "السائقون",
     "partners": "شركات النقل",
@@ -138,6 +138,7 @@
       "SUBMITTED": "بانتظار المراجعة",
       "APPROVED": "معتمد",
       "REJECTED": "مرفوض",
+      "PARTIALLY_REJECTED": "مرفوض جزئياً",
       "CANCELLED": "مغلق إدارياً"
     },
     "scopeTabs": {
@@ -153,19 +154,149 @@
       "REJECTED": "المرفوضة"
     },
     "actions": {
-      "startReview": "مراجعة",
-      "resumeReview": "استكمال المراجعة",
-      "saveDraft": "حفظ المسودة",
-      "draftSavedToast": "تم حفظ مسودة المراجعة والملاحظات",
+      "startReview": "سحب للمراجعة",
+      "pickForReview": "سحب للمراجعة",
+      "resumeReview": "فتح للمراجعة",
+      "openAndReview": "فتح ومراجعة",
+      "submitFinalDecision": "إرسال القرار النهائي ({{decided}}/{{total}})",
+      "backToDossier": "رجوع",
+      "approveSection": "اعتماد القسم",
+      "rejectSection": "رفض القسم",
+      "confirmSectionReject": "تأكيد رفض القسم",
+      "undoDecision": "تراجع",
+      "reopenSection": "فتح",
+      "previewSection": "معاينة",
+      "manageRejectionReasons": "إدارة أسباب الرفض",
       "returnToQueue": "إرجاع للقائمة",
-      "releaseLock": "فك القفل",
-      "unlockSuccessToast": "تم فك قفل الطلب وإعادته إلى الطلبات المتاحة",
-      "takeoverReview": "مراجعة",
+      "releaseLock": "تحرير الحجز",
+      "unlockSuccessToast": "تم تحرير الحجز وإعادة الطلب إلى الطلبات المتاحة",
+      "takeoverReview": "استحواذ",
       "closeRequest": "إغلاق الطلب",
+      "closeSuccessToast": "تم إغلاق طلب التوثيق إدارياً",
       "closeDrawer": "إغلاق",
       "approve": "اعتماد",
       "reject": "رفض",
       "inspectReadOnly": "معاينة"
+    },
+    "pathwayBadges": {
+      "INITIAL_VERIFICATION": "توثيق أولي",
+      "ACCOUNT_UPGRADE": "ترقية حساب",
+      "DOCUMENT_UPDATE": "تحديث وثيقة"
+    },
+    "canonicalRoles": {
+      "individualShipper": "الشاحن العادي",
+      "businessShipper": "الشاحن التجاري",
+      "transportPartner": "شريك النقل",
+      "independentDriver": "سائق مستقل",
+      "fleetDriver": "سائق أسطول"
+    },
+    "dossier": {
+      "title": "ملف توثيق العميل",
+      "sectionReviewTitle": "مراجعة قسم: {{section}}",
+      "attemptValue": "المحاولة #{{count}}",
+      "submittedAtLabel": "تاريخ التقديم",
+      "roleLabel": "الدور",
+      "phoneLabel": "رقم الهاتف",
+      "attemptLabel": "رقم المحاولة",
+      "applicantSummaryTitle": "بيانات مقدّم الطلب",
+      "sectionsTitle": "أقسام ملف التوثيق",
+      "sectionStatuses": {
+        "pendingReview": "بانتظار المراجعة",
+        "approvedInState": "معتمد",
+        "rejectedInState": "مرفوض",
+        "previouslyApproved": "معتمد سابقاً",
+        "approved": "معتمد",
+        "rejected": "مرفوض",
+        "finalBan": "حظر نهائي"
+      },
+      "readOnlyNotice": "جميع الحقول للقراءة والمطابقة البصرية فقط ولا يمكن تعديلها.",
+      "commercialGuaranteeReadOnlyHint": "هذا القسم يعتمد على مطابقة مرفق الضمان التجاري المرفوع فقط.",
+      "documentUpdateExpiryContext": "المرجع المعتمد السابق — تاريخ الانتهاء المسجل: {{date}}",
+      "submitSuccessToast": "تم إرسال القرار النهائي لملف التوثيق بنجاح",
+      "returnSuccessToast": "تم إغلاق الملف وتحرير الحجز إلى الطلبات المتاحة",
+      "decidedCountBadge": "{{decided}}/{{total}}"
+    },
+    "rejectionModal": {
+      "title": "اختيار سبب الرفض المعياري",
+      "subtitle": "اختر سبباً معتمداً من الكتالوج لرفض قسم «{{section}}»:",
+      "loading": "جاري تحميل كتالوج أسباب الرفض...",
+      "empty": "لا توجد أسباب رفض نشطة متاحة لهذا القسم.",
+      "loadError": "تعذر تحميل كتالوج أسباب الرفض.",
+      "retry": "إعادة المحاولة",
+      "finalBanBadge": "حظر نهائي",
+      "retryBadge": "قابل لإعادة الرفع",
+      "selectRequired": "يرجى اختيار سبب الرفض أولاً."
+    },
+    "catalogManager": {
+      "title": "كتالوج أسباب الرفض المعياري",
+      "subtitle": "إدارة أسباب الرفض المعتمدة وتحديد الحظر النهائي دون حذف الأكواد التاريخية.",
+      "addNew": "إضافة سبب رفض",
+      "editReason": "تعديل سبب الرفض",
+      "codeLabel": "الكود المعياري",
+      "codePlaceholder": "مثال: IMAGE_BLURRY",
+      "titleArLabel": "العنوان بالعربية",
+      "titleEnLabel": "العنوان بالإنجليزية",
+      "descArLabel": "الوصف بالعربية (اختياري)",
+      "descEnLabel": "الوصف بالإنجليزية (اختياري)",
+      "rejectTypeLabel": "نوع الرفض الافتراضي",
+      "sortOrderLabel": "الترتيب",
+      "activeLabel": "مفعّل في الكتالوج",
+      "sectionsLabel": "الأقسام المشمولة",
+      "sectionsHint": "اختر قسماً واحداً على الأقل من الأقسام التي ينطبق عليها هذا السبب.",
+      "selectAllSections": "تحديد الكل",
+      "clearSections": "مسح التحديد",
+      "searchPlaceholder": "ابحث بالكود أو العنوان...",
+      "filterAll": "الكل",
+      "loadError": "تعذر تحميل كتالوج أسباب الرفض.",
+      "retryBtn": "إعادة المحاولة",
+      "saveBtn": "حفظ السبب",
+      "saving": "جاري الحفظ...",
+      "savedToast": "تم حفظ سبب الرفض في الكتالوج بنجاح",
+      "statusActive": "نشط",
+      "statusInactive": "معطّل",
+      "editBtn": "تعديل",
+      "cancelBtn": "إلغاء",
+      "colOrder": "الترتيب",
+      "colCode": "الكود",
+      "colTitle": "سبب الرفض",
+      "colRejectType": "نوع الرفض",
+      "colSections": "الأقسام المشمولة",
+      "colStatus": "الحالة",
+      "colAction": "الإجراء",
+      "allSectionsBadge": "جميع الأقسام (5)",
+      "validationRequired": "يرجى إدخال الكود والعنوان بالعربية والإنجليزية.",
+      "validationCodeFormat": "يجب أن يتكون الكود من أحرف إنجليزية كبيرة وأرقام وشرطة سفلية (_) فقط (2–60 حرفاً).",
+      "validationSectionRequired": "يرجى اختيار قسم واحد على الأقل.",
+      "empty": "لا توجد أسباب رفض مطابقة.",
+      "sections": {
+        "PERSONAL_ID": "الهوية الشخصية",
+        "DRIVER_LICENSE": "رخصة القيادة",
+        "COMMERCIAL_GUARANTEE": "الضمان التجاري",
+        "COMPANY_DOCS": "مستندات الشركة",
+        "TRANSPORT_LICENSE": "ترخيص النقل"
+      }
+    },
+    "auditTimeline": {
+      "title": "سجل أحداث التدقيق للملف",
+      "toggleShow": "عرض سجل التدقيق",
+      "toggleHide": "إخفاء سجل التدقيق",
+      "loading": "جاري تحميل سجل التدقيق...",
+      "empty": "لا توجد أحداث تدقيق مسجلة لهذا الملف.",
+      "loadError": "تعذر تحميل سجل التدقيق.",
+      "sectionLabel": "القسم: {{section}}",
+      "actorLabel": "المنفذ: {{actor}}"
+    },
+    "pagination": {
+      "showing": "عرض {{from}}–{{to}} من أصل {{total}}",
+      "previous": "السابق",
+      "next": "التالي",
+      "pageSizeLabel": "عدد الصفوف"
+    },
+    "filters": {
+      "roleLabel": "تصفية الدور",
+      "allRoles": "جميع الأنواع",
+      "pathwayLabel": "نوع التوثيق",
+      "allPathways": "جميع المسارات"
     },
     "notices": {
       "title": "تنبيه بخصوص طلب التوثيق",
@@ -270,6 +401,8 @@
     },
     "applicantCol": "مقدّم الطلب",
     "typeDocCol": "نوع الحساب والمستند",
+    "accountTypeCol": "نوع الحساب",
+    "verificationTypeCol": "نوع التوثيق",
     "dateCol": "تاريخ الطلب",
     "statusCol": "الحالة",
     "actionCol": "الإجراء",
@@ -294,12 +427,16 @@
       "sectionsAria": "أقسام الملف",
       "updatedBadge": "تحديث",
       "newUpdateBadge": "تحديث جديد",
+      "firstTimeBadge": "توثيق أولي",
+      "postApprovalUpdateBadge": "تحديث وثيقة (VERIFIED)",
+      "currentVerifiedReference": "المرجع المعتمد حالياً",
       "editedFieldsCount": "{{count}} حقول معدّلة",
       "rejectTitle": "رفض قسم {{module}} — اختر السبب أو اكتبه:",
       "approveIdFirst": "اعتماد الهوية أولاً",
       "openProfile360": "فتح الملف المعتمد 360°",
       "typoHint": "انقر على أي حقل لتصحيح الأخطاء المطبعية فقط من واقع الوثيقة.",
       "moduleNames": {
+        "DOSSIER": "ملف التوثيق",
         "PERSONAL_ID": "الهوية",
         "DRIVER": "الرخصة",
         "COMPANY": "المنشأة"
@@ -347,7 +484,15 @@
       "cascadeDriverSummary": "سيؤدي هذا الإجراء تلقائياً إلى تعليق/إنهاء/إلغاء ({{count}}) ارتباط أسطول للسائق.",
       "cascadeShipperRevokeSummary": "سيتم إلغاء اعتماد حساب الشاحن ومنع نشر أو إدارة أي شحنات جديدة نهائياً.",
       "cascadeShipperSuspendSummary": "سيتم تعليق حساب الشاحن مؤقتاً لحين معالجة السبب وإعادة التفعيل.",
+      "missingRowVersion": "تعذر التحقق من رمز التزامن للملف؛ يرجى إعادة تحميل الصفحة والمحاولة مرة أخرى.",
+      "successToast": "تم تحديث الحالة التشغيلية للملف بنجاح.",
       "backendUnavailable": "إجراء تغيير الحالة التشغيلية غير متاح حالياً؛ نقطة النهاية الإدارية في الخادم قيد التجهيز."
+    },
+    "pagination": {
+      "showing": "عرض {{from}}–{{to}} من أصل {{total}}",
+      "previous": "السابق",
+      "next": "التالي",
+      "pageOf": "صفحة {{page}} من {{totalPages}}"
     },
     "common": {
       "notFound": "لم يتم العثور على الملف المطلوب.",
@@ -356,20 +501,32 @@
       "statusReasonLabel": "سبب التعليق / الإلغاء",
       "verifiedDocumentsTitle": "أرشيف الوثائق المعتمدة",
       "expiryCol": "صلاحية الوثيقة",
-      "openProfileBtn": "عرض الملف",
+      "openProfileBtn": "فتح الملف",
       "openVehicleBtn": "فتح ملف المركبة",
       "emptyList": "لا توجد سجلات مطابقة لمعايير التصفية الحالية.",
       "none": "لا يوجد",
-      "backToUsersList": "العودة لقائمة المستخدمين"
+      "backToUsersList": "العودة لدليل الملفات المعتمدة"
     },
     "usersDirectory": {
-      "title": "قائمة المستخدمين",
+      "title": "دليل الملفات المعتمدة",
       "subtitle": "دليل موحّد لجميع الشاحنين والسائقين وشركات النقل المعتمدة مع التصفية حسب الفئة والحالة وصلاحية الوثائق",
       "searchPlaceholder": "ابحث بالاسم أو رقم العميل أو رقم الجوال أو الهوية أو الرخصة أو السجل التجاري...",
       "colAccount": "المستخدم / المنشأة",
       "colCustomerCode": "رقم العميل",
       "colCategory": "التصنيف",
       "colIdentifier": "رقم الهوية / الرخصة / السجل",
+      "columns": {
+        "customerCode": "رقم العميل",
+        "nameEntity": "الاسم / الجهة",
+        "profileType": "نوع الملف",
+        "phone": "رقم الجوال",
+        "status": "الحالة",
+        "action": "الإجراء"
+      },
+      "loading": "جاري تحميل الملفات المعتمدة...",
+      "loadError": "تعذر تحميل دليل الملفات المعتمدة. يرجى المحاولة مرة أخرى.",
+      "retry": "إعادة المحاولة",
+      "refresh": "تحديث",
       "subTypeLabel": "النوع:",
       "allSubTypes": "كل الأنواع",
       "statusLabel": "الحالة:",
@@ -384,12 +541,13 @@
         "ALL": "كل الحالات",
         "ACTIVE": "نشط",
         "SUSPENDED": "موقوف",
-        "REVOKED": "ملغي"
+        "REVOKED": "ملغى"
       }
     },
     "fields": {
       "fullName": "الاسم الرباعي المعتمد",
       "phone": "رقم الجوال",
+      "email": "البريد الإلكتروني",
       "nationality": "الجنسية",
       "idNumber": "رقم الهوية الوطنية",
       "issuingAuthority": "جهة الإصدار",
@@ -532,9 +690,9 @@
     "values": {
       "INDIVIDUAL": "شاحن فردي",
       "BUSINESS": "شاحن تجاري",
-      "ACTIVE": "نشط ومعتمد",
-      "SUSPENDED": "معلّق",
-      "REVOKED": "ملغى الاعتماد",
+      "ACTIVE": "نشط",
+      "SUSPENDED": "موقوف",
+      "REVOKED": "ملغى",
       "PENDING": "بانتظار القبول",
       "REJECTED": "مرفوض",
       "CANCELLED": "ملغي",
@@ -549,6 +707,7 @@
       "openInVerificationCenter": "فتح في مركز التوثيق",
       "noVerifiedDocs": "لا توجد وثائق مرفقة لهذا القسم.",
       "verifiedStamp": "وثيقة معتمدة رسمياً بتاريخ {{date}} بواسطة {{staffCode}}",
+      "downloadFile": "تحميل",
       "closeModal": "إغلاق"
     }
   },
@@ -590,6 +749,12 @@
     "emptyDepartment": "لا يوجد موظفون في هذا القسم حالياً.",
     "emptySearch": "لا توجد نتائج مطابقة للبحث.",
     "showAllDepartments": "عرض كل الأقسام",
+    "pagination": {
+      "summary": "عرض {{shown}} من أصل {{total}} موظف",
+      "pageSize": "عدد العناصر",
+      "previous": "السابق",
+      "next": "التالي"
+    },
     "actions": {
       "addStaff": "إضافة موظف جديد",
       "quickPermissions": "الصلاحيات",
@@ -604,7 +769,12 @@
       "saving": "جارٍ التنفيذ..."
     },
     "table": {
-      "employee": "الموظف"
+      "employeeCode": "الرقم الوظيفي",
+      "employee": "الموظف",
+      "department": "القسم",
+      "email": "البريد الإلكتروني",
+      "status": "الحالة",
+      "actions": "الإجراء"
     },
     "switchboard": {
       "title": "التحكم بالصلاحيات",
@@ -661,7 +831,10 @@
       "noDirectPermissionsForDept": "لا توجد صلاحيات مستقلة مسجلة لهذا القسم حالياً.",
       "autoImpliedNote": "تُمنح تلقائياً بموجب قواعد التبعية:",
       "auditReasonLabel": "سبب التعيين (للتدقيق)",
-      "auditReasonPlaceholder": "اكتب سبب التعيين...",
+      "auditReasonPlaceholder": "اكتب سبب التعيين (3 أحرف على الأقل)...",
+      "identitySectionTitle": "بيانات الموظف والحساب",
+      "assignmentSectionTitle": "التعيين الإداري والدور",
+      "passwordHint": "10 أحرف على الأقل",
       "submitBtn": "إنشاء وتفعيل الموظف"
     },
     "detail": {
@@ -725,9 +898,12 @@
     },
     "validation": {
       "fullNameArRequired": "يرجى إدخال الاسم الكامل باللغة العربية.",
+      "fullNameArMaxLength": "يجب ألا يتجاوز الاسم العربي 150 حرفاً.",
       "fullNameEnRequired": "يرجى إدخال الاسم الكامل باللغة الإنجليزية.",
+      "fullNameEnMaxLength": "يجب ألا يتجاوز الاسم الإنجليزي 150 حرفاً.",
       "emailRequired": "يرجى إدخال البريد الإلكتروني المؤسسي.",
       "emailInvalid": "يرجى إدخال بريد إلكتروني مؤسسي بصيغة صحيحة.",
+      "emailMaxLength": "يجب ألا يتجاوز البريد الإلكتروني 254 حرفاً.",
       "departmentRequired": "يرجى اختيار القسم الإداري.",
       "passwordMinLength": "يجب ألا تقل كلمة المرور عن {{minLength}} أحرف.",
       "passwordMismatch": "كلمة المرور وتأكيدها غير متطابقتين.",
@@ -765,6 +941,25 @@
     "refreshBtn": "تحديث السجل",
     "searchPlaceholder": "ابحث باسم الموظف، أو رقمه الوظيفي، أو التفاصيل...",
     "filterAll": "كل الإجراءات",
+    "schemaAll": "كل النطاقات",
+    "schemas": {
+      "verification": "التوثيق",
+      "profiles": "الملفات",
+      "identity": "الهوية والحسابات",
+      "staff": "الموظفون",
+      "rbac": "الأدوار والصلاحيات",
+      "settings": "الإعدادات"
+    },
+    "actorIdPlaceholder": "معرف الموظف (UUID)",
+    "targetIdPlaceholder": "معرف السجل المستهدف (UUID)",
+    "fromDateLabel": "من تاريخ",
+    "toDateLabel": "إلى تاريخ",
+    "pagination": {
+      "summary": "عرض {{shown}} من أصل {{total}} سجل",
+      "pageSize": "عدد العناصر",
+      "previous": "السابق",
+      "next": "التالي"
+    },
     "categories": {
       "ALL": "الكل",
       "VERIFICATION": "عمليات التوثيق",
@@ -790,6 +985,37 @@
       "VERIFICATION_APPROVED": "اعتماد طلب توثيق",
       "VERIFICATION_REJECTED": "رفض طلب توثيق",
       "VERIFICATION_CLOSED": "إغلاق طلب توثيق",
+      "VERIFICATION_DOSSIER_DECIDED": "حسم ملف توثيق",
+      "PROFILES_SHIPPER_STATUS_ACTIVE": "تفعيل ملف شاحن",
+      "PROFILES_SHIPPER_STATUS_SUSPENDED": "تعليق ملف شاحن",
+      "PROFILES_SHIPPER_STATUS_REVOKED": "إلغاء اعتماد ملف شاحن",
+      "PROFILES_DRIVER_STATUS_ACTIVE": "تفعيل ملف سائق",
+      "PROFILES_DRIVER_STATUS_SUSPENDED": "تعليق ملف سائق",
+      "PROFILES_DRIVER_STATUS_REVOKED": "إلغاء اعتماد ملف سائق",
+      "PROFILES_PARTNER_STATUS_ACTIVE": "تفعيل ملف شريك نقل",
+      "PROFILES_PARTNER_STATUS_SUSPENDED": "تعليق ملف شريك نقل",
+      "PROFILES_PARTNER_STATUS_REVOKED": "إلغاء اعتماد ملف شريك نقل",
+      "IDENTITY_DELETION_APPROVED": "اعتماد طلب حذف حساب",
+      "IDENTITY_DELETION_REJECTED": "رفض طلب حذف حساب",
+      "IDENTITY_PORTAL_TOGGLED": "تغيير حالة بوابة",
+      "IDENTITY_NATIONALITY_CREATED": "إضافة جنسية عربية",
+      "IDENTITY_NATIONALITY_UPDATED": "تحديث جنسية عربية",
+      "IDENTITY_NATIONALITY_TOGGLED": "تغيير حالة جنسية عربية",
+      "IDENTITY_TERMS_PUBLISHED": "نشر إصدار شروط وأحكام",
+      "IDENTITY_SESSION_REVOKED": "إلغاء جلسة مستخدم",
+      "IDENTITY_SESSIONS_REVOKED_ALL": "إلغاء جميع جلسات مستخدم",
+      "IDENTITY_OTP_RATE_LIMIT_RESET": "تصفير حد رموز التحقق (OTP)",
+      "IDENTITY_USER_LOCKED": "قفل حساب مستخدم",
+      "IDENTITY_USER_UNLOCKED": "فك قفل حساب مستخدم",
+      "IDENTITY_USER_LOCKOUT_RESET": "تصفير قفل دخول مستخدم",
+      "IDENTITY_USER_BANNED": "حظر حساب مستخدم",
+      "IDENTITY_USER_UNBANNED": "رفع حظر حساب مستخدم",
+      "IDENTITY_USER_PHONE_CHANGED": "تغيير رقم هاتف مستخدم",
+      "IDENTITY_USER_LANGUAGE_UPDATED": "تحديث لغة مستخدم",
+      "IDENTITY_ACCOUNT_SUSPENDED": "تعليق حساب بوابة",
+      "IDENTITY_ACCOUNT_UNSUSPENDED": "رفع تعليق حساب بوابة",
+      "IDENTITY_ACCOUNT_REVOKED": "إلغاء حساب بوابة",
+      "IDENTITY_ACCOUNT_RESTORED": "استعادة حساب بوابة",
       "STAFF_LOGIN_SUCCESS": "دخول ناجح للوحة الإدارة",
       "STAFF_LOGIN_FAILED": "محاولة دخول مرفوضة",
       "STAFF_LOGIN_LOCKED": "قفل مؤقت لحساب موظف",
@@ -799,23 +1025,42 @@
       "STAFF_CREATED": "إضافة موظف جديد",
       "STAFF_ACCESS_UPDATED": "تحديث قسم وصلاحيات موظف",
       "STAFF_STATUS_UPDATED": "تغيير الحالة الوظيفية",
+      "STAFF_STATUS_CHANGED": "تغيير الحالة الوظيفية",
       "STAFF_PASSWORD_RESET": "إعادة تعيين كلمة مرور موظف",
       "STAFF_ACCOUNT_UNLOCKED": "فك قفل حساب موظف",
+      "DEPARTMENT_CREATED": "إنشاء قسم إداري",
+      "DEPARTMENT_UPDATED": "تحديث قسم إداري",
+      "ROLE_CREATED": "إنشاء دور وظيفي",
+      "ROLE_UPDATED": "تحديث دور وظيفي",
+      "PERMISSION_UPDATED": "تحديث صلاحية نظام",
       "SYSTEM_SETTING_UPDATED": "تحديث إعدادات النظام",
       "ENTITY_SUSPENDED": "تعليق كيان معتمد",
       "ENTITY_REVOKED": "إلغاء اعتماد كيان",
-      "ENTITY_ACTIVE": "إعادة تفعيل كيان"
+      "ENTITY_ACTIVE": "إعادة تفعيل كيان",
+      "GENERIC_ACTION": "عملية إدارية ({{actionCode}})"
     },
     "targets": {
       "verification.requests": "طلبات التوثيق والاعتماد",
       "staff.employees": "حسابات الموظفين والأمان",
+      "staff.departments": "الأقسام الإدارية",
+      "staff.roles": "الأدوار الوظيفية",
+      "staff.permissions": "صلاحيات النظام",
+      "rbac.roles": "الأدوار الوظيفية",
+      "rbac.permissions": "صلاحيات النظام",
       "settings.entries": "سياسات وإعدادات النظام",
       "administration.admin_staff": "حسابات الموظفين والأمان",
       "administration.system_settings": "سياسات وإعدادات النظام",
       "profiles.shippers": "ملفات الشاحنين",
       "profiles.drivers": "ملفات السائقين",
       "profiles.partners": "ملفات شركات النقل",
-      "profiles.entities": "الكيانات المعتمدة"
+      "profiles.entities": "الكيانات المعتمدة",
+      "identity.users": "حسابات المستخدمين",
+      "identity.user_portal_accounts": "حسابات البوابات",
+      "identity.account_deletion_requests": "طلبات حذف الحسابات",
+      "identity.portals": "بوابات المنصة",
+      "identity.arab_nationalities": "دليل الجنسيات العربية",
+      "identity.terms_versions": "إصدارات الشروط والأحكام",
+      "identity.refresh_tokens": "جلسات الدخول النشطة"
     }
   },
   "systemSettings": {
@@ -842,6 +1087,9 @@
       "IDENTITY_AUTH": "جلسات وأمان العملاء",
       "STAFF_AUTH": "جلسات وأمان الموظفين",
       "VERIFICATION_QUEUE": "طابور التوثيق والمراجعة"
+    },
+    "keys": {
+      "verificationExpiryAlertDays": "أيام التنبيه قبل انتهاء صلاحية الوثائق"
     },
     "providers": {
       "androidSmsGateway": "بوابة رسائل الأندرويد",
@@ -900,6 +1148,37 @@
       "invalidUrl": "يرجى إدخال رابط HTTP أو HTTPS صحيح لبوابة الرسائل.",
       "invalidHexColor": "يرجى إدخال رمز لون HEX صحيح مثل #F59E0B أو اختيار لون من القائمة.",
       "reasonRequired": "يرجى كتابة سبب واضح للتعديل لا يقل عن 3 أحرف."
+    },
+    "sensitive": {
+      "savedBadge": "محفوظة — اكتب قيمة جديدة للاستبدال",
+      "emptyBadge": "غير محددة",
+      "savedPlaceholder": "اكتب قيمة جديدة للاستبدال...",
+      "emptyPlaceholder": "أدخل القيمة السرية...",
+      "savedHint": "محفوظة — اكتب قيمة جديدة للاستبدال (اتركها كما هي للإبقاء على القيمة الحالية).",
+      "emptyHint": "غير محددة — أدخل قيمة سرية جديدة عند الحاجة.",
+      "showSecret": "إظهار القيمة السرية",
+      "hideSecret": "إخفاء القيمة السرية"
+    },
+    "smsTest": {
+      "title": "اختبار بوابة إرسال الرسائل (SMS)",
+      "subtitle": "أرسل رسالة اختبارية للتحقق من اتصال البوابة وإعداداتها الحالية قبل الاعتماد.",
+      "phoneLabel": "رقم الهاتف للاختبار",
+      "phonePlaceholder": "+967770000000",
+      "messageLabel": "نص الرسالة (اختياري)",
+      "messagePlaceholder": "أدخل نصاً مخصصاً أو اتركه بالرسالة الافتراضية...",
+      "defaultMessage": "رسالة اختبارية من لوحة إدارة حمولة للتحقق من اتصال بوابة الرسائل.",
+      "sendButton": "إرسال رسالة اختبارية",
+      "sending": "جارٍ الإرسال...",
+      "successToast": "تم إرسال الرسالة الاختبارية عبر بوابة الرسائل بنجاح.",
+      "failedToast": "فشل إرسال الرسالة الاختبارية عبر بوابة الرسائل.",
+      "resultDelivered": "تم تسليم الرسالة الاختبارية بنجاح",
+      "resultFailed": "تعذّر تسليم الرسالة الاختبارية",
+      "endpointLabel": "نقطة الاتصال",
+      "detailLabel": "التفاصيل",
+      "validation": {
+        "phoneRequired": "يرجى إدخال رقم الهاتف المراد اختباره.",
+        "invalidPhone": "يرجى إدخال رقم هاتف صحيح (مثل +967770000000)."
+      }
     }
   },
   "departments": {
@@ -932,10 +1211,17 @@
   "permissionsCatalog": {
     "searchPlaceholder": "ابحث باسم الصلاحية أو القسم...",
     "activeState": "مفعّلة",
-    "inactiveState": "موقوفة",
+    "inactiveState": "معطّلة",
     "editBtn": "تعديل",
     "editModalTitle": "تعديل بيانات الصلاحية",
     "nameAr": "الاسم بالعربية",
-    "nameEn": "الاسم بالإنجليزية"
+    "nameEn": "الاسم بالإنجليزية",
+    "table": {
+      "permissionName": "الصلاحية",
+      "department": "القسم",
+      "code": "الرمز",
+      "status": "الحالة",
+      "action": "الإجراء"
+    }
   }
 }

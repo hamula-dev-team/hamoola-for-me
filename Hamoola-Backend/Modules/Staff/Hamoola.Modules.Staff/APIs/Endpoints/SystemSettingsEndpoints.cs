@@ -1,6 +1,8 @@
+using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Http;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Resources;
+using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Staff.Application.Features.SystemSettings;
 using Hamoola.Modules.Staff.Domain;
@@ -20,6 +22,20 @@ internal static class SystemSettingsEndpoints
         int ExpectedVersion,
         string? Reason,
         string? RowVersion = null);
+
+    public sealed record BatchUpdateSystemSettingItemRequest(
+        string Key,
+        string ValueText,
+        int ExpectedVersion,
+        string? RowVersion = null);
+
+    public sealed record BatchUpdateSystemSettingsRequest(
+        IReadOnlyList<BatchUpdateSystemSettingItemRequest> Items,
+        string? Reason);
+
+    public sealed record TestSmsGatewayRequest(
+        string PhoneNumber,
+        string? Message);
 
     public static void MapStaffSystemSettingsRoutes(this IEndpointRouteBuilder endpoints)
     {
@@ -71,6 +87,51 @@ internal static class SystemSettingsEndpoints
             return result.ToHttpResult(StaffErrors.SystemSettingsUpdateSuccess, localizer, sharedLocalizer, httpContext);
         })
         .WithSummary("Updates a system setting value with optimistic version check and audit trail.")
+        .RequireAuthorization($"{HamoolaAuthConstants.AdminPermissionPolicyPrefix}settings.manage");
+
+        group.MapPut("/batch", async (
+            BatchUpdateSystemSettingsRequest request,
+            ICurrentActorContext actorContext,
+            UpdateSystemSettingHandler handler,
+            IStringLocalizer<StaffResource> localizer,
+            IStringLocalizer<SharedResource> sharedLocalizer,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+        {
+            var staffId = actorContext.ActorUserId ?? Guid.Empty;
+            var items = (request.Items ?? [])
+                .Select(i => new BatchUpdateSystemSettingItem(i.Key, i.ValueText, i.ExpectedVersion, i.RowVersion))
+                .ToArray();
+            var result = await handler.HandleBatchAsync(
+                new BatchUpdateSystemSettingsCommand(items, staffId, request.Reason),
+                cancellationToken);
+            return result.ToHttpResult(StaffErrors.SystemSettingsUpdateSuccess, localizer, sharedLocalizer, httpContext);
+        })
+        .WithSummary("Atomically updates multiple system settings in a single transaction with optimistic concurrency and audit trail.")
+        .RequireAuthorization($"{HamoolaAuthConstants.AdminPermissionPolicyPrefix}settings.manage");
+
+        group.MapPost("/sms-gateway/test", async (
+            TestSmsGatewayRequest request,
+            ISmsGatewayTestService smsGatewayTestService,
+            IStringLocalizer<StaffResource> localizer,
+            IStringLocalizer<SharedResource> sharedLocalizer,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.PhoneNumber))
+            {
+                return Result.Failure<SmsGatewayTestResult>(
+                    DomainError.Validation(StaffErrors.SystemSettingsSmsGatewayTestInvalidPhone))
+                    .ToHttpResult(StaffErrors.SystemSettingsSmsGatewayTestSuccess, localizer, sharedLocalizer, httpContext);
+            }
+
+            var result = await smsGatewayTestService.SendTestSmsAsync(
+                request.PhoneNumber,
+                request.Message,
+                cancellationToken);
+            return result.ToHttpResult(StaffErrors.SystemSettingsSmsGatewayTestSuccess, localizer, sharedLocalizer, httpContext);
+        })
+        .WithSummary("Tests the configured Android SMS Gateway by dispatching an actual test SMS regardless of the active OTP provider toggle.")
         .RequireAuthorization($"{HamoolaAuthConstants.AdminPermissionPolicyPrefix}settings.manage");
     }
 }

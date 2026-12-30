@@ -24,8 +24,8 @@ public sealed record SetPrimaryDeviceCommand(
 /// <summary>Manages active device sessions, secondary session revocation, and primary device assignment.</summary>
 public sealed class UserSessionsHandler(
     IAuthRepository authRepository,
+    ITrustedDeviceRepository trustedDeviceRepository,
     IIdentityRefreshTokenRepository refreshTokenRepository,
-    IPasswordHashingService passwordHashingService,
     TimeProvider timeProvider)
 {
     public async Task<Result<IReadOnlyList<UserSessionDto>>> ListAsync(
@@ -38,14 +38,21 @@ public sealed class UserSessionsHandler(
             return Result.Failure<IReadOnlyList<UserSessionDto>>(DomainError.Unauthorized(IdentityErrors.AuthMeUnauthorized));
         }
 
-        var (user, _) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
-        if (user is null)
+        var (user, account) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
+        if (user is null || account is null)
         {
             return Result.Failure<IReadOnlyList<UserSessionDto>>(DomainError.NotFound(IdentityErrors.AuthMeAccountNotFound));
         }
 
         var now = timeProvider.GetUtcNow();
+        var accessError = UserAccessGuard.EvaluateMe(user, account, now);
+        if (accessError is not null)
+        {
+            return Result.Failure<IReadOnlyList<UserSessionDto>>(accessError);
+        }
+
         var sessions = await refreshTokenRepository.ListActiveSessionsAsync(userId, now, cancellationToken);
+        var primaryDevice = await trustedDeviceRepository.GetActivePrimaryByUserAsync(userId, cancellationToken);
         Guid? currentFamilyId = null;
         if (!string.IsNullOrWhiteSpace(currentRefreshToken))
         {
@@ -62,8 +69,8 @@ public sealed class UserSessionsHandler(
             s.UserAgent,
             s.CreatedAt,
             s.ExpiresAt,
-            !string.IsNullOrWhiteSpace(user.PrimaryDeviceId) &&
-            string.Equals(s.DeviceId, user.PrimaryDeviceId, StringComparison.Ordinal),
+            primaryDevice is not null &&
+            string.Equals(s.DeviceId, primaryDevice.DeviceId, StringComparison.Ordinal),
             currentFamilyId.HasValue && s.TokenFamilyId == currentFamilyId.Value))
             .ToList();
 
@@ -80,18 +87,24 @@ public sealed class UserSessionsHandler(
             return Result.Failure(DomainError.NotFound(IdentityErrors.AuthSessionNotFound));
         }
 
-        var (user, _) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
-        if (user is null)
+        var (user, account) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
+        if (user is null || account is null)
         {
             return Result.Failure(DomainError.NotFound(IdentityErrors.AuthMeAccountNotFound));
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var accessError = UserAccessGuard.EvaluateMe(user, account, now);
+        if (accessError is not null)
+        {
+            return Result.Failure(accessError);
         }
 
         var status = await refreshTokenRepository.RevokeSecondarySessionByFamilyAsync(
             userId,
             tokenFamilyId,
-            user.PrimaryDeviceId,
             "USER_SESSION_REVOKED",
-            timeProvider.GetUtcNow(),
+            now,
             cancellationToken);
 
         return status switch
@@ -113,10 +126,17 @@ public sealed class UserSessionsHandler(
             return Result.Failure(DomainError.Unauthorized(IdentityErrors.AuthMeUnauthorized));
         }
 
-        var (user, _) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
-        if (user is null)
+        var (user, account) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
+        if (user is null || account is null)
         {
             return Result.Failure(DomainError.NotFound(IdentityErrors.AuthMeAccountNotFound));
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var accessError = UserAccessGuard.EvaluateMe(user, account, now);
+        if (accessError is not null)
+        {
+            return Result.Failure(accessError);
         }
 
         Guid? currentFamilyId = null;
@@ -130,7 +150,6 @@ public sealed class UserSessionsHandler(
         await refreshTokenRepository.RevokeAllSecondarySessionsAsync(
             userId,
             currentFamilyId,
-            user.PrimaryDeviceId,
             "USER_SESSION_REVOKED",
             timeProvider.GetUtcNow(),
             cancellationToken);
@@ -142,21 +161,6 @@ public sealed class UserSessionsHandler(
         SetPrimaryDeviceCommand command,
         CancellationToken cancellationToken)
     {
-        if (command.UserId == Guid.Empty || string.IsNullOrWhiteSpace(command.CurrentPassword))
-        {
-            return Result.Failure(DomainError.Validation(IdentityErrors.AuthSessionSetPrimaryInvalidInput));
-        }
-
-        if (string.IsNullOrWhiteSpace(command.DeviceId))
-        {
-            return Result.Failure(DomainError.Validation(IdentityErrors.AuthSessionSetPrimaryDeviceMissing));
-        }
-
-        return await authRepository.AssignPrimaryDeviceAsync(
-            command.UserId,
-            command.DeviceId,
-            user => passwordHashingService.VerifyPassword(user, command.CurrentPassword, out _),
-            timeProvider.GetUtcNow(),
-            cancellationToken);
+        return Result.Failure(DomainError.Validation(IdentityErrors.AuthSessionSetPrimaryDeviceMissing));
     }
 }

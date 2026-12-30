@@ -18,7 +18,7 @@ internal sealed class SystemSettingConfiguration : IEntityTypeConfiguration<Syst
         {
             t.HasCheckConstraint(
                 "chk_system_settings_key_format",
-                "key = btrim(lower(key)) AND key ~ '^[a-z0-9_]+\\.[a-z0-9_]+\\.[a-z0-9_]+$'");
+                "key = btrim(lower(key)) AND key ~ '^[a-z0-9_]+(\\.[a-z0-9_]+){1,2}$'");
             t.HasCheckConstraint(
                 "chk_system_settings_category_format",
                 "category = btrim(upper(category)) AND category ~ '^[A-Z0-9_]{2,40}$'");
@@ -51,6 +51,9 @@ internal sealed class SystemSettingConfiguration : IEntityTypeConfiguration<Syst
             t.HasCheckConstraint(
                 "chk_system_settings_sms_gateway_url",
                 "key <> 'identity.sms_gateway.base_url' OR value_text ~* '^https?://[^\\s/$.?#].[^\\s]*$'");
+            t.HasCheckConstraint(
+                "chk_system_settings_queue_hex_color",
+                "key NOT IN ('verification.queue.available_color', 'verification.queue.in_review_color', 'verification.queue.rejected_color') OR value_text ~ '^#[0-9A-Fa-f]{6}$'");
         });
 
         builder.HasKey(x => x.Key).HasName("pk_system_settings");

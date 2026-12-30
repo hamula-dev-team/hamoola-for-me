@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Dapper;
 using Hamoola.Modules.Staff.Application.Abstractions;
@@ -7,6 +8,7 @@ using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.Modules.Staff.Application.Features.SystemSettings;
 using Hamoola.Modules.Staff.Domain.Entities;
 using Hamoola.Modules.Staff.Domain.Enums;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Caching.Memory;
@@ -14,13 +16,17 @@ using Microsoft.Extensions.Caching.Memory;
 namespace Hamoola.Modules.Staff.Infrastructure.Persistence;
 
 /// <summary>
-/// Implements Staff system settings persistence, optimistic concurrency, audit logging, and cached cross-module reads.
+/// Implements Staff system settings persistence, optimistic concurrency, audit logging, secret protection, and cached cross-module reads.
 /// </summary>
 internal sealed class SystemSettingsStore(
     StaffDbContext dbContext,
-    IMemoryCache cache) : ISystemSettingsRepository, ISystemSettingsReader
+    IMemoryCache cache,
+    IDataProtectionProvider dataProtectionProvider) : ISystemSettingsRepository, ISystemSettingsReader
 {
+    private const string ProtectorPurpose = "Hamoola.Staff.SystemSettings.Secrets.v1";
+    private const string RedactedAuditValue = "[REDACTED]";
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
+    private readonly IDataProtector _protector = dataProtectionProvider.CreateProtector(ProtectorPurpose);
 
     public async Task<IReadOnlyList<SystemSettingDto>> GetAllAsync(
         string? category,
@@ -59,6 +65,7 @@ internal sealed class SystemSettingsStore(
                 x.UnitAr,
                 x.UnitEn,
                 x.IsEditable,
+                x.IsSensitive,
                 x.Version,
                 x.UpdatedAt,
                 x.RowVersion
@@ -70,7 +77,7 @@ internal sealed class SystemSettingsStore(
                 x.Key,
                 x.Category,
                 SettingValueTypeCodec.ToDatabaseValue(x.ValueType),
-                x.ValueText,
+                MaskValueIfSensitive(x.ValueText, x.IsSensitive),
                 x.DefaultValueText,
                 x.MinNumericValue,
                 x.MaxNumericValue,
@@ -83,7 +90,8 @@ internal sealed class SystemSettingsStore(
                 x.IsEditable,
                 x.Version,
                 x.UpdatedAt,
-                RowVersionToken.Format(x.RowVersion)))
+                RowVersionToken.Format(x.RowVersion),
+                x.IsSensitive))
             .ToList();
     }
 
@@ -92,7 +100,7 @@ internal sealed class SystemSettingsStore(
         var normalized = key.Trim().ToLowerInvariant();
         var row = await dbContext.Set<SystemSetting>()
             .AsNoTracking()
-            .Where(x => x.Key == normalized && !x.IsSensitive)
+            .Where(x => x.Key == normalized)
             .Select(x => new
             {
                 x.Key,
@@ -109,6 +117,7 @@ internal sealed class SystemSettingsStore(
                 x.UnitAr,
                 x.UnitEn,
                 x.IsEditable,
+                x.IsSensitive,
                 x.Version,
                 x.UpdatedAt,
                 x.RowVersion
@@ -121,7 +130,7 @@ internal sealed class SystemSettingsStore(
                 row.Key,
                 row.Category,
                 SettingValueTypeCodec.ToDatabaseValue(row.ValueType),
-                row.ValueText,
+                MaskValueIfSensitive(row.ValueText, row.IsSensitive),
                 row.DefaultValueText,
                 row.MinNumericValue,
                 row.MaxNumericValue,
@@ -134,7 +143,8 @@ internal sealed class SystemSettingsStore(
                 row.IsEditable,
                 row.Version,
                 row.UpdatedAt,
-                RowVersionToken.Format(row.RowVersion));
+                RowVersionToken.Format(row.RowVersion),
+                row.IsSensitive);
     }
 
     public Task<SystemSetting?> GetTrackedForUpdateAsync(string key, CancellationToken cancellationToken)
@@ -190,17 +200,14 @@ internal sealed class SystemSettingsStore(
 
         try
         {
+            if (setting.IsSensitive)
+            {
+                setting.ApplyProtectedValue(_protector.Protect(setting.ValueText));
+            }
+
             await dbContext.SaveChangesAsync(cancellationToken);
 
-            var metadata = JsonSerializer.Serialize(new
-            {
-                setting_key = setting.Key,
-                category = setting.Category,
-                old_value = oldValue,
-                new_value = setting.ValueText,
-                expected_version = expectedVersion,
-                new_version = setting.Version
-            });
+            var metadata = BuildAuditMetadata(setting, expectedVersion, oldValue);
 
             var connection = dbContext.Database.GetDbConnection();
             await StaffAuditLogSql.InsertAsync(
@@ -243,6 +250,86 @@ internal sealed class SystemSettingsStore(
         }
     }
 
+    public async Task<bool> SaveBatchUpdatedSettingsAsync(
+        IReadOnlyList<(SystemSetting Setting, int ExpectedVersion, string OldValue)> items,
+        Guid actorStaffId,
+        string? reason,
+        CancellationToken cancellationToken)
+    {
+        if (items.Count == 0)
+        {
+            return true;
+        }
+
+        await using var ownedTransaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        var tx = ownedTransaction ?? dbContext.Database.CurrentTransaction!;
+
+        try
+        {
+            foreach (var (setting, _, _) in items)
+            {
+                if (setting.IsSensitive)
+                {
+                    setting.ApplyProtectedValue(_protector.Protect(setting.ValueText));
+                }
+            }
+
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+            var connection = dbContext.Database.GetDbConnection();
+            var dbTx = tx.GetDbTransaction();
+
+            foreach (var (setting, expectedVersion, oldValue) in items)
+            {
+                var metadata = BuildAuditMetadata(setting, expectedVersion, oldValue);
+
+                await StaffAuditLogSql.InsertAsync(
+                    connection,
+                    dbTx,
+                    new StaffSqlAuditEntry(
+                        actorStaffId,
+                        "settings.manage",
+                        "SYSTEM_SETTING_UPDATED",
+                        "settings",
+                        "entries",
+                        null,
+                        reason,
+                        metadata),
+                    cancellationToken);
+            }
+
+            if (ownedTransaction is not null)
+            {
+                await ownedTransaction.CommitAsync(cancellationToken);
+            }
+
+            foreach (var (setting, _, _) in items)
+            {
+                InvalidateCache(setting.Key, setting.Category);
+            }
+
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            if (ownedTransaction is not null)
+            {
+                await ownedTransaction.RollbackAsync(cancellationToken);
+            }
+            return false;
+        }
+        catch
+        {
+            if (ownedTransaction is not null)
+            {
+                await ownedTransaction.RollbackAsync(cancellationToken);
+            }
+            throw;
+        }
+    }
+
     public async Task<string?> GetRawValueAsync(string key, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(key))
@@ -256,11 +343,20 @@ internal sealed class SystemSettingsStore(
             async entry =>
             {
                 entry.AbsoluteExpirationRelativeToNow = CacheTtl;
-                return await dbContext.Set<SystemSetting>()
+                var row = await dbContext.Set<SystemSetting>()
                     .AsNoTracking()
-                    .Where(x => x.Key == normalizedKey && !x.IsSensitive)
-                    .Select(x => x.ValueText)
+                    .Where(x => x.Key == normalizedKey)
+                    .Select(x => new { x.ValueText, x.IsSensitive })
                     .FirstOrDefaultAsync(cancellationToken);
+
+                if (row is null)
+                {
+                    return null;
+                }
+
+                return row.IsSensitive
+                    ? UnprotectSafely(row.ValueText)
+                    : row.ValueText;
             });
     }
 
@@ -289,14 +385,50 @@ internal sealed class SystemSettingsStore(
                 entry.AbsoluteExpirationRelativeToNow = CacheTtl;
                 var items = await dbContext.Set<SystemSetting>()
                     .AsNoTracking()
-                    .Where(x => x.Category == normalizedCategory && !x.IsSensitive)
-                    .Select(x => new { x.Key, x.ValueText })
+                    .Where(x => x.Category == normalizedCategory)
+                    .Select(x => new { x.Key, x.ValueText, x.IsSensitive })
                     .ToListAsync(cancellationToken);
 
-                return (IReadOnlyDictionary<string, string>)items.ToDictionary(x => x.Key, x => x.ValueText, StringComparer.Ordinal);
+                return (IReadOnlyDictionary<string, string>)items.ToDictionary(
+                    x => x.Key,
+                    x => x.IsSensitive ? UnprotectSafely(x.ValueText) : x.ValueText,
+                    StringComparer.Ordinal);
             });
 
         return result ?? new Dictionary<string, string>();
+    }
+
+    private static string MaskValueIfSensitive(string valueText, bool isSensitive)
+        => isSensitive
+            ? (string.IsNullOrWhiteSpace(valueText) ? string.Empty : SystemSetting.MaskedSecretSentinel)
+            : valueText;
+
+    private static string BuildAuditMetadata(SystemSetting setting, int expectedVersion, string oldValue)
+        => JsonSerializer.Serialize(new
+        {
+            setting_key = setting.Key,
+            category = setting.Category,
+            old_value = setting.IsSensitive ? RedactedAuditValue : oldValue,
+            new_value = setting.IsSensitive ? RedactedAuditValue : setting.ValueText,
+            expected_version = expectedVersion,
+            new_version = setting.Version
+        });
+
+    private string UnprotectSafely(string storedValue)
+    {
+        if (string.IsNullOrWhiteSpace(storedValue))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            return _protector.Unprotect(storedValue);
+        }
+        catch (CryptographicException)
+        {
+            return storedValue;
+        }
     }
 
     private void InvalidateCache(string key, string category)

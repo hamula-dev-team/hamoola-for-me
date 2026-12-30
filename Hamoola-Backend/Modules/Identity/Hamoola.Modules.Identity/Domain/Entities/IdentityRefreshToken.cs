@@ -16,6 +16,8 @@ public sealed class IdentityRefreshToken
     public string TokenHash { get; private set; } = string.Empty;
     public string ClientPlatform { get; private set; } = "WEB";
     public string? DeviceId { get; private set; }
+    public Guid? TrustedDeviceId { get; private set; }
+    public string? DeviceName { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset AbsoluteExpiresAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
@@ -37,10 +39,15 @@ public sealed class IdentityRefreshToken
         DateTimeOffset nowUtc,
         string? clientIp,
         string? userAgent,
-        Guid? tokenFamilyId = null)
+        Guid? tokenFamilyId = null,
+        Guid? trustedDeviceId = null,
+        string? deviceName = null)
     {
         var effectiveAbsolute = absoluteExpiresAt > nowUtc ? absoluteExpiresAt : expiresAt;
         var effectiveExpires = expiresAt <= effectiveAbsolute ? expiresAt : effectiveAbsolute;
+        var normalizedDeviceName = string.IsNullOrWhiteSpace(deviceName)
+            ? null
+            : (deviceName.Trim().Length <= 120 ? deviceName.Trim() : deviceName.Trim()[..120]);
 
         return new IdentityRefreshToken
         {
@@ -51,6 +58,8 @@ public sealed class IdentityRefreshToken
             TokenHash = tokenHash,
             ClientPlatform = clientPlatform,
             DeviceId = deviceId,
+            TrustedDeviceId = trustedDeviceId,
+            DeviceName = normalizedDeviceName,
             ExpiresAt = effectiveExpires,
             AbsoluteExpiresAt = effectiveAbsolute,
             CreatedAt = nowUtc,

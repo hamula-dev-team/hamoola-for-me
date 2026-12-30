@@ -116,6 +116,10 @@ export function validateDirtySettingsSequential(
     }
 
     const trimmed = rawValue.trim();
+    if (setting.isSensitive && (trimmed === '' || trimmed === '••••••••')) {
+      continue;
+    }
+
     if (!trimmed) {
       return {
         key: setting.key,

@@ -810,7 +810,7 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("chk_user_portal_accounts_account_type", "account_type IN ('SHIPPER_INDIVIDUAL', 'SHIPPER_BUSINESS', 'DRIVER', 'DRIVER_INDEPENDENT', 'DRIVER_FLEET', 'TRANSPORT_PARTNER')");
 
-                            t.HasCheckConstraint("chk_user_portal_accounts_portal_type_consistency", "(portal_code IN ('SHIPPER_APP', 'SHIPPER_WEB') AND account_type IN ('SHIPPER_INDIVIDUAL', 'SHIPPER_BUSINESS')) OR (portal_code = 'DRIVER_APP' AND ((account_type = 'DRIVER' AND verification_status IN ('UNVERIFIED', 'REJECTED')) OR account_type IN ('DRIVER_INDEPENDENT', 'DRIVER_FLEET'))) OR (portal_code = 'PARTNER_WEB' AND account_type = 'TRANSPORT_PARTNER')");
+                            t.HasCheckConstraint("chk_user_portal_accounts_portal_type_consistency", "(portal_code IN ('SHIPPER_APP', 'SHIPPER_WEB') AND account_type IN ('SHIPPER_INDIVIDUAL', 'SHIPPER_BUSINESS')) OR (portal_code = 'DRIVER_APP' AND ((account_type = 'DRIVER' AND verification_status IN ('UNVERIFIED', 'UNDER_REVIEW', 'REJECTED')) OR account_type IN ('DRIVER_INDEPENDENT', 'DRIVER_FLEET'))) OR (portal_code = 'PARTNER_WEB' AND account_type = 'TRANSPORT_PARTNER')");
 
                             t.HasCheckConstraint("chk_user_portal_accounts_updated_after_created", "updated_at >= created_at");
 

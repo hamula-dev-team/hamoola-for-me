@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Notifications;
@@ -23,7 +24,8 @@ internal sealed class TopUpsPayoutsService(
     IFinanceTransactionRunner? transactionRunner = null,
     TransferReceiptStorageService? receiptStorage = null,
     IGovernancePolicyReader? governanceReader = null,
-    INotificationPublisher? notifications = null)
+    INotificationPublisher? notifications = null,
+    IVerificationOperationalEligibilityReader? verificationEligibilityReader = null)
 {
     private Task<T> RunInTransactionAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken ct)
         => transactionRunner is not null ? transactionRunner.ExecuteAsync(action, ct) : action(ct);
@@ -919,6 +921,16 @@ internal sealed class TopUpsPayoutsService(
             if (policyErr is not null) return Result<WalletTopUpRequestDto>.Failure(policyErr);
         }
 
+        if (verificationEligibilityReader is not null)
+        {
+            var eligibility = await verificationEligibilityReader.CheckOperationalEligibilityAsync(guard.Value.AccountId, ct);
+            if (eligibility.HasExpiredMandatoryDocument)
+            {
+                return Result<WalletTopUpRequestDto>.Failure(
+                    DomainError.Forbidden(VerificationCrossModuleErrorCodes.AccountVerificationDocumentExpired));
+            }
+        }
+
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
         {
             var trimmedKey = request.IdempotencyKey.Trim();
@@ -1220,6 +1232,16 @@ internal sealed class TopUpsPayoutsService(
         {
             var policyErr = await CheckActorFinanceCapabilityAsync(isTopup: false, ct);
             if (policyErr is not null) return Result<PayoutRequestDto>.Failure(policyErr);
+        }
+
+        if (verificationEligibilityReader is not null)
+        {
+            var eligibility = await verificationEligibilityReader.CheckOperationalEligibilityAsync(guard.Value.AccountId, ct);
+            if (eligibility.HasExpiredMandatoryDocument)
+            {
+                return Result<PayoutRequestDto>.Failure(
+                    DomainError.Forbidden(VerificationCrossModuleErrorCodes.AccountVerificationDocumentExpired));
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))

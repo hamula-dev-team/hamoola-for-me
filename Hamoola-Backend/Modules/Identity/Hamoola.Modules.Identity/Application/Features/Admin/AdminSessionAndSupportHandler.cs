@@ -1,6 +1,7 @@
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Identity.Application.Abstractions;
+using Hamoola.Modules.Identity.Domain;
 
 namespace Hamoola.Modules.Identity.Application.Features.Admin;
 
@@ -8,17 +9,20 @@ namespace Hamoola.Modules.Identity.Application.Features.Admin;
 public sealed class AdminSessionAndSupportHandler
 {
     private readonly IIdentitySessionAdminRepository _sessionAdminRepo;
+    private readonly ITrustedDeviceRepository? _trustedDeviceRepo;
     private readonly IStaffAuditWriter _auditWriter;
     private readonly TimeProvider _timeProvider;
 
     public AdminSessionAndSupportHandler(
         IIdentitySessionAdminRepository sessionAdminRepo,
         IStaffAuditWriter auditWriter,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        ITrustedDeviceRepository? trustedDeviceRepo = null)
     {
         _sessionAdminRepo = sessionAdminRepo;
         _auditWriter = auditWriter;
         _timeProvider = timeProvider;
+        _trustedDeviceRepo = trustedDeviceRepo;
     }
 
     public async Task<Result<AdminPagedResult<AdminUserSessionItemDto>>> ListUserSessionsAsync(
@@ -46,11 +50,13 @@ public sealed class AdminSessionAndSupportHandler
         string? reason,
         CancellationToken ct)
     {
+        if (!TryValidateReason(reason, out var auditReason, out var error))
+            return Result.Failure(error);
+
         var result = await _sessionAdminRepo.RevokeSessionAsync(userId, tokenFamilyId, _timeProvider.GetUtcNow(), ct);
         if (result.IsFailure)
             return result;
 
-        var auditReason = string.IsNullOrWhiteSpace(reason) ? "Admin revoked session" : reason.Trim();
         await _auditWriter.WriteAsync(
             new StaffAuditEntry(staffId, "IDENTITY_SESSION_REVOKED", "identity", "refresh_tokens", tokenFamilyId, "identity.sessions.manage", auditReason),
             ct);
@@ -63,11 +69,13 @@ public sealed class AdminSessionAndSupportHandler
         string? reason,
         CancellationToken ct)
     {
+        if (!TryValidateReason(reason, out var auditReason, out var error))
+            return Result.Failure(error);
+
         var result = await _sessionAdminRepo.RevokeAllSessionsAsync(userId, _timeProvider.GetUtcNow(), ct);
         if (result.IsFailure)
             return result;
 
-        var auditReason = string.IsNullOrWhiteSpace(reason) ? "Admin revoked all sessions" : reason.Trim();
         await _auditWriter.WriteAsync(
             new StaffAuditEntry(staffId, "IDENTITY_SESSIONS_REVOKED_ALL", "identity", "refresh_tokens", userId, "identity.sessions.manage", auditReason),
             ct);
@@ -92,11 +100,13 @@ public sealed class AdminSessionAndSupportHandler
         string? reason,
         CancellationToken ct)
     {
+        if (!TryValidateReason(reason, out var auditReason, out var error))
+            return Result.Failure(error);
+
         var result = await _sessionAdminRepo.ResetOtpRateLimitAsync(userId, _timeProvider.GetUtcNow(), ct);
         if (result.IsFailure)
             return result;
 
-        var auditReason = string.IsNullOrWhiteSpace(reason) ? "Admin reset OTP rate limit" : reason.Trim();
         await _auditWriter.WriteAsync(
             new StaffAuditEntry(staffId, "IDENTITY_OTP_RATE_LIMIT_RESET", "identity", "users", userId, "identity.otp.support", auditReason),
             ct);
@@ -112,6 +122,100 @@ public sealed class AdminSessionAndSupportHandler
         var (safePage, safeSize) = NormalizePaging(page, pageSize);
         var result = await _sessionAdminRepo.ListTermsAcceptancesAsync(userId, safePage, safeSize, ct);
         return Result<AdminPagedResult<AdminUserTermsAcceptanceItemDto>>.Success(result);
+    }
+
+    public async Task<Result> RevokeDeviceAsync(
+        Guid staffId,
+        Guid userId,
+        Guid deviceRecordId,
+        string? reason,
+        CancellationToken ct)
+    {
+        if (!TryValidateReason(reason, out var auditReason, out var error))
+            return Result.Failure(error);
+
+        if (_trustedDeviceRepo is null)
+            return Result.Failure(DomainError.Unexpected(IdentityErrors.AdminDevicesNotFound));
+
+        var result = await _trustedDeviceRepo.RevokeDeviceAsync(
+            userId,
+            deviceRecordId,
+            allowRevokePrimary: false,
+            "ADMIN_REVOKED",
+            _timeProvider.GetUtcNow(),
+            ct);
+        if (result.IsFailure)
+            return result;
+
+        await _auditWriter.WriteAsync(
+            new StaffAuditEntry(staffId, "IDENTITY_DEVICE_REVOKED", "identity", "trusted_devices", deviceRecordId, "identity.sessions.manage", auditReason),
+            ct);
+        return Result.Success();
+    }
+
+    public async Task<Result> ResetPrimaryDeviceAsync(
+        Guid staffId,
+        Guid userId,
+        string? reason,
+        CancellationToken ct)
+    {
+        if (!TryValidateReason(reason, out var auditReason, out var error))
+            return Result.Failure(error);
+
+        if (_trustedDeviceRepo is null)
+            return Result.Failure(DomainError.Unexpected(IdentityErrors.AdminUsersNotFound));
+
+        var result = await _trustedDeviceRepo.ResetPrimaryDeviceAsync(
+            userId,
+            "ADMIN_RESET",
+            _timeProvider.GetUtcNow(),
+            ct);
+        if (result.IsFailure)
+            return result;
+
+        await _auditWriter.WriteAsync(
+            new StaffAuditEntry(staffId, "IDENTITY_DEVICE_PRIMARY_RESET", "identity", "trusted_devices", userId, "identity.sessions.manage", auditReason),
+            ct);
+        return Result.Success();
+    }
+
+    public async Task<Result> RevokeAllDevicesAsync(
+        Guid staffId,
+        Guid userId,
+        string? reason,
+        CancellationToken ct)
+    {
+        if (!TryValidateReason(reason, out var auditReason, out var error))
+            return Result.Failure(error);
+
+        if (_trustedDeviceRepo is null)
+            return Result.Failure(DomainError.Unexpected(IdentityErrors.AdminUsersNotFound));
+
+        var result = await _trustedDeviceRepo.RevokeAllDevicesAsync(
+            userId,
+            "ADMIN_REVOKED_ALL",
+            _timeProvider.GetUtcNow(),
+            ct);
+        if (result.IsFailure)
+            return Result.Failure(result.Error);
+
+        await _auditWriter.WriteAsync(
+            new StaffAuditEntry(staffId, "IDENTITY_DEVICES_REVOKED_ALL", "identity", "trusted_devices", userId, "identity.sessions.manage", auditReason),
+            ct);
+        return Result.Success();
+    }
+
+    private static bool TryValidateReason(string? reason, out string trimmedReason, out DomainError error)
+    {
+        trimmedReason = reason?.Trim() ?? string.Empty;
+        if (trimmedReason.Length < 5)
+        {
+            error = DomainError.Validation(IdentityErrors.AdminUsersReasonRequired);
+            return false;
+        }
+
+        error = DomainError.None;
+        return true;
     }
 
     private static (int Page, int PageSize) NormalizePaging(int page, int pageSize)

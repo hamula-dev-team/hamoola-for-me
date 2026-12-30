@@ -28,26 +28,32 @@ class SecurityBlockScreen extends StatefulWidget {
 }
 
 class _SecurityBlockScreenState extends State<SecurityBlockScreen> {
-  late int _remainingSeconds;
+  late DateTime? _unlockAt;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _remainingSeconds = widget.minutes > 0 ? widget.minutes * 60 : 0;
-    if (widget.reason == 'locked' && _remainingSeconds > 0) {
+    if (widget.reason == 'locked' && widget.minutes > 0) {
+      _unlockAt = DateTime.now().add(Duration(minutes: widget.minutes));
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
-        setState(() {
-          if (_remainingSeconds > 0) {
-            _remainingSeconds--;
-          }
-          if (_remainingSeconds <= 0) {
-            _timer?.cancel();
-          }
-        });
+        final remaining = _remainingSeconds();
+        setState(() {});
+        if (remaining <= 0) {
+          _timer?.cancel();
+        }
       });
+    } else {
+      _unlockAt = null;
     }
+  }
+
+  int _remainingSeconds() {
+    final target = _unlockAt;
+    if (target == null) return 0;
+    final diff = target.difference(DateTime.now()).inSeconds;
+    return diff > 0 ? diff : 0;
   }
 
   @override
@@ -59,6 +65,10 @@ class _SecurityBlockScreenState extends State<SecurityBlockScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
     final (title, subtitle) = switch (widget.reason) {
       'banned' => (
           l10n.screenSecurityBlockBannedTitle,
@@ -76,19 +86,28 @@ class _SecurityBlockScreenState extends State<SecurityBlockScreen> {
           l10n.screenSecurityBlockDeletedTitle,
           l10n.screenSecurityBlockDeletedSubtitle,
         ),
+      'pending_deletion' => (
+          l10n.screenPendingDeletionTitle,
+          l10n.screenPendingDeletionSubtitle,
+        ),
       _ => (
           l10n.screenSecurityBlockLockedTitle,
           l10n.screenSecurityBlockLockedSubtitle,
         ),
     };
 
-    final remainingMinutes =
-        _remainingSeconds > 0 ? (_remainingSeconds / 60).ceil() : 0;
+    final secs = _remainingSeconds();
+    final remainingMinutes = secs > 0 ? (secs / 60).ceil() : 0;
 
     return PopScope(
-      canPop: true,
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          context.go('/login');
+        }
+      },
       child: Scaffold(
-        backgroundColor: ShipperColors.background,
+        backgroundColor: sem.canvas,
         body: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsetsDirectional.symmetric(
@@ -114,14 +133,14 @@ class _SecurityBlockScreenState extends State<SecurityBlockScreen> {
                         width: 56,
                         height: 56,
                         decoration: BoxDecoration(
-                          color: ShipperColors.amberBadgeBg,
+                          color: sem.warningBg,
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: const Center(
+                        child: Center(
                           child: AppIcon(
                             AppIconName.shieldAlert,
                             size: AppIconSize.lg,
-                            color: ShipperColors.accentOrange,
+                            color: sem.copper,
                           ),
                         ),
                       ),
@@ -131,14 +150,14 @@ class _SecurityBlockScreenState extends State<SecurityBlockScreen> {
                       title,
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w800,
-                            color: ShipperColors.textPrimary,
+                            color: sem.textPrimary,
                           ),
                     ),
                     const SizedBox(height: 10),
                     Text(
                       subtitle,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: ShipperColors.textSecondary,
+                            color: sem.textSecondary,
                             height: 1.5,
                           ),
                     ),
@@ -147,19 +166,19 @@ class _SecurityBlockScreenState extends State<SecurityBlockScreen> {
                       Container(
                         padding: const EdgeInsetsDirectional.all(14),
                         decoration: BoxDecoration(
-                          color: ShipperColors.amberCardBg,
+                          color: sem.warningBg,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: ShipperColors.secondary.withValues(alpha: 0.4),
+                            color: sem.copper.withValues(alpha: 0.4),
                           ),
                         ),
                         child: Text(
                           l10n.screenSecurityBlockLockedCountdown(
                             remainingMinutes,
                           ),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: ShipperColors.amberDark,
+                            color: sem.warning,
                           ),
                         ),
                       ),
@@ -171,8 +190,8 @@ class _SecurityBlockScreenState extends State<SecurityBlockScreen> {
                         child: ElevatedButton(
                           onPressed: () => context.push('/password-reset'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: ShipperColors.primary,
-                            foregroundColor: Colors.white,
+                            backgroundColor: sem.primary,
+                            foregroundColor: onPrimary,
                             shape: RoundedRectangleBorder(
                               borderRadius:
                                   BorderRadius.circular(ShipperRadii.button),
@@ -189,8 +208,8 @@ class _SecurityBlockScreenState extends State<SecurityBlockScreen> {
                         child: ElevatedButton(
                           onPressed: () => context.go('/register'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: ShipperColors.primary,
-                            foregroundColor: Colors.white,
+                            backgroundColor: sem.primary,
+                            foregroundColor: onPrimary,
                             shape: RoundedRectangleBorder(
                               borderRadius:
                                   BorderRadius.circular(ShipperRadii.button),
@@ -206,9 +225,9 @@ class _SecurityBlockScreenState extends State<SecurityBlockScreen> {
                       child: OutlinedButton(
                         onPressed: () => context.go('/login'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: ShipperColors.textPrimary,
-                          side: const BorderSide(
-                            color: ShipperColors.borderDefault,
+                          foregroundColor: sem.textPrimary,
+                          side: BorderSide(
+                            color: sem.borderDefault,
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius:

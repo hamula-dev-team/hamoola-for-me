@@ -106,8 +106,9 @@ export function DashboardPage() {
             </Link>
           </div>
 
-          {/* Identity Status Card */}
-          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#293548] dark:bg-[#131C31]">
+          {/* Identity Status Card (S-CARD-04: hidden from main home body once VERIFIED) */}
+          {user?.verificationStatus !== 'VERIFIED' && (
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#293548] dark:bg-[#131C31]">
             <div className="flex items-center justify-between">
               <span className="text-[13px] font-bold text-[#64748B] dark:text-[#94A3B8]">
                 {t('screens.DashboardScreen.cards.identityStatusTitle')}
@@ -118,21 +119,17 @@ export function DashboardPage() {
                 )}
                 <AppIcon
                   name={
-                    user?.verificationStatus === 'VERIFIED'
-                      ? 'shieldCheck'
-                      : user?.verificationStatus === 'UNDER_REVIEW'
-                        ? 'clock'
-                        : 'shieldAlert'
+                    user?.verificationStatus === 'UNDER_REVIEW'
+                      ? 'clock'
+                      : 'shieldAlert'
                   }
                   size="md"
                   className={
-                    user?.verificationStatus === 'VERIFIED'
-                      ? 'text-[#15803D] dark:text-[#4ADE80]'
-                      : user?.verificationStatus === 'UNDER_REVIEW'
-                        ? 'text-[#0F4C81] dark:text-[#60A5FA]'
-                        : user?.verificationStatus === 'REJECTED'
-                          ? 'text-[#DC2626] dark:text-[#F87171]'
-                          : 'text-[#F59E0B] dark:text-[#FBBF24]'
+                    user?.verificationStatus === 'UNDER_REVIEW'
+                      ? 'text-[#0F4C81] dark:text-[#60A5FA]'
+                      : user?.verificationStatus === 'REJECTED'
+                        ? 'text-[#DC2626] dark:text-[#F87171]'
+                        : 'text-[#F59E0B] dark:text-[#FBBF24]'
                   }
                 />
               </span>
@@ -159,7 +156,8 @@ export function DashboardPage() {
                 ? t('screens.DashboardScreen.cards.goToVerify')
                 : t('screens.DashboardScreen.cards.goToDocuments')}
             </Link>
-          </div>
+            </div>
+          )}
 
           {/* Commercial Shipper Upgrade Card */}
           <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#293548] dark:bg-[#131C31]">

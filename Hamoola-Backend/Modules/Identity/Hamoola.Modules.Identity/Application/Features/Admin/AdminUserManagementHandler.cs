@@ -30,17 +30,19 @@ public sealed class AdminUserManagementHandler
         _timeProvider = timeProvider;
     }
 
-    public async Task<Result<AdminPagedResult<AdminIdentityUserListItemDto>>> ListUsersAsync(
+    public async Task<Result<AdminIdentityUsersPageDto>> ListUsersAsync(
         string? search,
         string? role,
         string? globalStatus,
         int page,
         int pageSize,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? segment = null,
+        string? verificationStatus = null)
     {
         var (safePage, safeSize) = NormalizePaging(page, pageSize);
-        var result = await _userAdminRepo.ListUsersAsync(search, role, globalStatus, safePage, safeSize, ct);
-        return Result<AdminPagedResult<AdminIdentityUserListItemDto>>.Success(result);
+        var result = await _userAdminRepo.ListUsersAsync(search, role, globalStatus, safePage, safeSize, ct, segment, verificationStatus);
+        return Result<AdminIdentityUsersPageDto>.Success(result);
     }
 
     public async Task<Result<AdminIdentityUserDetailDto>> GetUserDetailAsync(Guid userId, CancellationToken ct)
@@ -63,11 +65,13 @@ public sealed class AdminUserManagementHandler
             return Result.Failure(error);
 
         var now = _timeProvider.GetUtcNow();
+        if (lockedUntil.HasValue && lockedUntil.Value <= now)
+            return Result.Failure(DomainError.Validation(IdentityErrors.AdminUsersLockInvalidUntil));
+
         var result = await _userAdminRepo.LockUserAsync(userId, expectedRowVersion, lockedUntil, now, ct);
         if (result.IsFailure)
             return result;
 
-        await _refreshTokenRepo.RevokeAllForUserAsync(userId, "ADMIN_LOCKED", now, ct);
         await WriteAuditAsync(staffId, "IDENTITY_USER_LOCKED", "users", userId, "identity.users.lock", trimmedReason, ct);
         return Result.Success();
     }
@@ -118,11 +122,11 @@ public sealed class AdminUserManagementHandler
         if (!TryValidateReasonAndToken(reason, rowVersion, out var trimmedReason, out var expectedRowVersion, out var error))
             return Result.Failure(error);
 
-        var result = await _userAdminRepo.BanUserAsync(userId, expectedRowVersion, ct);
+        var now = _timeProvider.GetUtcNow();
+        var result = await _userAdminRepo.BanUserAsync(userId, expectedRowVersion, now, ct);
         if (result.IsFailure)
             return result;
 
-        await _refreshTokenRepo.RevokeAllForUserAsync(userId, "ADMIN_BANNED", _timeProvider.GetUtcNow(), ct);
         await WriteAuditAsync(staffId, "IDENTITY_USER_BANNED", "users", userId, "identity.users.ban", trimmedReason, ct);
         return Result.Success();
     }
@@ -173,31 +177,9 @@ public sealed class AdminUserManagementHandler
             return result;
 
         await _refreshTokenRepo.RevokeAllForUserAsync(userId, "ADMIN_PHONE_CHANGED", now, ct);
-        await WriteAuditAsync(staffId, "IDENTITY_USER_PHONE_CHANGED", "users", userId, "identity.users.change_phone", trimmedReason, ct);
-        return Result.Success();
-    }
-
-    public async Task<Result> UpdatePreferredLanguageAsync(
-        Guid staffId,
-        Guid userId,
-        string? rowVersion,
-        string? preferredLanguage,
-        string? reason,
-        CancellationToken ct)
-    {
-        if (!RowVersionToken.TryParse(rowVersion, out var expectedRowVersion))
-            return Result.Failure(DomainError.Conflict("Common.Concurrency.InvalidToken"));
-
-        var lang = preferredLanguage?.Trim().ToLowerInvariant();
-        if (lang is not ("ar" or "en"))
-            return Result.Failure(DomainError.Validation(IdentityErrors.AdminUsersLanguageInvalid));
-
-        var result = await _userAdminRepo.UpdatePreferredLanguageAsync(userId, expectedRowVersion, lang, ct);
-        if (result.IsFailure)
-            return result;
-
-        var auditReason = string.IsNullOrWhiteSpace(reason) ? $"Language set to {lang}" : reason.Trim();
-        await WriteAuditAsync(staffId, "IDENTITY_USER_LANGUAGE_UPDATED", "users", userId, "identity.users.view", auditReason, ct);
+        var newPhone = $"{normalized.CountryCode}{normalized.PhoneNumber}";
+        var auditReason = $"{trimmedReason} [phone: {result.Value} -> {newPhone}]";
+        await WriteAuditAsync(staffId, "IDENTITY_USER_PHONE_CHANGED", "users", userId, "identity.users.change_phone", auditReason, ct);
         return Result.Success();
     }
 

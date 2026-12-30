@@ -2,14 +2,18 @@ using System.Globalization;
 using System.Resources;
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.Modules.Identity.Application.Abstractions;
+using Hamoola.Modules.Identity.Infrastructure.Options;
 using Hamoola.Modules.Identity.Resources;
+using Microsoft.Extensions.Options;
 
 namespace Hamoola.Modules.Identity.Infrastructure.Services;
 
 /// <summary>
-/// Reads live OTP policy, SMS templates, preview flags, and gateway URL parameters from <see cref="ISystemSettingsReader"/>.
+/// Reads live OTP policy, SMS templates, preview flags, and gateway connection parameters from <see cref="ISystemSettingsReader"/>.
 /// </summary>
-internal sealed class SystemSettingsOtpPolicyProvider(ISystemSettingsReader settingsReader) : IOtpPolicyProvider
+internal sealed class SystemSettingsOtpPolicyProvider(
+    ISystemSettingsReader settingsReader,
+    IOptions<SmsGatewayOptions>? gatewayOptions = null) : IOtpPolicyProvider
 {
     private static readonly ResourceManager Resources = new(typeof(IdentityResource));
     private static readonly CultureInfo ArabicCulture = CultureInfo.GetCultureInfo("ar");
@@ -46,11 +50,24 @@ internal sealed class SystemSettingsOtpPolicyProvider(ISystemSettingsReader sett
         var templateAr = ParseTemplate(otpValues, "identity.otp.sms_template_ar", defaultTemplateAr);
         var templateEn = ParseTemplate(otpValues, "identity.otp.sms_template_en", defaultTemplateEn);
 
+        var opts = gatewayOptions?.Value;
         var gatewayBaseUrl = gwValues.TryGetValue("identity.sms_gateway.base_url", out var rawUrl)
             && !string.IsNullOrWhiteSpace(rawUrl)
             ? rawUrl.Trim().TrimEnd('/')
-            : null;
+            : (!string.IsNullOrWhiteSpace(opts?.BaseUrl) ? opts.BaseUrl.Trim().TrimEnd('/') : null);
         var gatewayTimeout = SystemSettingParser.ParseBoundedInt(gwValues, "identity.sms_gateway.timeout_seconds", 10, 2, 60);
+        var gatewayUsername = gwValues.TryGetValue("identity.sms_gateway.username", out var rawUsername)
+            && !string.IsNullOrWhiteSpace(rawUsername)
+            ? rawUsername.Trim()
+            : (!string.IsNullOrWhiteSpace(opts?.Username) ? opts.Username.Trim() : null);
+        var gatewayPassword = gwValues.TryGetValue("identity.sms_gateway.password", out var rawPassword)
+            && !string.IsNullOrWhiteSpace(rawPassword)
+            ? rawPassword
+            : (!string.IsNullOrWhiteSpace(opts?.Password) ? opts.Password : null);
+        var gatewayDeviceId = gwValues.TryGetValue("identity.sms_gateway.device_id", out var rawDeviceId)
+            && !string.IsNullOrWhiteSpace(rawDeviceId)
+            ? rawDeviceId.Trim()
+            : (!string.IsNullOrWhiteSpace(opts?.DeviceId) ? opts.DeviceId.Trim() : null);
 
         return new OtpPolicy(
             codeLength,
@@ -66,7 +83,10 @@ internal sealed class SystemSettingsOtpPolicyProvider(ISystemSettingsReader sett
             templateAr,
             templateEn,
             gatewayBaseUrl,
-            gatewayTimeout);
+            gatewayTimeout,
+            gatewayUsername,
+            gatewayPassword,
+            gatewayDeviceId);
     }
 
     private static string ParseTemplate(IReadOnlyDictionary<string, string> values, string key, string fallback)

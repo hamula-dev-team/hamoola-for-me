@@ -26,7 +26,8 @@ public sealed record ResendOtpResponse(
 public sealed class ResendOtpHandler(
     IRegistrationRepository repository,
     IPhoneNumberValidator phoneValidator,
-    OtpChallengeDispatcher otpDispatcher)
+    OtpChallengeDispatcher otpDispatcher,
+    TimeProvider? timeProvider = null)
 {
     public async Task<Result<ResendOtpResponse>> HandleAsync(
         ResendOtpCommand command,
@@ -73,9 +74,28 @@ public sealed class ResendOtpHandler(
             return Result.Failure<ResendOtpResponse>(DomainError.NotFound(IdentityErrors.OtpResendUserNotFound));
         }
 
+        var account = await repository.GetPortalAccountByUserIdAsync(user.Id, cancellationToken);
+        if (account is null || !string.Equals(account.PortalCode, portalCode, StringComparison.OrdinalIgnoreCase))
+        {
+            return Result.Failure<ResendOtpResponse>(DomainError.NotFound(IdentityErrors.OtpResendUserNotFound));
+        }
+
         if (purpose == OtpPurpose.Registration && user.HasPassword && user.IsPhoneVerified)
         {
             return Result.Failure<ResendOtpResponse>(DomainError.Conflict(IdentityErrors.OtpResendAlreadyCompleted));
+        }
+
+        var accessError = purpose switch
+        {
+            OtpPurpose.DeviceVerification => UserAccessGuard.EvaluateLogin(
+                user,
+                account,
+                (timeProvider ?? TimeProvider.System).GetUtcNow()),
+            _ => UserAccessGuard.EvaluatePasswordResetStart(user, account)
+        };
+        if (accessError is not null)
+        {
+            return Result.Failure<ResendOtpResponse>(accessError);
         }
 
         var issueResult = await otpDispatcher.IssueAndSendAsync(

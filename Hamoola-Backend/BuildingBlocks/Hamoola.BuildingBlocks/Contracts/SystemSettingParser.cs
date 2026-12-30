@@ -34,4 +34,13 @@ public static class SystemSettingParser
         => values.TryGetValue(key, out var raw) && !string.IsNullOrWhiteSpace(raw)
             ? raw.Trim()
             : fallback;
+
+    /// <summary>Parses a boolean setting value for <paramref name="key"/>, or returns <paramref name="fallback"/>.</summary>
+    public static bool ParseBool(
+        IReadOnlyDictionary<string, string> values,
+        string key,
+        bool fallback)
+        => values.TryGetValue(key, out var raw) && bool.TryParse(raw?.Trim(), out var parsed)
+            ? parsed
+            : fallback;
 }

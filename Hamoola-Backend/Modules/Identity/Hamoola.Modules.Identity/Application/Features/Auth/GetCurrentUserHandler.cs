@@ -5,7 +5,7 @@ using Hamoola.Modules.Identity.Domain.Enums;
 
 namespace Hamoola.Modules.Identity.Application.Features.Auth;
 
-public sealed class GetCurrentUserHandler(IAuthRepository repository)
+public sealed class GetCurrentUserHandler(IAuthRepository repository, TimeProvider timeProvider)
 {
     public async Task<Result<AuthenticatedUserDto>> HandleAsync(
         Guid userId,
@@ -22,7 +22,7 @@ public sealed class GetCurrentUserHandler(IAuthRepository repository)
             return Result.Failure<AuthenticatedUserDto>(DomainError.NotFound(IdentityErrors.AuthMeAccountNotFound));
         }
 
-        var accessError = UserAccessGuard.EvaluateMe(user, account);
+        var accessError = UserAccessGuard.EvaluateMe(user, account, timeProvider.GetUtcNow());
         if (accessError is not null)
         {
             return Result.Failure<AuthenticatedUserDto>(accessError);

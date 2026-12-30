@@ -20,7 +20,10 @@ public sealed record OtpPolicy(
     string SmsTemplateAr,
     string SmsTemplateEn,
     string? GatewayBaseUrl,
-    int GatewayTimeoutSeconds);
+    int GatewayTimeoutSeconds,
+    string? GatewayUsername = null,
+    string? GatewayPassword = null,
+    string? GatewayDeviceId = null);
 
 /// <summary>
 /// Provides live OTP configuration from <c>settings.entries</c>.

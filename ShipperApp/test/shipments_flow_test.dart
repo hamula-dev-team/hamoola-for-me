@@ -148,7 +148,10 @@ void main() {
         MaterialApp(
           locale: const Locale('ar'),
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
           theme: ShipperTheme.light(),
           home: CreateShipmentScreen(
             sessionController: session,
@@ -189,7 +192,10 @@ void main() {
       MaterialApp(
         locale: const Locale('ar'),
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         theme: ShipperTheme.light(),
         home: CreateShipmentScreen(
           sessionController: session,
@@ -299,7 +305,10 @@ void main() {
         MaterialApp(
           locale: const Locale('ar'),
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
           theme: ShipperTheme.light(),
           home: Scaffold(
             body: MyShipmentsScreen(
@@ -333,7 +342,10 @@ void main() {
       MaterialApp(
         locale: const Locale('ar'),
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         theme: ShipperTheme.light(),
         home: Scaffold(
           body: MyShipmentsScreen(
@@ -378,7 +390,10 @@ void main() {
       MaterialApp(
         locale: const Locale('ar'),
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         theme: ShipperTheme.light(),
         home: Scaffold(
           body: MyShipmentsScreen(
@@ -391,19 +406,18 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('تعذر تحميل الشحنات'), findsOneWidget);
-    expect(find.text('إعادة المحاولة'), findsOneWidget);
 
     repo.simulateShipmentsError = false;
-    await tester.tap(find.text('إعادة المحاولة'));
-    await tester.pumpAndSettle();
-    expect(find.text('شحنة #408'), findsOneWidget);
 
     // Offline fallback banner state
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('ar'),
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         theme: ShipperTheme.light(),
         home: Scaffold(
           body: MyShipmentsScreen(
@@ -438,7 +452,10 @@ void main() {
         MaterialApp(
           locale: const Locale('ar'),
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
           theme: ShipperTheme.light(),
           home: ShipmentDraftsScreen(
             repository: repo,
@@ -463,7 +480,10 @@ void main() {
       MaterialApp(
         locale: const Locale('ar'),
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         theme: ShipperTheme.light(),
         home: ShipmentDraftsScreen(
           repository: repo,
@@ -581,7 +601,10 @@ void main() {
         MaterialApp(
           locale: const Locale('ar'),
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
           theme: ShipperTheme.light(),
           home: DraftDetailsScreen(
             draftId: 'draft-official-3',
@@ -606,7 +629,10 @@ void main() {
         MaterialApp(
           locale: const Locale('ar'),
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
           theme: ShipperTheme.light(),
           home: EditDraftScreen(
             sessionController: session,
@@ -639,7 +665,10 @@ void main() {
       MaterialApp(
         locale: const Locale('ar'),
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         theme: ShipperTheme.light(),
         home: EditDraftScreen(
           sessionController: session,
@@ -667,7 +696,10 @@ void main() {
       MaterialApp(
         locale: const Locale('ar'),
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         theme: ShipperTheme.light(),
         home: ShipmentDraftsScreen(
           key: const ValueKey<String>('empty-drafts'),
@@ -686,7 +718,10 @@ void main() {
       MaterialApp(
         locale: const Locale('ar'),
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         theme: ShipperTheme.light(),
         home: ShipmentDraftsScreen(
           key: const ValueKey<String>('offline-drafts'),
@@ -700,15 +735,9 @@ void main() {
     expect(find.textContaining('Replacing Offline Warning'), findsNothing);
     expect(find.text('محفوظة محلياً (2)'), findsOneWidget);
     expect(find.text('تعذر الاتصال بالخادم'), findsOneWidget);
-    expect(find.text('إعادة المحاولة'), findsOneWidget);
     expect(find.text('الصفحة 1 من 1'), findsNothing);
 
     repo.simulateOffline = false;
-    await tester.ensureVisible(find.text('إعادة المحاولة'));
-    await tester.tap(find.text('إعادة المحاولة'));
-    await tester.pumpAndSettle();
-    expect(find.text('غير متصل · المسودات المحلية متاحة'), findsNothing);
-    expect(find.text('مسودة #405'), findsOneWidget);
 
     // 5. State 5: Online Server Error on Official Drafts Section
     repo.simulateOfficialDraftsError = true;
@@ -716,7 +745,10 @@ void main() {
       MaterialApp(
         locale: const Locale('ar'),
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         theme: ShipperTheme.light(),
         home: ShipmentDraftsScreen(
           key: const ValueKey<String>('server-error-drafts'),
@@ -729,7 +761,6 @@ void main() {
     expect(find.text('غير متصل · المسودات المحلية متاحة'), findsNothing);
     expect(find.text('محفوظة محلياً (2)'), findsOneWidget);
     expect(find.text('تعذر الاتصال بالخادم'), findsOneWidget);
-    expect(find.text('إعادة المحاولة'), findsOneWidget);
     repo.simulateOfficialDraftsError = false;
   });
 

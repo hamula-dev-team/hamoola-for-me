@@ -30,7 +30,8 @@ internal static class RbacManagementEndpoints
         bool IsActive,
         string DefaultRoleNameAr,
         string DefaultRoleNameEn,
-        IReadOnlyList<string>? PermissionCodes);
+        IReadOnlyList<string>? PermissionCodes,
+        string? RowVersion = null);
 
     /// <summary>Request payload for creating an approved role inside a department.</summary>
     public sealed record CreateRoleRequest(
@@ -45,14 +46,16 @@ internal static class RbacManagementEndpoints
         string NameAr,
         string NameEn,
         bool IsActive,
-        IReadOnlyList<string>? PermissionCodes);
+        IReadOnlyList<string>? PermissionCodes,
+        string? RowVersion = null);
 
     /// <summary>Request payload for enabling/disabling or renaming an existing operational permission.</summary>
     public sealed record UpdatePermissionRequest(
         string NameAr,
         string NameEn,
         string DepartmentCode,
-        bool IsActive);
+        bool IsActive,
+        string? RowVersion = null);
 
     public static void MapRbacManagementRoutes(this IEndpointRouteBuilder endpoints)
     {
@@ -101,7 +104,8 @@ internal static class RbacManagementEndpoints
                     request.DefaultRoleNameAr,
                     request.DefaultRoleNameEn,
                     request.PermissionCodes,
-                    actorContext.ActorUserId ?? Guid.Empty),
+                    actorContext.ActorUserId ?? Guid.Empty,
+                    request.RowVersion),
                 cancellationToken);
 
             return result.ToHttpResult(StaffErrors.RbacDepartmentUpdateSuccess, localizer, sharedLocalizer, httpContext);
@@ -152,7 +156,8 @@ internal static class RbacManagementEndpoints
                     request.NameEn,
                     request.IsActive,
                     request.PermissionCodes,
-                    actorContext.ActorUserId ?? Guid.Empty),
+                    actorContext.ActorUserId ?? Guid.Empty,
+                    request.RowVersion),
                 cancellationToken);
 
             return result.ToHttpResult(StaffErrors.RbacRoleUpdateSuccess, localizer, sharedLocalizer, httpContext);
@@ -178,7 +183,8 @@ internal static class RbacManagementEndpoints
                     request.NameEn,
                     request.DepartmentCode,
                     request.IsActive,
-                    actorContext.ActorUserId ?? Guid.Empty),
+                    actorContext.ActorUserId ?? Guid.Empty,
+                    request.RowVersion),
                 cancellationToken);
 
             return result.ToHttpResult(StaffErrors.RbacPermissionUpdateSuccess, localizer, sharedLocalizer, httpContext);

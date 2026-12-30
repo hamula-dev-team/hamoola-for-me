@@ -462,8 +462,6 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
                               const SizedBox(height: 10),
                               _OfficialDraftsErrorCard(
                                 title: l10n.screenDraftsServerErrorTitle,
-                                retryLabel: l10n.screenShipmentsRetryBtn,
-                                onRetry: _controller.retryLoad,
                               ),
                             ] else if (pageOfficialDrafts.isNotEmpty) ...[
                               _DraftSectionHeader(
@@ -503,8 +501,6 @@ class _ShipmentDraftsScreenState extends State<ShipmentDraftsScreen> {
                                 !hasAnyResults) ...[
                               _OfficialDraftsErrorCard(
                                 title: l10n.screenDraftsServerErrorTitle,
-                                retryLabel: l10n.screenShipmentsRetryBtn,
-                                onRetry: _controller.retryLoad,
                               ),
                             ],
                           ],
@@ -1247,13 +1243,9 @@ class _OfflineDraftsBanner extends StatelessWidget {
 class _OfficialDraftsErrorCard extends StatelessWidget {
   const _OfficialDraftsErrorCard({
     required this.title,
-    required this.retryLabel,
-    required this.onRetry,
   });
 
   final String title;
-  final String retryLabel;
-  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -1286,34 +1278,6 @@ class _OfficialDraftsErrorCard extends StatelessWidget {
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: ShipperColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 14),
-          OutlinedButton.icon(
-            onPressed: onRetry,
-            icon: const AppIcon(
-              AppIconName.refresh,
-              size: AppIconSize.sm,
-              color: ShipperColors.primary,
-            ),
-            label: Text(
-              retryLabel,
-              style: const TextStyle(
-                fontFamily: ShipperTheme.fontFamily,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: ShipperColors.primary,
-              ),
-            ),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(150, 42),
-              side: const BorderSide(
-                color: ShipperColors.primary,
-                width: 1.2,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
             ),
           ),
         ],

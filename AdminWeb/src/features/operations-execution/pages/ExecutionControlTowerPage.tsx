@@ -2,7 +2,7 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
-import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
+import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
@@ -41,8 +41,8 @@ function formatCleanUtc(iso: string | null | undefined): string {
 
 export function ExecutionControlTowerPage() {
   const { t, i18n } = useTranslation(['execution', 'common']);
-  const { role } = useAdminSession();
-  const isSuperAdmin = role === 'SuperAdmin';
+  const { currentStaff } = useAdminStore();
+  const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
 

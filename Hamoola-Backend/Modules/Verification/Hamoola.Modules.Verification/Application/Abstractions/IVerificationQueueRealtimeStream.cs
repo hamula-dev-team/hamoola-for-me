@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Threading.Channels;
 
 namespace Hamoola.Modules.Verification.Application.Abstractions;
@@ -7,7 +8,10 @@ namespace Hamoola.Modules.Verification.Application.Abstractions;
 /// </summary>
 public interface IVerificationQueueRealtimeStream
 {
-    (Guid SubscriptionId, ChannelReader<string> Reader) Subscribe();
+    bool TrySubscribe(
+        Guid staffId,
+        out Guid subscriptionId,
+        [NotNullWhen(true)] out ChannelReader<string>? reader);
 
     void Unsubscribe(Guid subscriptionId);
 }

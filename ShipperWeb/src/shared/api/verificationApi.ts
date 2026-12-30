@@ -46,6 +46,29 @@ export interface MyPersonalIdVerificationDto {
   documents: VerificationDocumentDto[];
 }
 
+export interface CompanyDraftDto {
+  companyRole: string | null;
+  enterpriseName: string | null;
+  commercialRegistrationNumber: string | null;
+  crExpiryDate: string | null;
+  transportLicenseNumber: string | null;
+  transportLicenseExpiryDate: string | null;
+}
+
+export interface MyCompanyVerificationDto {
+  requestId: string | null;
+  status: 'NOT_SUBMITTED' | 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  attemptNumber: number;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  rejectionReason: string | null;
+  isLockedForReview: boolean;
+  canEdit: boolean;
+  isPersonalIdVerified: boolean;
+  draft: CompanyDraftDto | null;
+  documents: VerificationDocumentDto[];
+}
+
 export interface ShipperProfileSummaryDto {
   shipperId: string;
   portalAccountId: string;
@@ -103,6 +126,35 @@ export function submitPersonalIdVerificationApi(
 ): Promise<ShipperApiResult<MyPersonalIdVerificationDto>> {
   return requestShipperFormApi<MyPersonalIdVerificationDto>(
     '/api/v1/verification/personal-id/submit',
+    {
+      language,
+      token,
+      formData,
+    },
+  );
+}
+
+export function fetchMyCompanyVerificationApi(
+  token: string,
+  language: string,
+): Promise<ShipperApiResult<MyCompanyVerificationDto>> {
+  return requestShipperApi<MyCompanyVerificationDto>(
+    '/api/v1/verification/company/me',
+    {
+      method: 'GET',
+      language,
+      token,
+    },
+  );
+}
+
+export function submitCompanyVerificationApi(
+  token: string,
+  formData: FormData,
+  language: string,
+): Promise<ShipperApiResult<MyCompanyVerificationDto>> {
+  return requestShipperFormApi<MyCompanyVerificationDto>(
+    '/api/v1/verification/company/submit',
     {
       language,
       token,

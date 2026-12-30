@@ -23,6 +23,9 @@ abstract final class DriverColors {
   static const Color whatsappBadgeBg = Color(0xFFDCFCE7);
   static const Color whatsappGreen = Color(0xFF16A34A);
   static const Color success = Color(0xFF15803D);
+  static const Color successPillBorder = Color(0xFFBBF7D0);
+  static const Color dangerSurfaceBg = Color(0xFFFFF5F5);
+  static const Color dangerSurfaceBorder = Color(0xFFFEE2E2);
 }
 
 /// Design system corner radius tokens for DriverApp.

@@ -1,7 +1,10 @@
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
+import {
+  deriveAdminPortalRole,
+  useAdminStore,
+} from '../../../shared/admin/adminStore.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import {
@@ -49,7 +52,11 @@ const TABS: readonly LoadsMarketplaceTabKey[] = [
 /** Screen: Loads, Marketplace Publishing Cycles, Holds, Post-Award Reversals & Disputes. */
 export function LoadsMarketplacePage() {
   const { t } = useTranslation(['loadsMarketplace', 'common']);
-  const { role } = useAdminSession();
+  const { currentStaff } = useAdminStore();
+  const role = deriveAdminPortalRole(
+    currentStaff.roles,
+    currentStaff.departmentCode,
+  );
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialTab = (() => {

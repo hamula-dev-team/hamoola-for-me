@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { useAdminStore } from '../admin/adminStore.ts';
-import { useAdminSession } from '../auth/adminSessionContext.ts';
+import {
+  deriveAdminPortalRole,
+  useAdminStore,
+} from '../admin/adminStore.ts';
 import { filterNavGroupsForRole } from '../config/navigationMap.ts';
 import { useEscapeLayer } from '../keyboard/useEscapeLayer.ts';
 import { usePortalShortcuts } from '../keyboard/usePortalShortcuts.ts';
@@ -31,11 +33,16 @@ function readInitialPinned(): boolean {
  * Unified AdminShellLayout delegating navigation to the shared collapsible/pinnable AdminSidebar
  * with live inline filtering, mouseenter/mouseleave auto-expand, Ctrl+K quick jump, and queue notices.
  */
-export function AdminShellLayout({ children }: { children: React.ReactNode }) {
+export function AdminShellLayout({
+  children,
+  wideWorkspace = false,
+}: {
+  children: React.ReactNode;
+  wideWorkspace?: boolean;
+}) {
   const { t, i18n } = useTranslation(['admin', 'common']);
   const navigate = useNavigate();
   const location = useLocation();
-  const { role, setRole } = useAdminSession();
   const {
     currentStaff,
     hasPermission,
@@ -44,6 +51,10 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
     acknowledgeQueueNotice,
     signOut,
   } = useAdminStore();
+  const role = deriveAdminPortalRole(
+    currentStaff.roles,
+    currentStaff.departmentCode,
+  );
 
   const [isPinned, setIsPinned] = useState<boolean>(readInitialPinned);
   const [isHovered, setIsHovered] = useState(false);
@@ -52,7 +63,6 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
-
   const isAr = !i18n.language.startsWith('en');
   const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
   const isExpanded = isPinned || isHovered;
@@ -161,7 +171,6 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
           currentPathname={location.pathname}
           onTogglePin={handleTogglePin}
           onOpenQuickJump={openQuickJump}
-          onChangeRole={setRole}
           onRequestExpandFooter={() => setIsHovered(true)}
           onSignOut={handleSignOut}
           onItemSelect={() => setMobileNavOpen(false)}
@@ -187,7 +196,6 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
               currentPathname={location.pathname}
               onCloseMobile={() => setMobileNavOpen(false)}
               onOpenQuickJump={openQuickJump}
-              onChangeRole={setRole}
               onSignOut={handleSignOut}
               onItemSelect={() => setMobileNavOpen(false)}
             />
@@ -241,7 +249,11 @@ export function AdminShellLayout({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-6">
+        <main
+          className={`mx-auto w-full flex-1 px-4 py-5 sm:px-6 sm:py-6 ${
+            wideWorkspace ? 'max-w-[1800px]' : 'max-w-7xl'
+          }`}
+        >
           {children}
         </main>
       </div>

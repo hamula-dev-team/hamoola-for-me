@@ -5,6 +5,7 @@ import 'package:driver_app/core/icons/app_icon.dart';
 import 'package:driver_app/core/icons/app_icon_name.dart';
 import 'package:driver_app/core/l10n/l10n_extension.dart';
 import 'package:driver_app/core/theme/driver_theme.dart';
+import 'package:driver_app/shared/widgets/system_message_dialog.dart';
 
 /// Bottom customer support section with toll-free phone and WhatsApp cards.
 class SupportSection extends StatelessWidget {
@@ -21,14 +22,16 @@ class SupportSection extends StatelessWidget {
         mode: LaunchMode.externalApplication,
       );
       if (!launched && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.screenLoginSupportLaunchFailed)),
+        await showDriverSystemErrorDialog(
+          context,
+          message: l10n.screenLoginSupportLaunchFailed,
         );
       }
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.screenLoginSupportLaunchFailed)),
+        await showDriverSystemErrorDialog(
+          context,
+          message: l10n.screenLoginSupportLaunchFailed,
         );
       }
     }
@@ -37,14 +40,16 @@ class SupportSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem = Theme.of(context).extension<HamoulaDriverSemanticTheme>() ??
+        HamoulaDriverSemanticTheme.light;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Divider(
-                color: DriverColors.borderSubtle,
+                color: sem.borderSubtle,
                 thickness: 1,
               ),
             ),
@@ -52,17 +57,17 @@ class SupportSection extends StatelessWidget {
               padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
               child: Text(
                 l10n.screenLoginSupportDivider,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: DriverTheme.fontFamily,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,
-                  color: DriverColors.textSecondary,
+                  color: sem.textSecondary,
                 ),
               ),
             ),
-            const Expanded(
+            Expanded(
               child: Divider(
-                color: DriverColors.borderSubtle,
+                color: sem.borderSubtle,
                 thickness: 1,
               ),
             ),

@@ -1,12 +1,26 @@
 namespace Hamoola.Modules.Verification.Application.Abstractions;
 
+/// <summary>Per-section verification state inside a unified dossier.</summary>
+public sealed record VerificationSectionDto(
+    string SectionType,
+    string Status,
+    string? RejectionReason,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? ReviewedAt,
+    bool CanEdit,
+    string? RejectType = null,
+    string? RejectionCode = null);
+
 /// <summary>Uploaded verification attachment metadata without exposing internal storage keys.</summary>
 public sealed record VerificationDocumentDto(
     Guid Id,
     string DocumentType,
     string MimeType,
     int FileSizeBytes,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string? SectionType = null,
+    string? DownloadUrl = null,
+    string? ChecksumSha256 = null);
 
 /// <summary>Applicant-submitted national identity draft values.</summary>
 public sealed record PersonalIdDraftDto(
@@ -34,18 +48,93 @@ public sealed record MyPersonalIdVerificationDto(
     bool IsLockedForReview,
     bool CanEdit,
     PersonalIdDraftDto? Draft,
-    IReadOnlyList<VerificationDocumentDto> Documents);
+    IReadOnlyList<VerificationDocumentDto> Documents,
+    IReadOnlyList<VerificationSectionDto>? Sections = null,
+    string ExpiryStatus = "VALID",
+    DateOnly? NextDocumentExpiry = null);
 
 public sealed record PersonalIdEditEligibility(
     string? Status,
     bool IsLockedForReview);
+
+public sealed record CompanyDraftDto(
+    string? CompanyRole,
+    string? EnterpriseName,
+    string? CommercialRegistrationNumber,
+    DateOnly? CrExpiryDate,
+    string? TransportLicenseNumber,
+    DateOnly? TransportLicenseExpiryDate);
+
+public sealed record MyCompanyVerificationDto(
+    Guid? RequestId,
+    string Status,
+    short AttemptNumber,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? ReviewedAt,
+    string? RejectionReason,
+    bool IsLockedForReview,
+    bool CanEdit,
+    bool IsPersonalIdVerified,
+    CompanyDraftDto? Draft,
+    IReadOnlyList<VerificationDocumentDto> Documents,
+    IReadOnlyList<VerificationSectionDto>? Sections = null,
+    string ExpiryStatus = "VALID",
+    DateOnly? NextDocumentExpiry = null);
+
+public sealed record DriverDraftDto(
+    string? DriverType,
+    string? LicenseNumber,
+    string? LicenseCategory,
+    DateOnly? LicenseExpiryDate);
+
+public sealed record MyDriverVerificationDto(
+    Guid? RequestId,
+    Guid? PersonalIdRequestId,
+    Guid? SubmissionGroupId,
+    string Status,
+    short AttemptNumber,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? ReviewedAt,
+    string? RejectionReason,
+    bool IsLockedForReview,
+    bool CanEdit,
+    bool IsAlreadyVerified,
+    PersonalIdDraftDto? PersonalIdDraft,
+    DriverDraftDto? DriverDraft,
+    IReadOnlyList<VerificationDocumentDto> Documents,
+    IReadOnlyList<VerificationSectionDto>? Sections = null,
+    string ExpiryStatus = "VALID",
+    DateOnly? NextDocumentExpiry = null);
+
+public sealed record MyPartnerVerificationDto(
+    Guid? RequestId,
+    Guid? PersonalIdRequestId,
+    Guid? SubmissionGroupId,
+    string Status,
+    short AttemptNumber,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? ReviewedAt,
+    string? RejectionReason,
+    bool IsLockedForReview,
+    bool CanEdit,
+    bool IsAlreadyVerified,
+    PersonalIdDraftDto? PersonalIdDraft,
+    CompanyDraftDto? CompanyDraft,
+    IReadOnlyList<VerificationDocumentDto> Documents,
+    IReadOnlyList<VerificationSectionDto>? Sections = null,
+    string ExpiryStatus = "VALID",
+    DateOnly? NextDocumentExpiry = null);
 
 public sealed record StoredDocumentAccessDto(
     Guid RequestId,
     Guid OwnerUserId,
     string DocumentType,
     string FileStorageKey,
-    string MimeType);
+    string MimeType,
+    string? RequestStatus = null,
+    Guid? AssignedStaffId = null,
+    DateTimeOffset? AssignmentExpiresAt = null,
+    Guid? PortalAccountId = null);
 
 /// <summary>Pending queue revocation or expiration notice requiring acknowledgement by the affected officer.</summary>
 public sealed record AdminQueueNoticeDto(
@@ -93,10 +182,9 @@ public sealed record AdminVerificationRequestRecord(
     DateTimeOffset? AssignedAt,
     DateTimeOffset? AssignmentExpiresAt,
     int AssignmentVersion,
-    IReadOnlyDictionary<string, string>? ReviewDraftData,
-    string? ReviewDraftNotes,
     IReadOnlyDictionary<string, string> SubmittedDraft,
-    IReadOnlyList<VerificationDocumentDto> Documents);
+    IReadOnlyList<VerificationDocumentDto> Documents,
+    IReadOnlyList<VerificationSectionDto>? Sections = null);
 
 /// <summary>Scoped verification queue item projection with colleague-isolation redaction applied.</summary>
 public sealed record AdminVerificationRequestDto(
@@ -123,24 +211,62 @@ public sealed record AdminVerificationRequestDto(
     DateTimeOffset? AssignedAt,
     DateTimeOffset? AssignmentExpiresAt,
     int? AssignmentVersion,
-    bool HasSavedDraft,
-    IReadOnlyDictionary<string, string>? ReviewDraftData,
-    string? ReviewDraftNotes,
     IReadOnlyDictionary<string, string> SubmittedDraft,
-    IReadOnlyList<VerificationDocumentDto> Documents);
+    IReadOnlyList<VerificationDocumentDto> Documents,
+    IReadOnlyList<VerificationSectionDto>? Sections = null);
 
-public sealed record ApproveVerificationOutcome(
+public sealed record AdminSectionDecisionInput(
+    string SectionType,
+    string Decision,
+    string? RejectionReason = null,
+    string? RejectionCode = null,
+    string? RejectType = null);
+
+public sealed record RejectionReasonDto(
+    string Code,
+    string TitleAr,
+    string TitleEn,
+    string? DescriptionAr,
+    string? DescriptionEn,
+    string DefaultRejectType,
+    IReadOnlyList<string> ApplicableSections,
+    bool IsActive,
+    int SortOrder,
+    string? RowVersion = null);
+
+public sealed record UpsertRejectionReasonRequest(
+    string Code,
+    string TitleAr,
+    string TitleEn,
+    string? DescriptionAr,
+    string? DescriptionEn,
+    string DefaultRejectType,
+    IReadOnlyList<string> ApplicableSections,
+    bool IsActive,
+    int SortOrder,
+    string? ExpectedRowVersion = null);
+
+public sealed record VerificationAuditEventDto(
+    Guid Id,
+    Guid RequestId,
+    string? SectionCode,
+    string EventType,
+    string ActorType,
+    Guid? ActorId,
+    string Payload,
+    DateTimeOffset CreatedAt);
+
+public sealed record DecideDossierOutcome(
     bool Succeeded,
     string? ErrorCode,
     Guid RequestId,
-    string RequestType,
+    string DossierStatus,
+    string AccountVerificationStatus,
     Guid? IdentityId,
     Guid? CompanyId,
-    Guid? ShipperId);
-
-public sealed record RejectVerificationOutcome(
-    bool Succeeded,
-    string? ErrorCode);
+    Guid? ShipperId,
+    Guid? DriverId,
+    Guid? PartnerId);
 
 public sealed record QueueOperationOutcome(
     bool Succeeded,

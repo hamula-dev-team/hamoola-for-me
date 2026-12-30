@@ -340,8 +340,6 @@ class _MyShipmentsScreenState extends State<MyShipmentsScreen> {
                           iconColor: ShipperColors.error,
                           title: l10n.screenShipmentsErrorTitle,
                           subtitle: l10n.screenShipmentsErrorSubtitle,
-                          actionLabel: l10n.screenShipmentsRetryBtn,
-                          onAction: _controller.retryLoad,
                         )
                       else if (_controller.allShipments.isEmpty)
                         _ShipmentsStateCard(
@@ -501,8 +499,8 @@ class _ShipmentsStateCard extends StatelessWidget {
     required this.iconColor,
     required this.title,
     required this.subtitle,
-    required this.actionLabel,
-    required this.onAction,
+    this.actionLabel,
+    this.onAction,
     this.isOutlinedAction = false,
   });
 
@@ -510,8 +508,8 @@ class _ShipmentsStateCard extends StatelessWidget {
   final Color iconColor;
   final String title;
   final String subtitle;
-  final String actionLabel;
-  final VoidCallback onAction;
+  final String? actionLabel;
+  final VoidCallback? onAction;
   final bool isOutlinedAction;
 
   @override
@@ -557,51 +555,53 @@ class _ShipmentsStateCard extends StatelessWidget {
               color: ShipperColors.textSecondary,
             ),
           ),
-          const SizedBox(height: 16),
-          if (isOutlinedAction)
-            OutlinedButton(
-              onPressed: onAction,
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(160, 42),
-                side: const BorderSide(
-                  color: ShipperColors.primary,
-                  width: 1.2,
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 16),
+            if (isOutlinedAction)
+              OutlinedButton(
+                onPressed: onAction,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(160, 42),
+                  side: const BorderSide(
+                    color: ShipperColors.primary,
+                    width: 1.2,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                child: Text(
+                  actionLabel!,
+                  style: const TextStyle(
+                    fontFamily: ShipperTheme.fontFamily,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: ShipperColors.primary,
+                  ),
+                ),
+              )
+            else
+              ElevatedButton(
+                onPressed: onAction,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: ShipperColors.primary,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(160, 42),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: Text(
+                  actionLabel!,
+                  style: const TextStyle(
+                    fontFamily: ShipperTheme.fontFamily,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              child: Text(
-                actionLabel,
-                style: const TextStyle(
-                  fontFamily: ShipperTheme.fontFamily,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: ShipperColors.primary,
-                ),
-              ),
-            )
-          else
-            ElevatedButton(
-              onPressed: onAction,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: ShipperColors.primary,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(160, 42),
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              child: Text(
-                actionLabel,
-                style: const TextStyle(
-                  fontFamily: ShipperTheme.fontFamily,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
+          ],
         ],
       ),
     );

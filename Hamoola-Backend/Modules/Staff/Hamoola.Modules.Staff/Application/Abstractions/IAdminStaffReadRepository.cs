@@ -16,10 +16,12 @@ public interface IAdminStaffReadRepository
         CancellationToken cancellationToken,
         Guid? actorStaffId = null);
 
-    Task<IReadOnlyList<AdminStaffDirectoryItemDto>> GetStaffDirectoryAsync(
+    Task<StaffDirectoryReadResult> GetStaffDirectoryAsync(
         string? departmentCode,
         string? employmentStatus,
         string? search,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken,
         Guid? actorStaffId = null);
 

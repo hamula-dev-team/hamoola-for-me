@@ -2,6 +2,7 @@ using Hamoola.BuildingBlocks.Http;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Resources;
 using Hamoola.BuildingBlocks.Security;
+using Hamoola.Modules.Verification.Application.Abstractions;
 using Hamoola.Modules.Verification.Application.Features.AdminQueue;
 using Hamoola.Modules.Verification.Domain;
 using Hamoola.Modules.Verification.Resources;
@@ -19,14 +20,9 @@ internal static class VerificationAdminQueueActionEndpoints
         string? Reason,
         int? AssignmentVersion);
 
-    /// <summary>Request payload for approving a verification request with optional final corrected values.</summary>
-    public sealed record ApproveVerificationRequestBody(
-        IReadOnlyDictionary<string, string>? VerifiedData,
-        int? AssignmentVersion);
-
-    /// <summary>Request payload for rejecting a verification request with mandatory applicant-facing reason.</summary>
-    public sealed record RejectVerificationRequestBody(
-        string Reason,
+    /// <summary>Request payload for deciding sections of a unified verification dossier atomically.</summary>
+    public sealed record DecideDossierRequestBody(
+        IReadOnlyList<AdminSectionDecisionInput> SectionDecisions,
         int? AssignmentVersion);
 
     public static void MapVerificationAdminQueueActionRoutes(this IEndpointRouteBuilder endpoints)
@@ -72,11 +68,11 @@ internal static class VerificationAdminQueueActionEndpoints
         .WithSummary("Administratively closes a pending verification request without modifying verified profiles.")
         .RequireAuthorization(superAdminPolicy);
 
-        group.MapPost("/{requestId:guid}/approve", async (
+        group.MapPost("/{requestId:guid}/decide", async (
             Guid requestId,
-            ApproveVerificationRequestBody? body,
+            DecideDossierRequestBody body,
             ICurrentActorContext actorContext,
-            ApproveVerificationRequestHandler handler,
+            DecideDossierHandler handler,
             IStringLocalizer<VerificationResource> localizer,
             IStringLocalizer<SharedResource> sharedLocalizer,
             HttpContext httpContext,
@@ -84,30 +80,11 @@ internal static class VerificationAdminQueueActionEndpoints
         {
             var staffId = actorContext.ActorUserId ?? Guid.Empty;
             var result = await handler.HandleAsync(
-                new ApproveVerificationCommand(requestId, staffId, body?.VerifiedData, body?.AssignmentVersion),
+                new DecideDossierCommand(requestId, staffId, body.SectionDecisions, body.AssignmentVersion),
                 cancellationToken);
             return result.ToHttpResult(VerificationErrors.AdminApproveSuccess, localizer, sharedLocalizer, httpContext);
         })
-        .WithSummary("Approves a claimed verification request and persists authoritative profile records.")
-        .RequireAuthorization(manageVerificationPolicy);
-
-        group.MapPost("/{requestId:guid}/reject", async (
-            Guid requestId,
-            RejectVerificationRequestBody body,
-            ICurrentActorContext actorContext,
-            RejectVerificationRequestHandler handler,
-            IStringLocalizer<VerificationResource> localizer,
-            IStringLocalizer<SharedResource> sharedLocalizer,
-            HttpContext httpContext,
-            CancellationToken cancellationToken) =>
-        {
-            var staffId = actorContext.ActorUserId ?? Guid.Empty;
-            var result = await handler.HandleAsync(
-                new RejectVerificationCommand(requestId, staffId, body.Reason, body.AssignmentVersion),
-                cancellationToken);
-            return result.ToHttpResult(VerificationErrors.AdminRejectSuccess, localizer, sharedLocalizer, httpContext);
-        })
-        .WithSummary("Rejects a claimed verification request with a mandatory reason and logs audit entry.")
+        .WithSummary("Atomically approves or rejects individual sections of a claimed verification dossier.")
         .RequireAuthorization(manageVerificationPolicy);
     }
 }

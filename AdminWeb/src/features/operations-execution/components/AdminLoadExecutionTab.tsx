@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
-import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
+import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
@@ -23,8 +23,8 @@ export function AdminLoadExecutionTab({
   onMutated,
 }: AdminLoadExecutionTabProps) {
   const { t, i18n } = useTranslation(['execution', 'common']);
-  const { role } = useAdminSession();
-  const isSuperAdmin = role === 'SuperAdmin';
+  const { currentStaff } = useAdminStore();
+  const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
   const lang = i18n.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
 
   const [detail, setDetail] = useState<TripExecutionDetailDto | null>(null);

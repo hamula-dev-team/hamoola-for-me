@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { fetchMyPartnerVerificationApi } from '../../../shared/api/verificationApi.ts';
 import { usePartnerSession as usePartnerActorSession } from '../../../shared/auth/partnerSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { usePartnerSession } from '../../../shared/session/partnerSession.ts';
+import { getActivePartnerToken } from '../../../shared/session/sessionManager.ts';
 import {
   getCarrierRatingsSummary,
   getCarrierReliability,
@@ -39,6 +41,7 @@ export function DashboardPage() {
   const [ratingsSummary, setRatingsSummary] = useState<CarrierRatingsSummaryDto | null>(null);
   const [opsLoading, setOpsLoading] = useState(true);
   const [opsError, setOpsError] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState<string | null>(null);
 
   const actor = useMemo(
     () => ({ actorUserId, partnerAccountId, accountType, actorRole }),
@@ -69,6 +72,26 @@ export function DashboardPage() {
     });
     return () => controller.abort();
   }, [actor]);
+
+  useEffect(() => {
+    if (user?.verificationStatus !== 'REJECTED') {
+      return;
+    }
+    const token = getActivePartnerToken();
+    if (!token) return;
+    let cancelled = false;
+    void fetchMyPartnerVerificationApi(token, i18n.language).then((res) => {
+      if (!cancelled && res.ok && res.data?.rejectionReason) {
+        setRejectionReason(res.data.rejectionReason);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [i18n.language, user?.verificationStatus]);
+
+  const displayedRejectionReason =
+    user?.verificationStatus === 'REJECTED' ? rejectionReason : null;
 
   return (
     <PartnerShellLayout>
@@ -254,6 +277,38 @@ export function DashboardPage() {
 
         {/* Carrier Operational Trust Snapshot (DEC-PROD-012) + Account Summary */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          {user?.verificationStatus !== 'VERIFIED' && (
+            <section className="partner-surface-card flex flex-col justify-between rounded-2xl border border-line-subtle bg-surface p-6 lg:col-span-2">
+              <div>
+                <h2 className="text-[16px] font-extrabold text-ink">
+                  {t('portal:screens.DashboardScreen.verificationCardTitle')}
+                </h2>
+                <p className="mt-2 inline-block rounded-full bg-surface-subtle px-3 py-0.5 text-[12px] font-bold text-primary-text">
+                  {t(statusLabelKey(user?.verificationStatus))}
+                </p>
+                {displayedRejectionReason && (
+                  <p className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[12.5px] font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                    {t('portal:screens.DashboardScreen.rejectionReasonPrefix', {
+                      reason: displayedRejectionReason,
+                    })}
+                  </p>
+                )}
+              </div>
+              <div className="mt-5">
+                <Link
+                  to="/verify-partner"
+                  className="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-5 text-[13px] font-bold text-white hover:opacity-90"
+                >
+                  {user?.verificationStatus === 'REJECTED'
+                    ? t('portal:screens.DashboardScreen.verificationActionResubmit')
+                    : user?.verificationStatus === 'UNDER_REVIEW'
+                      ? t('portal:screens.DashboardScreen.verificationActionView')
+                      : t('portal:screens.DashboardScreen.verificationActionStart')}
+                </Link>
+              </div>
+            </section>
+          )}
+
           <section className="partner-surface-card flex flex-col justify-between space-y-4 rounded-2xl border border-line-subtle bg-surface p-6">
             <div className="space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">

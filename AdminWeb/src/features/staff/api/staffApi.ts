@@ -13,6 +13,7 @@ export interface StaffDepartmentCatalogDto {
   defaultRoleNameEn: string;
   staffCount: number;
   activeStaffCount: number;
+  rowVersion?: string | null;
 }
 
 export interface StaffRoleCatalogDto {
@@ -26,6 +27,7 @@ export interface StaffRoleCatalogDto {
   isSystem: boolean;
   isActive: boolean;
   permissionCodes: PermissionCode[];
+  rowVersion?: string | null;
 }
 
 export interface StaffPermissionCatalogDto {
@@ -36,6 +38,7 @@ export interface StaffPermissionCatalogDto {
   descriptionAr: string | null;
   descriptionEn: string | null;
   isActive: boolean;
+  rowVersion?: string | null;
 }
 
 export interface StaffPermissionDependencyDto {
@@ -169,6 +172,7 @@ export interface UpdateRoleRequestBody {
   nameEn: string;
   isActive: boolean;
   permissionCodes: PermissionCode[];
+  rowVersion?: string | null;
 }
 
 export interface CreateDepartmentRequestBody {
@@ -187,6 +191,7 @@ export interface UpdateDepartmentRequestBody {
   defaultRoleNameAr: string;
   defaultRoleNameEn: string;
   permissionCodes: PermissionCode[];
+  rowVersion?: string | null;
 }
 
 export interface UpdatePermissionRequestBody {
@@ -194,6 +199,7 @@ export interface UpdatePermissionRequestBody {
   nameEn: string;
   departmentCode: DepartmentCode;
   isActive: boolean;
+  rowVersion?: string;
 }
 
 export interface ChangeAdminStaffStatusRequestBody {
@@ -220,34 +226,62 @@ export interface UnlockAdminStaffRequestBody {
 export function fetchDepartmentsCatalogApi(
   token: string,
   language: string,
+  signal?: AbortSignal,
 ): Promise<AdminApiResult<StaffDepartmentCatalogDto[]>> {
   return requestAdminApi<StaffDepartmentCatalogDto[]>('/api/v1/staff/departments', {
     method: 'GET',
     language,
     token,
+    signal,
   });
 }
 
 export function fetchRolesCatalogApi(
   token: string,
   language: string,
+  signal?: AbortSignal,
 ): Promise<AdminApiResult<StaffRoleCatalogDto[]>> {
   return requestAdminApi<StaffRoleCatalogDto[]>('/api/v1/staff/roles', {
     method: 'GET',
     language,
     token,
+    signal,
   });
 }
 
 export function fetchPermissionsCatalogApi(
   token: string,
   language: string,
+  signal?: AbortSignal,
 ): Promise<AdminApiResult<StaffPermissionsCatalogResponseDto>> {
   return requestAdminApi<StaffPermissionsCatalogResponseDto>('/api/v1/staff/permissions', {
     method: 'GET',
     language,
     token,
+    signal,
   });
+}
+
+export interface StaffPaginationMeta {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  hasNextPage: boolean;
+}
+
+export interface StaffDirectoryStatusCountsDto {
+  all: number;
+  active: number;
+  onLeave: number;
+  suspended: number;
+  terminated: number;
+}
+
+export interface PagedStaffDirectoryDto {
+  items: StaffDirectoryItemDto[];
+  pagination: StaffPaginationMeta;
+  statusCounts: StaffDirectoryStatusCountsDto;
+  departmentCounts: Record<string, number>;
 }
 
 export function fetchStaffDirectoryApi(
@@ -257,25 +291,35 @@ export function fetchStaffDirectoryApi(
     departmentCode?: string;
     employmentStatus?: string;
     search?: string;
+    page?: number;
+    pageSize?: number;
   },
-): Promise<AdminApiResult<StaffDirectoryItemDto[]>> {
+  signal?: AbortSignal,
+): Promise<AdminApiResult<PagedStaffDirectoryDto>> {
   const params = new URLSearchParams();
   if (filters?.departmentCode && filters.departmentCode !== 'ALL') {
     params.set('departmentCode', filters.departmentCode);
   }
   if (filters?.employmentStatus && filters.employmentStatus !== 'ALL') {
-    params.set('employmentStatus', filters.employmentStatus);
+    params.set('status', filters.employmentStatus);
   }
   if (filters?.search?.trim()) {
     params.set('search', filters.search.trim());
   }
+  if (filters?.page) {
+    params.set('page', String(filters.page));
+  }
+  if (filters?.pageSize) {
+    params.set('pageSize', String(filters.pageSize));
+  }
   const qs = params.toString();
-  return requestAdminApi<StaffDirectoryItemDto[]>(
+  return requestAdminApi<PagedStaffDirectoryDto>(
     `/api/v1/staff/members${qs ? `?${qs}` : ''}`,
     {
       method: 'GET',
       language,
       token,
+      signal,
     },
   );
 }
@@ -284,6 +328,7 @@ export function fetchStaffDetailApi(
   token: string,
   language: string,
   staffId: string,
+  signal?: AbortSignal,
 ): Promise<AdminApiResult<StaffDetailDto>> {
   return requestAdminApi<StaffDetailDto>(
     `/api/v1/staff/members/${encodeURIComponent(staffId)}`,
@@ -291,6 +336,7 @@ export function fetchStaffDetailApi(
       method: 'GET',
       language,
       token,
+      signal,
     },
   );
 }

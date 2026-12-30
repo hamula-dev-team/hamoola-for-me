@@ -6,13 +6,17 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:driver_app/core/config/app_api_config.dart';
+import 'package:driver_app/core/device/device_info_service.dart';
 import 'package:driver_app/core/network/auth_http_client.dart';
 import 'package:driver_app/core/session/secure_token_storage.dart';
+import 'package:driver_app/features/verification/domain/driver_verification_models.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Account verification lifecycle states for a Driver account.
 enum DriverAccountStatus {
   unverified,
   underReview,
+  rejected,
   active,
 }
 
@@ -63,27 +67,35 @@ abstract interface class IdentityAuthTransport {
 class HttpIdentityAuthTransport implements IdentityAuthTransport {
   HttpIdentityAuthTransport({
     http.Client? client,
+    DeviceInfoService? deviceInfoService,
     Duration timeout = const Duration(seconds: 15),
   }) : this._withFields(
           client: client ?? http.Client(),
+          deviceInfoService: deviceInfoService ?? DeviceInfoService.instance,
           timeout: timeout,
         );
 
   HttpIdentityAuthTransport._withFields({
     required this._client,
+    required this._deviceInfoService,
     required this._timeout,
   });
 
   final http.Client _client;
+  final DeviceInfoService _deviceInfoService;
   final Duration _timeout;
 
-  Map<String, String> _headers(String languageCode, String? deviceId) {
+  Future<Map<String, String>> _headers(
+    String languageCode,
+    String? deviceId,
+  ) async {
     final normalizedLang = languageCode.trim().toLowerCase() == 'en' ? 'en' : 'ar';
+    final deviceMetadata = await _deviceInfoService.getMetadata();
     return <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       'Accept-Language': normalizedLang,
-      'X-Client-Platform': AppApiConfig.clientPlatformHeaderValue,
+      ...deviceMetadata.toHeaders(),
       if (deviceId != null && deviceId.isNotEmpty) 'X-Device-Id': deviceId,
     };
   }
@@ -96,10 +108,11 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
   }) async {
     late http.Response response;
     try {
+      final headers = await _headers(languageCode, deviceId);
       response = await _client
           .post(
             AppApiConfig.refreshUri(),
-            headers: _headers(languageCode, deviceId),
+            headers: headers,
             body: jsonEncode(<String, dynamic>{'refreshToken': refreshToken}),
           )
           .timeout(_timeout);
@@ -111,8 +124,13 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
       throw TransientNetworkException(error.message);
     }
 
-    if (response.statusCode == HttpStatus.unauthorized ||
-        response.statusCode == HttpStatus.forbidden) {
+    if (response.statusCode == HttpStatus.forbidden) {
+      throw SecurityBlockException(
+        extractApiMessage(response.body) ?? 'Account access blocked',
+      );
+    }
+
+    if (response.statusCode == HttpStatus.unauthorized) {
       throw RevokeTokenException(
         extractApiMessage(response.body) ?? 'Refresh token rejected',
       );
@@ -147,10 +165,11 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
   }) async {
     late http.Response response;
     try {
+      final headers = await _headers(languageCode, deviceId);
       response = await _client
           .post(
             AppApiConfig.loginUri(),
-            headers: _headers(languageCode, deviceId),
+            headers: headers,
             body: jsonEncode(<String, dynamic>{
               'portalCode': portalCode,
               'countryCode': countryCode,
@@ -189,10 +208,11 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
     String? deviceId,
   }) async {
     try {
+      final headers = await _headers(languageCode, deviceId);
       await _client
           .post(
             AppApiConfig.logoutUri(),
-            headers: _headers(languageCode, deviceId),
+            headers: headers,
             body: jsonEncode(<String, dynamic>{'refreshToken': refreshToken}),
           )
           .timeout(const Duration(seconds: 6));
@@ -227,23 +247,60 @@ class DriverSessionController extends ChangeNotifier
   final bool enforceAuthRedirect;
 
   DriverAccountStatus _accountStatus = DriverAccountStatus.unverified;
+  bool _hasVerifiedBefore = false;
   SessionAuthStatus _authStatus;
   String? _driverName;
   String? _countryCode;
   String? _phoneNumber;
+  String? _driverType;
+  String? _globalStatus;
+  String? _rejectionReason;
+  String _expiryStatus = 'VALID';
+  List<DriverVerificationSectionStatus> _verificationSections = const [];
   String? _deviceId;
   AuthTokenSnapshot? _tokens;
   int _tokenSessionGeneration = 0;
   int _activeWorkScopes = 0;
   bool _hadAuthenticatedSession = false;
   Future<String?>? _inFlightRefresh;
+  Future<DriverIdentityUserSnapshot?> Function()? _profileSynchronizer;
+  Future<void>? _inFlightProfileSync;
+
+  void setProfileSynchronizer(
+    Future<DriverIdentityUserSnapshot?> Function()? synchronizer,
+  ) {
+    _profileSynchronizer = synchronizer;
+  }
 
   DriverAccountStatus get accountStatus => _accountStatus;
   SessionAuthStatus get authStatus => _authStatus;
   String? get driverName => _driverName;
   String? get countryCode => _countryCode;
   String? get phoneNumber => _phoneNumber;
+  String? get driverType => _driverType;
+  String? get globalStatus => _globalStatus;
+  bool get isPendingDeletion =>
+      (_globalStatus ?? '').trim().toUpperCase() == 'PENDING_DELETION';
+  bool get isIndependentDriver =>
+      (_driverType ?? 'INDEPENDENT').trim().toUpperCase() == 'INDEPENDENT';
+  String? get rejectionReason => _rejectionReason;
+  String get expiryStatus => _expiryStatus;
+  bool get isExpiringSoon => _expiryStatus.toUpperCase() == 'EXPIRING_SOON';
+  bool get isExpired => _expiryStatus.toUpperCase() == 'EXPIRED';
+  List<DriverVerificationSectionStatus> get verificationSections =>
+      _verificationSections;
+  DriverVerificationSectionStatus? sectionStatusFor(String sectionType) {
+    final upper = sectionType.trim().toUpperCase();
+    for (final s in _verificationSections) {
+      if (s.sectionType == upper) return s;
+    }
+    return null;
+  }
+  List<DriverVerificationSectionStatus> get rejectedVerificationSections =>
+      _verificationSections.where((s) => s.isRejected).toList(growable: false);
   bool get isActive => _accountStatus == DriverAccountStatus.active;
+  bool get hasVerifiedBefore =>
+      _hasVerifiedBefore || _accountStatus == DriverAccountStatus.active;
   bool get hasActiveWork => _activeWorkScopes > 0;
   bool get isRestorableSession =>
       _tokens != null && _tokens!.refreshToken.isNotEmpty;
@@ -253,6 +310,23 @@ class DriverSessionController extends ChangeNotifier
     final number = (_phoneNumber ?? '').trim();
     if (number.isEmpty) return '';
     return code.isEmpty ? number : '$code $number';
+  }
+
+  /// Returns the driver's first and last name for greetings and account display.
+  String get displayFirstAndLastName {
+    final full = (_driverName ?? '').trim();
+    if (full.isEmpty) return '';
+    final parts =
+        full.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.length <= 2) return parts.join(' ');
+    return '${parts.first} ${parts.last}';
+  }
+
+  /// Returns only the driver's first name for concise welcome alerts.
+  String get firstNameForGreeting {
+    final display = displayFirstAndLastName;
+    if (display.isEmpty) return '';
+    return display.split(RegExp(r'\s+')).first;
   }
 
   @override
@@ -280,12 +354,18 @@ class DriverSessionController extends ChangeNotifier
     _driverName = stored.fullName ?? _driverName;
     _countryCode = stored.countryCode ?? _countryCode;
     _phoneNumber = stored.phoneNumber ?? _phoneNumber;
+    if (stored.globalStatus != null && stored.globalStatus!.trim().isNotEmpty) {
+      _globalStatus = stored.globalStatus!.trim().toUpperCase();
+    }
     _accountStatus = _mapVerificationStatus(stored.verificationStatus);
+    if (_accountStatus == DriverAccountStatus.active) {
+      _hasVerifiedBefore = true;
+    }
     _authStatus = SessionAuthStatus.authenticated;
     _hadAuthenticatedSession = true;
     notifyListeners();
 
-    await refreshIfExpiringOnResume();
+    unawaited(refreshIfExpiringOnResume());
   }
 
   /// Tracks active user forms or home workspaces so expiry triggers reauthRequired instead of wiping state.
@@ -309,10 +389,225 @@ class DriverSessionController extends ChangeNotifier
     notifyListeners();
   }
 
+  void setDriverType(String? driverType) {
+    final normalized = driverType?.trim().toUpperCase();
+    if (normalized == null || normalized.isEmpty || _driverType == normalized) {
+      return;
+    }
+    _driverType = normalized;
+    notifyListeners();
+  }
+
+  void setRejectionReason(String? reason) {
+    final trimmed = reason?.trim();
+    final next = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+    if (_rejectionReason == next) return;
+    _rejectionReason = next;
+    notifyListeners();
+  }
+
   void setAccountStatus(DriverAccountStatus status) {
-    if (_accountStatus == status) return;
+    final becameVerified =
+        status == DriverAccountStatus.active && !_hasVerifiedBefore;
+    if (status == DriverAccountStatus.active) {
+      _hasVerifiedBefore = true;
+    }
+    if (_accountStatus == status && !becameVerified) return;
     _accountStatus = status;
     notifyListeners();
+    unawaited(_persistUpdatedStatus(status));
+  }
+
+  void markPendingDeletion() {
+    if (isPendingDeletion) return;
+    _globalStatus = 'PENDING_DELETION';
+    notifyListeners();
+  }
+
+  void clearPendingDeletion() {
+    if (!isPendingDeletion) return;
+    _globalStatus = 'ACTIVE';
+    notifyListeners();
+  }
+
+  static const String _rememberedCountryPrefKey =
+      'hamoola_driver_last_country_code';
+  static const String _rememberedPhonePrefKey =
+      'hamoola_driver_last_phone_number';
+
+  Future<void> saveRememberedPhone({
+    required String countryCode,
+    required String phoneNumber,
+  }) async {
+    final trimmedPhone = phoneNumber.trim();
+    if (trimmedPhone.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_rememberedCountryPrefKey, countryCode.trim());
+      await prefs.setString(_rememberedPhonePrefKey, trimmedPhone);
+    } catch (_) {}
+  }
+
+  Future<({String countryCode, String phoneNumber})?>
+      loadRememberedPhone() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final phone = prefs.getString(_rememberedPhonePrefKey)?.trim() ?? '';
+      if (phone.isEmpty) return null;
+      final country =
+          prefs.getString(_rememberedCountryPrefKey)?.trim() ?? '+967';
+      return (
+        countryCode: country.isEmpty ? '+967' : country,
+        phoneNumber: phone,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _persistUpdatedStatus(DriverAccountStatus status) async {
+    final tokens = _tokens;
+    if (tokens == null) return;
+    final stored = await _tokenStorage.readSession();
+    if (stored == null) return;
+    final statusStr = switch (status) {
+      DriverAccountStatus.active => 'VERIFIED',
+      DriverAccountStatus.underReview => 'UNDER_REVIEW',
+      DriverAccountStatus.rejected => 'REJECTED',
+      DriverAccountStatus.unverified => 'UNVERIFIED',
+    };
+    await _tokenStorage.writeSession(
+      StoredAuthSession(
+        accessToken: stored.accessToken,
+        expiresAt: stored.expiresAt,
+        refreshToken: stored.refreshToken,
+        refreshExpiresAt: stored.refreshExpiresAt,
+        userId: stored.userId,
+        portalAccountId: stored.portalAccountId,
+        fullName: _driverName ?? stored.fullName,
+        countryCode: _countryCode ?? stored.countryCode,
+        phoneNumber: _phoneNumber ?? stored.phoneNumber,
+        verificationStatus: statusStr,
+        globalStatus: _globalStatus ?? stored.globalStatus,
+      ),
+    );
+  }
+
+  Future<void> syncCurrentUserProfile() {
+    if (_profileSynchronizer == null ||
+        _tokens == null ||
+        _authStatus != SessionAuthStatus.authenticated) {
+      return Future<void>.value();
+    }
+    if (_inFlightProfileSync != null) return _inFlightProfileSync!;
+
+    final capturedGeneration = _tokenSessionGeneration;
+    late final Future<void> syncFuture;
+    syncFuture = () async {
+      try {
+        final snapshot = await _profileSynchronizer?.call();
+        if (snapshot == null ||
+            _tokenSessionGeneration != capturedGeneration) {
+          return;
+        }
+        final gStatus = snapshot.globalStatus?.trim().toUpperCase();
+        final aStatus = snapshot.accountStatus?.trim().toUpperCase();
+        if (gStatus == 'LOCKED' ||
+            gStatus == 'BANNED' ||
+            gStatus == 'DELETED' ||
+            aStatus == 'SUSPENDED' ||
+            aStatus == 'REVOKED') {
+          await signOut();
+          return;
+        }
+        var changed = false;
+        if (snapshot.globalStatus != null &&
+            snapshot.globalStatus!.trim().isNotEmpty &&
+            snapshot.globalStatus != _globalStatus) {
+          _globalStatus = snapshot.globalStatus!.trim().toUpperCase();
+          changed = true;
+        }
+        if (snapshot.fullName != null &&
+            snapshot.fullName!.trim().isNotEmpty &&
+            snapshot.fullName != _driverName) {
+          _driverName = snapshot.fullName!.trim();
+          changed = true;
+        }
+        if (snapshot.countryCode != null &&
+            snapshot.countryCode != _countryCode) {
+          _countryCode = snapshot.countryCode;
+          changed = true;
+        }
+        if (snapshot.phoneNumber != null &&
+            snapshot.phoneNumber != _phoneNumber) {
+          _phoneNumber = snapshot.phoneNumber;
+          changed = true;
+        }
+        if (snapshot.driverType != null &&
+            snapshot.driverType!.trim().isNotEmpty &&
+            snapshot.driverType != _driverType) {
+          _driverType = snapshot.driverType!.trim().toUpperCase();
+          changed = true;
+        } else if (snapshot.accountType == 'DRIVER_INDEPENDENT' &&
+            _driverType != 'INDEPENDENT') {
+          _driverType = 'INDEPENDENT';
+          changed = true;
+        } else if (snapshot.accountType == 'DRIVER_FLEET' &&
+            _driverType != 'FLEET') {
+          _driverType = 'FLEET';
+          changed = true;
+        }
+        if (snapshot.verificationStatus != null) {
+          final nextStatus =
+              _mapVerificationStatus(snapshot.verificationStatus);
+          if (nextStatus == DriverAccountStatus.active && !_hasVerifiedBefore) {
+            _hasVerifiedBefore = true;
+            changed = true;
+          }
+          if (nextStatus != _accountStatus) {
+            _accountStatus = nextStatus;
+            changed = true;
+          }
+        }
+        if (snapshot.isAlreadyVerified == true && !_hasVerifiedBefore) {
+          _hasVerifiedBefore = true;
+          changed = true;
+        }
+        if (snapshot.rejectionReason != _rejectionReason) {
+          _rejectionReason = snapshot.rejectionReason;
+          changed = true;
+        } else if (_accountStatus != DriverAccountStatus.rejected &&
+            _rejectionReason != null) {
+          _rejectionReason = null;
+          changed = true;
+        }
+        if (snapshot.expiryStatus != null &&
+            snapshot.expiryStatus!.trim().isNotEmpty) {
+          final normalizedExpiry = snapshot.expiryStatus!.trim().toUpperCase();
+          if (normalizedExpiry != _expiryStatus) {
+            _expiryStatus = normalizedExpiry;
+            changed = true;
+          }
+        }
+        if (snapshot.verificationSections != null &&
+            !_sectionsEqual(_verificationSections, snapshot.verificationSections!)) {
+          _verificationSections = snapshot.verificationSections!;
+          changed = true;
+        }
+        if (changed) {
+          notifyListeners();
+          await _persistUpdatedStatus(_accountStatus);
+        }
+      } catch (_) {
+        // Best-effort background sync; keep active UI & cached session intact.
+      } finally {
+        if (identical(_inFlightProfileSync, syncFuture)) {
+          _inFlightProfileSync = null;
+        }
+      }
+    }();
+    _inFlightProfileSync = syncFuture;
+    return syncFuture;
   }
 
   Future<void> applyAuthenticatedEnvelope(IdentityAuthEnvelope envelope) async {
@@ -325,8 +620,15 @@ class DriverSessionController extends ChangeNotifier
     _driverName = envelope.fullName ?? _driverName;
     _countryCode = envelope.countryCode ?? _countryCode;
     _phoneNumber = envelope.phoneNumber ?? _phoneNumber;
+    if (envelope.globalStatus != null &&
+        envelope.globalStatus!.trim().isNotEmpty) {
+      _globalStatus = envelope.globalStatus!.trim().toUpperCase();
+    }
     if (envelope.verificationStatus != null) {
       _accountStatus = _mapVerificationStatus(envelope.verificationStatus);
+      if (_accountStatus == DriverAccountStatus.active) {
+        _hasVerifiedBefore = true;
+      }
     }
     _authStatus = SessionAuthStatus.authenticated;
     _hadAuthenticatedSession = true;
@@ -342,9 +644,16 @@ class DriverSessionController extends ChangeNotifier
         fullName: _driverName,
         countryCode: _countryCode,
         phoneNumber: _phoneNumber,
+        globalStatus: _globalStatus,
         verificationStatus: envelope.verificationStatus,
       ),
     );
+    if ((_countryCode ?? '').isNotEmpty && (_phoneNumber ?? '').isNotEmpty) {
+      await saveRememberedPhone(
+        countryCode: _countryCode!,
+        phoneNumber: _phoneNumber!,
+      );
+    }
     notifyListeners();
   }
 
@@ -392,8 +701,15 @@ class DriverSessionController extends ChangeNotifier
         _driverName = envelope.fullName ?? _driverName;
         _countryCode = envelope.countryCode ?? _countryCode;
         _phoneNumber = envelope.phoneNumber ?? _phoneNumber;
+        if (envelope.globalStatus != null &&
+            envelope.globalStatus!.trim().isNotEmpty) {
+          _globalStatus = envelope.globalStatus!.trim().toUpperCase();
+        }
         if (envelope.verificationStatus != null) {
           _accountStatus = _mapVerificationStatus(envelope.verificationStatus);
+          if (_accountStatus == DriverAccountStatus.active) {
+            _hasVerifiedBefore = true;
+          }
         }
         _authStatus = SessionAuthStatus.authenticated;
 
@@ -408,11 +724,17 @@ class DriverSessionController extends ChangeNotifier
             fullName: _driverName,
             countryCode: _countryCode,
             phoneNumber: _phoneNumber,
+            globalStatus: _globalStatus,
             verificationStatus: envelope.verificationStatus,
           ),
         );
         notifyListeners();
         return envelope.accessToken;
+      } on SecurityBlockException {
+        if (_tokenSessionGeneration == capturedGeneration) {
+          resetSession();
+        }
+        rethrow;
       } on RevokeTokenException {
         if (_tokenSessionGeneration == capturedGeneration) {
           handleTerminalUnauthorized();
@@ -489,6 +811,13 @@ class DriverSessionController extends ChangeNotifier
 
     resetSession();
     unawaited(_tokenStorage.clearSession());
+    unawaited(
+      SharedPreferences.getInstance().then((prefs) async {
+        await prefs.remove('hamoola_driver_pending_photo_slot');
+        await prefs.remove('hamoola_driver_pending_verify_step');
+        await prefs.remove('hamoola_driver_pending_verify_draft');
+      }),
+    );
 
     if (pendingRefreshToken != null && pendingRefreshToken.isNotEmpty) {
       unawaited(
@@ -504,19 +833,49 @@ class DriverSessionController extends ChangeNotifier
   void resetSession() {
     _tokenSessionGeneration++;
     _inFlightRefresh = null;
+    _inFlightProfileSync = null;
     _tokens = null;
     _activeWorkScopes = 0;
     _hadAuthenticatedSession = false;
     _accountStatus = DriverAccountStatus.unverified;
+    _hasVerifiedBefore = false;
     _authStatus = SessionAuthStatus.unauthenticated;
+    _globalStatus = null;
+    _rejectionReason = null;
+    _expiryStatus = 'VALID';
+    _verificationSections = const [];
     _driverName = null;
+    _driverType = null;
+    _countryCode = null;
+    _phoneNumber = null;
     notifyListeners();
+  }
+
+  static bool _sectionsEqual(
+    List<DriverVerificationSectionStatus> a,
+    List<DriverVerificationSectionStatus> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].sectionType != b[i].sectionType ||
+          a[i].status != b[i].status ||
+          a[i].rejectType != b[i].rejectType ||
+          a[i].expiryStatus != b[i].expiryStatus ||
+          a[i].canUpdate != b[i].canUpdate ||
+          a[i].rejectionReason != b[i].rejectionReason ||
+          a[i].reviewedAt != b[i].reviewedAt ||
+          a[i].canEdit != b[i].canEdit) {
+        return false;
+      }
+    }
+    return true;
   }
 
   static DriverAccountStatus _mapVerificationStatus(String? raw) {
     return switch ((raw ?? '').trim().toUpperCase()) {
       'VERIFIED' || 'APPROVED' => DriverAccountStatus.active,
       'UNDER_REVIEW' || 'SUBMITTED' => DriverAccountStatus.underReview,
+      'REJECTED' => DriverAccountStatus.rejected,
       _ => DriverAccountStatus.unverified,
     };
   }

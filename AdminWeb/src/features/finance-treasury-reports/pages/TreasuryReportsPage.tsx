@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
-import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
+import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
@@ -53,8 +53,8 @@ function resolvePeriodRange(period: TreasuryPeriodKey): { fromUtc: string; toUtc
 export function TreasuryReportsPage() {
   const { t, i18n } = useTranslation(['treasuryReports', 'common']);
   const navigate = useNavigate();
-  const { role } = useAdminSession();
-  const isSuperAdmin = role === 'SuperAdmin';
+  const { currentStaff } = useAdminStore();
+  const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
   const isArabic = i18n.language === 'ar';
 
   const [currencyCode, setCurrencyCode] = useState<(typeof CURRENCIES)[number]>('YER');

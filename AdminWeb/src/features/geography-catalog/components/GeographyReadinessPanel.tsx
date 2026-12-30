@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
+import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
@@ -34,7 +34,8 @@ export function GeographyReadinessPanel({
   onOpenCountryDirectory,
 }: GeographyReadinessPanelProps) {
   const { t, i18n } = useTranslation(['geography', 'common']);
-  const { role } = useAdminSession();
+  const { currentStaff } = useAdminStore();
+  const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
   const tablePrefs = useTablePreferences('geography-readiness');
   const isEn = i18n.language.startsWith('en');
 
@@ -190,7 +191,7 @@ export function GeographyReadinessPanel({
         </div>
       </div>
 
-      {onOpenMapsCenter && role === 'SuperAdmin' && (
+      {onOpenMapsCenter && isSuperAdmin && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-line-subtle bg-surface-subtle px-4 py-3.5">
           <div className="space-y-0.5">
             <p className="text-[13px] font-bold text-ink">

@@ -38,6 +38,11 @@ public sealed class ChangePasswordHandler(
             return Result.Failure(DomainError.Validation(IdentityErrors.AuthChangePasswordPasswordMismatch));
         }
 
+        if (string.Equals(command.CurrentPassword, command.NewPassword, StringComparison.Ordinal))
+        {
+            return Result.Failure(DomainError.Validation(IdentityErrors.AuthChangePasswordSameAsCurrent));
+        }
+
         var policy = await policyProvider.GetPolicyAsync(cancellationToken);
         if (!User.IsStrongPassword(command.NewPassword, policy.PasswordMinLength))
         {
@@ -68,7 +73,6 @@ public sealed class ChangePasswordHandler(
         await refreshTokenRepository.RevokeAllSecondarySessionsAsync(
             command.UserId,
             currentFamilyId,
-            primaryDeviceId: null,
             "PASSWORD_CHANGED",
             now,
             cancellationToken);

@@ -71,6 +71,8 @@ internal sealed class LocalDiskFileStorageService(
             throw new InvalidOperationException("Unsupported or corrupted document payload.");
         }
 
+        var sanitizedContent = ImageMetadataStripper.StripLossless(content, normalizedMime);
+
         var safeDocType = SanitizeSegment(documentType);
         var fileName = $"{safeDocType}_{Guid.CreateVersion7():N}{ext}";
         var relativeKey = $"verification/{userId:D}/{requestId:D}/{fileName}";
@@ -87,11 +89,11 @@ internal sealed class LocalDiskFileStorageService(
                          bufferSize: 64 * 1024,
                          useAsync: true))
         {
-            await fs.WriteAsync(content, cancellationToken);
+            await fs.WriteAsync(sanitizedContent, cancellationToken);
             await fs.FlushAsync(cancellationToken);
         }
 
-        return new StoredFileDescriptor(relativeKey, normalizedMime, content.Length);
+        return new StoredFileDescriptor(relativeKey, normalizedMime, sanitizedContent.Length);
     }
 
     public Task<RetrievedFileStream?> OpenReadAsync(string storageKey, CancellationToken cancellationToken)

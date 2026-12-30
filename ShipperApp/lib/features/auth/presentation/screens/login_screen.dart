@@ -20,6 +20,7 @@ import 'package:shipper_app/features/auth/presentation/widgets/auth_header_row.d
 import 'package:shipper_app/features/auth/presentation/widgets/country_code_sheet.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/phone_country_row.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/support_section.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 /// Shipper Login screen following the Hamoola Design System and Rule 09 validation.
 class LoginScreen extends StatefulWidget {
@@ -50,6 +51,7 @@ class _LoginScreenState extends State<LoginScreen> {
   late final LoginController _controller;
   late final TapGestureRecognizer _registerLinkRecognizer;
   bool _isSubmitting = false;
+  bool _sessionExpiredDialogShown = false;
 
   @override
   void initState() {
@@ -62,6 +64,18 @@ class _LoginScreenState extends State<LoginScreen> {
         languageCode: widget.localeController.locale.languageCode,
       ),
     );
+    if (widget.sessionExpiredNotice) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _sessionExpiredDialogShown) return;
+        _sessionExpiredDialogShown = true;
+        unawaited(
+          showShipperSystemErrorDialog(
+            context,
+            message: context.l10n.screenLoginSessionExpiredNotice,
+          ),
+        );
+      });
+    }
   }
 
   Future<void> _hydrateRememberedPhone() async {
@@ -151,13 +165,14 @@ class _LoginScreenState extends State<LoginScreen> {
       switch (result) {
         case final Failure failure:
           if (failure.code == 'Identity.Auth.Login.DeviceOtpRequired') {
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(resolveAuthFailureMessage(context.l10n, failure)),
-                ),
-              );
+            final policyRes = await widget.authRepository.fetchAuthPolicy(
+              languageCode: widget.localeController.locale.languageCode,
+            );
+            if (!mounted) return;
+            final policy = switch (policyRes) {
+              Ok<PublicAuthPolicy>(:final value) => value,
+              Failure<PublicAuthPolicy>() => const PublicAuthPolicy(),
+            };
             await context.push(
               '/otp',
               extra: OtpVerificationArgs(
@@ -166,6 +181,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 requestId: '${DateTime.now().microsecondsSinceEpoch}',
                 countryCode: _controller.selectedCountry.dialCode,
                 rawPhoneNumber: rawDigits,
+                otpLength: policy.otpLength,
+                resendCooldownSeconds: policy.otpResendCooldownSeconds,
               ),
             );
             return;
@@ -176,23 +193,35 @@ class _LoginScreenState extends State<LoginScreen> {
             'Identity.Auth.Login.AccountSuspended': 'suspended',
             'Identity.Auth.Login.AccountRevoked': 'revoked',
             'Identity.Auth.Login.AccountDeleted': 'deleted',
+            'Identity.Auth.Login.AccountPendingDeletion': 'pending_deletion',
           };
           final blockReason = blockReasonMap[failure.code];
           if (blockReason != null) {
-            context.go('/security-block?reason=$blockReason');
+            final match = RegExp(r'(\d+)').firstMatch(failure.message);
+            final minutes = match != null ? int.tryParse(match.group(1) ?? '') ?? 0 : 0;
+            final uri = Uri(
+              path: '/security-block',
+              queryParameters: <String, String>{
+                'reason': blockReason,
+                if (blockReason == 'locked' && minutes > 0)
+                  'minutes': '$minutes',
+              },
+            );
+            context.go(uri.toString());
             return;
           }
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                backgroundColor: ShipperColors.error,
-                content: Text(resolveAuthFailureMessage(context.l10n, failure)),
-              ),
-            );
+          if (failure.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, failure),
+                );
+          }
           return;
         case Ok(value: final envelope):
           await widget.sessionController.applyAuthenticatedEnvelope(envelope);
+          unawaited(widget.sessionController.syncCurrentUserProfile());
           if (!mounted) return;
           final candidate = widget.returnTo?.trim();
           final target =
@@ -214,9 +243,12 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
 
     return Scaffold(
-      backgroundColor: ShipperColors.background,
+      backgroundColor: sem.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -272,45 +304,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
-                          const SizedBox(height: 24),
-                          if (widget.sessionExpiredNotice) ...[
-                            Container(
-                              padding: const EdgeInsetsDirectional.all(12),
-                              decoration: BoxDecoration(
-                                color: ShipperColors.softBlueBadgeBg,
-                                borderRadius: BorderRadius.circular(
-                                  ShipperRadii.input,
-                                ),
-                                border: Border.all(
-                                  color: ShipperColors.blueCardBorder,
-                                  width: 1.2,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  const AppIcon(
-                                    AppIconName.lockShield,
-                                    size: AppIconSize.md,
-                                    color: ShipperColors.primary,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      l10n.screenLoginSessionExpiredNotice,
-                                      style: const TextStyle(
-                                        fontFamily: ShipperTheme.fontFamily,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: ShipperColors.textPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                          ] else
-                            const SizedBox(height: 8),
+                          const SizedBox(height: 32),
                           PhoneCountryRow(
                             phoneFieldKey: _fieldKeys[LoginField.phone]!,
                             phoneController: _controller.phoneController,
@@ -355,7 +349,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ? AppIconName.eye
                                         : AppIconName.eyeOff,
                                     size: AppIconSize.md,
-                                    color: ShipperColors.textSecondary,
+                                    color: sem.textSecondary,
                                   ),
                                 ),
                               ),
@@ -376,11 +370,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               child: Text(
                                 l10n.screenLoginForgotPassword,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: ShipperTheme.fontFamily,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: ShipperColors.primary,
+                                  color: sem.primary,
                                 ),
                               ),
                             ),
@@ -404,19 +398,19 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: Text.rich(
                               TextSpan(
                                 text: l10n.screenLoginRegisterPrompt,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: ShipperTheme.fontFamily,
                                   fontSize: 13.5,
-                                  color: ShipperColors.textSecondary,
+                                  color: sem.textSecondary,
                                 ),
                                 children: [
                                   TextSpan(
                                     text: l10n.screenLoginRegisterLink,
                                     recognizer: _registerLinkRecognizer,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: ShipperTheme.fontFamily,
                                       fontWeight: FontWeight.w700,
-                                      color: ShipperColors.primary,
+                                      color: sem.primary,
                                     ),
                                   ),
                                 ],

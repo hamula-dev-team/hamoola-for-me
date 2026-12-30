@@ -2,6 +2,7 @@
   "screens": {
     "PartnerShell": {
       "navDashboard": "Dashboard",
+      "navVerification": "Partner Verification",
       "navSecurity": "Security & Sessions",
       "customerCodeLabel": "Customer Code",
       "statusUnverified": "Unverified",
@@ -11,7 +12,12 @@
     },
     "DashboardScreen": {
       "title": "Welcome to Transport Partner Portal",
-      "subtitle": "Your identity account is active. Manage your active devices, sessions, and security settings from the sidebar.",
+      "subtitle": "Manage transport operations, verification, and account security.",
+      "verificationCardTitle": "Partner Verification",
+      "verificationActionStart": "Start Verification",
+      "verificationActionResubmit": "Edit & Resubmit",
+      "verificationActionView": "View Status",
+      "rejectionReasonPrefix": "Rejection reason: {{reason}}",
       "securityCardTitle": "Security & Sessions",
       "securityCardBody": "Manage active devices, primary device protection, password, or account deletion.",
       "securityCardBtn": "Open Security Settings",
@@ -35,6 +41,41 @@
         "recentBidsTitle": "Recent Bids",
         "loadError": "Unable to load live marketplace summary right now."
       }
+    },
+    "VerifyPartnerScreen": {
+      "title": "Transport Partner Verification",
+      "verifiedUpdateTitle": "Update Company Documents",
+      "lockedNotice": "This request is currently locked under admin review.",
+      "personalSection": "Representative National Identity",
+      "companySection": "Transport Company & License Details",
+      "firstName": "First Name",
+      "secondName": "Second Name",
+      "thirdName": "Third Name",
+      "lastName": "Fourth Name",
+      "nationalityCode": "Nationality",
+      "idNumber": "National ID Number",
+      "idIssuingAuthority": "Issuing Authority",
+      "idIssueDate": "Issue Date",
+      "idExpiryDate": "Expiry Date",
+      "placeOfBirth": "Place of Birth",
+      "dateOfBirth": "Date of Birth",
+      "idFront": "National ID (Front)",
+      "idBack": "National ID (Back)",
+      "selfieWithId": "Selfie with ID",
+      "enterpriseName": "Enterprise Name",
+      "crNumber": "Commercial Registration Number",
+      "crExpiryDate": "CR Expiry Date",
+      "transportLicenseNumber": "Transport License Number",
+      "transportLicenseExpiryDate": "Transport License Expiry Date",
+      "crPdf": "Commercial Registration (PDF)",
+      "crFront": "Commercial Registration (Front)",
+      "crBack": "Commercial Registration (Back)",
+      "taxCard": "Tax Card",
+      "transportLicense": "Transport License",
+      "submitBtn": "Submit Verification",
+      "submittingBtn": "Submitting...",
+      "submitSuccess": "Verification request submitted successfully.",
+      "requiredError": "Please complete the required field."
     }
   }
 }

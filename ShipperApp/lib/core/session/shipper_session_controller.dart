@@ -7,13 +7,16 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:shipper_app/core/config/app_api_config.dart';
 import 'package:shipper_app/core/database/app_database.dart';
+import 'package:shipper_app/core/device/device_info_service.dart';
 import 'package:shipper_app/core/network/auth_http_client.dart';
 import 'package:shipper_app/core/session/secure_token_storage.dart';
+import 'package:shipper_app/features/verification/domain/verification_models.dart';
 
 /// Account verification lifecycle states for a Shipper account.
 enum ShipperAccountStatus {
   unverified,
   underReview,
+  rejected,
   active,
 }
 
@@ -68,27 +71,42 @@ abstract interface class IdentityAuthTransport {
 class HttpIdentityAuthTransport implements IdentityAuthTransport {
   HttpIdentityAuthTransport({
     http.Client? client,
+    DeviceInfoService? deviceInfoService,
     Duration timeout = const Duration(seconds: 15),
   }) : this._withFields(
           client: client ?? http.Client(),
+          deviceInfoService: deviceInfoService,
           timeout: timeout,
         );
 
   HttpIdentityAuthTransport._withFields({
     required this._client,
+    required this._deviceInfoService,
     required this._timeout,
   });
 
   final http.Client _client;
+  final DeviceInfoService? _deviceInfoService;
   final Duration _timeout;
 
-  Map<String, String> _headers(String languageCode, String? deviceId) {
-    final normalizedLang = languageCode.trim().toLowerCase() == 'en' ? 'en' : 'ar';
+  Future<Map<String, String>> _headers(
+    String languageCode,
+    String? deviceId,
+  ) async {
+    final deviceInfo = _deviceInfoService;
+    if (deviceInfo != null && !deviceInfo.isResolved) {
+      await deviceInfo.resolve();
+    }
+    final normalizedLang =
+        languageCode.trim().toLowerCase() == 'en' ? 'en' : 'ar';
     return <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       'Accept-Language': normalizedLang,
-      'X-Client-Platform': AppApiConfig.clientPlatformHeaderValue,
+      if (deviceInfo != null)
+        ...deviceInfo.current.toHeaders()
+      else
+        'X-Client-Platform': AppApiConfig.clientPlatformHeaderValue,
       if (deviceId != null && deviceId.isNotEmpty) 'X-Device-Id': deviceId,
     };
   }
@@ -104,7 +122,7 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
       response = await _client
           .post(
             AppApiConfig.refreshUri(),
-            headers: _headers(languageCode, deviceId),
+            headers: await _headers(languageCode, deviceId),
             body: jsonEncode(<String, dynamic>{'refreshToken': refreshToken}),
           )
           .timeout(_timeout);
@@ -116,8 +134,15 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
       throw TransientNetworkException(error.message);
     }
 
-    if (response.statusCode == HttpStatus.unauthorized ||
-        response.statusCode == HttpStatus.forbidden) {
+    if (response.statusCode == HttpStatus.forbidden) {
+      final code = extractApiErrorCode(response.body);
+      throw SecurityBlockException(
+        extractApiMessage(response.body) ?? 'Account access blocked',
+        reason: mapSecurityBlockReasonFromCode(code),
+      );
+    }
+
+    if (response.statusCode == HttpStatus.unauthorized) {
       throw RevokeTokenException(
         extractApiMessage(response.body) ?? 'Refresh token rejected',
       );
@@ -155,7 +180,7 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
       response = await _client
           .post(
             AppApiConfig.loginUri(),
-            headers: _headers(languageCode, deviceId),
+            headers: await _headers(languageCode, deviceId),
             body: jsonEncode(<String, dynamic>{
               'portalCode': portalCode,
               'countryCode': countryCode,
@@ -205,7 +230,7 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
       await _client
           .post(
             AppApiConfig.logoutUri(),
-            headers: _headers(languageCode, deviceId),
+            headers: await _headers(languageCode, deviceId),
             body: jsonEncode(<String, dynamic>{'refreshToken': refreshToken}),
           )
           .timeout(const Duration(seconds: 6));
@@ -225,6 +250,7 @@ class ShipperSessionController extends ChangeNotifier
     SecureTokenStorage? tokenStorage,
     IdentityAuthTransport? transport,
     AppDatabase? database,
+    DeviceInfoService? deviceInfoService,
     IdentityProfileSynchronizer? profileSynchronizer,
     String Function()? languageCodeProvider,
     DateTime Function()? nowUtc,
@@ -232,7 +258,8 @@ class ShipperSessionController extends ChangeNotifier
     SessionAuthStatus initialAuthStatus = SessionAuthStatus.unauthenticated,
   }) : this._withFields(
           tokenStorage: tokenStorage ?? SecureTokenStorage(),
-          transport: transport ?? HttpIdentityAuthTransport(),
+          transport: transport ??
+              HttpIdentityAuthTransport(deviceInfoService: deviceInfoService),
           database: database,
           profileSynchronizer: profileSynchronizer,
           languageCodeProvider: languageCodeProvider ?? (() => 'ar'),
@@ -278,6 +305,8 @@ class ShipperSessionController extends ChangeNotifier
   String? _accountType;
   String? _rawAccountStatus;
   String? _rawVerificationStatus;
+  String? _rejectionReason;
+  List<VerificationSectionStatus> _verificationSections = const [];
   String _globalStatus = 'ACTIVE';
   String? _deviceId;
   AuthTokenSnapshot? _tokens;
@@ -321,6 +350,20 @@ class ShipperSessionController extends ChangeNotifier
   String? get countryCode => _countryCode;
   String? get phoneNumber => _phoneNumber;
   String? get accountType => _accountType;
+  bool get isBusinessShipper =>
+      (_accountType ?? '').trim().toUpperCase() == 'SHIPPER_BUSINESS';
+  String? get rejectionReason => _rejectionReason;
+  List<VerificationSectionStatus> get verificationSections =>
+      _verificationSections;
+  VerificationSectionStatus? sectionStatusFor(String sectionType) {
+    final upper = sectionType.trim().toUpperCase();
+    for (final s in _verificationSections) {
+      if (s.sectionType == upper) return s;
+    }
+    return null;
+  }
+  List<VerificationSectionStatus> get rejectedVerificationSections =>
+      _verificationSections.where((s) => s.isRejected).toList(growable: false);
   String get globalStatus => _globalStatus;
   bool get isPendingDeletion => _globalStatus == 'PENDING_DELETION';
   bool get isActive => _accountStatus == ShipperAccountStatus.active;
@@ -348,6 +391,15 @@ class ShipperSessionController extends ChangeNotifier
     return raw;
   }
 
+  /// Returns only the shipper's first name for concise welcome alerts.
+  String get firstNameForGreeting {
+    final first = (_firstName ?? '').trim();
+    if (first.isNotEmpty) return first;
+    final display = displayFirstAndLastName;
+    if (display.isEmpty) return '';
+    return display.split(RegExp(r'\s+')).first;
+  }
+
   String get formattedRegisteredPhone {
     final code = (_countryCode ?? '').trim();
     final number = (_phoneNumber ?? '').trim();
@@ -365,7 +417,7 @@ class ShipperSessionController extends ChangeNotifier
   String? get deviceId => _deviceId;
 
   /// Restores encrypted tokens and local Drift profile cache on app launch.
-  Future<void> restoreSession() async {
+  Future<void> restoreSession({bool awaitRemoteSync = true}) async {
     await _tokenStorage.ensureCleanInstallOnFirstRun();
     _deviceId = await _tokenStorage.loadOrCreateDeviceId();
 
@@ -391,6 +443,10 @@ class ShipperSessionController extends ChangeNotifier
     _accountType = stored.accountType ?? cached?.accountType ?? _accountType;
     _rawAccountStatus =
         stored.accountStatus ?? cached?.accountStatus ?? _rawAccountStatus;
+    if (stored.globalStatus != null &&
+        stored.globalStatus!.trim().isNotEmpty) {
+      _globalStatus = stored.globalStatus!.trim().toUpperCase();
+    }
     _rawVerificationStatus =
         stored.verificationStatus ??
         cached?.verificationStatus ??
@@ -401,8 +457,12 @@ class ShipperSessionController extends ChangeNotifier
     notifyListeners();
 
     unawaited(_saveRememberedPhoneIfPresent());
-    await refreshIfExpiringOnResume();
-    await syncCurrentUserProfile();
+    if (awaitRemoteSync) {
+      await refreshIfExpiringOnResume();
+      await syncCurrentUserProfile();
+    } else {
+      unawaited(refreshIfExpiringOnResume());
+    }
   }
 
   /// Loads the remembered returning phone number from Drift local preferences.
@@ -518,6 +578,19 @@ class ShipperSessionController extends ChangeNotifier
     notifyListeners();
   }
 
+  void setRejectionReason(String? reason) {
+    final trimmed = reason?.trim();
+    final next = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+    if (_rejectionReason == next) return;
+    _rejectionReason = next;
+    notifyListeners();
+  }
+
+  void setVerificationSections(List<VerificationSectionStatus> sections) {
+    _verificationSections = List<VerificationSectionStatus>.unmodifiable(sections);
+    notifyListeners();
+  }
+
   void setAccountStatus(ShipperAccountStatus status) {
     if (_accountStatus == status) return;
     _accountStatus = status;
@@ -534,7 +607,32 @@ class ShipperSessionController extends ChangeNotifier
   }
 
   /// Fetches the live `/api/v1/identity/auth/me` profile with Single-Flight and generation guards.
-  Future<void> syncCurrentUserProfile() {
+  String? _pendingSecurityBlockReason;
+  int _pendingSecurityBlockMinutes = 0;
+
+  String? get pendingSecurityBlockReason => _pendingSecurityBlockReason;
+
+  ({String reason, int minutes})? consumePendingSecurityBlock() {
+    final reason = _pendingSecurityBlockReason;
+    if (reason == null) return null;
+    final minutes = _pendingSecurityBlockMinutes;
+    _pendingSecurityBlockReason = null;
+    _pendingSecurityBlockMinutes = 0;
+    return (reason: reason, minutes: minutes);
+  }
+
+  Future<void> handleSecurityBlock(String reason, {int minutes = 0}) async {
+    _pendingSecurityBlockReason = reason;
+    _pendingSecurityBlockMinutes = minutes;
+    _tokens = null;
+    _refreshExpiresAt = null;
+    _sessionExpiredRedirect = false;
+    _authStatus = SessionAuthStatus.unauthenticated;
+    await _tokenStorage.clearSession();
+    notifyListeners();
+  }
+
+  Future<void> syncCurrentUserProfile({bool rethrowNetworkError = false}) {
     final synchronizer = _profileSynchronizer;
     if (synchronizer == null ||
         _tokens == null ||
@@ -542,7 +640,7 @@ class ShipperSessionController extends ChangeNotifier
       return Future<void>.value();
     }
 
-    if (_inFlightProfileSync != null) {
+    if (!rethrowNetworkError && _inFlightProfileSync != null) {
       return _inFlightProfileSync!;
     }
 
@@ -554,11 +652,34 @@ class ShipperSessionController extends ChangeNotifier
         if (snapshot == null || _tokenSessionGeneration != capturedGeneration) {
           return;
         }
+        final global = snapshot.globalStatus?.trim().toUpperCase();
+        final account = snapshot.accountStatus?.trim().toUpperCase();
+        if (global == 'LOCKED') {
+          await handleSecurityBlock('locked');
+          return;
+        }
+        if (global == 'BANNED') {
+          await handleSecurityBlock('banned');
+          return;
+        }
+        if (global == 'DELETED') {
+          await handleSecurityBlock('deleted');
+          return;
+        }
+        if (account == 'SUSPENDED') {
+          await handleSecurityBlock('suspended');
+          return;
+        }
+        if (account == 'REVOKED') {
+          await handleSecurityBlock('revoked');
+          return;
+        }
         _applyUserFields(snapshot);
         await _persistCurrentSessionSnapshot();
         await _saveRememberedPhoneIfPresent();
         notifyListeners();
       } on TransientNetworkException {
+        if (rethrowNetworkError) rethrow;
         // Keep cached profile intact while offline or on transient gateway errors.
       } on RevokeTokenException {
         // Terminal unauthorized transition already dispatched by AuthHttpClient.
@@ -569,7 +690,7 @@ class ShipperSessionController extends ChangeNotifier
       }
     }();
 
-    _inFlightProfileSync = syncFuture;
+    _inFlightProfileSync ??= syncFuture;
     return syncFuture;
   }
 
@@ -595,6 +716,7 @@ class ShipperSessionController extends ChangeNotifier
         phoneNumber: envelope.phoneNumber,
         accountType: envelope.accountType,
         accountStatus: envelope.accountStatus,
+        globalStatus: envelope.globalStatus,
         verificationStatus: envelope.verificationStatus,
       ),
     );
@@ -652,6 +774,7 @@ class ShipperSessionController extends ChangeNotifier
           phoneNumber: _phoneNumber,
           accountType: _accountType,
           accountStatus: _rawAccountStatus,
+          globalStatus: _globalStatus,
           verificationStatus:
               _rawVerificationStatus ??
               _verificationStatusWireValue(_accountStatus),
@@ -732,6 +855,11 @@ class ShipperSessionController extends ChangeNotifier
           markHadAuthenticated: false,
         );
         return envelope.accessToken;
+      } on SecurityBlockException catch (e) {
+        if (_tokenSessionGeneration == capturedGeneration) {
+          await handleSecurityBlock(e.reason, minutes: e.minutes);
+        }
+        rethrow;
       } on RevokeTokenException {
         if (_tokenSessionGeneration == capturedGeneration) {
           handleTerminalUnauthorized();
@@ -846,6 +974,8 @@ class ShipperSessionController extends ChangeNotifier
     _accountType = null;
     _rawAccountStatus = null;
     _rawVerificationStatus = null;
+    _rejectionReason = null;
+    _verificationSections = const [];
     _globalStatus = 'ACTIVE';
     if (_database != null) {
       unawaited(_database.clearCachedProfiles());
@@ -857,6 +987,7 @@ class ShipperSessionController extends ChangeNotifier
     return switch (status) {
       ShipperAccountStatus.active => 'VERIFIED',
       ShipperAccountStatus.underReview => 'UNDER_REVIEW',
+      ShipperAccountStatus.rejected => 'REJECTED',
       ShipperAccountStatus.unverified => 'UNVERIFIED',
     };
   }
@@ -865,6 +996,7 @@ class ShipperSessionController extends ChangeNotifier
     return switch ((raw ?? '').trim().toUpperCase()) {
       'VERIFIED' || 'APPROVED' => ShipperAccountStatus.active,
       'UNDER_REVIEW' || 'SUBMITTED' => ShipperAccountStatus.underReview,
+      'REJECTED' => ShipperAccountStatus.rejected,
       _ => ShipperAccountStatus.unverified,
     };
   }

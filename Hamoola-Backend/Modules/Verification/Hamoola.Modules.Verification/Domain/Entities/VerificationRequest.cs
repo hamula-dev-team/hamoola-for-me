@@ -25,8 +25,6 @@ public sealed class VerificationRequest
     public DateTimeOffset? AssignedAt { get; private set; }
     public DateTimeOffset? AssignmentExpiresAt { get; private set; }
     public int AssignmentVersion { get; private set; }
-    public string? ReviewDraftData { get; private set; }
-    public string? ReviewDraftNotes { get; private set; }
     public uint RowVersion { get; private set; }
 
     public static VerificationRequest CreateDraft(

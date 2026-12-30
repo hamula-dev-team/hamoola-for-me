@@ -125,7 +125,15 @@ internal sealed class AdminStaffWriteRepository(
                 dbNow);
 
             dbContext.Set<AdminStaff>().Add(staff);
-            await dbContext.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "23505" })
+            {
+                dbContext.Entry(staff).State = EntityState.Detached;
+                return Result.Failure<Guid>(DomainError.Conflict(StaffErrors.StaffCreateEmailAlreadyExists));
+            }
             dbContext.Entry(staff).State = EntityState.Detached;
 
             await InsertRolesAsync(connection, dbTx, staffId, resolvedRoles, request.ActorStaffId, dbNow, cancellationToken);

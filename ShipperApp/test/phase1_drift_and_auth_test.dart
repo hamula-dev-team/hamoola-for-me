@@ -1,5 +1,4 @@
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:drift/native.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -268,28 +267,29 @@ class _Phase1MockAuthRepository implements AuthRepository {
       const Failure<IdentityAuthEnvelope>('');
 
   @override
-  Future<ApiResult<List<UserSessionItem>>> listSessions({
+  Future<ApiResult<List<UserTrustedDevice>>> listDevices({
     required String languageCode,
   }) async =>
-      const Ok<List<UserSessionItem>>(<UserSessionItem>[]);
+      const Ok<List<UserTrustedDevice>>(<UserTrustedDevice>[]);
 
   @override
-  Future<ApiResult<void>> revokeSession({
-    required String tokenFamilyId,
-    required String languageCode,
-  }) async =>
-      const Ok<void>(null);
-
-  @override
-  Future<ApiResult<void>> revokeAllOtherSessions({
-    required String languageCode,
-  }) async =>
-      const Ok<void>(null);
-
-  @override
-  Future<ApiResult<void>> setPrimaryDevice({
+  Future<ApiResult<void>> promotePrimaryDevice({
+    required String deviceRecordId,
     required String currentPassword,
-    required String? deviceId,
+    required String languageCode,
+  }) async =>
+      const Ok<void>(null);
+
+  @override
+  Future<ApiResult<void>> removeDevice({
+    required String deviceRecordId,
+    required String currentPassword,
+    required String languageCode,
+  }) async =>
+      const Ok<void>(null);
+
+  @override
+  Future<ApiResult<void>> logoutOtherDevices({
     required String languageCode,
   }) async =>
       const Ok<void>(null);
@@ -322,7 +322,7 @@ class _Phase1MockAuthRepository implements AuthRepository {
 }
 
 void main() {
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  sqfliteFfiInit();
 
   test(
       'Drift persists remembered phone across signOut, restores cached profile, and clears on explicit clearRememberedPhone',
@@ -330,7 +330,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{
       AppApiConfig.hasRunBeforePrefKey: true,
     });
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     final tokenStorage = SecureTokenStorage(store: _MemoryKeyValueStore());
     final transport = _NoopIdentityAuthTransport();
 
@@ -425,7 +425,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{
       AppApiConfig.hasRunBeforePrefKey: true,
     });
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     await db.saveRememberedPhone(
       countryCode: '+967',
       phoneNumber: '771234567',
@@ -459,7 +459,7 @@ void main() {
       'PasswordResetScreen flows through dynamic 4-digit OTP and password reset to Login',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     final authRepo = _Phase1MockAuthRepository(
       otpLength: 4,
       passwordMinLength: 10,
@@ -508,6 +508,10 @@ void main() {
     await tester.tap(saveBtn);
     await tester.pumpAndSettle();
 
+    expect(find.text('تم حفظ كلمة المرور الجديدة بنجاح. يمكنك تسجيل الدخول الآن.'), findsOneWidget);
+    await tester.tap(find.text('حسنا'));
+    await tester.pumpAndSettle();
+
     expect(authRepo.lastResetSetupToken, 'reset-tok-xyz');
     expect(authRepo.lastResetPassword, 'NewPass1234');
     expect(find.byType(LoginScreen), findsOneWidget);
@@ -519,7 +523,7 @@ void main() {
       'PasswordResetScreen validates phone only on submit and dismisses on field focus',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     final authRepo = _Phase1MockAuthRepository();
 
     await tester.pumpWidget(

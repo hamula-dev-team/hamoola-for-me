@@ -5,6 +5,7 @@ import 'package:driver_app/core/icons/app_icon_name.dart';
 import 'package:driver_app/core/l10n/l10n_extension.dart';
 import 'package:driver_app/core/session/driver_session_controller.dart';
 import 'package:driver_app/core/theme/driver_theme.dart';
+import 'package:driver_app/features/verification/domain/driver_verification_models.dart';
 
 /// Account verification banner adapting to [DriverAccountStatus].
 class AccountVerificationBanner extends StatelessWidget {
@@ -12,10 +13,20 @@ class AccountVerificationBanner extends StatelessWidget {
     super.key,
     required this.status,
     required this.onVerifyTap,
+    this.hasVerifiedBefore = false,
+    this.onRejectedTap,
+    this.onSectionTap,
+    this.rejectionReason,
+    this.sections = const <DriverVerificationSectionStatus>[],
   });
 
   final DriverAccountStatus status;
   final VoidCallback onVerifyTap;
+  final bool hasVerifiedBefore;
+  final VoidCallback? onRejectedTap;
+  final ValueChanged<String>? onSectionTap;
+  final String? rejectionReason;
+  final List<DriverVerificationSectionStatus> sections;
 
   @override
   Widget build(BuildContext context) {
@@ -23,9 +34,13 @@ class AccountVerificationBanner extends StatelessWidget {
 
     switch (status) {
       case DriverAccountStatus.active:
+      case DriverAccountStatus.rejected:
         return const SizedBox.shrink();
 
       case DriverAccountStatus.underReview:
+        if (hasVerifiedBefore) {
+          return const SizedBox.shrink();
+        }
         return Container(
           padding: const EdgeInsetsDirectional.all(16),
           decoration: BoxDecoration(

@@ -4,18 +4,11 @@ using Hamoola.Modules.Verification.Application.Abstractions;
 
 namespace Hamoola.Modules.Verification.Application.Features.AdminQueue;
 
-/// <summary>Command for approving a verification request with optional officer corrections.</summary>
-public sealed record ApproveVerificationCommand(
+/// <summary>Command for deciding sections of a unified verification dossier atomically.</summary>
+public sealed record DecideDossierCommand(
     Guid RequestId,
     Guid StaffId,
-    IReadOnlyDictionary<string, string>? VerifiedData,
-    int? AssignmentVersion = null);
-
-/// <summary>Command for rejecting a verification request with a mandatory rejection reason.</summary>
-public sealed record RejectVerificationCommand(
-    Guid RequestId,
-    Guid StaffId,
-    string Reason,
+    IReadOnlyList<AdminSectionDecisionInput> SectionDecisions,
     int? AssignmentVersion = null);
 
 /// <summary>Command for claiming exclusive review ownership of a queued request.</summary>
@@ -23,21 +16,11 @@ public sealed record PickVerificationCommand(
     Guid RequestId,
     Guid StaffId);
 
-/// <summary>Command for persisting intermediate verification review notes and corrected draft fields.</summary>
-public sealed record SaveVerificationReviewDraftCommand(
-    Guid RequestId,
-    Guid StaffId,
-    int AssignmentVersion,
-    IReadOnlyDictionary<string, string>? DraftData,
-    string? Notes);
-
 /// <summary>Command for returning an active review assignment back to the shared verification queue.</summary>
 public sealed record ReturnVerificationCommand(
     Guid RequestId,
     Guid ActorStaffId,
     int? AssignmentVersion,
-    IReadOnlyDictionary<string, string>? DraftData,
-    string? Notes,
     bool VoluntaryClose = false);
 
 /// <summary>Command for supervisor takeover of a verification request.</summary>
@@ -57,9 +40,11 @@ internal static class QueuePolicyDefaults
     public const string TimeoutSettingKey = "verification.queue.review_timeout_minutes";
     public const string MaxActiveSettingKey = "verification.queue.max_active_assignments_per_staff";
     public const string CooldownSettingKey = "verification.queue.cooldown_minutes";
+    public const string ExpiryAlertDaysSettingKey = "verification.expiry_alert_days";
     public const int DefaultTimeoutMinutes = 20;
     public const int DefaultMaxActiveAssignments = 1;
     public const int DefaultCooldownMinutes = 5;
+    public const int DefaultExpiryAlertDays = 30;
 
     public static async Task<(int TimeoutMinutes, int MaxActiveAssignments)> ReadAsync(
         ISystemSettingsReader settingsReader,
@@ -84,6 +69,14 @@ internal static class QueuePolicyDefaults
             await settingsReader.GetInt32Async(CooldownSettingKey, DefaultCooldownMinutes, cancellationToken),
             0,
             120);
+
+    public static async Task<int> ReadExpiryAlertDaysAsync(
+        ISystemSettingsReader settingsReader,
+        CancellationToken cancellationToken)
+        => Math.Clamp(
+            await settingsReader.GetInt32Async(ExpiryAlertDaysSettingKey, DefaultExpiryAlertDays, cancellationToken),
+            1,
+            365);
 
     public static async Task<AdminQueueVisualPolicyDto> ReadVisualPolicyAsync(
         ISystemSettingsReader settingsReader,
@@ -207,9 +200,6 @@ internal static class AdminVerificationDtoMapper
             staffMap.TryGetValue(rec.AssignedStaffId.Value, out staffSummary);
         }
 
-        var canSeeDraftContent = isAssignedToCaller || canManageQueue;
-        var hasSavedDraft = (rec.ReviewDraftData is { Count: > 0 }) || !string.IsNullOrWhiteSpace(rec.ReviewDraftNotes);
-
         return new AdminVerificationRequestDto(
             rec.RequestId,
             rec.UserId,
@@ -234,11 +224,9 @@ internal static class AdminVerificationDtoMapper
             canSeeAssignmentMetadata ? rec.AssignedAt : null,
             canSeeAssignmentMetadata ? rec.AssignmentExpiresAt : null,
             canSeeAssignmentMetadata ? rec.AssignmentVersion : null,
-            hasSavedDraft,
-            canSeeDraftContent ? rec.ReviewDraftData : null,
-            canSeeDraftContent ? rec.ReviewDraftNotes : null,
             rec.SubmittedDraft,
-            rec.Documents);
+            rec.Documents,
+            rec.Sections);
     }
 
     private static string BuildNameFromDraft(IReadOnlyDictionary<string, string> draft)
@@ -255,11 +243,11 @@ internal static class AdminVerificationDtoMapper
         IReadOnlyDictionary<string, string> draft,
         string? primaryRole)
     {
-        if (requestType == "DRIVER" && draft.TryGetValue("driver_type", out var driverType))
+        if ((requestType == "DRIVER" || primaryRole == "DRIVER") && draft.TryGetValue("driver_type", out var driverType))
         {
             return driverType;
         }
-        if (requestType == "COMPANY" && draft.TryGetValue("company_role", out var companyRole))
+        if ((requestType == "COMPANY" || primaryRole is "SHIPPER" or "PARTNER") && draft.TryGetValue("company_role", out var companyRole))
         {
             return companyRole;
         }

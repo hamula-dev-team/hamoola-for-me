@@ -7,8 +7,8 @@ import {
 } from '../../../shared/auth/sessionManager.ts';
 import {
   type SystemSettingItemDto,
+  batchUpdateSystemSettingsApi,
   fetchSystemSettingsApi,
-  updateSystemSettingApi,
 } from '../../../shared/api/systemSettingsApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import type { AppIconName } from '../../../shared/components/icons/iconNames.ts';
@@ -18,6 +18,7 @@ import {
   type ModifiedSettingDiff,
 } from '../components/AuditConfirmModal.tsx';
 import { SettingFieldCard } from '../components/SettingFieldCard.tsx';
+import { SmsGatewayTestCard } from '../components/SmsGatewayTestCard.tsx';
 import {
   type SettingValidationError,
   type TemplatePreviewContext,
@@ -68,6 +69,7 @@ export function SystemSettingsPage() {
   const [modalServerError, setModalServerError] = useState<string | null>(null);
 
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const loadAbortRef = useRef<AbortController | null>(null);
 
   const registerCardRef = useCallback((key: string, el: HTMLDivElement | null) => {
     cardRefs.current[key] = el;
@@ -101,23 +103,44 @@ export function SystemSettingsPage() {
 
   const loadSettings = useCallback(async () => {
     if (!accessToken) return;
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
+
     setIsLoading(true);
     setLoadError(null);
 
-    const res = await fetchSystemSettingsApi(accessToken, i18n.language);
+    const res = await fetchSystemSettingsApi(
+      accessToken,
+      i18n.language,
+      undefined,
+      controller.signal,
+    );
+    if (controller.signal.aborted) {
+      return;
+    }
     applyLoadedSettings(res);
   }, [accessToken, applyLoadedSettings, i18n.language]);
 
   useEffect(() => {
     if (!accessToken) return;
-    let cancelled = false;
-    void fetchSystemSettingsApi(accessToken, i18n.language).then((res) => {
-      if (!cancelled) {
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
+
+    void fetchSystemSettingsApi(
+      accessToken,
+      i18n.language,
+      undefined,
+      controller.signal,
+    ).then((res) => {
+      if (!controller.signal.aborted) {
         applyLoadedSettings(res);
       }
     });
+
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [accessToken, applyLoadedSettings, i18n.language]);
 
@@ -161,9 +184,16 @@ export function SystemSettingsPage() {
     const changes: ModifiedSettingDiff[] = [];
     for (const item of orderedSettings) {
       const draft = drafts[item.key];
-      if (draft !== undefined && draft !== item.valueText) {
-        changes.push({ setting: item, newValue: draft.trim() });
+      if (draft === undefined || draft === item.valueText) {
+        continue;
       }
+      if (item.isSensitive) {
+        const trimmed = draft.trim();
+        if (trimmed === '' || trimmed === '••••••••') {
+          continue;
+        }
+      }
+      changes.push({ setting: item, newValue: draft.trim() });
     }
     return changes;
   }, [orderedSettings, drafts]);
@@ -272,75 +302,77 @@ export function SystemSettingsPage() {
 
       setIsSaving(true);
       setModalServerError(null);
-      let savedCount = 0;
 
-      for (const { setting, newValue } of dirtyChanges) {
-        const res = await updateSystemSettingApi(
-          accessToken,
-          i18n.language,
-          setting.key,
-          {
-            valueText: newValue,
-            expectedVersion: setting.version,
-            reason,
-          },
-        );
+      const items = dirtyChanges.map(({ setting, newValue }) => ({
+        key: setting.key,
+        valueText: newValue,
+        expectedVersion: setting.version,
+        rowVersion: setting.rowVersion ?? null,
+      }));
 
-        if (res.status === 401) {
-          setIsSaving(false);
-          notifyTerminalAdminUnauthorized();
-          return;
-        }
+      const res = await batchUpdateSystemSettingsApi(
+        accessToken,
+        items,
+        reason,
+        i18n.language,
+      );
 
-        if (!res.ok || !res.data) {
-          setModalServerError(
-            res.message ||
-              (res.fallbackKey ? t(res.fallbackKey) : t('common:errors.unknown')),
-          );
-          setIsSaving(false);
-          await loadSettings();
-          return;
-        }
-
-        const updatedDto = res.data;
-        savedCount += 1;
-        setSettings((prev) =>
-          prev.map((item) => (item.key === updatedDto.key ? updatedDto : item)),
-        );
-        setDrafts((prev) => ({
-          ...prev,
-          [updatedDto.key]: updatedDto.valueText,
-        }));
+      if (res.status === 401) {
+        setIsSaving(false);
+        notifyTerminalAdminUnauthorized();
+        return;
       }
+
+      if (!res.ok || !res.data) {
+        setModalServerError(
+          res.message ||
+            (res.fallbackKey ? t(res.fallbackKey) : t('common:errors.unknown')),
+        );
+        setIsSaving(false);
+        return;
+      }
+
+      const updatedDtos = res.data;
+      const updatedByKey = new Map(updatedDtos.map((dto) => [dto.key, dto]));
+      setSettings((prev) =>
+        prev.map((item) => updatedByKey.get(item.key) ?? item),
+      );
+      setDrafts((prev) => {
+        const next = { ...prev };
+        for (const dto of updatedDtos) {
+          next[dto.key] = dto.valueText;
+        }
+        return next;
+      });
 
       setIsSaving(false);
       setIsModalOpen(false);
       showToast(
-        t('admin:systemSettings.saveSuccessBanner', { count: savedCount }),
+        t('admin:systemSettings.saveSuccessBanner', { count: updatedDtos.length }),
         'success',
       );
     },
-    [accessToken, dirtyChanges, i18n.language, loadSettings, showToast, t],
+    [accessToken, dirtyChanges, i18n.language, showToast, t],
   );
 
   return (
     <div className="mx-auto max-w-[980px] space-y-5 pb-8">
       {/* Page Header */}
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-4 dark:border-[#334155]">
         <div>
-          <p className="text-[12px] font-semibold text-[#64748B]">
+          <p className="text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
             {t('admin:systemSettings.breadcrumb')}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[22px] font-bold leading-snug text-[#14213D] sm:text-[25px]">
+            <h1 className="text-[22px] font-bold leading-snug text-[#14213D] dark:text-[#F1F5F9] sm:text-[25px]">
               {t('admin:systemSettings.title')}
             </h1>
             <span
               className={[
                 'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-bold',
                 canManage
-                  ? 'bg-[#DCFCE7] text-[#15803D]'
-                  : 'bg-[#FEF3C7] text-[#92400E]',
+                  ? 'bg-[#DCFCE7] text-[#15803D] dark:bg-emerald-500/15 dark:text-emerald-300'
+                  : 'bg-[#FEF3C7] text-[#92400E] dark:bg-amber-500/15 dark:text-amber-300',
               ].join(' ')}
             >
               <AppIcon
@@ -354,7 +386,7 @@ export function SystemSettingsPage() {
               </span>
             </span>
           </div>
-          <p className="mt-1 text-[13px] text-[#64748B]">
+          <p className="mt-1 text-[13px] text-[#64748B] dark:text-[#94A3B8]">
             {t('admin:systemSettings.subtitle')}
           </p>
         </div>
@@ -363,7 +395,7 @@ export function SystemSettingsPage() {
           type="button"
           disabled={isLoading}
           onClick={() => void loadSettings()}
-          className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#14213D] transition-colors hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-[13px] font-bold text-[#14213D] transition-colors hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4338CA] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#475569] dark:bg-[#1E293B] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
         >
           <AppIcon name="refreshCw" size="sm" />
           <span>{t('admin:systemSettings.actions.refresh')}</span>
@@ -374,7 +406,7 @@ export function SystemSettingsPage() {
       {!isLoading && !loadError && categories.length > 0 && (
         <div className="space-y-3">
           <div className="relative">
-            <span className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-[#64748B]">
+            <span className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-[#64748B] dark:text-[#94A3B8]">
               <AppIcon name="search" size="sm" />
             </span>
             <input
@@ -382,14 +414,14 @@ export function SystemSettingsPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('admin:systemSettings.searchPlaceholder')}
-              className="w-full rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] py-2.5 pe-10 ps-10 text-[13.5px] font-medium text-[#14213D] outline-none transition-colors focus:border-[#0054A6] dark:focus:border-[#80ACE0]"
+              className="w-full rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] py-2.5 pe-10 ps-10 text-[13.5px] font-medium text-[#14213D] outline-none transition-colors placeholder:text-[#94A3B8] focus:border-[#0054A6] dark:border-[#475569] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:placeholder:text-[#64748B] dark:focus:border-[#80ACE0]"
             />
             {searchQuery.trim().length > 0 && (
               <button
                 type="button"
                 aria-label={t('admin:systemSettings.actions.dismiss')}
                 onClick={() => setSearchQuery('')}
-                className="absolute end-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+                className="absolute end-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:bg-[#334155] dark:hover:text-[#F1F5F9]"
               >
                 <AppIcon name="x" size="xs" />
               </button>
@@ -407,7 +439,7 @@ export function SystemSettingsPage() {
                 'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-bold transition-colors',
                 currentCategoryCode === 'ALL'
                   ? 'bg-[#0054A6] dark:bg-[#4F46E5] text-[#FFFFFF]'
-                  : 'border border-[#E2E8F0] bg-[#FFFFFF] text-[#475569] hover:bg-[#F8FAFC]',
+                  : 'border border-[#E2E8F0] bg-[#FFFFFF] text-[#475569] hover:bg-[#F8FAFC] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1] dark:hover:bg-[#334155]',
               ].join(' ')}
             >
               <span>{t('admin:systemSettings.allCategories')}</span>
@@ -416,7 +448,7 @@ export function SystemSettingsPage() {
                 className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
                   currentCategoryCode === 'ALL'
                     ? 'bg-white/20 text-[#FFFFFF]'
-                    : 'bg-[#F1F5F9] text-[#475569]'
+                    : 'bg-[#F1F5F9] text-[#475569] dark:bg-[#334155] dark:text-[#E2E8F0]'
                 }`}
               >
                 {orderedSettings.length}
@@ -441,7 +473,7 @@ export function SystemSettingsPage() {
                     'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-bold transition-colors',
                     isActive
                       ? 'bg-[#0054A6] dark:bg-[#4F46E5] text-[#FFFFFF]'
-                      : 'border border-[#E2E8F0] bg-[#FFFFFF] text-[#475569] hover:bg-[#F8FAFC]',
+                      : 'border border-[#E2E8F0] bg-[#FFFFFF] text-[#475569] hover:bg-[#F8FAFC] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1] dark:hover:bg-[#334155]',
                   ].join(' ')}
                 >
                   <AppIcon name={iconName} size="xs" />
@@ -457,7 +489,7 @@ export function SystemSettingsPage() {
                     className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
                       isActive
                         ? 'bg-white/20 text-[#FFFFFF]'
-                        : 'bg-[#F1F5F9] text-[#475569]'
+                        : 'bg-[#F1F5F9] text-[#475569] dark:bg-[#334155] dark:text-[#E2E8F0]'
                     }`}
                   >
                     {cat.items.length}
@@ -475,16 +507,16 @@ export function SystemSettingsPage() {
           {[1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className="h-32 animate-pulse rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF]"
+              className="h-32 animate-pulse rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] dark:border-[#334155] dark:bg-[#1E293B]"
             />
           ))}
         </div>
       ) : loadError ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-4 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] p-5"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] p-5 dark:border-[#7F1D1D] dark:bg-[#450A0A]/40"
         >
-          <div className="flex items-center gap-3 text-[#DC2626]">
+          <div className="flex items-center gap-3 text-[#DC2626] dark:text-[#FCA5A5]">
             <AppIcon name="shieldWarning" size="lg" />
             <p className="text-[14px] font-bold">{loadError}</p>
           </div>
@@ -498,22 +530,22 @@ export function SystemSettingsPage() {
           </button>
         </div>
       ) : categories.length === 0 ? (
-        <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center">
-          <AppIcon name="settings" size="xl" className="mx-auto text-[#94A3B8]" />
-          <p className="mt-3 text-[15px] font-bold text-[#14213D]">
+        <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center dark:border-[#334155] dark:bg-[#1E293B]">
+          <AppIcon name="settings" size="xl" className="mx-auto text-[#94A3B8] dark:text-[#64748B]" />
+          <p className="mt-3 text-[15px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
             {t('admin:systemSettings.emptyTitle')}
           </p>
-          <p className="mt-1 text-[13px] text-[#64748B]">
+          <p className="mt-1 text-[13px] text-[#64748B] dark:text-[#94A3B8]">
             {t('admin:systemSettings.emptySubtitle')}
           </p>
         </div>
       ) : visibleSections.length === 0 ? (
-        <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center">
-          <AppIcon name="search" size="xl" className="mx-auto text-[#94A3B8]" />
-          <p className="mt-3 text-[15px] font-bold text-[#14213D]">
+        <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center dark:border-[#334155] dark:bg-[#1E293B]">
+          <AppIcon name="search" size="xl" className="mx-auto text-[#94A3B8] dark:text-[#64748B]" />
+          <p className="mt-3 text-[15px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
             {t('admin:systemSettings.noSearchResultsTitle')}
           </p>
-          <p className="mt-1 text-[13px] text-[#64748B]">
+          <p className="mt-1 text-[13px] text-[#64748B] dark:text-[#94A3B8]">
             {t('admin:systemSettings.noSearchResultsSubtitle')}
           </p>
         </div>
@@ -561,6 +593,13 @@ export function SystemSettingsPage() {
                     />
                   ))}
                 </div>
+
+                {section.code === 'SMS_GATEWAY' && canManage && accessToken && (
+                  <SmsGatewayTestCard
+                    accessToken={accessToken}
+                    language={i18n.language}
+                  />
+                )}
               </section>
             );
           })}

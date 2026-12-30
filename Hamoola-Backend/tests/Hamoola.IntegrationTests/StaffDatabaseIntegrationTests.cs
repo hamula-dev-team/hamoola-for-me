@@ -350,7 +350,7 @@ public sealed class StaffDatabaseIntegrationTests
 
         var dir = await dirHandler.HandleAsync("EXECUTIVE", "ACTIVE", "HML-EMP-001", ct);
         Assert.True(dir.IsSuccess);
-        var root = Assert.Single(dir.Value);
+        var root = Assert.Single(dir.Value.Items);
         Assert.Equal("superadmin@hamoola.com", root.Email);
         Assert.True(root.IsSystemProtected);
         Assert.Contains("SUPER_ADMIN", root.ActiveRoleCodes);
@@ -693,6 +693,9 @@ public sealed class StaffDatabaseIntegrationTests
                 ct);
             Assert.True(updatedDept.IsSuccess);
 
+            var permissionsCatalog = await scope.ServiceProvider.GetRequiredService<GetPermissionsCatalogHandler>().HandleAsync(ct, SuperAdminStaffId);
+            var verificationViewRowVersion = permissionsCatalog.Value.Permissions.Single(p => p.Code == "verification.view").RowVersion;
+
             var updatePermHandler = scope.ServiceProvider.GetRequiredService<UpdatePermissionHandler>();
             var toggledPerm = await updatePermHandler.HandleAsync(
                 new UpdatePermissionCommand(
@@ -701,7 +704,8 @@ public sealed class StaffDatabaseIntegrationTests
                     "View Verification Requests",
                     "VERIFICATION",
                     false,
-                    SuperAdminStaffId),
+                    SuperAdminStaffId,
+                    verificationViewRowVersion),
                 ct);
             Assert.True(toggledPerm.IsSuccess);
             Assert.False(toggledPerm.Value.IsActive);
@@ -1101,11 +1105,11 @@ public sealed class StaffDatabaseIntegrationTests
             // 5. Directory search by Arabic name, English name, employeeCode, email + NotFound detail check
             var searchAr = await dirHandler.HandleAsync("EXECUTIVE", null, "سارة العولقي", ct);
             Assert.True(searchAr.IsSuccess);
-            Assert.Contains(searchAr.Value, s => s.Id == viewerId);
+            Assert.Contains(searchAr.Value.Items, s => s.Id == viewerId);
 
             var searchEmail = await dirHandler.HandleAsync(null, "ACTIVE", "marwan.exec@hamoola.com", ct);
             Assert.True(searchEmail.IsSuccess);
-            Assert.Single(searchEmail.Value);
+            Assert.Single(searchEmail.Value.Items);
 
             var missingDetail = await detailHandler.HandleAsync(Guid.NewGuid(), ct);
             Assert.True(missingDetail.IsFailure);

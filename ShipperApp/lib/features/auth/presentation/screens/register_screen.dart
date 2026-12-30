@@ -19,6 +19,7 @@ import 'package:shipper_app/features/auth/presentation/widgets/country_code_shee
 import 'package:shipper_app/features/auth/presentation/widgets/phone_country_row.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/support_section.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/terms_conditions_modal.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 /// Shipper registration screen following the Hamoola Design System.
 class RegisterScreen extends StatefulWidget {
@@ -78,17 +79,16 @@ class _RegisterScreenState extends State<RegisterScreen>
     );
   }
 
-  Future<ActiveTermsVersion?> _prefetchActiveTerms() async {
-    if (_activeTerms != null) return _activeTerms;
+  Future<ApiResult<ActiveTermsVersion>> _prefetchActiveTerms() async {
+    if (_activeTerms != null) return ApiResult.ok(_activeTerms!);
     final res = await widget.authRepository.fetchActiveTerms(
       targetRole: 'SHIPPER',
       languageCode: widget.localeController.locale.languageCode,
     );
     if (res is Ok<ActiveTermsVersion>) {
       _activeTerms = res.value;
-      return res.value;
     }
-    return null;
+    return res;
   }
 
   @override
@@ -101,7 +101,11 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   Future<void> _openTermsModal() async {
-    final terms = await _prefetchActiveTerms();
+    final termsRes = await _prefetchActiveTerms();
+    final terms = switch (termsRes) {
+      Ok<ActiveTermsVersion>(:final value) => value,
+      Failure<ActiveTermsVersion>() => null,
+    };
     if (!mounted) return;
     final lang = widget.localeController.locale.languageCode;
     await showTermsConditionsModal(
@@ -162,12 +166,24 @@ class _RegisterScreenState extends State<RegisterScreen>
     setState(() => _isSubmitting = true);
     try {
       final lang = widget.localeController.locale.languageCode;
-      final terms = await _prefetchActiveTerms();
+      final termsRes = await _prefetchActiveTerms();
       if (!mounted) return;
-      if (terms == null) {
-        _showErrorBanner(context.l10n.screenRegisterTermsLoadingError);
+      final terms = switch (termsRes) {
+        Ok<ActiveTermsVersion>(:final value) => value,
+        Failure<ActiveTermsVersion>() => null,
+      };
+      if (termsRes is Failure<ActiveTermsVersion>) {
+        if (termsRes.isNetworkError) {
+          await showShipperOfflineDialog(context);
+        } else {
+          await showShipperSystemErrorDialog(
+            context,
+            message: context.l10n.screenRegisterTermsLoadingError,
+          );
+        }
         return;
       }
+      if (terms == null) return;
 
       final firstName = _controller.firstNameController.text.trim();
       final secondName = _controller.secondNameController.text.trim();
@@ -189,7 +205,14 @@ class _RegisterScreenState extends State<RegisterScreen>
 
       switch (result) {
         case Failure<OtpChallengeResult>():
-          _showErrorBanner(resolveAuthFailureMessage(context.l10n, result));
+          if (result.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, result),
+                );
+          }
           return;
         case Ok<OtpChallengeResult>(value: final challenge):
           final formattedPhone = formatDisplayPhoneNumber(
@@ -230,25 +253,16 @@ class _RegisterScreenState extends State<RegisterScreen>
     }
   }
 
-  void _showErrorBanner(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: ShipperColors.error,
-          content: Text(message),
-        ),
-      );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
 
     return Scaffold(
-      backgroundColor: ShipperColors.background,
+      backgroundColor: sem.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -299,10 +313,10 @@ class _RegisterScreenState extends State<RegisterScreen>
                           const SizedBox(height: 28),
                           Row(
                             children: [
-                              const AppIcon(
+                              AppIcon(
                                 AppIconName.idCard,
                                 size: AppIconSize.md,
-                                color: ShipperColors.primary,
+                                color: sem.primary,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -374,19 +388,19 @@ class _RegisterScreenState extends State<RegisterScreen>
                             child: Text.rich(
                               TextSpan(
                                 text: l10n.screenRegisterLoginPrompt,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: ShipperTheme.fontFamily,
                                   fontSize: 13.5,
-                                  color: ShipperColors.textSecondary,
+                                  color: sem.textSecondary,
                                 ),
                                 children: [
                                   TextSpan(
                                     text: l10n.screenRegisterLoginLink,
                                     recognizer: _loginLinkRecognizer,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: ShipperTheme.fontFamily,
                                       fontWeight: FontWeight.w700,
-                                      color: ShipperColors.primary,
+                                      color: sem.primary,
                                     ),
                                   ),
                                 ],
@@ -543,6 +557,10 @@ class _TermsAgreementRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final hasError = errorText != null;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -568,15 +586,13 @@ class _TermsAgreementRow extends StatelessWidget {
                     height: ShipperSizes.termsCircle,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: accepted
-                          ? ShipperColors.primary
-                          : ShipperColors.surface,
+                      color: accepted ? sem.primary : sem.surface,
                       border: Border.all(
                         color: hasError
-                            ? ShipperColors.error
+                            ? errorColor
                             : accepted
-                                ? ShipperColors.primary
-                                : ShipperColors.borderDefault,
+                                ? sem.primary
+                                : sem.borderDefault,
                         width: 1.5,
                       ),
                     ),
@@ -596,21 +612,21 @@ class _TermsAgreementRow extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   text: l10n.screenRegisterTermsPrefix,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: ShipperTheme.fontFamily,
                     fontSize: 13.5,
-                    color: ShipperColors.textPrimary,
+                    color: sem.textPrimary,
                   ),
                   children: [
                     TextSpan(
                       text: l10n.screenRegisterTermsLink,
                       recognizer: termsLinkRecognizer,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: ShipperTheme.fontFamily,
                         fontWeight: FontWeight.w700,
-                        color: ShipperColors.primary,
+                        color: sem.primary,
                         decoration: TextDecoration.underline,
-                        decorationColor: ShipperColors.primary,
+                        decorationColor: sem.primary,
                       ),
                     ),
                   ],
@@ -625,11 +641,11 @@ class _TermsAgreementRow extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(start: 32),
             child: Text(
               errorText!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: ShipperTheme.fontFamily,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: ShipperColors.error,
+                color: sem.danger,
               ),
             ),
           ),

@@ -1,3 +1,5 @@
+export type AdminPortalRole = 'SuperAdmin' | 'Admin' | 'FinanceAdmin';
+
 export type DepartmentCode =
   | 'EXECUTIVE'
   | 'VERIFICATION'
@@ -96,34 +98,107 @@ export interface EffectivePermissionEntry {
 }
 
 export type VerificationRequestType =
+  | 'DOSSIER'
   | 'PERSONAL_ID'
   | 'DRIVER'
   | 'COMPANY';
+
+export type VerificationSectionType =
+  | 'PERSONAL_ID'
+  | 'DRIVER_LICENSE'
+  | 'COMMERCIAL_GUARANTEE'
+  | 'COMPANY_DOCS'
+  | 'TRANSPORT_LICENSE';
+
+export type VerificationSectionStatus =
+  | 'NOT_SUBMITTED'
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'APPROVED'
+  | 'REJECTED';
+
+export type VerificationRejectType = 'RETRY' | 'FINAL';
+
+export type VerificationQueueScope =
+  | 'AVAILABLE'
+  | 'MINE'
+  | 'TEAM'
+  | 'REJECTED'
+  | 'HISTORY';
+
+export interface VerificationSectionItem {
+  sectionType: VerificationSectionType;
+  status: VerificationSectionStatus;
+  rejectionReason: string | null;
+  rejectType?: VerificationRejectType | null;
+  rejectionCode?: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  canEdit: boolean;
+}
+
+export interface AdminSectionDecisionInput {
+  sectionType: VerificationSectionType;
+  decision: 'APPROVE' | 'REJECT';
+  rejectionReason?: string | null;
+  rejectionCode?: string | null;
+  rejectType?: VerificationRejectType | null;
+}
+
+export interface VerificationRejectionReason {
+  code: string;
+  titleAr: string;
+  titleEn: string;
+  descriptionAr: string | null;
+  descriptionEn: string | null;
+  defaultRejectType: VerificationRejectType;
+  applicableSections: VerificationSectionType[];
+  isActive: boolean;
+  sortOrder: number;
+  rowVersion?: string | null;
+}
+
+export interface VerificationAuditEvent {
+  id: string;
+  requestId: string;
+  sectionCode: string | null;
+  eventType: string;
+  actorType: string;
+  actorId: string | null;
+  payload: string;
+  createdAt: string;
+}
+
+export interface VerificationPaginationMeta {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  hasNextPage: boolean;
+}
 
 export interface VerificationAttachment {
   id: string;
   requestId?: string;
   documentType: string;
+  sectionType?: VerificationSectionType | null;
   fileName: string;
   mimeType: string;
   sizeLabel: string;
   isApprovedArchive?: boolean;
-}
-
-export interface VerificationFieldEdit {
-  submitted: string;
-  verified: string;
+  expiryDate?: string | null;
+  expiryStatus?: 'VALID' | 'EXPIRING_SOON' | 'EXPIRED';
 }
 
 export interface VerificationRequestItem {
   id: string;
   userId: string;
+  portalAccountId?: string;
   applicantName: string;
   applicantPhone: string;
   requestType: VerificationRequestType;
   subRoleLabel: string;
   attemptNumber: number;
-  status: 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  status: 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'PARTIALLY_REJECTED' | 'CANCELLED';
   submittedAt: string;
   reviewedAt: string | null;
   reviewedByStaffCode: string | null;
@@ -137,18 +212,15 @@ export interface VerificationRequestItem {
   assignedAt: string | null;
   assignmentExpiresAt: string | null;
   assignmentVersion: number | null;
-  hasSavedDraft: boolean;
-  reviewDraftData: Record<string, string> | null;
-  reviewDraftNotes: string | null;
   submittedDraft: Record<string, string>;
   verifiedProfile: Record<string, string> | null;
-  officerEdits: Record<string, VerificationFieldEdit>;
   documents: VerificationAttachment[];
+  sections: VerificationSectionItem[];
 }
 
 export interface AdminQueueNotice {
   requestId: string;
-  requestType: 'PERSONAL_ID' | 'DRIVER' | 'COMPANY';
+  requestType: 'PERSONAL_ID' | 'DRIVER' | 'COMPANY' | 'DOSSIER';
   reasonCode: 'UNLOCKED_BY_ADMIN' | 'TAKEN_OVER_BY_ADMIN' | 'EXPIRED';
   createdAt: string;
   blockedUntil: string | null;
@@ -238,20 +310,29 @@ export interface VerifiedShipperProfile {
   portalAccountId: string;
   userId: string;
   customerCode?: string | null;
+  email?: string | null;
   shipperType: 'INDIVIDUAL' | 'BUSINESS';
   identityId: string;
   companyId: string | null;
   sourceRequestId: string;
   operationalStatus: OperationalStatus;
   approvedByStaffCode: string;
+  approvedByStaffName?: string | null;
   approvedAt: string;
   statusReason: string | null;
+  expiryStatus?: 'VALID' | 'EXPIRING_SOON' | 'EXPIRED';
+  nextDocumentExpiry?: string | null;
+  rowVersion?: string;
+  openUpdateRequestId?: string | null;
+  openUpgradeRequestId?: string | null;
 }
 
 export interface VerifiedDriverProfile {
   id: string;
   portalAccountId: string;
   userId: string;
+  customerCode?: string | null;
+  email?: string | null;
   driverType: 'INDEPENDENT' | 'FLEET';
   identityId: string;
   sourceRequestId: string;
@@ -260,8 +341,13 @@ export interface VerifiedDriverProfile {
   licenseExpiryDate: string;
   operationalStatus: OperationalStatus;
   approvedByStaffCode: string;
+  approvedByStaffName?: string | null;
   approvedAt: string;
   statusReason: string | null;
+  expiryStatus?: 'VALID' | 'EXPIRING_SOON' | 'EXPIRED';
+  nextDocumentExpiry?: string | null;
+  rowVersion?: string;
+  openUpdateRequestId?: string | null;
   licenseDocuments: VerificationAttachment[];
 }
 
@@ -269,6 +355,8 @@ export interface VerifiedPartnerProfile {
   id: string;
   portalAccountId: string;
   userId: string;
+  customerCode?: string | null;
+  email?: string | null;
   companyId: string;
   sourceRequestId: string;
   companyCode: string;
@@ -276,8 +364,13 @@ export interface VerifiedPartnerProfile {
   transportLicenseExpiryDate: string;
   operationalStatus: OperationalStatus;
   approvedByStaffCode: string;
+  approvedByStaffName?: string | null;
   approvedAt: string;
   statusReason: string | null;
+  expiryStatus?: 'VALID' | 'EXPIRING_SOON' | 'EXPIRED';
+  nextDocumentExpiry?: string | null;
+  rowVersion?: string;
+  openUpdateRequestId?: string | null;
   transportDocuments: VerificationAttachment[];
 }
 
@@ -302,6 +395,18 @@ export interface FleetAffiliationItem {
     | 'CANCELLED'
     | 'TERMINATED';
   updatedAt: string;
+}
+
+export interface AdminAuditLogActionOption {
+  actionCode: string;
+  targetSchema: string;
+}
+
+export interface AdminAuditLogKpis {
+  total: number;
+  approvals: number;
+  alerts: number;
+  governance: number;
 }
 
 export interface AdminAuditLogItem {

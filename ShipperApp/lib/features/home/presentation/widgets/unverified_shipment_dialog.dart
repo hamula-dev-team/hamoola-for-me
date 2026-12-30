@@ -10,16 +10,18 @@ import 'package:shipper_app/core/theme/shipper_theme.dart';
 Future<void> showUnverifiedShipmentGuardDialog({
   required BuildContext context,
   required ShipperAccountStatus status,
-  required VoidCallback onVerifyNow,
 }) {
   return showDialog<void>(
     context: context,
     builder: (dialogContext) {
       final l10n = dialogContext.l10n;
+      final sem =
+          Theme.of(dialogContext).extension<HamoulaSemanticTheme>() ??
+          HamoulaSemanticTheme.light;
       final isUnderReview = status == ShipperAccountStatus.underReview;
 
       return AlertDialog(
-        backgroundColor: ShipperColors.surface,
+        backgroundColor: sem.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
@@ -28,29 +30,25 @@ Future<void> showUnverifiedShipmentGuardDialog({
             width: 52,
             height: 52,
             decoration: BoxDecoration(
-              color: isUnderReview
-                  ? ShipperColors.softBlueBadgeBg
-                  : ShipperColors.amberBadgeBg,
+              color: isUnderReview ? sem.infoBg : sem.warningBg,
               shape: BoxShape.circle,
             ),
             alignment: AlignmentDirectional.center,
             child: AppIcon(
               isUnderReview ? AppIconName.lockShield : AppIconName.shieldAlert,
               size: AppIconSize.lg,
-              color: isUnderReview
-                  ? ShipperColors.primary
-                  : ShipperColors.amberDark,
+              color: isUnderReview ? sem.primary : sem.warning,
             ),
           ),
         ),
         title: Text(
           l10n.screenHomeUnverifiedGuardTitle,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: ShipperTheme.fontFamily,
             fontSize: 17,
             fontWeight: FontWeight.w700,
-            color: ShipperColors.textPrimary,
+            color: sem.textPrimary,
           ),
         ),
         content: Text(
@@ -58,11 +56,11 @@ Future<void> showUnverifiedShipmentGuardDialog({
               ? l10n.screenHomeUnverifiedGuardUnderReviewBody
               : l10n.screenHomeUnverifiedGuardBody,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: ShipperTheme.fontFamily,
             fontSize: 13.5,
             fontWeight: FontWeight.w400,
-            color: ShipperColors.textSecondary,
+            color: sem.textSecondary,
             height: 1.5,
           ),
         ),
@@ -76,8 +74,8 @@ Future<void> showUnverifiedShipmentGuardDialog({
                   onPressed: () => Navigator.of(dialogContext).pop(),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 44),
-                    side: const BorderSide(
-                      color: ShipperColors.borderDefault,
+                    side: BorderSide(
+                      color: sem.borderDefault,
                       width: 1.2,
                     ),
                     shape: RoundedRectangleBorder(
@@ -85,34 +83,11 @@ Future<void> showUnverifiedShipmentGuardDialog({
                     ),
                   ),
                   child: Text(
-                    l10n.screenHomeUnverifiedGuardLaterBtn,
-                    style: const TextStyle(
+                    l10n.dialogAcknowledgeBtn,
+                    style: TextStyle(
                       fontFamily: ShipperTheme.fontFamily,
                       fontWeight: FontWeight.w600,
-                      color: ShipperColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(dialogContext).pop();
-                    onVerifyNow();
-                  },
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: Text(
-                    l10n.screenHomeUnverifiedGuardVerifyBtn,
-                    style: const TextStyle(
-                      fontFamily: ShipperTheme.fontFamily,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                      color: sem.textSecondary,
                     ),
                   ),
                 ),

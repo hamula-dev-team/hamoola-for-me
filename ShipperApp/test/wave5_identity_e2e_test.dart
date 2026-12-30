@@ -11,7 +11,7 @@ import 'package:shipper_app/features/auth/presentation/screens/account_deletion_
 import 'package:shipper_app/features/auth/presentation/screens/change_password_screen.dart';
 import 'package:shipper_app/features/auth/presentation/screens/pending_deletion_screen.dart';
 import 'package:shipper_app/features/auth/presentation/screens/security_block_screen.dart';
-import 'package:shipper_app/features/auth/presentation/screens/sessions_screen.dart';
+import 'package:shipper_app/features/auth/presentation/screens/manage_devices_screen.dart';
 import 'package:shipper_app/main.dart';
 
 class _Wave5AuthFake implements AuthRepository {
@@ -20,7 +20,7 @@ class _Wave5AuthFake implements AuthRepository {
 
   Failure<IdentityAuthEnvelope>? nextLoginFailure;
   bool changePasswordCalled = false;
-  bool revokeSessionCalled = false;
+  bool removeDeviceCalled = false;
   bool setPrimaryCalled = false;
   bool requestDeletionCalled = false;
   bool cancelDeletionCalled = false;
@@ -166,57 +166,74 @@ class _Wave5AuthFake implements AuthRepository {
   }
 
   @override
-  Future<ApiResult<List<UserSessionItem>>> listSessions({
+  Future<ApiResult<List<UserTrustedDevice>>> listDevices({
     required String languageCode,
   }) async {
     return Ok([
-      UserSessionItem(
-        tokenFamilyId: 'fam-primary',
+      UserTrustedDevice(
+        deviceRecordId: 'dev-primary',
+        deviceName: 'Samsung Galaxy S23',
+        deviceModel: 'SM-S911B',
+        osName: 'Android 14',
         clientPlatform: 'MOBILE_ANDROID',
-        deviceId: 'dev-primary',
-        clientIp: '127.0.0.1',
-        createdAt: DateTime.now().toUtc(),
-        expiresAt: DateTime.now().toUtc().add(const Duration(days: 7)),
-        isPrimaryDevice: true,
-        isCurrentSession: false,
+        isPrimary: true,
+        isCurrentDevice: false,
+        hasActiveSession: false,
+        firstTrustedAt: DateTime.now().toUtc(),
+        lastLoginAt: DateTime.now().toUtc(),
       ),
-      UserSessionItem(
-        tokenFamilyId: 'fam-secondary',
+      UserTrustedDevice(
+        deviceRecordId: 'dev-secondary',
+        deviceName: 'LG Stylo 6',
+        deviceModel: 'LM-Q730',
+        osName: 'Android 11',
         clientPlatform: 'MOBILE_ANDROID',
-        deviceId: 'dev-secondary',
-        clientIp: '127.0.0.2',
-        createdAt: DateTime.now().toUtc(),
-        expiresAt: DateTime.now().toUtc().add(const Duration(days: 7)),
-        isPrimaryDevice: false,
-        isCurrentSession: true,
+        isPrimary: false,
+        isCurrentDevice: true,
+        hasActiveSession: true,
+        firstTrustedAt: DateTime.now().toUtc(),
+        lastLoginAt: DateTime.now().toUtc(),
+      ),
+      UserTrustedDevice(
+        deviceRecordId: 'dev-secondary-2',
+        deviceName: 'iPhone 15',
+        deviceModel: 'iPhone15,4',
+        osName: 'iOS 17.5',
+        clientPlatform: 'MOBILE_IOS',
+        isPrimary: false,
+        isCurrentDevice: false,
+        hasActiveSession: true,
+        firstTrustedAt: DateTime.now().toUtc(),
+        lastLoginAt: DateTime.now().toUtc(),
       ),
     ]);
   }
 
   @override
-  Future<ApiResult<void>> revokeSession({
-    required String tokenFamilyId,
-    required String languageCode,
-  }) async {
-    revokeSessionCalled = true;
-    return const Ok<void>(null);
-  }
-
-  @override
-  Future<ApiResult<void>> revokeAllOtherSessions({
-    required String languageCode,
-  }) async =>
-      const Ok<void>(null);
-
-  @override
-  Future<ApiResult<void>> setPrimaryDevice({
+  Future<ApiResult<void>> promotePrimaryDevice({
+    required String deviceRecordId,
     required String currentPassword,
-    required String? deviceId,
     required String languageCode,
   }) async {
     setPrimaryCalled = true;
     return const Ok<void>(null);
   }
+
+  @override
+  Future<ApiResult<void>> removeDevice({
+    required String deviceRecordId,
+    required String currentPassword,
+    required String languageCode,
+  }) async {
+    removeDeviceCalled = true;
+    return const Ok<void>(null);
+  }
+
+  @override
+  Future<ApiResult<void>> logoutOtherDevices({
+    required String languageCode,
+  }) async =>
+      const Ok<void>(null);
 
   @override
   Future<ApiResult<void>> changePassword({
@@ -307,23 +324,32 @@ void main() {
         ShipperApp(
           authRepository: authRepo,
           sessionController: session,
-          initialLocation: '/sessions',
+          initialLocation: '/devices',
         ),
       );
       await tester.pumpAndSettle();
 
-      // SessionsScreen: Primary protected, Secondary has revoke, Promote button visible
-      expect(find.byType(SessionsScreen), findsOneWidget);
+      // ManageDevicesScreen (Manage Devices): Primary has no menu; 2 secondary devices have 3-dots menus
+      expect(find.byType(ManageDevicesScreen), findsOneWidget);
       expect(find.text('الجهاز الرئيسي'), findsOneWidget);
-      expect(find.text('جهاز ثانوي'), findsOneWidget);
-      expect(find.text('إنهاء الجلسة'), findsOneWidget);
+      expect(find.text('الجهاز الحالي'), findsOneWidget);
+      expect(find.byType(PopupMenuButton<String>), findsNWidgets(2));
 
-      await tester.tap(find.text('إنهاء الجلسة'));
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
       await tester.pumpAndSettle();
-      expect(authRepo.revokeSessionCalled, isTrue);
+      expect(find.text('تعيين كجهاز رئيسي'), findsOneWidget);
+      expect(find.text('إزالة الجهاز'), findsOneWidget);
+      await tester.tap(find.text('إزالة الجهاز'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Pass1234');
+      await tester.tap(find.text('تأكيد'));
+      await tester.pumpAndSettle();
+      expect(authRepo.removeDeviceCalled, isTrue);
+      await tester.tap(find.text('حسنا'));
+      await tester.pumpAndSettle();
 
       // Navigate to ChangePasswordScreen and verify Rule 09 validation + submit
-      GoRouter.of(tester.element(find.byType(SessionsScreen)))
+      GoRouter.of(tester.element(find.byType(ManageDevicesScreen)))
           .push('/change-password');
       await tester.pumpAndSettle();
       expect(find.byType(ChangePasswordScreen), findsOneWidget);
@@ -343,9 +369,11 @@ void main() {
       await tester.tap(find.text('حفظ كلمة المرور الجديدة'));
       await tester.pumpAndSettle();
       expect(authRepo.changePasswordCalled, isTrue);
+      await tester.tap(find.text('حسنا'));
+      await tester.pumpAndSettle();
 
       // Navigate to AccountDeletionScreen -> submits -> PendingDeletionScreen -> Cancel -> /home
-      GoRouter.of(tester.element(find.byType(SessionsScreen)))
+      GoRouter.of(tester.element(find.byType(ManageDevicesScreen)))
           .go('/account-deletion');
       await tester.pumpAndSettle();
       expect(find.byType(AccountDeletionScreen), findsOneWidget);
@@ -355,6 +383,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(authRepo.requestDeletionCalled, isTrue);
+      await tester.tap(find.text('حسنا'));
+      await tester.pumpAndSettle();
       expect(find.byType(PendingDeletionScreen), findsOneWidget);
       expect(find.text('بانتظار الحذف'), findsOneWidget);
 

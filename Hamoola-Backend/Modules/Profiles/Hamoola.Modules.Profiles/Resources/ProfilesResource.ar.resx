@@ -21,7 +21,70 @@
   <data name="Profiles.Shippers.List.Success" xml:space="preserve">
     <value>تم جلب قائمة الشاحنين المعتمدين بنجاح.</value>
   </data>
+  <data name="Profiles.Summary.Get.Success" xml:space="preserve">
+    <value>تم جلب ملخص الملفات المعتمدة بنجاح.</value>
+  </data>
+  <data name="Profiles.Directory.List.Success" xml:space="preserve">
+    <value>تم جلب الدليل الموحد للملفات المعتمدة بنجاح.</value>
+  </data>
+  <data name="Profiles.Shippers.Get.Success" xml:space="preserve">
+    <value>تم جلب تفاصيل ملف الشاحن المعتمد بنجاح.</value>
+  </data>
+  <data name="Profiles.Shippers.Get.NotFound" xml:space="preserve">
+    <value>لم يتم العثور على ملف الشاحن المعتمد.</value>
+  </data>
+  <data name="Profiles.Drivers.List.Success" xml:space="preserve">
+    <value>تم جلب قائمة السائقين المعتمدين بنجاح.</value>
+  </data>
+  <data name="Profiles.Drivers.Get.Success" xml:space="preserve">
+    <value>تم جلب تفاصيل ملف السائق المعتمد بنجاح.</value>
+  </data>
+  <data name="Profiles.Drivers.Get.NotFound" xml:space="preserve">
+    <value>لم يتم العثور على ملف السائق المعتمد.</value>
+  </data>
+  <data name="Profiles.Partners.List.Success" xml:space="preserve">
+    <value>تم جلب قائمة شركاء النقل المعتمدين بنجاح.</value>
+  </data>
+  <data name="Profiles.Partners.Get.Success" xml:space="preserve">
+    <value>تم جلب تفاصيل ملف شريك النقل المعتمد بنجاح.</value>
+  </data>
+  <data name="Profiles.Partners.Get.NotFound" xml:space="preserve">
+    <value>لم يتم العثور على ملف شريك النقل المعتمد.</value>
+  </data>
   <data name="Profiles.Documents.Get.NotFound" xml:space="preserve">
     <value>الوثيقة المعتمدة غير موجودة.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.Update.Success" xml:space="preserve">
+    <value>تم تحديث الحالة التشغيلية للملف بنجاح.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.Invalid" xml:space="preserve">
+    <value>يجب أن تكون الحالة التشغيلية ACTIVE أو SUSPENDED أو REVOKED.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.ReasonRequired" xml:space="preserve">
+    <value>يجب إدخال سبب إداري عند تعليق الملف أو إلغاء اعتماده.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.RowVersionInvalid" xml:space="preserve">
+    <value>رمز التزامن rowVersion غير صالح أو مفقود.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.ConcurrencyConflict" xml:space="preserve">
+    <value>تم تعديل هذا الملف من قبل مسؤول آخر. يرجى تحديث البيانات والمحاولة مرة أخرى.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.ParentUserBlocked" xml:space="preserve">
+    <value>لا يمكن تغيير الحالة التشغيلية لأن حساب المستخدم الرئيسي محظور أو محذوف أو قيد الحذف.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.ParentUserLocked" xml:space="preserve">
+    <value>لا يمكن تفعيل هذا الملف بينما حساب المستخدم الرئيسي مقفل.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.NoOpTransition" xml:space="preserve">
+    <value>الملف موجود بالفعل في الحالة التشغيلية المطلوبة.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.RevokedToSuspendedNotAllowed" xml:space="preserve">
+    <value>لا يمكن نقل ملف ملغى الاعتماد إلى حالة التعليق.</value>
+  </data>
+  <data name="Profiles.OperationalStatus.SuperAdminRequired" xml:space="preserve">
+    <value>فقط المشرف العام (Super Admin) يمكنه إعادة تفعيل ملف ملغى الاعتماد.</value>
+  </data>
+  <data name="Profiles.EntityType.Unsupported" xml:space="preserve">
+    <value>نوع الكيان غير مدعوم. القيم المسموحة: shippers أو drivers أو partners.</value>
   </data>
 </root>

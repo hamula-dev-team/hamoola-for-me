@@ -50,6 +50,7 @@ internal static class AdminAuthEndpoints
             return clientResult.ToHttpResult(StaffErrors.AuthLoginSuccess, localizer, sharedLocalizer, httpContext);
         })
         .AllowAnonymous()
+        .RequireRateLimiting("auth-strict")
         .WithSummary("Authenticates an internal staff member with corporate email and password.");
 
         group.MapPost("/refresh", async (
@@ -90,6 +91,7 @@ internal static class AdminAuthEndpoints
             return clientResult.ToHttpResult(StaffErrors.AuthRefreshSuccess, localizer, sharedLocalizer, httpContext);
         })
         .AllowAnonymous()
+        .RequireRateLimiting("auth-refresh")
         .WithSummary("Rotates an active staff refresh token and returns a fresh access token.");
 
         group.MapPost("/logout", async (

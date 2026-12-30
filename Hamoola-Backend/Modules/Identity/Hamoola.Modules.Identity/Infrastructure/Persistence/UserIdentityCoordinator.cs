@@ -53,12 +53,25 @@ internal sealed class UserIdentityCoordinator(NpgsqlDataSource dataSource) : IUs
 
     public async Task MarkPortalAccountUnderReviewAsync(
         Guid portalAccountId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? accountType = null)
     {
+        var normalizedAccountType = string.IsNullOrWhiteSpace(accountType)
+            ? null
+            : accountType.Trim().ToUpperInvariant();
+        if (normalizedAccountType is not null and not ("DRIVER_INDEPENDENT" or "DRIVER_FLEET"))
+        {
+            throw new ArgumentOutOfRangeException(nameof(accountType), "Only DRIVER_INDEPENDENT or DRIVER_FLEET may be set on submission.");
+        }
+
         const string sql = """
             UPDATE identity.user_portal_accounts
             SET verification_status = 'UNDER_REVIEW',
-                verified_at = NULL
+                verified_at = NULL,
+                account_type = CASE
+                    WHEN @AccountType IS NOT NULL AND portal_code = 'DRIVER_APP' THEN @AccountType
+                    ELSE account_type
+                END
             WHERE id = @PortalAccountId
               AND verification_status IN ('UNVERIFIED', 'REJECTED');
             """;
@@ -66,7 +79,7 @@ internal sealed class UserIdentityCoordinator(NpgsqlDataSource dataSource) : IUs
         await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
         await conn.ExecuteAsync(new CommandDefinition(
             sql,
-            new { PortalAccountId = portalAccountId },
+            new { PortalAccountId = portalAccountId, AccountType = normalizedAccountType },
             cancellationToken: cancellationToken));
     }
 }

@@ -18,6 +18,11 @@ public static class StaffErrors
     public const string SystemSettingsUpdateOutOfBounds = "Staff.SystemSettings.Update.OutOfBounds";
     public const string SystemSettingsUpdateForbidden = "Staff.SystemSettings.Update.Forbidden";
 
+    public const string SystemSettingsSmsGatewayTestSuccess = "Staff.SystemSettings.SmsGatewayTest.Success";
+    public const string SystemSettingsSmsGatewayTestInvalidPhone = "Staff.SystemSettings.SmsGatewayTest.InvalidPhone";
+    public const string SystemSettingsSmsGatewayTestMissingConfig = "Staff.SystemSettings.SmsGatewayTest.MissingConfig";
+    public const string SystemSettingsSmsGatewayTestFailed = "Staff.SystemSettings.SmsGatewayTest.Failed";
+
     public const string AuthLoginSuccess = "Staff.Auth.Login.Success";
     public const string AuthLoginInvalidInput = "Staff.Auth.Login.InvalidInput";
     public const string AuthLoginInvalidCredentials = "Staff.Auth.Login.InvalidCredentials";

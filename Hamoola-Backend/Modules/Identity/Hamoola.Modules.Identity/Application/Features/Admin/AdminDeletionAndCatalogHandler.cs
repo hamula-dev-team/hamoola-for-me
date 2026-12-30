@@ -25,15 +25,16 @@ public sealed class AdminDeletionAndCatalogHandler
         _timeProvider = timeProvider;
     }
 
-    public async Task<Result<AdminPagedResult<AdminDeletionRequestItemDto>>> ListDeletionRequestsAsync(
+    public async Task<Result<AdminDeletionRequestsPageDto>> ListDeletionRequestsAsync(
+        string? search,
         string? status,
         int page,
         int pageSize,
         CancellationToken ct)
     {
         var (safePage, safeSize) = NormalizePaging(page, pageSize);
-        var result = await _deletionAdminRepo.ListDeletionRequestsAsync(status, safePage, safeSize, ct);
-        return Result<AdminPagedResult<AdminDeletionRequestItemDto>>.Success(result);
+        var result = await _deletionAdminRepo.ListDeletionRequestsAsync(search, status, safePage, safeSize, ct);
+        return Result<AdminDeletionRequestsPageDto>.Success(result);
     }
 
     public async Task<Result> RejectDeletionRequestAsync(
@@ -44,7 +45,7 @@ public sealed class AdminDeletionAndCatalogHandler
         CancellationToken ct)
     {
         var trimmedReason = reason?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(trimmedReason))
+        if (trimmedReason.Length < 5)
             return Result.Failure(DomainError.Validation(IdentityErrors.AdminUsersReasonRequired));
 
         if (!RowVersionToken.TryParse(rowVersion, out var expectedRowVersion))
@@ -107,7 +108,9 @@ public sealed class AdminDeletionAndCatalogHandler
         string? rowVersion,
         CancellationToken ct)
     {
-        var expectedRowVersion = uint.TryParse(rowVersion, out var parsed) ? parsed : 0u;
+        if (!RowVersionToken.TryParse(rowVersion, out var expectedRowVersion))
+            return Result.Failure(DomainError.Conflict("Common.Concurrency.InvalidToken"));
+
         var result = await _catalogAdminRepo.TogglePortalAsync(portalCode, expectedRowVersion, ct);
         if (result.IsFailure)
             return result;
@@ -151,6 +154,7 @@ public sealed class AdminDeletionAndCatalogHandler
     public async Task<Result> UpdateNationalityAsync(
         Guid staffId,
         string code,
+        string? rowVersion,
         string? nameAr,
         string? nameEn,
         CancellationToken ct)
@@ -158,7 +162,10 @@ public sealed class AdminDeletionAndCatalogHandler
         if (string.IsNullOrWhiteSpace(nameAr) || string.IsNullOrWhiteSpace(nameEn))
             return Result.Failure(DomainError.Validation("Common.ValidationFailed"));
 
-        var result = await _catalogAdminRepo.UpdateNationalityAsync(code, nameAr, nameEn, ct);
+        if (!RowVersionToken.TryParse(rowVersion, out var expectedRowVersion))
+            return Result.Failure(DomainError.Conflict("Common.Concurrency.InvalidToken"));
+
+        var result = await _catalogAdminRepo.UpdateNationalityAsync(code, expectedRowVersion, nameAr, nameEn, ct);
         if (result.IsFailure)
             return result;
 
@@ -171,9 +178,13 @@ public sealed class AdminDeletionAndCatalogHandler
     public async Task<Result> ToggleNationalityAsync(
         Guid staffId,
         string code,
+        string? rowVersion,
         CancellationToken ct)
     {
-        var result = await _catalogAdminRepo.ToggleNationalityAsync(code, ct);
+        if (!RowVersionToken.TryParse(rowVersion, out var expectedRowVersion))
+            return Result.Failure(DomainError.Conflict("Common.Concurrency.InvalidToken"));
+
+        var result = await _catalogAdminRepo.ToggleNationalityAsync(code, expectedRowVersion, ct);
         if (result.IsFailure)
             return result;
 

@@ -92,11 +92,6 @@ export function setActiveAdminToken(token: string | null, expiresAtIso?: string 
 
   const parsedIso = expiresAtIso ? Date.parse(expiresAtIso) : Number.NaN;
   currentExpiresAtMs = Number.isFinite(parsedIso) ? parsedIso : parseJwtExpiryMs(token);
-  try {
-    window.localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, token);
-  } catch {
-    // ignore storage errors
-  }
 }
 
 export function bumpAdminSessionGeneration(): number {
@@ -137,6 +132,13 @@ function ensureCrossTabSync() {
   }
   syncInitialized = true;
 
+  // Clean up any legacy token persisted in localStorage from older builds.
+  try {
+    window.localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+
   if (typeof BroadcastChannel !== 'undefined') {
     broadcastChannel = new BroadcastChannel(AUTH_CHANNEL_NAME);
     broadcastChannel.onmessage = (event: MessageEvent<BroadcastAuthMessage>) => {
@@ -153,19 +155,6 @@ function ensureCrossTabSync() {
       }
     };
   }
-
-  window.addEventListener('storage', (event: StorageEvent) => {
-    if (event.key !== ADMIN_TOKEN_STORAGE_KEY) return;
-    if (!event.newValue) {
-      if (currentAccessToken === null) return;
-      setActiveAdminToken(null);
-      bumpAdminSessionGeneration();
-      handlers?.onRemoteSignOut();
-    } else if (event.newValue !== currentAccessToken) {
-      setActiveAdminToken(event.newValue);
-      bumpAdminSessionGeneration();
-    }
-  });
 }
 
 export function configureAdminSessionHandlers(nextHandlers: AdminSessionHandlers | null): void {
@@ -229,6 +218,7 @@ async function runWithCrossTabLock<T>(work: () => Promise<T>): Promise<T> {
 export async function tryRefreshAdminSession(
   language: string,
   expectedExpiredToken?: string | null,
+  options?: { silentOnUnauthorized?: boolean },
 ): Promise<RefreshAttemptResult> {
   ensureCrossTabSync();
 
@@ -285,7 +275,7 @@ export async function tryRefreshAdminSession(
           }
 
           if (response.status === 401 || response.status === 403) {
-            if (captureGeneration === sessionGeneration) {
+            if (!options?.silentOnUnauthorized && captureGeneration === sessionGeneration) {
               notifyTerminalAdminUnauthorized();
             }
             return { outcome: 'unauthorized' };
@@ -301,7 +291,7 @@ export async function tryRefreshAdminSession(
           };
 
           if (!parsed?.success || !parsed.data?.accessToken) {
-            if (captureGeneration === sessionGeneration) {
+            if (!options?.silentOnUnauthorized && captureGeneration === sessionGeneration) {
               notifyTerminalAdminUnauthorized();
             }
             return { outcome: 'unauthorized' };

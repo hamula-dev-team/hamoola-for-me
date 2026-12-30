@@ -41,6 +41,8 @@ public static class BuildingBlocksExtensions
         services.TryAddSingleton<IVerificationQueueRealtimeNotifier, NullVerificationQueueRealtimeNotifier>();
         services.TryAddScoped<INotificationPublisher, NullNotificationPublisher>();
         services.TryAddScoped<ICarrierReliabilityReader, NullCarrierReliabilityReader>();
+        services.TryAddScoped<IVerificationOperationalEligibilityReader, PermissiveVerificationOperationalEligibilityReader>();
+        services.TryAddScoped<IVerificationUserNotifier, NullVerificationUserNotifier>();
 
         services.AddOptions<FileStorageOptions>()
             .Bind(configuration.GetSection(FileStorageOptions.SectionName))
@@ -61,6 +63,11 @@ public static class BuildingBlocksExtensions
 
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<RateLimitingOptions>()
+            .Bind(configuration.GetSection(RateLimitingOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 

@@ -1,8 +1,8 @@
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
-import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import {
@@ -65,8 +65,8 @@ const TABS: readonly LedgerSagasTabKey[] = [
 export function LedgerSagasPage() {
   const { t, i18n } = useTranslation(['ledgerSagas', 'userAccounts', 'common']);
   const isArabic = i18n.language === 'ar';
-  const { role } = useAdminSession();
-  const isSuperAdmin = role === 'SuperAdmin';
+  const { currentStaff } = useAdminStore();
+  const isSuperAdmin = currentStaff.roles.includes('SUPER_ADMIN');
 
   const [activeTab, setActiveTab] = useState<LedgerSagasTabKey>('ledger');
   const [viewMode, setViewMode] = useState<LedgerViewMode>('cards');

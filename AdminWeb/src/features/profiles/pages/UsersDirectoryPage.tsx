@@ -3,11 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import type { OperationalStatus } from '../../../shared/admin/types.ts';
+import {
+  type AdminProfilesPaginationDto,
+  type AdminUnifiedProfileItemDto,
+  fetchAdminProfilesDirectoryPagedApi,
+} from '../../../shared/api/profilesAdminApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import {
-  ExpiryDateCell,
   ExpiryRadarBar,
   OperationalStatusBadge,
+  ProfilesPaginationBar,
 } from '../components/ProfileComplianceWidgets.tsx';
 import {
   type ExpiryFilter,
@@ -15,6 +20,7 @@ import {
   formatProfileValue,
   worstExpiryHealth,
 } from '../domain/complianceExpiry.ts';
+import { useAdminProfilesSummary } from '../hooks/useAdminProfilesSummary.ts';
 
 type UserCategoryFilter = 'ALL' | 'SHIPPERS' | 'DRIVERS' | 'PARTNERS';
 type UserSubTypeFilter =
@@ -28,15 +34,12 @@ type OperationalStatusFilter = 'ALL' | OperationalStatus;
 interface UnifiedUserRow {
   rowKey: string;
   category: Exclude<UserCategoryFilter, 'ALL'>;
-  subType: 'INDIVIDUAL' | 'BUSINESS' | 'INDEPENDENT' | 'FLEET' | 'TRANSPORT_PARTNER';
+  subType: string;
   badgeTone: string;
   displayName: string;
-  secondaryLine: string;
-  phone: string;
   customerCode: string | null;
-  identifier: string;
-  secondaryIdentifier: string;
-  primaryExpiry: string | null | undefined;
+  countryCode: string | null;
+  phone: string;
   health: ExpiryHealth;
   operationalStatus: OperationalStatus;
   detailPath: string;
@@ -66,24 +69,61 @@ function parseStatusParam(raw: string | null): OperationalStatusFilter {
   return 'ALL';
 }
 
+function resolveUnifiedDetailPath(item: AdminUnifiedProfileItemDto): string {
+  if (item.category === 'SHIPPER') return `/shippers/${item.profileId}`;
+  if (item.category === 'DRIVER') return `/drivers/${item.profileId}`;
+  return `/partners/${item.profileId}`;
+}
+
+function resolveBadgeTone(category: string, subType: string): string {
+  if (
+    category === 'PARTNER' ||
+    category === 'PARTNERS' ||
+    subType === 'COMPANY' ||
+    subType === 'TRANSPORT_PARTNER'
+  ) {
+    return 'bg-[#F0FDF4] text-[#15803D] dark:bg-emerald-500/15 dark:text-emerald-300';
+  }
+  if (subType === 'INDEPENDENT') {
+    return 'bg-[#FFF7ED] text-[#C2410C] dark:bg-amber-500/15 dark:text-amber-300';
+  }
+  return 'bg-[#EEF2FF] text-[#4338CA] dark:bg-indigo-500/15 dark:text-indigo-300';
+}
+
+function formatPhoneDisplay(
+  countryCode: string | null | undefined,
+  phone: string | null | undefined,
+): string {
+  const cleanPhone = (phone ?? '').trim();
+  const cleanCode = (countryCode ?? '').trim();
+  if (!cleanPhone) return '—';
+  if (cleanCode && !cleanPhone.startsWith(cleanCode)) {
+    return `${cleanCode} ${cleanPhone}`;
+  }
+  return cleanPhone;
+}
+
 /**
- * Unified Users Directory merging Shippers, Drivers, and Transport Partners
- * with in-page category, sub-type, operational status, document expiry, and search filters.
+ * Approved Profiles Directory merging Shippers, Drivers, and Transport Partners
+ * with server-side category, operational status, document expiry, and debounced search filters.
  */
 export function UsersDirectoryPage() {
   const { t, i18n } = useTranslation('admin');
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
+    accessToken,
     shippers,
     drivers,
     partners,
     identities,
     companies,
+    verificationRevision,
     refreshVerificationData,
   } = useAdminStore();
 
   const isAr = !i18n.language.startsWith('en');
+  const usersPageSize = 18;
 
   useEffect(() => {
     void refreshVerificationData();
@@ -95,9 +135,94 @@ export function UsersDirectoryPage() {
   const [subTypeFilter, setSubTypeFilter] = useState<UserSubTypeFilter>('ALL');
   const [expiryFilter, setExpiryFilter] = useState<ExpiryFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  const summary = useAdminProfilesSummary({
+    accessToken,
+    language: i18n.language,
+    revision: verificationRevision + refreshNonce,
+  });
+
+  const [serverDirectory, setServerDirectory] = useState<{
+    items: AdminUnifiedProfileItemDto[];
+    pagination: AdminProfilesPaginationDto;
+  }>({
+    items: [],
+    pagination: { page: 1, pageSize: usersPageSize, totalCount: 0, hasNextPage: false },
+  });
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!accessToken) {
+      setIsLoading(false);
+      setError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsLoading(true);
+    setError(null);
+
+    void fetchAdminProfilesDirectoryPagedApi(
+      accessToken,
+      i18n.language,
+      {
+        page,
+        pageSize: usersPageSize,
+        search: debouncedSearch,
+        category: categoryFilter,
+        status: statusFilter,
+        expiryStatus: expiryFilter,
+      },
+      controller.signal,
+    )
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        if (res.ok && res.data) {
+          setServerDirectory({
+            items: res.data.items,
+            pagination: res.data.pagination,
+          });
+        } else {
+          setError(t('profiles.usersDirectory.loadError'));
+        }
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setError(t('profiles.usersDirectory.loadError'));
+        setIsLoading(false);
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [
+    accessToken,
+    categoryFilter,
+    debouncedSearch,
+    expiryFilter,
+    i18n.language,
+    page,
+    refreshNonce,
+    statusFilter,
+    t,
+    verificationRevision,
+  ]);
 
   const updateCategoryFilter = (nextCategory: UserCategoryFilter) => {
     setSubTypeFilter('ALL');
+    setPage(1);
     const nextParams = new URLSearchParams(searchParams);
     if (nextCategory === 'ALL') {
       nextParams.delete('type');
@@ -108,6 +233,7 @@ export function UsersDirectoryPage() {
   };
 
   const updateStatusFilter = (nextStatus: OperationalStatusFilter) => {
+    setPage(1);
     const nextParams = new URLSearchParams(searchParams);
     if (nextStatus === 'ALL') {
       nextParams.delete('status');
@@ -115,6 +241,11 @@ export function UsersDirectoryPage() {
       nextParams.set('status', nextStatus);
     }
     setSearchParams(nextParams, { replace: true });
+  };
+
+  const handleRefresh = () => {
+    void refreshVerificationData();
+    setRefreshNonce((prev) => prev + 1);
   };
 
   const allRows = useMemo<UnifiedUserRow[]>(() => {
@@ -125,35 +256,23 @@ export function UsersDirectoryPage() {
       const company = s.companyId
         ? companies.find((c) => c.id === s.companyId)
         : undefined;
-      const health = worstExpiryHealth([
-        identity?.idExpiryDate,
-        company?.crExpiryDate,
-      ]);
+      const health =
+        s.expiryStatus ??
+        worstExpiryHealth([identity?.idExpiryDate, company?.crExpiryDate]);
       const displayName =
         s.shipperType === 'BUSINESS' && company
           ? company.enterpriseName
           : identity?.fullNameAr ?? s.userId;
-      const identifier =
-        s.shipperType === 'BUSINESS' && company
-          ? company.commercialRegistrationNumber
-          : identity?.idNumber ?? '—';
 
       rows.push({
         rowKey: `shipper:${s.id}`,
         category: 'SHIPPERS',
         subType: s.shipperType,
-        badgeTone: 'bg-[#EEF2FF] text-[#4338CA]',
+        badgeTone: resolveBadgeTone('SHIPPERS', s.shipperType),
         displayName,
-        secondaryLine:
-          s.shipperType === 'BUSINESS' ? (identity?.fullNameAr ?? '') : '',
-        phone: identity?.phone ?? '',
         customerCode: s.customerCode ?? null,
-        identifier,
-        secondaryIdentifier: '',
-        primaryExpiry:
-          s.shipperType === 'BUSINESS' && company
-            ? company.crExpiryDate
-            : identity?.idExpiryDate,
+        countryCode: null,
+        phone: identity?.phone ?? '',
         health,
         operationalStatus: s.operationalStatus,
         detailPath: `/shippers/${s.id}`,
@@ -162,26 +281,19 @@ export function UsersDirectoryPage() {
 
     for (const d of drivers) {
       const identity = identities.find((i) => i.id === d.identityId);
-      const health = worstExpiryHealth([
-        identity?.idExpiryDate,
-        d.licenseExpiryDate,
-      ]);
+      const health =
+        d.expiryStatus ??
+        worstExpiryHealth([identity?.idExpiryDate, d.licenseExpiryDate]);
 
       rows.push({
         rowKey: `driver:${d.id}`,
         category: 'DRIVERS',
         subType: d.driverType,
-        badgeTone:
-          d.driverType === 'INDEPENDENT'
-            ? 'bg-[#FFF7ED] text-[#C2410C]'
-            : 'bg-[#EEF2FF] text-[#4338CA]',
+        badgeTone: resolveBadgeTone('DRIVERS', d.driverType),
         displayName: identity?.fullNameAr ?? d.userId,
-        secondaryLine: '',
+        customerCode: d.customerCode ?? null,
+        countryCode: null,
         phone: identity?.phone ?? '',
-        customerCode: null,
-        identifier: d.licenseNumber,
-        secondaryIdentifier: formatProfileValue(d.licenseCategory, isAr),
-        primaryExpiry: d.licenseExpiryDate,
         health,
         operationalStatus: d.operationalStatus,
         detailPath: `/drivers/${d.id}`,
@@ -193,24 +305,23 @@ export function UsersDirectoryPage() {
       const repIdentity = company
         ? identities.find((i) => i.id === company.personalIdentityId)
         : undefined;
-      const health = worstExpiryHealth([
-        company?.crExpiryDate,
-        p.transportLicenseExpiryDate,
-        repIdentity?.idExpiryDate,
-      ]);
+      const health =
+        p.expiryStatus ??
+        worstExpiryHealth([
+          company?.crExpiryDate,
+          p.transportLicenseExpiryDate,
+          repIdentity?.idExpiryDate,
+        ]);
 
       rows.push({
         rowKey: `partner:${p.id}`,
         category: 'PARTNERS',
         subType: 'TRANSPORT_PARTNER',
-        badgeTone: 'bg-[#F0FDF4] text-[#15803D]',
+        badgeTone: resolveBadgeTone('PARTNERS', 'TRANSPORT_PARTNER'),
         displayName: company?.enterpriseName ?? p.id,
-        secondaryLine: repIdentity?.fullNameAr ?? '',
+        customerCode: p.customerCode ?? null,
+        countryCode: null,
         phone: repIdentity?.phone ?? '',
-        customerCode: null,
-        identifier: p.companyCode,
-        secondaryIdentifier: company?.commercialRegistrationNumber ?? '',
-        primaryExpiry: p.transportLicenseExpiryDate,
         health,
         operationalStatus: p.operationalStatus,
         detailPath: `/partners/${p.id}`,
@@ -218,16 +329,32 @@ export function UsersDirectoryPage() {
     }
 
     return rows;
-  }, [companies, drivers, identities, isAr, partners, shippers]);
+  }, [companies, drivers, identities, partners, shippers]);
 
   const categoryCounts = useMemo(
-    () => ({
-      ALL: allRows.length,
-      SHIPPERS: shippers.length,
-      DRIVERS: drivers.length,
-      PARTNERS: partners.length,
-    }),
-    [allRows.length, drivers.length, partners.length, shippers.length],
+    () =>
+      accessToken
+        ? {
+            ALL: summary?.allProfilesCount ?? serverDirectory.pagination.totalCount,
+            SHIPPERS: summary?.shippersCount ?? 0,
+            DRIVERS: summary?.driversCount ?? 0,
+            PARTNERS: summary?.partnersCount ?? 0,
+          }
+        : {
+            ALL: allRows.length,
+            SHIPPERS: shippers.length,
+            DRIVERS: drivers.length,
+            PARTNERS: partners.length,
+          },
+    [
+      accessToken,
+      allRows.length,
+      drivers.length,
+      partners.length,
+      serverDirectory.pagination.totalCount,
+      shippers.length,
+      summary,
+    ],
   );
 
   const categoryScopedRows = useMemo(() => {
@@ -265,29 +392,104 @@ export function UsersDirectoryPage() {
       if (!q) return true;
       return (
         row.displayName.toLowerCase().includes(q) ||
-        row.secondaryLine.toLowerCase().includes(q) ||
         row.phone.toLowerCase().includes(q) ||
-        (row.customerCode ?? '').toLowerCase().includes(q) ||
-        row.identifier.toLowerCase().includes(q) ||
-        row.secondaryIdentifier.toLowerCase().includes(q)
+        (row.customerCode ?? '').toLowerCase().includes(q)
       );
     });
   }, [categoryScopedRows, expiryFilter, searchQuery]);
 
+  const serverRows = useMemo<UnifiedUserRow[]>(
+    () =>
+      serverDirectory.items.map((item) => {
+        const hasCompany = Boolean(item.companyName?.trim());
+        const displayName = hasCompany ? item.companyName! : item.fullName;
+        const subType = item.subType || 'INDIVIDUAL';
+
+        return {
+          rowKey: `${item.category.toLowerCase()}:${item.profileId}`,
+          category:
+            item.category === 'SHIPPER'
+              ? 'SHIPPERS'
+              : item.category === 'DRIVER'
+                ? 'DRIVERS'
+                : 'PARTNERS',
+          subType,
+          badgeTone: resolveBadgeTone(item.category, subType),
+          displayName,
+          customerCode: item.customerCode ?? null,
+          countryCode: item.countryCode ?? null,
+          phone: item.phone ?? '',
+          health: item.expiryStatus,
+          operationalStatus: item.operationalStatus,
+          detailPath: resolveUnifiedDetailPath(item),
+        };
+      }),
+    [serverDirectory.items],
+  );
+
+  const activeTotalCount = accessToken
+    ? serverDirectory.pagination.totalCount
+    : filteredRows.length;
+  const activePageSize = accessToken
+    ? serverDirectory.pagination.pageSize || usersPageSize
+    : usersPageSize;
+  const totalPages = Math.max(1, Math.ceil(activeTotalCount / activePageSize));
+  const safePage = Math.min(page, totalPages);
+
+  useEffect(() => {
+    if (!isLoading && totalPages > 0 && page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [isLoading, page, totalPages]);
+
+  const pagedRows = useMemo(
+    () =>
+      accessToken
+        ? serverRows
+        : filteredRows.slice(
+            (safePage - 1) * usersPageSize,
+            safePage * usersPageSize,
+          ),
+    [accessToken, filteredRows, safePage, serverRows, usersPageSize],
+  );
+
+  const activeSummaryBucket = useMemo(() => {
+    if (!summary) return null;
+    if (categoryFilter === 'SHIPPERS') return summary.expiryCounts.shippers;
+    if (categoryFilter === 'DRIVERS') return summary.expiryCounts.drivers;
+    if (categoryFilter === 'PARTNERS') return summary.expiryCounts.partners;
+    return summary.expiryCounts.all;
+  }, [categoryFilter, summary]);
+
   const subTypeOptions: UserSubTypeFilter[] =
-    categoryFilter === 'SHIPPERS'
-      ? ['ALL', 'INDIVIDUAL', 'BUSINESS']
-      : categoryFilter === 'DRIVERS'
-        ? ['ALL', 'INDEPENDENT', 'FLEET']
-        : [];
+    accessToken
+      ? []
+      : categoryFilter === 'SHIPPERS'
+        ? ['ALL', 'INDIVIDUAL', 'BUSINESS']
+        : categoryFilter === 'DRIVERS'
+          ? ['ALL', 'INDEPENDENT', 'FLEET']
+          : [];
 
   return (
     <div dir={isAr ? 'rtl' : 'ltr'} className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-3">
           <h1 className="text-[20px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
             {t('profiles.usersDirectory.title')}
           </h1>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={isLoading}
+            className="inline-flex h-[34px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] px-3 text-[12.5px] font-semibold text-[#334155] transition-colors hover:bg-[#F6F8FB] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#E2E8F0] dark:hover:bg-[#334155]"
+          >
+            <AppIcon
+              name="refreshCw"
+              size="xs"
+              className={isLoading ? 'animate-spin' : undefined}
+            />
+            <span>{t('profiles.usersDirectory.refresh')}</span>
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -325,8 +527,12 @@ export function UsersDirectoryPage() {
 
       <ExpiryRadarBar
         itemsHealth={categoryScopedRows.map((row) => row.health)}
+        summaryCounts={accessToken ? activeSummaryBucket : null}
         activeFilter={expiryFilter}
-        onChangeFilter={setExpiryFilter}
+        onChangeFilter={(next) => {
+          setExpiryFilter(next);
+          setPage(1);
+        }}
         isAr={isAr}
       />
 
@@ -339,7 +545,10 @@ export function UsersDirectoryPage() {
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
               placeholder={t('profiles.usersDirectory.searchPlaceholder')}
               className="h-[38px] w-full rounded-[6px] border border-[#CBD5E1] bg-[#F6F8FB] pe-3 ps-9 text-[13px] text-[#14213D] outline-none focus:border-[#0054A6] focus:bg-[#FFFFFF] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:focus:border-[#80ACE0] dark:focus:bg-[#0F172A]"
             />
@@ -351,9 +560,10 @@ export function UsersDirectoryPage() {
                 <span>{t('profiles.usersDirectory.subTypeLabel')}</span>
                 <select
                   value={subTypeFilter}
-                  onChange={(e) =>
-                    setSubTypeFilter(e.target.value as UserSubTypeFilter)
-                  }
+                  onChange={(e) => {
+                    setSubTypeFilter(e.target.value as UserSubTypeFilter);
+                    setPage(1);
+                  }}
                   className="h-[38px] cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-[12.5px] font-semibold text-[#14213D] outline-none focus:border-[#0054A6] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:focus:border-[#80ACE0]"
                 >
                   {subTypeOptions.map((subKey) => (
@@ -389,90 +599,134 @@ export function UsersDirectoryPage() {
         </div>
       </section>
 
-      {filteredRows.length === 0 ? (
+      {error && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] font-semibold text-[#991B1B] dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
+          <div className="flex items-center gap-2">
+            <AppIcon name="shieldWarning" size="sm" className="shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="cursor-pointer rounded-[6px] bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-bold text-[#991B1B] ring-1 ring-[#FECACA] hover:bg-[#FEE2E2] dark:bg-[#0F172A] dark:text-rose-200 dark:ring-rose-500/40 dark:hover:bg-rose-500/20"
+          >
+            {t('profiles.usersDirectory.retry')}
+          </button>
+        </div>
+      )}
+
+      {isLoading && pagedRows.length === 0 ? (
+        <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-10 text-center text-[13px] font-medium text-[#64748B] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8]">
+          {t('profiles.usersDirectory.loading')}
+        </div>
+      ) : pagedRows.length === 0 ? (
         <div className="rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-10 text-center text-[13px] font-medium text-[#64748B] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8]">
           {t('profiles.common.emptyList')}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {filteredRows.map((row) => {
-            const accentBarClass =
-              row.operationalStatus === 'REVOKED' || row.health === 'EXPIRED'
-                ? 'bg-[#EF4444]'
-                : row.operationalStatus === 'SUSPENDED' || row.health === 'EXPIRING_SOON'
-                  ? 'bg-[#F59E0B]'
-                  : 'bg-[#10B981]';
-            const initial = row.displayName.trim().slice(0, 1).toUpperCase() || '?';
+        <div className="space-y-4">
+          <div className="overflow-hidden rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] dark:border-[#334155] dark:bg-[#1E293B]">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-start">
+                <thead>
+                  <tr className="divide-x divide-[#E2E8F0] border-b border-[#E2E8F0] bg-[#F8FAFC] text-[12px] font-bold text-[#475569] dark:divide-[#334155] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#94A3B8]">
+                    <th className="whitespace-nowrap px-4 py-3 text-start">
+                      {t('profiles.usersDirectory.columns.customerCode')}
+                    </th>
+                    <th className="px-4 py-3 text-start">
+                      {t('profiles.usersDirectory.columns.nameEntity')}
+                    </th>
+                    <th className="whitespace-nowrap px-4 py-3 text-start">
+                      {t('profiles.usersDirectory.columns.profileType')}
+                    </th>
+                    <th className="whitespace-nowrap px-4 py-3 text-start">
+                      {t('profiles.usersDirectory.columns.phone')}
+                    </th>
+                    <th className="whitespace-nowrap px-4 py-3 text-start">
+                      {t('profiles.usersDirectory.columns.status')}
+                    </th>
+                    <th className="whitespace-nowrap px-4 py-3 text-start">
+                      {t('profiles.usersDirectory.columns.action')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody
+                  className={`divide-y divide-[#E2E8F0] dark:divide-[#334155] ${
+                    isLoading ? 'opacity-60 transition-opacity' : ''
+                  }`}
+                >
+                  {pagedRows.map((row) => (
+                    <tr
+                      key={row.rowKey}
+                      className="divide-x divide-[#E2E8F0] transition-colors hover:bg-[#F8FAFC] dark:divide-[#334155] dark:hover:bg-[#0F172A]/60"
+                    >
+                      <td className="whitespace-nowrap px-4 py-3.5 align-middle">
+                        <span
+                          dir="ltr"
+                          className="inline-block font-mono text-[12.5px] font-semibold text-[#475569] tabular-nums dark:text-[#CBD5E1]"
+                        >
+                          {row.customerCode ?? '—'}
+                        </span>
+                      </td>
 
-            return (
-              <article
-                key={row.rowKey}
-                className="flex flex-col overflow-hidden rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] transition-colors hover:border-[#93C5FD] dark:border-[#334155] dark:bg-[#1E293B] dark:hover:border-[#80ACE0]"
-              >
-                <div className={`h-[3px] w-full ${accentBarClass}`} />
+                      <td className="px-4 py-3.5 align-middle">
+                        <div className="font-bold text-[13.5px] text-[#14213D] dark:text-[#F1F5F9]">
+                          {row.displayName}
+                        </div>
+                      </td>
 
-                <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0054A6] text-[15px] font-bold text-[#FFFFFF]">
-                        {initial}
-                      </div>
-                      <div className="flex flex-wrap justify-end gap-1.5">
-                        <OperationalStatusBadge
-                          status={row.operationalStatus}
-                          isAr={isAr}
-                        />
+                      <td className="whitespace-nowrap px-4 py-3.5 align-middle">
                         <span
                           className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${row.badgeTone}`}
                         >
                           {formatProfileValue(row.subType, isAr)}
                         </span>
-                      </div>
-                    </div>
+                      </td>
 
-                    <div className="min-w-0">
-                      <h2 className="truncate text-[15px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
-                        {row.displayName}
-                      </h2>
-                      {(row.secondaryLine || row.phone) && (
-                        <p className="mt-0.5 truncate text-[12px] text-[#64748B] dark:text-[#94A3B8]">
-                          {row.secondaryLine}
-                          {row.secondaryLine && row.phone ? ' · ' : ''}
-                          {row.phone && (
-                            <span dir="ltr" className="inline-block tabular-nums">
-                              {row.phone}
-                            </span>
-                          )}
-                        </p>
-                      )}
-                    </div>
+                      <td className="whitespace-nowrap px-4 py-3.5 align-middle">
+                        <span
+                          dir="ltr"
+                          className="inline-block text-[13px] font-medium text-[#334155] tabular-nums dark:text-[#CBD5E1]"
+                        >
+                          {formatPhoneDisplay(row.countryCode, row.phone)}
+                        </span>
+                      </td>
 
-                    <div className="flex items-center justify-between gap-2 rounded-[6px] border border-[#E2E8F0] bg-[#F6F8FB] px-3 py-2 dark:border-[#334155] dark:bg-[#0F172A]">
-                      <div className="min-w-0">
-                        <div dir="ltr" className="truncate font-mono text-[12px] font-bold tabular-nums text-[#0054A6] dark:text-[#80ACE0]">
-                          {row.customerCode ?? row.identifier}
-                        </div>
-                        {row.customerCode && row.identifier && (
-                          <div dir="ltr" className="truncate font-mono text-[11px] tabular-nums text-[#64748B] dark:text-[#94A3B8]">
-                            {row.identifier}
-                          </div>
-                        )}
-                      </div>
-                      <ExpiryDateCell date={row.primaryExpiry} isAr={isAr} />
-                    </div>
-                  </div>
+                      <td className="whitespace-nowrap px-4 py-3.5 align-middle">
+                        <OperationalStatusBadge
+                          status={row.operationalStatus}
+                          isAr={isAr}
+                        />
+                      </td>
 
-                  <button
-                    type="button"
-                    onClick={() => navigate(row.detailPath)}
-                    className="inline-flex h-[36px] w-full cursor-pointer items-center justify-center rounded-[6px] bg-[#14B8A6] px-4 text-[13px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#0D9488]"
-                  >
-                    {t('profiles.common.openProfileBtn')}
-                  </button>
-                </div>
-              </article>
-            );
-          })}
+                      <td className="whitespace-nowrap px-4 py-3.5 align-middle">
+                        <button
+                          type="button"
+                          onClick={() => navigate(row.detailPath)}
+                          className="inline-flex h-[32px] cursor-pointer items-center justify-center rounded-[6px] bg-[#14B8A6] px-3.5 text-[12px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#0D9488]"
+                        >
+                          {t('profiles.common.openProfileBtn')}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <ProfilesPaginationBar
+            page={accessToken ? safePage : safePage}
+            pageSize={activePageSize}
+            totalCount={activeTotalCount}
+            hasNextPage={
+              accessToken
+                ? serverDirectory.pagination.hasNextPage
+                : safePage < totalPages
+            }
+            onPageChange={setPage}
+            isAr={isAr}
+          />
         </div>
       )}
     </div>

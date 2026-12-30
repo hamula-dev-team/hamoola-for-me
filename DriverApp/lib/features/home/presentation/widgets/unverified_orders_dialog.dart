@@ -10,7 +10,6 @@ import 'package:driver_app/core/theme/driver_theme.dart';
 Future<void> showUnverifiedOrdersGuardDialog({
   required BuildContext context,
   required DriverAccountStatus status,
-  required VoidCallback onVerifyNow,
 }) {
   return showDialog<void>(
     context: context,
@@ -88,29 +87,6 @@ Future<void> showUnverifiedOrdersGuardDialog({
                       fontFamily: DriverTheme.fontFamily,
                       fontWeight: FontWeight.w600,
                       color: DriverColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(dialogContext).pop();
-                    onVerifyNow();
-                  },
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: Text(
-                    l10n.screenHomeUnverifiedGuardVerifyBtn,
-                    style: const TextStyle(
-                      fontFamily: DriverTheme.fontFamily,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),

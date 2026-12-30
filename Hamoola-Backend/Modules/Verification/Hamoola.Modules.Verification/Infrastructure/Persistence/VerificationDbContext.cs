@@ -1,3 +1,4 @@
+using Hamoola.Modules.Verification.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hamoola.Modules.Verification.Infrastructure.Persistence;
@@ -9,6 +10,9 @@ internal sealed class VerificationDbContext(DbContextOptions<VerificationDbConte
 {
     public const string Schema = "verification";
     public const string DocumentsSchema = "documents";
+
+    public DbSet<RejectionReason> RejectionReasons => Set<RejectionReason>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

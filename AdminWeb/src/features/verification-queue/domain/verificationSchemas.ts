@@ -1,4 +1,7 @@
-import type { VerificationRequestItem } from '../../../shared/admin/types.ts';
+import type {
+  VerificationRequestItem,
+  VerificationSectionType,
+} from '../../../shared/admin/types.ts';
 import {
   BODY_TYPES,
   LICENSE_CATEGORIES,
@@ -31,6 +34,7 @@ export interface VerifiedFieldSpec {
 
 export interface VerificationStageStep {
   id: string;
+  sectionType?: VerificationSectionType;
   titleAr: string;
   titleEn: string;
   cardTitleAr: string;
@@ -45,6 +49,10 @@ export function formatRequestTypeTitle(
   item: Pick<VerificationRequestItem, 'requestType' | 'subRoleLabel'>,
   isAr: boolean,
 ): string {
+  if (item.requestType === 'DOSSIER') {
+    const sub = formatHumanValue(item.subRoleLabel, isAr);
+    return isAr ? `ملف التوثيق – ${sub}` : `Verification Dossier – ${sub}`;
+  }
   if (item.requestType === 'PERSONAL_ID') {
     const role = formatHumanValue(item.subRoleLabel, isAr);
     return isAr ? `هوية شخصية – ${role}` : `Personal ID – ${role}`;
@@ -65,6 +73,7 @@ export function formatStatusLabel(
   isAr: boolean,
 ): string {
   if (status === 'APPROVED') return isAr ? 'معتمد' : 'Approved';
+  if (status === 'PARTIALLY_REJECTED') return isAr ? 'مرفوض جزئياً' : 'Partially Rejected';
   if (status === 'REJECTED') return isAr ? 'مرفوض' : 'Rejected';
   return isAr ? 'بانتظار المراجعة' : 'Pending Review';
 }
@@ -221,6 +230,48 @@ export function getVerifiedFieldSpecs(
     return base;
   }
 
+  if (item.requestType === 'DOSSIER') {
+    const secSet = new Set(item.sections.map((s) => s.sectionType));
+    const specs: VerifiedFieldSpec[] = [];
+    if (secSet.has('PERSONAL_ID') || item.submittedDraft.id_number) {
+      specs.push(...getVerifiedFieldSpecs({ ...item, requestType: 'PERSONAL_ID' }));
+    }
+    if (secSet.has('DRIVER_LICENSE') || item.submittedDraft.license_number) {
+      specs.push(...getVerifiedFieldSpecs({ ...item, requestType: 'DRIVER' }));
+    }
+    if (secSet.has('COMPANY_DOCS') || item.submittedDraft.enterprise_name) {
+      specs.push(
+        ...getVerifiedFieldSpecs({
+          ...item,
+          requestType: 'COMPANY',
+          subRoleLabel: item.submittedDraft.company_role ?? item.subRoleLabel,
+        }),
+      );
+    }
+    if (
+      secSet.has('TRANSPORT_LICENSE') &&
+      !specs.some((s) => s.key === 'transport_license_number')
+    ) {
+      specs.push(
+        {
+          key: 'transport_license_number',
+          labelAr: 'رقم ترخيص النقل',
+          labelEn: 'Transport License No.',
+          kind: 'text',
+          dir: 'ltr',
+        },
+        {
+          key: 'transport_license_expiry_date',
+          labelAr: 'تاريخ انتهاء الترخيص',
+          labelEn: 'Transport License Expiry',
+          kind: 'date',
+          dir: 'ltr',
+        },
+      );
+    }
+    return specs;
+  }
+
   return [];
 }
 
@@ -229,10 +280,114 @@ export function getVerificationStageSteps(
 ): VerificationStageStep[] {
   const existingDocTypes = new Set(item.documents.map((d) => d.documentType));
 
+  if (item.requestType === 'DOSSIER') {
+    const activeSectionTypes = new Set<VerificationSectionType>(
+      item.sections
+        .filter((s) => s.status !== 'NOT_SUBMITTED' && s.status !== 'DRAFT')
+        .map((s) => s.sectionType),
+    );
+    const hasSection = (secType: VerificationSectionType, fallback: boolean) =>
+      item.sections.length > 0 ? activeSectionTypes.has(secType) : fallback;
+    const steps: VerificationStageStep[] = [];
+
+    if (hasSection('PERSONAL_ID', Boolean(item.submittedDraft.id_number))) {
+      steps.push({
+        id: 'sec-PERSONAL_ID',
+        sectionType: 'PERSONAL_ID',
+        titleAr: 'الهوية الشخصية',
+        titleEn: 'Personal ID',
+        cardTitleAr: 'مراجعة بيانات الهوية الوطنية',
+        cardTitleEn: 'National ID Review',
+        docTypes: ['ID_FRONT', 'ID_BACK', 'SELFIE_WITH_ID'],
+        fieldKeys: [
+          'first_name',
+          'second_name',
+          'third_name',
+          'last_name',
+          'nationality_code',
+          'id_number',
+          'id_issuing_authority',
+          'id_issue_date',
+          'id_expiry_date',
+          'place_of_birth',
+          'date_of_birth',
+        ],
+      });
+    }
+
+    if (hasSection('DRIVER_LICENSE', Boolean(item.submittedDraft.license_number))) {
+      steps.push({
+        id: 'sec-DRIVER_LICENSE',
+        sectionType: 'DRIVER_LICENSE',
+        titleAr: 'رخصة القيادة',
+        titleEn: 'Driver License',
+        cardTitleAr: 'مراجعة بيانات رخصة القيادة',
+        cardTitleEn: 'Driver License Review',
+        docTypes: ['LICENSE_FRONT', 'LICENSE_BACK'],
+        fieldKeys: [
+          'driver_type',
+          'license_number',
+          'license_category',
+          'license_expiry_date',
+        ],
+      });
+    }
+
+    if (hasSection('COMMERCIAL_GUARANTEE', existingDocTypes.has('COMMERCIAL_GUARANTEE'))) {
+      steps.push({
+        id: 'sec-COMMERCIAL_GUARANTEE',
+        sectionType: 'COMMERCIAL_GUARANTEE',
+        titleAr: 'الضمان التجاري',
+        titleEn: 'Commercial Guarantee',
+        cardTitleAr: 'مراجعة الضمان التجاري',
+        cardTitleEn: 'Commercial Guarantee Review',
+        docTypes: ['COMMERCIAL_GUARANTEE'],
+        fieldKeys: [],
+      });
+    }
+
+    if (hasSection('COMPANY_DOCS', Boolean(item.submittedDraft.enterprise_name))) {
+      const crDocs = ['CR_PDF', 'CR_FRONT', 'CR_BACK'].filter((d) =>
+        existingDocTypes.has(d),
+      );
+      steps.push({
+        id: 'sec-COMPANY_DOCS',
+        sectionType: 'COMPANY_DOCS',
+        titleAr: 'وثائق المنشأة',
+        titleEn: 'Company Docs',
+        cardTitleAr: 'مراجعة بيانات المنشأة والسجل التجاري',
+        cardTitleEn: 'Company & CR Review',
+        docTypes: [...(crDocs.length > 0 ? crDocs : ['CR_PDF']), 'TAX_CARD'],
+        fieldKeys: [
+          'company_role',
+          'enterprise_name',
+          'commercial_registration_number',
+          'cr_expiry_date',
+        ],
+      });
+    }
+
+    if (hasSection('TRANSPORT_LICENSE', existingDocTypes.has('TRANSPORT_LICENSE'))) {
+      steps.push({
+        id: 'sec-TRANSPORT_LICENSE',
+        sectionType: 'TRANSPORT_LICENSE',
+        titleAr: 'ترخيص النقل',
+        titleEn: 'Transport License',
+        cardTitleAr: 'مراجعة ترخيص النقل',
+        cardTitleEn: 'Transport License Review',
+        docTypes: ['TRANSPORT_LICENSE'],
+        fieldKeys: ['transport_license_number', 'transport_license_expiry_date'],
+      });
+    }
+
+    return steps;
+  }
+
   if (item.requestType === 'PERSONAL_ID') {
     return [
       {
         id: 'id-single',
+        sectionType: 'PERSONAL_ID',
         titleAr: 'بيانات الهوية الوطنية',
         titleEn: 'National ID',
         cardTitleAr: 'مراجعة بيانات الهوية الوطنية',
@@ -263,6 +418,7 @@ export function getVerificationStageSteps(
     return [
       {
         id: 'drv-single',
+        sectionType: 'DRIVER_LICENSE',
         titleAr: 'رخصة القيادة',
         titleEn: 'Driver License',
         cardTitleAr: 'مراجعة بيانات رخصة القيادة',
@@ -296,6 +452,7 @@ export function getVerificationStageSteps(
     return [
       {
         id: 'cmp-single',
+        sectionType: 'COMPANY_DOCS',
         titleAr: 'بيانات المنشأة والسجل',
         titleEn: 'Company & Registration',
         cardTitleAr: 'مراجعة بيانات المنشأة',
@@ -309,74 +466,130 @@ export function getVerificationStageSteps(
   return [];
 }
 
-export function validateVerifiedValues(
+export type DossierPathwayKind =
+  | 'INITIAL_VERIFICATION'
+  | 'ACCOUNT_UPGRADE'
+  | 'DOCUMENT_UPDATE';
+
+export function resolveDossierPathwayKind(
   item: VerificationRequestItem,
-  specs: VerifiedFieldSpec[],
-  values: Record<string, string>,
-  isAr: boolean,
-): string | null {
-  for (const field of specs) {
-    const val = (values[field.key] ?? '').trim();
-    if (!val) {
-      return isAr
-        ? `يرجى إكمال حقل «${field.labelAr}» قبل الاعتماد.`
-        : `Please complete "${field.labelEn}" before approving.`;
+): DossierPathwayKind {
+  const hasApprovedPersonalId = item.sections.some(
+    (s) => s.sectionType === 'PERSONAL_ID' && s.status === 'APPROVED',
+  );
+  const hasPendingCompanyOrDriver = item.sections.some(
+    (s) =>
+      (s.sectionType === 'COMPANY_DOCS' ||
+        s.sectionType === 'DRIVER_LICENSE' ||
+        s.sectionType === 'TRANSPORT_LICENSE') &&
+      s.status === 'SUBMITTED',
+  );
+  if (
+    item.subRoleLabel === 'BUSINESS_SHIPPER' &&
+    hasApprovedPersonalId &&
+    hasPendingCompanyOrDriver &&
+    item.attemptNumber === 1
+  ) {
+    return 'ACCOUNT_UPGRADE';
+  }
+  const hasPreviouslyApprovedSection = item.sections.some(
+    (s) => s.status === 'APPROVED',
+  );
+  if (item.attemptNumber > 1 && hasPreviouslyApprovedSection) {
+    const hasRejectedSection = item.sections.some((s) => s.status === 'REJECTED');
+    if (!hasRejectedSection) {
+      return 'DOCUMENT_UPDATE';
     }
   }
+  return 'INITIAL_VERIFICATION';
+}
 
-  const today = new Date().toISOString().slice(0, 10);
+export interface ReadOnlyFieldGroup {
+  id: string;
+  titleAr: string;
+  titleEn: string;
+  fieldKeys: string[];
+}
 
-  if (item.requestType === 'PERSONAL_ID') {
-    for (const nk of ['first_name', 'second_name', 'third_name', 'last_name']) {
-      if ((values[nk] ?? '').trim().length < 2) {
-        return isAr
-          ? 'يجب أن يكون كل جزء من الاسم الرباعي من حرفين على الأقل.'
-          : 'All four name parts must be at least 2 characters.';
-      }
-    }
-    if (!/^[A-Za-z0-9-]+$/.test((values.id_number ?? '').trim())) {
-      return isAr
-        ? 'رقم الهوية يجب أن يحتوي على أحرف إنجليزية وأرقام وشرطة فقط.'
-        : 'ID number must contain only alphanumeric characters and hyphens.';
-    }
-    if (values.id_issue_date <= values.date_of_birth) {
-      return isAr
-        ? 'تاريخ إصدار الهوية يجب أن يكون بعد تاريخ الميلاد.'
-        : 'ID issue date must be after date of birth.';
-    }
-    if (values.id_expiry_date <= values.id_issue_date) {
-      return isAr
-        ? 'تاريخ انتهاء الهوية يجب أن يكون بعد تاريخ الإصدار.'
-        : 'ID expiry date must be after issue date.';
-    }
-    if (values.id_expiry_date < today) {
-      return isAr
-        ? 'لا يمكن اعتماد هوية منتهية الصلاحية.'
-        : 'Cannot approve an expired national ID.';
-    }
+export function getReadOnlyFieldGroups(
+  sectionType?: VerificationSectionType,
+): ReadOnlyFieldGroup[] {
+  if (sectionType === 'PERSONAL_ID') {
+    return [
+      {
+        id: 'identity-name',
+        titleAr: 'الاسم الرباعي والجنسية',
+        titleEn: 'Full Name & Nationality',
+        fieldKeys: [
+          'first_name',
+          'second_name',
+          'third_name',
+          'last_name',
+          'nationality_code',
+        ],
+      },
+      {
+        id: 'identity-card',
+        titleAr: 'بيانات البطاقة',
+        titleEn: 'ID Card Details',
+        fieldKeys: [
+          'id_document_type',
+          'id_number',
+          'id_issuing_authority',
+          'id_issue_date',
+          'id_expiry_date',
+        ],
+      },
+      {
+        id: 'identity-birth',
+        titleAr: 'بيانات الميلاد',
+        titleEn: 'Birth Details',
+        fieldKeys: ['place_of_birth', 'date_of_birth'],
+      },
+    ];
   }
-
-  if (item.requestType === 'DRIVER' && values.license_expiry_date < today) {
-    return isAr
-      ? 'لا يمكن اعتماد رخصة قيادة منتهية الصلاحية.'
-      : 'Cannot approve an expired driver license.';
+  if (sectionType === 'DRIVER_LICENSE') {
+    return [
+      {
+        id: 'driver-license',
+        titleAr: 'بيانات رخصة القيادة',
+        titleEn: 'Driver License Details',
+        fieldKeys: [
+          'driver_type',
+          'license_number',
+          'license_category',
+          'license_expiry_date',
+        ],
+      },
+    ];
   }
-
-  if (item.requestType === 'COMPANY') {
-    if (values.cr_expiry_date < today) {
-      return isAr
-        ? 'لا يمكن اعتماد سجل تجاري منتهي الصلاحية.'
-        : 'Cannot approve an expired commercial registration.';
-    }
-    if (
-      item.subRoleLabel === 'TRANSPORT_PARTNER' &&
-      values.transport_license_expiry_date < today
-    ) {
-      return isAr
-        ? 'لا يمكن اعتماد ترخيص نقل منتهي الصلاحية.'
-        : 'Cannot approve an expired transport license.';
-    }
+  if (sectionType === 'COMPANY_DOCS') {
+    return [
+      {
+        id: 'company-docs',
+        titleAr: 'بيانات المنشأة والسجل التجاري',
+        titleEn: 'Company & CR Details',
+        fieldKeys: [
+          'company_role',
+          'enterprise_name',
+          'commercial_registration_number',
+          'cr_expiry_date',
+        ],
+      },
+    ];
   }
-
-  return null;
+  if (sectionType === 'TRANSPORT_LICENSE') {
+    return [
+      {
+        id: 'transport-license',
+        titleAr: 'بيانات ترخيص النقل',
+        titleEn: 'Transport License Details',
+        fieldKeys: [
+          'transport_license_number',
+          'transport_license_expiry_date',
+        ],
+      },
+    ];
+  }
+  return [];
 }

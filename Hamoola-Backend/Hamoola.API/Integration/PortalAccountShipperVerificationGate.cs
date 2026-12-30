@@ -8,7 +8,9 @@ namespace Hamoola.API.Integration;
 /// Live <see cref="IShipperVerificationGate"/> composed in the API host over the public Identity
 /// <see cref="IPortalAccountReader"/> contract. Replaces the permissive default without touching Identity internals.
 /// </summary>
-internal sealed class PortalAccountShipperVerificationGate(IPortalAccountReader portalAccountReader)
+internal sealed class PortalAccountShipperVerificationGate(
+    IPortalAccountReader portalAccountReader,
+    IVerificationOperationalEligibilityReader verificationEligibilityReader)
     : IShipperVerificationGate
 {
     public async Task<Result> EnsureCanPublishLoadAsync(
@@ -27,8 +29,14 @@ internal sealed class PortalAccountShipperVerificationGate(IPortalAccountReader 
             return Result.Failure(DomainError.Forbidden(CrossTeamErrorCodes.AccountAccessDenied));
         }
 
-        return snapshot.IsOperationalAllowed
-            ? Result.Success()
-            : Result.Failure(DomainError.Forbidden(CrossTeamErrorCodes.AccountVerificationRequired));
+        if (!snapshot.IsOperationalAllowed)
+        {
+            return Result.Failure(DomainError.Forbidden(CrossTeamErrorCodes.AccountVerificationRequired));
+        }
+
+        var eligibility = await verificationEligibilityReader.CheckOperationalEligibilityAsync(ownerAccountId, ct);
+        return eligibility.HasExpiredMandatoryDocument
+            ? Result.Failure(DomainError.Forbidden(VerificationCrossModuleErrorCodes.AccountVerificationDocumentExpired))
+            : Result.Success();
     }
 }

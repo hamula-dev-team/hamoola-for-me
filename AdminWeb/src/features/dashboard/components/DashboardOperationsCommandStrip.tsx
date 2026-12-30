@@ -1,7 +1,10 @@
 import { type ComponentProps, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
+import {
+  deriveAdminPortalRole,
+  useAdminStore,
+} from '../../../shared/admin/adminStore.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { adminExecutionApi } from '../../operations-execution/api/adminExecutionApi.ts';
 import type { AdminExecutiveExecutionSummaryDto } from '../../operations-execution/types/execution.types.ts';
@@ -26,7 +29,11 @@ interface OpsMetricItem {
  */
 export function DashboardOperationsCommandStrip() {
   const { t } = useTranslation('admin');
-  const { role } = useAdminSession();
+  const { currentStaff } = useAdminStore();
+  const role = deriveAdminPortalRole(
+    currentStaff.roles,
+    currentStaff.departmentCode,
+  );
   const [summary, setSummary] = useState<AdminMarketplaceDashboardSummaryDto | null>(null);
   const [execSummary, setExecSummary] = useState<AdminExecutiveExecutionSummaryDto | null>(null);
   const [loading, setLoading] = useState(true);

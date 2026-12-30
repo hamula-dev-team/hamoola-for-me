@@ -10,10 +10,11 @@ abstract final class AppApiConfig {
 
   /// Base HTTP URL targeting the Hamoola-Backend host for mobile clients.
   static String get baseUrl {
-    if (apiBaseUrlDefine.isNotEmpty) {
-      return apiBaseUrlDefine.endsWith('/')
-          ? apiBaseUrlDefine.substring(0, apiBaseUrlDefine.length - 1)
-          : apiBaseUrlDefine;
+    final defined = apiBaseUrlDefine.trim();
+    if (defined.isNotEmpty) {
+      return defined.endsWith('/')
+          ? defined.substring(0, defined.length - 1)
+          : defined;
     }
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
@@ -38,13 +39,15 @@ abstract final class AppApiConfig {
   static Uri loginUri() => Uri.parse('$baseUrl/api/v1/identity/auth/login');
   static Uri verifyDeviceOtpUri() =>
       Uri.parse('$baseUrl/api/v1/identity/auth/verify-device-otp');
-  static Uri sessionsUri() =>
-      Uri.parse('$baseUrl/api/v1/identity/auth/sessions');
-  static Uri revokeSessionUri(String tokenFamilyId) => Uri.parse(
-        '$baseUrl/api/v1/identity/auth/sessions/${Uri.encodeComponent(tokenFamilyId)}',
+  static Uri devicesUri() => Uri.parse('$baseUrl/api/v1/identity/devices');
+  static Uri promotePrimaryDeviceUri(String deviceRecordId) => Uri.parse(
+        '$baseUrl/api/v1/identity/devices/${Uri.encodeComponent(deviceRecordId)}/promote-primary',
       );
-  static Uri primaryDeviceUri() =>
-      Uri.parse('$baseUrl/api/v1/identity/auth/primary-device');
+  static Uri removeDeviceUri(String deviceRecordId) => Uri.parse(
+        '$baseUrl/api/v1/identity/devices/${Uri.encodeComponent(deviceRecordId)}',
+      );
+  static Uri logoutOtherDevicesUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/devices/logout-others');
   static Uri changePasswordUri() =>
       Uri.parse('$baseUrl/api/v1/identity/auth/change-password');
   static Uri requestDeletionUri() =>
@@ -69,6 +72,32 @@ abstract final class AppApiConfig {
       Uri.parse('$baseUrl/api/v1/verification/personal-id/me');
   static Uri verificationPersonalIdSubmitUri() =>
       Uri.parse('$baseUrl/api/v1/verification/personal-id/submit');
+  static Uri verificationCompanyMeUri() =>
+      Uri.parse('$baseUrl/api/v1/verification/company/me');
+  static Uri verificationCompanySubmitUri() =>
+      Uri.parse('$baseUrl/api/v1/verification/company/submit');
+  static Uri verificationDocumentStreamUri(String attachmentId) => Uri.parse(
+        '$baseUrl/api/v1/verification/documents/${Uri.encodeComponent(attachmentId)}/stream',
+      );
+
+  static Uri resolveUri(String pathOrUrl) {
+    final trimmed = pathOrUrl.trim();
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      final parsed = Uri.parse(trimmed);
+      final base = Uri.parse(baseUrl);
+      if (base.scheme == 'https' &&
+          parsed.scheme == 'http' &&
+          parsed.host == base.host) {
+        return parsed.replace(
+          scheme: 'https',
+          port: base.hasPort ? base.port : null,
+        );
+      }
+      return parsed;
+    }
+    final normalized = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+    return Uri.parse('$baseUrl$normalized');
+  }
 
   /// Canonical X-Client-Platform header expected by Hamoola-Backend RefreshTokenCrypto.
   static String get clientPlatformHeaderValue {

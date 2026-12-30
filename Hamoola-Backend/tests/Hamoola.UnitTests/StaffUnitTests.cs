@@ -8,6 +8,7 @@ using Hamoola.Modules.Staff.APIs;
 using Hamoola.Modules.Staff.Application.Abstractions;
 using Hamoola.Modules.Staff.Application.Features.Auth;
 using Hamoola.Modules.Staff.Application.Features.Staff;
+using Hamoola.Modules.Staff.Application.Features.SystemSettings;
 using Hamoola.Modules.Staff.Domain;
 using Hamoola.Modules.Staff.Domain.Entities;
 using Hamoola.Modules.Staff.Domain.Enums;
@@ -109,6 +110,8 @@ public sealed class StaffUnitTests
         Assert.Equal("EXECUTIVE", spyRepo.CapturedDepartmentCode);
         Assert.Equal("ACTIVE", spyRepo.CapturedEmploymentStatus);
         Assert.Equal("superadmin", spyRepo.CapturedSearch);
+        Assert.NotNull(result.Value.StatusCounts);
+        Assert.NotNull(result.Value.DepartmentCounts);
     }
 
     [Fact]
@@ -249,6 +252,50 @@ public sealed class StaffUnitTests
         Assert.Equal(StaffErrors.StaffUnlockAuditReasonRequired, unlockShortAudit.Error.Code);
     }
 
+    [Fact]
+    public async Task UpdatePermissionHandler_MissingOrInvalidRowVersion_ReturnsConflictWithoutCallingRepository()
+    {
+        var repo = new SpyRbacManagementRepository();
+        var handler = new UpdatePermissionHandler(repo);
+        var actorId = Guid.CreateVersion7();
+        var ct = TestContext.Current.CancellationToken;
+
+        foreach (var badRowVersion in new[] { null, "", "   ", "0", "abc", "-1" })
+        {
+            var result = await handler.HandleAsync(
+                new UpdatePermissionCommand(
+                    "verification.view",
+                    "عرض طلبات التوثيق",
+                    "View Verification Requests",
+                    "VERIFICATION",
+                    false,
+                    actorId,
+                    badRowVersion),
+                ct);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(ErrorKind.Conflict, result.Error.Kind);
+            Assert.Equal("Common.Concurrency.InvalidToken", result.Error.Code);
+        }
+
+        Assert.Null(repo.CapturedUpdatePermissionRequest);
+
+        var validResult = await handler.HandleAsync(
+            new UpdatePermissionCommand(
+                "verification.view",
+                "عرض طلبات التوثيق",
+                "View Verification Requests",
+                "VERIFICATION",
+                false,
+                actorId,
+                " 42 "),
+            ct);
+
+        Assert.True(validResult.IsSuccess);
+        Assert.NotNull(repo.CapturedUpdatePermissionRequest);
+        Assert.Equal("42", repo.CapturedUpdatePermissionRequest!.RowVersion);
+    }
+
     private sealed class UnusedStaffWriteRepository : IAdminStaffWriteRepository
     {
         public Task<Result<AdminStaffDetailDto>> CreateStaffAsync(
@@ -292,17 +339,23 @@ public sealed class StaffUnitTests
         public Task<AdminPermissionsCatalogResponse> GetPermissionsCatalogAsync(CancellationToken cancellationToken, Guid? actorStaffId = null)
             => Task.FromResult(new AdminPermissionsCatalogResponse([], []));
 
-        public Task<IReadOnlyList<AdminStaffDirectoryItemDto>> GetStaffDirectoryAsync(
+        public Task<StaffDirectoryReadResult> GetStaffDirectoryAsync(
             string? departmentCode,
             string? employmentStatus,
             string? search,
+            int page,
+            int pageSize,
             CancellationToken cancellationToken,
             Guid? actorStaffId = null)
         {
             CapturedDepartmentCode = departmentCode;
             CapturedEmploymentStatus = employmentStatus;
             CapturedSearch = search;
-            return Task.FromResult<IReadOnlyList<AdminStaffDirectoryItemDto>>([]);
+            return Task.FromResult(new StaffDirectoryReadResult(
+                [],
+                0,
+                new StaffDirectoryStatusCountsDto(0, 0, 0, 0, 0),
+                new Dictionary<string, int>(StringComparer.Ordinal)));
         }
 
         public Task<AdminStaffDetailDto?> GetStaffDetailByIdAsync(Guid staffId, CancellationToken cancellationToken, Guid? actorStaffId = null)
@@ -357,5 +410,186 @@ public sealed class StaffUnitTests
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
             => Task.CompletedTask;
+    }
+
+    private sealed class SpyRbacManagementRepository : IRbacManagementRepository
+    {
+        public UpdatePermissionPersistenceRequest? CapturedUpdatePermissionRequest { get; private set; }
+
+        public Task<Result<AdminDepartmentSummaryDto>> CreateDepartmentAsync(
+            CreateDepartmentPersistenceRequest request,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<Result<AdminDepartmentSummaryDto>> UpdateDepartmentAsync(
+            UpdateDepartmentPersistenceRequest request,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<Result<AdminRoleCatalogDto>> CreateRoleAsync(
+            CreateRolePersistenceRequest request,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<Result<AdminRoleCatalogDto>> UpdateRoleAsync(
+            UpdateRolePersistenceRequest request,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<Result<AdminPermissionCatalogDto>> UpdatePermissionAsync(
+            UpdatePermissionPersistenceRequest request,
+            CancellationToken cancellationToken)
+        {
+            CapturedUpdatePermissionRequest = request;
+            return Task.FromResult(Result.Success(new AdminPermissionCatalogDto(
+                request.PermissionCode,
+                request.DepartmentCode,
+                request.NameAr,
+                request.NameEn,
+                null,
+                null,
+                request.IsActive,
+                "43")));
+        }
+    }
+
+    [Fact]
+    public async Task GetSystemSettingsHandler_IncludesSensitiveSettingsAsMasked()
+    {
+        var repo = new InMemorySystemSettingsRepository();
+        repo.Seed("identity.sms_gateway.password", "SMS_GATEWAY", SettingValueType.String, "encrypted-ciphertext", isSensitive: true);
+        repo.Seed("identity.sms_gateway.username", "SMS_GATEWAY", SettingValueType.String, "cloud-user", isSensitive: false);
+
+        var handler = new GetSystemSettingsHandler(repo);
+        var result = await handler.HandleAsync("SMS_GATEWAY", TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, result.Value.Count);
+        var pwd = Assert.Single(result.Value, x => x.Key == "identity.sms_gateway.password");
+        Assert.True(pwd.IsSensitive);
+        Assert.Equal(SystemSetting.MaskedSecretSentinel, pwd.ValueText);
+    }
+
+    [Theory]
+    [InlineData(SystemSetting.MaskedSecretSentinel)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task UpdateSystemSettingHandler_SensitiveSettingWithMaskedOrBlankValue_KeepsExistingSecretUnchanged(string incomingValue)
+    {
+        var repo = new InMemorySystemSettingsRepository();
+        repo.Seed("identity.sms_gateway.password", "SMS_GATEWAY", SettingValueType.String, "existing-secret-ciphertext", isSensitive: true);
+
+        var handler = new UpdateSystemSettingHandler(repo, TimeProvider.System);
+        var result = await handler.HandleAsync(
+            new UpdateSystemSettingCommand("identity.sms_gateway.password", incomingValue, 1, Guid.NewGuid(), "keep"),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(0, repo.SaveSingleCount);
+        Assert.Equal("existing-secret-ciphertext", repo.GetStoredRawValue("identity.sms_gateway.password"));
+        Assert.True(result.Value.IsSensitive);
+        Assert.Equal(SystemSetting.MaskedSecretSentinel, result.Value.ValueText);
+    }
+
+    [Fact]
+    public async Task UpdateSystemSettingHandler_BatchWithMaskedSecretAndNormalSetting_UpdatesOnlyNonMaskedSetting()
+    {
+        var repo = new InMemorySystemSettingsRepository();
+        repo.Seed("identity.sms_gateway.username", "SMS_GATEWAY", SettingValueType.String, "old-user", isSensitive: false);
+        repo.Seed("identity.sms_gateway.password", "SMS_GATEWAY", SettingValueType.String, "existing-secret", isSensitive: true);
+
+        var handler = new UpdateSystemSettingHandler(repo, TimeProvider.System);
+        var result = await handler.HandleBatchAsync(
+            new BatchUpdateSystemSettingsCommand(
+                [
+                    new BatchUpdateSystemSettingItem("identity.sms_gateway.username", "new-user", 1),
+                    new BatchUpdateSystemSettingItem("identity.sms_gateway.password", SystemSetting.MaskedSecretSentinel, 1)
+                ],
+                Guid.NewGuid(),
+                "batch update"),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, repo.SaveBatchCount);
+        Assert.Equal("new-user", repo.GetStoredRawValue("identity.sms_gateway.username"));
+        Assert.Equal("existing-secret", repo.GetStoredRawValue("identity.sms_gateway.password"));
+        Assert.Equal(2, result.Value.Count);
+        Assert.Equal(SystemSetting.MaskedSecretSentinel, result.Value[1].ValueText);
+    }
+
+    private sealed class InMemorySystemSettingsRepository : ISystemSettingsRepository
+    {
+        private readonly Dictionary<string, SystemSetting> _entities = new(StringComparer.Ordinal);
+        public int SaveSingleCount { get; private set; }
+        public int SaveBatchCount { get; private set; }
+
+        public void Seed(string key, string category, SettingValueType valueType, string valueText, bool isSensitive)
+        {
+            var entity = (SystemSetting)Activator.CreateInstance(typeof(SystemSetting), nonPublic: true)!;
+            typeof(SystemSetting).GetProperty(nameof(SystemSetting.Key))!.SetValue(entity, key);
+            typeof(SystemSetting).GetProperty(nameof(SystemSetting.Category))!.SetValue(entity, category);
+            typeof(SystemSetting).GetProperty(nameof(SystemSetting.ValueType))!.SetValue(entity, valueType);
+            typeof(SystemSetting).GetProperty(nameof(SystemSetting.ValueText))!.SetValue(entity, valueText);
+            typeof(SystemSetting).GetProperty(nameof(SystemSetting.DefaultValueText))!.SetValue(entity, "");
+            typeof(SystemSetting).GetProperty(nameof(SystemSetting.IsEditable))!.SetValue(entity, true);
+            typeof(SystemSetting).GetProperty(nameof(SystemSetting.IsSensitive))!.SetValue(entity, isSensitive);
+            typeof(SystemSetting).GetProperty(nameof(SystemSetting.Version))!.SetValue(entity, 1);
+            typeof(SystemSetting).GetProperty(nameof(SystemSetting.UpdatedAt))!.SetValue(entity, DateTimeOffset.UtcNow);
+            _entities[key] = entity;
+        }
+
+        public string GetStoredRawValue(string key) => _entities[key].ValueText;
+
+        public Task<IReadOnlyList<SystemSettingDto>> GetAllAsync(string? category, bool includeSensitive, CancellationToken cancellationToken)
+        {
+            var items = _entities.Values
+                .Where(x => includeSensitive || !x.IsSensitive)
+                .Where(x => string.IsNullOrWhiteSpace(category) || x.Category == category)
+                .Select(ToDto)
+                .ToList();
+            return Task.FromResult<IReadOnlyList<SystemSettingDto>>(items);
+        }
+
+        public Task<SystemSettingDto?> GetByKeyAsync(string key, CancellationToken cancellationToken)
+            => Task.FromResult(_entities.TryGetValue(key, out var e) ? ToDto(e) : null);
+
+        public Task<SystemSetting?> GetTrackedForUpdateAsync(string key, CancellationToken cancellationToken)
+            => Task.FromResult(_entities.GetValueOrDefault(key));
+
+        public Task<bool> StaffHasActivePermissionAsync(Guid staffId, string permissionCode, CancellationToken cancellationToken)
+            => Task.FromResult(true);
+
+        public Task<bool> SaveUpdatedSettingAsync(SystemSetting setting, int expectedVersion, string oldValue, Guid actorStaffId, string? reason, CancellationToken cancellationToken)
+        {
+            SaveSingleCount++;
+            return Task.FromResult(true);
+        }
+
+        public Task<bool> SaveBatchUpdatedSettingsAsync(IReadOnlyList<(SystemSetting Setting, int ExpectedVersion, string OldValue)> items, Guid actorStaffId, string? reason, CancellationToken cancellationToken)
+        {
+            SaveBatchCount++;
+            return Task.FromResult(true);
+        }
+
+        private static SystemSettingDto ToDto(SystemSetting x)
+            => new(
+                x.Key,
+                x.Category,
+                SettingValueTypeCodec.ToDatabaseValue(x.ValueType),
+                x.IsSensitive ? (string.IsNullOrWhiteSpace(x.ValueText) ? string.Empty : SystemSetting.MaskedSecretSentinel) : x.ValueText,
+                x.DefaultValueText,
+                x.MinNumericValue,
+                x.MaxNumericValue,
+                x.NameAr,
+                x.NameEn,
+                x.DescriptionAr,
+                x.DescriptionEn,
+                x.UnitAr,
+                x.UnitEn,
+                x.IsEditable,
+                x.Version,
+                x.UpdatedAt,
+                null,
+                x.IsSensitive);
     }
 }

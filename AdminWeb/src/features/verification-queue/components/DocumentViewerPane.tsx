@@ -1,8 +1,12 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import type { VerificationRequestItem } from '../../../shared/admin/types.ts';
-import { fetchAdminVerificationDocumentBlobUrlApi } from '../../../shared/api/verificationAdminApi.ts';
+import {
+  fetchAdminApprovedDocumentBlobUrlApi,
+  fetchAdminVerificationAttachmentStreamUrlApi,
+  fetchAdminVerificationDocumentBlobUrlApi,
+} from '../../../shared/api/verificationAdminApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 
 interface DocumentViewerPaneProps {
@@ -36,10 +40,17 @@ export function DocumentViewerPane({
   const safeIdx = Math.min(selectedIdx, Math.max(0, docsToShow.length - 1));
   const currentDoc = docsToShow[safeIdx];
   const currentDocType = currentDoc?.documentType ?? null;
-  const preloadedUrl = currentDocType ? preloadedUrls?.[currentDocType] : undefined;
+  const currentDocId = currentDoc?.id ?? null;
+  const isApprovedArchive = Boolean(currentDoc?.isApprovedArchive);
+  const preloadedUrl = currentDocId
+    ? (preloadedUrls?.[currentDocId] ??
+      (currentDocType ? preloadedUrls?.[currentDocType] : undefined))
+    : currentDocType
+      ? preloadedUrls?.[currentDocType]
+      : undefined;
   const docKey =
     !preloadedUrl && accessToken && currentDocType
-      ? `${item.id}:${currentDocType}:${i18n.language}`
+      ? `${item.id}:${currentDocId ?? currentDocType}:${isApprovedArchive ? 'archive' : 'active'}:${i18n.language}`
       : null;
 
   useEffect(() => {
@@ -50,12 +61,35 @@ export function DocumentViewerPane({
       return;
     }
 
-    void fetchAdminVerificationDocumentBlobUrlApi(
-      accessToken,
-      item.id,
-      currentDocType,
-      i18n.language,
-    ).then((url) => {
+    const fetchPromise =
+      isApprovedArchive && currentDocId
+        ? fetchAdminApprovedDocumentBlobUrlApi(
+            accessToken,
+            currentDocId,
+            i18n.language,
+          )
+        : currentDocId
+          ? fetchAdminVerificationAttachmentStreamUrlApi(
+              accessToken,
+              currentDocId,
+              i18n.language,
+            ).then((streamUrl) =>
+              streamUrl ??
+              fetchAdminVerificationDocumentBlobUrlApi(
+                accessToken,
+                item.id,
+                currentDocType,
+                i18n.language,
+              ),
+            )
+          : fetchAdminVerificationDocumentBlobUrlApi(
+              accessToken,
+              item.id,
+              currentDocType,
+              i18n.language,
+            );
+
+    void fetchPromise.then((url) => {
       if (!active) {
         if (url) URL.revokeObjectURL(url);
         return;
@@ -74,7 +108,16 @@ export function DocumentViewerPane({
         URL.revokeObjectURL(createdUrl);
       }
     };
-  }, [accessToken, currentDocType, docKey, i18n.language, item.id, preloadedUrl]);
+  }, [
+    accessToken,
+    currentDocId,
+    currentDocType,
+    docKey,
+    i18n.language,
+    isApprovedArchive,
+    item.id,
+    preloadedUrl,
+  ]);
 
   if (!currentDoc) {
     return (

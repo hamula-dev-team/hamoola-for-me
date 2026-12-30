@@ -5,7 +5,11 @@ import { resolveApiErrorMessage } from '../../../shared/api/errorMessages.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { useToast } from '../../../shared/toast/toastContext.ts';
 import { identityAdminApi } from '../api/identityAdminApi.ts';
-import { NationalityFormModal, PublishTermsModal } from '../components/IdentityActionModals.tsx';
+import {
+  NationalityFormModal,
+  PublishTermsModal,
+  ReasonConfirmModal,
+} from '../components/IdentityActionModals.tsx';
 import { useIdentityCatalogs } from '../hooks/useIdentityQueries.ts';
 import type { AdminNationalityCatalogItem } from '../types/identityAdmin.types.ts';
 
@@ -39,15 +43,26 @@ export function IdentityCatalogsPage() {
   const [natModalOpen, setNatModalOpen] = useState(false);
   const [editingNat, setEditingNat] = useState<AdminNationalityCatalogItem | null>(null);
   const [termsModalOpen, setTermsModalOpen] = useState(false);
+  const [pendingTogglePortal, setPendingTogglePortal] = useState<{
+    code: string;
+    name: string;
+    rowVersion: string;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const handleTogglePortal = async (code: string, rowVersion: string) => {
+    setSubmitting(true);
     const res = await identityAdminApi.togglePortal(locale, code, rowVersion);
+    setSubmitting(false);
+    setPendingTogglePortal(null);
     if (res.ok) {
       showToast(res.message || t('common:actions.saved'), 'success');
       await loadPortals();
     } else {
       showToast(resolveApiErrorMessage(res, t), 'error');
+      if (res.status === 409) {
+        await loadPortals();
+      }
     }
   };
 
@@ -55,6 +70,7 @@ export function IdentityCatalogsPage() {
     setSubmitting(true);
     const res = editingNat
       ? await identityAdminApi.updateNationality(locale, editingNat.code, {
+          rowVersion: editingNat.rowVersion,
           nameAr: payload.nameAr,
           nameEn: payload.nameEn,
         })
@@ -68,16 +84,24 @@ export function IdentityCatalogsPage() {
       await loadNationalities();
     } else {
       showToast(resolveApiErrorMessage(res, t), 'error');
+      if (res.status === 409) {
+        setNatModalOpen(false);
+        setEditingNat(null);
+        await loadNationalities();
+      }
     }
   };
 
-  const handleToggleNationality = async (code: string) => {
-    const res = await identityAdminApi.toggleNationality(locale, code);
+  const handleToggleNationality = async (code: string, rowVersion: string) => {
+    const res = await identityAdminApi.toggleNationality(locale, code, rowVersion);
     if (res.ok) {
       showToast(res.message || t('common:actions.saved'), 'success');
       await loadNationalities();
     } else {
       showToast(resolveApiErrorMessage(res, t), 'error');
+      if (res.status === 409) {
+        await loadNationalities();
+      }
     }
   };
 
@@ -212,7 +236,13 @@ export function IdentityCatalogsPage() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => void handleTogglePortal(portal.code, portal.rowVersion)}
+                        onClick={() =>
+                          setPendingTogglePortal({
+                            code: portal.code,
+                            name: locale === 'ar' ? portal.nameAr : portal.nameEn,
+                            rowVersion: portal.rowVersion,
+                          })
+                        }
                         className="inline-flex h-[36px] w-full cursor-pointer items-center justify-center rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] text-[12.5px] font-semibold text-[#14213D] transition-colors hover:bg-[#F6F8FB] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:hover:bg-[#334155]"
                       >
                         {t('identity:screens.IdentityCatalogsScreen.portals.toggleBtn')}
@@ -304,7 +334,7 @@ export function IdentityCatalogsPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleToggleNationality(nat.code)}
+                        onClick={() => void handleToggleNationality(nat.code, nat.rowVersion)}
                         className="h-[36px] flex-1 cursor-pointer rounded-[6px] bg-[#14B8A6] px-3 text-[12.5px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#0D9488]"
                       >
                         {t('identity:screens.IdentityCatalogsScreen.nationalities.toggleBtn')}
@@ -324,7 +354,7 @@ export function IdentityCatalogsPage() {
             <select
               value={termsRoleFilter}
               onChange={(e) => setTermsRoleFilter(e.target.value)}
-              className="h-[44px] rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-[14px] text-[#14213D]"
+              className="h-[44px] rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-[14px] text-[#14213D] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#F1F5F9]"
             >
               <option value="">{t('identity:screens.IdentityCatalogsScreen.terms.allRoles')}</option>
               <option value="SHIPPER">{t('identity:statuses.role.SHIPPER')}</option>
@@ -335,16 +365,16 @@ export function IdentityCatalogsPage() {
             <button
               type="button"
               onClick={() => setTermsModalOpen(true)}
-              className="inline-flex h-[44px] items-center gap-2 rounded-[6px] bg-[#14B8A6] dark:bg-[#10B981] px-4 text-[14px] font-bold text-white hover:bg-[#142F5C]"
+              className="inline-flex h-[44px] items-center gap-2 rounded-[6px] bg-[#14B8A6] dark:bg-[#10B981] px-4 text-[14px] font-bold text-white hover:bg-[#142F5C] dark:hover:bg-[#059669]"
             >
               <AppIcon name="plus" size="sm" />
               <span>{t('identity:screens.IdentityCatalogsScreen.terms.publishBtn')}</span>
             </button>
           </div>
 
-          <div className="overflow-hidden rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF]">
+          <div className="overflow-hidden rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] dark:border-[#334155] dark:bg-[#1E293B]">
             {termsLoading ? (
-              <div className="p-8 text-center text-[14px] text-[#64748B]">
+              <div className="p-8 text-center text-[14px] text-[#64748B] dark:text-[#94A3B8]">
                 {t('identity:screens.IdentityCatalogsScreen.terms.loading')}
               </div>
             ) : (
@@ -362,19 +392,21 @@ export function IdentityCatalogsPage() {
                   <tbody>
                     {terms.map((item) => (
                       <tr key={item.id}>
-                        <td className="font-semibold text-[#14213D]">
+                        <td className="font-semibold text-[#14213D] dark:text-[#F1F5F9]">
                           {t(`identity:statuses.role.${item.targetRole}`, { defaultValue: item.targetRole })}
                         </td>
-                        <td dir="ltr" className="font-bold text-[#14213D]">
+                        <td dir="ltr" className="font-bold text-[#14213D] dark:text-[#F1F5F9]">
                           {item.versionCode}
                         </td>
-                        <td className="col-start text-[#14213D]">
+                        <td className="col-start text-[#14213D] dark:text-[#F1F5F9]">
                           {locale === 'ar' ? item.titleAr : item.titleEn}
                         </td>
                         <td className="px-4 py-3.5">
                           <span
                             className={`rounded-full px-3 py-1 text-[12px] font-bold ${
-                              item.isActive ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#F1F5F9] text-[#64748B]'
+                              item.isActive
+                                ? 'bg-[#DCFCE7] text-[#15803D] dark:bg-emerald-500/15 dark:text-emerald-300'
+                                : 'bg-[#F1F5F9] text-[#64748B] dark:bg-[#334155] dark:text-[#94A3B8]'
                             }`}
                           >
                             {item.isActive
@@ -382,7 +414,7 @@ export function IdentityCatalogsPage() {
                               : t('identity:screens.IdentityCatalogsScreen.terms.archivedBadge')}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 text-[13px] text-[#475569]">
+                        <td className="px-4 py-3.5 text-[13px] text-[#475569] dark:text-[#94A3B8]">
                           <span dir="ltr" className="tabular-nums">
                             {new Date(item.publishedAt).toLocaleString(locale === 'ar' ? 'ar-YE' : 'en-GB')}
                           </span>
@@ -413,6 +445,23 @@ export function IdentityCatalogsPage() {
         submitting={submitting}
         onClose={() => setTermsModalOpen(false)}
         onConfirm={(payload) => void handlePublishTerms(payload)}
+      />
+
+      <ReasonConfirmModal
+        isOpen={Boolean(pendingTogglePortal)}
+        title={
+          pendingTogglePortal
+            ? `${t('identity:screens.IdentityCatalogsScreen.portals.toggleBtn')} — ${pendingTogglePortal.name}`
+            : t('identity:screens.IdentityCatalogsScreen.portals.toggleBtn')
+        }
+        reasonOptional
+        submitting={submitting}
+        onClose={() => setPendingTogglePortal(null)}
+        onConfirm={() => {
+          if (pendingTogglePortal) {
+            void handleTogglePortal(pendingTogglePortal.code, pendingTogglePortal.rowVersion);
+          }
+        }}
       />
     </div>
   );

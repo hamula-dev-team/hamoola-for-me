@@ -66,6 +66,7 @@ const VALUE_LABELS: Record<string, { ar: string; en: string }> = {
   INDEPENDENT: { ar: 'سائق مستقل', en: 'Independent Driver' },
   FLEET: { ar: 'سائق أسطول', en: 'Fleet Driver' },
   BUSINESS_SHIPPER: { ar: 'شاحن تجاري', en: 'Business Shipper' },
+  COMPANY: { ar: 'شركة نقل', en: 'Transport Partner' },
   TRANSPORT_PARTNER: { ar: 'شركة نقل', en: 'Transport Partner' },
   DRIVER: { ar: 'سائق', en: 'Driver' },
   SHIPPER: { ar: 'شاحن', en: 'Shipper' },

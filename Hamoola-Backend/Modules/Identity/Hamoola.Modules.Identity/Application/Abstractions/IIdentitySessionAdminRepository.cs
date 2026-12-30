@@ -12,7 +12,9 @@ public sealed record AdminUserSessionItemDto(
     DateTimeOffset ExpiresAt,
     DateTimeOffset? RevokedAt,
     string? RevokeReason,
-    bool IsPrimaryDevice);
+    bool IsPrimaryDevice,
+    string? UserAgent = null,
+    string? DeviceName = null);
 
 public sealed record AdminOtpLogItemDto(
     Guid OtpId,
@@ -24,7 +26,8 @@ public sealed record AdminOtpLogItemDto(
     DateTimeOffset ExpiresAt,
     short AttemptCount,
     DateTimeOffset? VerifiedAt,
-    DateTimeOffset? ConsumedAt);
+    DateTimeOffset? ConsumedAt,
+    int MaxAttempts = 5);
 
 public sealed record AdminUserTermsAcceptanceItemDto(
     string VersionCode,

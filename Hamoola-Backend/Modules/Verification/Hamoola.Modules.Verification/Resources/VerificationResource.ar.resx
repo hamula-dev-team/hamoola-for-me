@@ -186,4 +186,73 @@
   <data name="Verification.PersonalId.Submit.Success" xml:space="preserve">
     <value>تم إرسال طلب توثيق الهوية الشخصية للمراجعة بنجاح.</value>
   </data>
+  <data name="Verification.Driver.Submit.Success" xml:space="preserve">
+    <value>تم إرسال طلب توثيق حساب السائق للمراجعة بنجاح.</value>
+  </data>
+  <data name="Verification.Driver.Submit.InvalidDriverType" xml:space="preserve">
+    <value>نوع السائق المحدد غير صالح.</value>
+  </data>
+  <data name="Verification.Driver.Submit.InvalidLicenseCategory" xml:space="preserve">
+    <value>فئة رخصة القيادة المحددة غير صالحة.</value>
+  </data>
+  <data name="Verification.Company.Submit.Success" xml:space="preserve">
+    <value>تم إرسال طلب توثيق المنشأة التجارية للمراجعة بنجاح.</value>
+  </data>
+  <data name="Verification.Company.Submit.PersonalIdRequired" xml:space="preserve">
+    <value>يجب اعتماد توثيق الهوية الشخصية أولاً قبل تقديم بيانات المنشأة.</value>
+  </data>
+  <data name="Verification.Company.Submit.ForbiddenDocument" xml:space="preserve">
+    <value>نوع الوثيقة المرفقة غير مسموح لهذا المسار.</value>
+  </data>
+  <data name="Verification.Partner.Submit.Success" xml:space="preserve">
+    <value>تم إرسال طلب توثيق شريك النقل للمراجعة بنجاح.</value>
+  </data>
+  <data name="Verification.Partner.Submit.TransportLicenseRequired" xml:space="preserve">
+    <value>وثيقة رخصة النقل البري إلزامية لشريك النقل.</value>
+  </data>
+  <data name="Verification.Submit.NoChangesToSubmit" xml:space="preserve">
+    <value>لا توجد أي تعديلات جديدة مقارنة بالبيانات المرسلة أو المعتمدة حالياً.</value>
+  </data>
+  <data name="Verification.Company.GetMe.Success" xml:space="preserve">
+    <value>تم جلب حالة توثيق المنشأة بنجاح.</value>
+  </data>
+  <data name="Verification.Driver.GetMe.Success" xml:space="preserve">
+    <value>تم جلب حالة توثيق السائق بنجاح.</value>
+  </data>
+  <data name="Verification.Partner.GetMe.Success" xml:space="preserve">
+    <value>تم جلب حالة توثيق شريك النقل بنجاح.</value>
+  </data>
+  <data name="Verification.PersonalId.Submit.UnderAge" xml:space="preserve">
+    <value>يجب ألا يقل عمر المتقدم عن 18 عاماً.</value>
+  </data>
+  <data name="Verification.Section.FinalRejected" xml:space="preserve">
+    <value>تم رفض هذا القسم نهائياً ولا يمكن إعادة تقديمه.</value>
+  </data>
+  <data name="Verification.Section.LockedForReview" xml:space="preserve">
+    <value>هذا القسم مقفل حالياً للمراجعة الإدارية.</value>
+  </data>
+  <data name="Verification.Submit.RateLimited" xml:space="preserve">
+    <value>تم تجاوز الحد المسموح لمحاولات إرسال التوثيق. يرجى الانتظار والمحاولة لاحقاً.</value>
+  </data>
+  <data name="Verification.Document.Expired" xml:space="preserve">
+    <value>انتهت صلاحية مستند التوثيق ويجب تجديده.</value>
+  </data>
+  <data name="Verification.AdminReject.InvalidReasonCode" xml:space="preserve">
+    <value>رمز سبب الرفض المحدد غير صالح أو غير مفعل.</value>
+  </data>
+  <data name="Verification.AdminReject.InvalidRejectType" xml:space="preserve">
+    <value>نوع الرفض المحدد غير مسموح به لسبب الرفض المختار.</value>
+  </data>
+  <data name="Verification.RejectionReasons.List.Success" xml:space="preserve">
+    <value>تم جلب أسباب الرفض بنجاح.</value>
+  </data>
+  <data name="Verification.RejectionReasons.Upsert.Success" xml:space="preserve">
+    <value>تم حفظ سبب الرفض بنجاح.</value>
+  </data>
+  <data name="Verification.RejectionReasons.NotFound" xml:space="preserve">
+    <value>سبب الرفض غير موجود.</value>
+  </data>
+  <data name="Verification.RejectionReasons.InvalidInput" xml:space="preserve">
+    <value>يرجى إدخال بيانات صالحة لسبب الرفض.</value>
+  </data>
 </root>

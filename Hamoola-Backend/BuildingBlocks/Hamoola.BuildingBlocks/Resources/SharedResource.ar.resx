@@ -57,4 +57,7 @@
   <data name="Common.Account.VerificationRequired" xml:space="preserve">
     <value>يجب إكمال توثيق الحساب قبل تنفيذ هذه العملية.</value>
   </data>
+  <data name="Common.Account.VerificationDocumentExpired" xml:space="preserve">
+    <value>انتهت صلاحية أحد مستندات التوثيق الإلزامية. يرجى تجديد المستند للمتابعة.</value>
+  </data>
 </root>

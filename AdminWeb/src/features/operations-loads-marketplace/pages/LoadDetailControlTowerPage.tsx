@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
-import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
+import {
+  deriveAdminPortalRole,
+  useAdminStore,
+} from '../../../shared/admin/adminStore.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
@@ -109,7 +112,11 @@ export function LoadDetailControlTowerPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { t, i18n } = useTranslation(['loadsMarketplace', 'common']);
-  const { role } = useAdminSession();
+  const { currentStaff } = useAdminStore();
+  const role = deriveAdminPortalRole(
+    currentStaff.roles,
+    currentStaff.departmentCode,
+  );
 
   const tabParam = searchParams.get('tab');
   const activeTab: DetailTabKey = isDetailTab(tabParam) ? tabParam : 'overview';

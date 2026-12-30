@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
+import type { AdminAuditLogsQueryParams } from '../../../shared/api/verificationAdminApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import {
   type StaffPermissionCatalogDto,
@@ -22,21 +23,73 @@ const CATEGORY_TABS: AuditCategoryFilter[] = [
   'GOVERNANCE',
 ];
 
+const SCHEMA_OPTIONS = [
+  'ALL',
+  'verification',
+  'profiles',
+  'identity',
+  'staff',
+  'rbac',
+  'settings',
+] as const;
+
 export function AuditLogsPage() {
   const { t, i18n } = useTranslation('admin');
-  const { accessToken, auditLogs, refreshAuditLogs } = useAdminStore();
+  const {
+    accessToken,
+    auditLogs,
+    auditLogsPagination,
+    auditLogsAvailableActionCodes,
+    auditLogsAvailableActions,
+    auditLogsKpis,
+    refreshAuditLogs,
+  } = useAdminStore();
   const isAr = !i18n.language.startsWith('en');
   const [permissions, setPermissions] = useState<StaffPermissionCatalogDto[]>([]);
 
   const [categoryFilter, setCategoryFilter] =
     useState<AuditCategoryFilter>('ALL');
   const [actionFilter, setActionFilter] = useState<string>('ALL');
+  const [targetSchemaFilter, setTargetSchemaFilter] = useState<string>('ALL');
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(20);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
-    void refreshAuditLogs();
-  }, [refreshAuditLogs]);
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  const buildQuery = useCallback((): AdminAuditLogsQueryParams => {
+    const cleanSearch = debouncedSearch.trim();
+    return {
+      category: categoryFilter !== 'ALL' ? categoryFilter : undefined,
+      search: cleanSearch || undefined,
+      actionCode: actionFilter !== 'ALL' ? actionFilter : undefined,
+      targetSchema: targetSchemaFilter !== 'ALL' ? targetSchemaFilter : undefined,
+      page,
+      pageSize,
+    };
+  }, [
+    categoryFilter,
+    debouncedSearch,
+    actionFilter,
+    targetSchemaFilter,
+    page,
+    pageSize,
+  ]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void refreshAuditLogs(buildQuery(), controller.signal);
+    return () => {
+      controller.abort();
+    };
+  }, [buildQuery, refreshAuditLogs]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -54,83 +107,128 @@ export function AuditLogsPage() {
   const handleManualRefresh = async () => {
     if (isRefreshing) return;
     setIsRefreshing(true);
-    await refreshAuditLogs();
+    await refreshAuditLogs(buildQuery());
     setIsRefreshing(false);
   };
 
   const kpis = useMemo(() => {
-    let approvals = 0;
-    let alerts = 0;
-    let governance = 0;
-    for (const log of auditLogs) {
-      if (log.actionCode === 'VERIFICATION_APPROVED') {
-        approvals += 1;
-      } else if (
-        log.actionCode === 'VERIFICATION_REJECTED' ||
-        log.actionCode === 'STAFF_LOGIN_FAILED' ||
-        log.actionCode === 'STAFF_LOGIN_LOCKED' ||
-        log.actionCode === 'ADMIN_LOGIN_FAILED' ||
-        log.actionCode === 'ADMIN_LOGIN_LOCKED'
-      ) {
-        alerts += 1;
-      } else if (resolveAuditCategory(log.actionCode) === 'GOVERNANCE') {
-        governance += 1;
-      }
+    if (auditLogsKpis) {
+      return auditLogsKpis;
     }
     return {
-      total: auditLogs.length,
-      approvals,
-      alerts,
-      governance,
+      total: auditLogsPagination.totalCount || auditLogs.length,
+      approvals: 0,
+      alerts: 0,
+      governance: 0,
     };
-  }, [auditLogs]);
+  }, [auditLogsKpis, auditLogs.length, auditLogsPagination.totalCount]);
 
-  const availableActions = useMemo(
-    () => Array.from(new Set(auditLogs.map((l) => l.actionCode))),
-    [auditLogs],
+  const allActionOptions = useMemo(() => {
+    if (auditLogsAvailableActions.length > 0) {
+      return auditLogsAvailableActions;
+    }
+    const seen = new Set<string>();
+    const derived: { actionCode: string; targetSchema: string }[] = [];
+    for (const log of auditLogs) {
+      const key = `${log.targetSchema}:${log.actionCode}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        derived.push({ actionCode: log.actionCode, targetSchema: log.targetSchema });
+      }
+    }
+    if (derived.length > 0) {
+      return derived;
+    }
+    return auditLogsAvailableActionCodes.map((actionCode) => ({
+      actionCode,
+      targetSchema: 'ALL',
+    }));
+  }, [auditLogsAvailableActions, auditLogsAvailableActionCodes, auditLogs]);
+
+  const getSchemasForCategory = useCallback(
+    (cat: AuditCategoryFilter) => {
+      const schemas = new Set<string>();
+      for (const opt of allActionOptions) {
+        if (opt.targetSchema === 'ALL') continue;
+        if (cat === 'ALL' || resolveAuditCategory(opt.actionCode) === cat) {
+          schemas.add(opt.targetSchema);
+        }
+      }
+      const ordered: string[] = SCHEMA_OPTIONS.filter(
+        (s) => s !== 'ALL' && schemas.has(s),
+      );
+      for (const s of schemas) {
+        if (!ordered.includes(s)) {
+          ordered.push(s);
+        }
+      }
+      return ordered;
+    },
+    [allActionOptions],
   );
 
-  const visible = useMemo(() => {
-    const cleanSearch = searchQuery.trim().toLowerCase();
-    return auditLogs.filter((log) => {
-      if (
-        categoryFilter !== 'ALL' &&
-        resolveAuditCategory(log.actionCode) !== categoryFilter
-      ) {
-        return false;
+  const availableSchemas = useMemo(
+    () => getSchemasForCategory(categoryFilter),
+    [getSchemasForCategory, categoryFilter],
+  );
+
+  const getActionsForFilters = useCallback(
+    (cat: AuditCategoryFilter, schema: string) => {
+      const codes = new Set<string>();
+      for (const opt of allActionOptions) {
+        const matchesCat =
+          cat === 'ALL' || resolveAuditCategory(opt.actionCode) === cat;
+        const matchesSchema =
+          schema === 'ALL' || opt.targetSchema === schema;
+        if (matchesCat && matchesSchema) {
+          codes.add(opt.actionCode);
+        }
       }
-      if (actionFilter !== 'ALL' && log.actionCode !== actionFilter) {
-        return false;
-      }
-      if (!cleanSearch) {
-        return true;
-      }
-      const actionLabel = resolveAuditActionLabel(log.actionCode, t);
-      const permLabel = resolveAuditPermissionLabel(
-        log.permissionUsed,
-        permissions,
-        isAr,
-      );
-      const targetLabel = resolveAuditTargetLabel(
-        log.targetSchema,
-        log.targetTable,
-        t,
-      );
-      return (
-        log.actorNameAr.toLowerCase().includes(cleanSearch) ||
-        log.actorEmployeeCode.toLowerCase().includes(cleanSearch) ||
-        actionLabel.toLowerCase().includes(cleanSearch) ||
-        permLabel.toLowerCase().includes(cleanSearch) ||
-        targetLabel.toLowerCase().includes(cleanSearch) ||
-        (log.reason?.toLowerCase().includes(cleanSearch) ?? false)
-      );
-    });
-  }, [auditLogs, categoryFilter, actionFilter, searchQuery, t, permissions, isAr]);
+      return Array.from(codes).sort((a, b) => a.localeCompare(b));
+    },
+    [allActionOptions],
+  );
+
+  const availableActions = useMemo(
+    () => getActionsForFilters(categoryFilter, targetSchemaFilter),
+    [getActionsForFilters, categoryFilter, targetSchemaFilter],
+  );
+
+  const handleCategoryChange = (nextCat: AuditCategoryFilter) => {
+    const nextSchemas = getSchemasForCategory(nextCat);
+    const nextSchema =
+      nextCat === 'VERIFICATION'
+        ? 'ALL'
+        : targetSchemaFilter !== 'ALL' && !nextSchemas.includes(targetSchemaFilter)
+          ? 'ALL'
+          : targetSchemaFilter;
+    const nextActions = getActionsForFilters(nextCat, nextSchema);
+    if (actionFilter !== 'ALL' && !nextActions.includes(actionFilter)) {
+      setActionFilter('ALL');
+    }
+    setTargetSchemaFilter(nextSchema);
+    setCategoryFilter(nextCat);
+    setPage(1);
+  };
+
+  const handleSchemaChange = (nextSchema: string) => {
+    const nextActions = getActionsForFilters(categoryFilter, nextSchema);
+    if (actionFilter !== 'ALL' && !nextActions.includes(actionFilter)) {
+      setActionFilter('ALL');
+    }
+    setTargetSchemaFilter(nextSchema);
+    setPage(1);
+  };
+
+  const visible = auditLogs;
 
   const resetFilters = () => {
     setCategoryFilter('ALL');
     setActionFilter('ALL');
+    setTargetSchemaFilter('ALL');
+    setPage(1);
     setSearchQuery('');
+    setDebouncedSearch('');
   };
 
   return (
@@ -266,7 +364,7 @@ export function AuditLogsPage() {
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setCategoryFilter(cat)}
+              onClick={() => handleCategoryChange(cat)}
               className={[
                 'inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[6px] border px-3.5 text-[13px] font-semibold transition-colors',
                 active
@@ -293,9 +391,40 @@ export function AuditLogsPage() {
             <input
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
               placeholder={t('audit.searchPlaceholder')}
               className="admin-input min-h-[40px] bg-[#F6F8FB] py-2 pe-3 ps-9 text-[13px] font-medium dark:bg-[#0F172A]"
+            />
+          </div>
+
+          {/* Target Schema Filter */}
+          <div className="relative">
+            <select
+              aria-label={t('audit.targetCol')}
+              disabled={categoryFilter === 'VERIFICATION'}
+              value={
+                categoryFilter === 'VERIFICATION' &&
+                availableSchemas.includes('verification')
+                  ? 'verification'
+                  : targetSchemaFilter
+              }
+              onChange={(e) => handleSchemaChange(e.target.value)}
+              className="admin-input min-h-[40px] cursor-pointer appearance-none bg-[#F6F8FB] py-2 pe-9 ps-3.5 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#0F172A]"
+            >
+              <option value="ALL">{t('audit.schemaAll')}</option>
+              {availableSchemas.map((schema) => (
+                <option key={schema} value={schema}>
+                  {t(`audit.schemas.${schema}`, { defaultValue: schema })}
+                </option>
+              ))}
+            </select>
+            <AppIcon
+              name="chevronDown"
+              size="xs"
+              className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[#64748B] dark:text-[#94A3B8]"
             />
           </div>
 
@@ -304,7 +433,10 @@ export function AuditLogsPage() {
             <select
               aria-label={t('audit.actionCol')}
               value={actionFilter}
-              onChange={(e) => setActionFilter(e.target.value)}
+              onChange={(e) => {
+                setActionFilter(e.target.value);
+                setPage(1);
+              }}
               className="admin-input min-h-[40px] cursor-pointer appearance-none bg-[#F6F8FB] py-2 pe-9 ps-3.5 text-[13px] font-semibold dark:bg-[#0F172A]"
             >
               <option value="ALL">{t('audit.filterAll')}</option>
@@ -420,6 +552,59 @@ export function AuditLogsPage() {
             </table>
           </div>
         )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-3 text-[12.5px] dark:border-[#334155]">
+          <span className="font-semibold text-[#64748B] dark:text-[#94A3B8]">
+            {t('audit.pagination.summary', {
+              shown: visible.length,
+              total: auditLogsPagination.totalCount,
+            })}
+          </span>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                {t('audit.pagination.pageSize')}
+              </span>
+              <select
+                aria-label={t('audit.pagination.pageSize')}
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number.parseInt(e.target.value, 10));
+                  setPage(1);
+                }}
+                className="rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-2 py-1 text-[12px] font-bold text-[#14213D] dark:border-[#475569] dark:bg-[#0F172A] dark:text-[#F1F5F9]"
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={page <= 1 || isRefreshing}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1 text-[12px] font-bold text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-40 dark:border-[#475569] dark:bg-[#0F172A] dark:text-[#E2E8F0]"
+              >
+                {t('audit.pagination.previous')}
+              </button>
+              <span dir="ltr" className="px-2 font-bold tabular-nums text-[#14213D] dark:text-[#F1F5F9]">
+                {auditLogsPagination.page}
+              </span>
+              <button
+                type="button"
+                disabled={!auditLogsPagination.hasNextPage || isRefreshing}
+                onClick={() => setPage((p) => p + 1)}
+                className="cursor-pointer rounded-[6px] border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1 text-[12px] font-bold text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-40 dark:border-[#475569] dark:bg-[#0F172A] dark:text-[#E2E8F0]"
+              >
+                {t('audit.pagination.next')}
+              </button>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   );

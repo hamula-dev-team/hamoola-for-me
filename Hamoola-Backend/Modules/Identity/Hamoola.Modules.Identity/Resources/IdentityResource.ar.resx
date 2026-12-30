@@ -315,6 +315,9 @@
   <data name="Identity.Auth.ChangePassword.WeakPassword" xml:space="preserve">
     <value>يجب أن لا تقل كلمة المرور عن {0} أحرف وتحتوي على حرف كبير وصغير ورقم.</value>
   </data>
+  <data name="Identity.Auth.ChangePassword.SameAsCurrent" xml:space="preserve">
+    <value>يجب أن تكون كلمة المرور الجديدة مختلفة عن كلمة المرور الحالية.</value>
+  </data>
   <data name="Identity.Auth.Sessions.List.Success" xml:space="preserve">
     <value>تم تحميل الجلسات النشطة بنجاح.</value>
   </data>
@@ -494,5 +497,50 @@
   </data>
   <data name="Identity.Admin.Terms.Conflict" xml:space="preserve">
     <value>يوجد رقم نسخة مطابق لنفس الدور المستهدف مسبقاً.</value>
+  </data>
+  <data name="Identity.Admin.Users.InvalidStateTransition" xml:space="preserve">
+    <value>لا يمكن تنفيذ هذا الإجراء في الحالة الحالية للمستخدم.</value>
+  </data>
+  <data name="Identity.Auth.Login.DeviceLimitReached" xml:space="preserve">
+    <value>هذا الحساب مسجل في جهاز آخر.</value>
+  </data>
+  <data name="Identity.Auth.Devices.List.Success" xml:space="preserve">
+    <value>تم تحميل قائمة الأجهزة المعتمدة بنجاح.</value>
+  </data>
+  <data name="Identity.Auth.Devices.PromotePrimary.Success" xml:space="preserve">
+    <value>تم تعيين الجهاز الرئيسي بنجاح.</value>
+  </data>
+  <data name="Identity.Auth.Devices.PromotePrimary.InvalidCurrentPassword" xml:space="preserve">
+    <value>كلمة المرور الحالية غير صحيحة.</value>
+  </data>
+  <data name="Identity.Auth.Devices.Remove.Success" xml:space="preserve">
+    <value>تمت إزالة الجهاز وإنهاء جميع جلساته النشطة.</value>
+  </data>
+  <data name="Identity.Auth.Devices.Remove.InvalidCurrentPassword" xml:space="preserve">
+    <value>كلمة المرور الحالية غير صحيحة.</value>
+  </data>
+  <data name="Identity.Auth.Devices.CannotRemovePrimary" xml:space="preserve">
+    <value>لا يمكن إزالة الجهاز الرئيسي قبل تعيين جهاز آخر كجهاز رئيسي.</value>
+  </data>
+  <data name="Identity.Auth.Devices.NotFound" xml:space="preserve">
+    <value>الجهاز المعتمد المطلوب غير موجود.</value>
+  </data>
+  <data name="Identity.Auth.Devices.LogoutOthers.Success" xml:space="preserve">
+    <value>تم تسجيل الخروج من جميع الأجهزة الأخرى بنجاح.</value>
+  </data>
+  <data name="Identity.Admin.Devices.Revoke.Success" xml:space="preserve">
+    <value>تم إلغاء اعتماد الجهاز وإسقاط جميع جلساته النشطة.</value>
+  </data>
+  <data name="Identity.Admin.Devices.CannotRevokePrimary" xml:space="preserve">
+    <value>لا يمكن إلغاء اعتماد الجهاز الرئيسي مباشرة؛ استخدم إعادة تعيين الجهاز الرئيسي أو إلغاء جميع الأجهزة.</value>
+  </data>
+  <data name="Identity.Admin.Devices.NotFound" xml:space="preserve">
+    <value>الجهاز المعتمد المطلوب غير موجود.</value>
+  </data>
+  <data name="Identity.Admin.Devices.ResetPrimary.Success" xml:space="preserve">
+    <value>تمت إعادة تعيين الجهاز الرئيسي بنجاح؛ سيصبح الجهاز التالي عند التحقق هو الرئيسي.</value>
+  </data>
+  <data name="Identity.Admin.Devices.RevokeAll.Success" xml:space="preserve">
+    <value>تم إلغاء اعتماد جميع الأجهزة وإسقاط جميع الجلسات النشطة.</value>
   </data>
 </root>

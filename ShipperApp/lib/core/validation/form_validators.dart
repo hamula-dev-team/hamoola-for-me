@@ -1,9 +1,12 @@
+import 'package:flutter/services.dart';
+import 'package:shipper_app/features/auth/domain/country_code_option.dart';
 import 'package:shipper_app/l10n/generated/app_localizations.dart';
 
 /// Structured validation keys emitted by client-side form validators.
 enum ValidationErrorKey {
   fieldRequired,
   nameTooShort,
+  nameTooLong,
   phoneRequired,
   yemenPhoneInvalid,
   phoneInvalid,
@@ -13,6 +16,12 @@ enum ValidationErrorKey {
   passwordStrengthInvalid,
   confirmPasswordRequired,
   passwordsDoNotMatch,
+  invalidIdNumber,
+  underAge,
+  issueDateBeforeBirth,
+  issueDateInFuture,
+  expiryBeforeIssue,
+  documentExpired,
 }
 
 /// Centralized system, network, and HTTP error keys.
@@ -30,9 +39,8 @@ enum SystemErrorKey {
 /// Pure key-emitting validators and localization resolvers (zero hardcoded copy).
 abstract final class FormValidators {
   static final RegExp _yemenPhoneRegex = RegExp(r'^(70|71|73|77|78)\d{7}$');
-  static final RegExp _genericPhoneRegex = RegExp(r'^\d{8,12}$');
-  static final RegExp _hasLetterRegex = RegExp(r'[A-Za-z\u0600-\u06FF]');
-  static final RegExp _hasDigitRegex = RegExp(r'\d');
+  static final RegExp _digitsOnlyRegex = RegExp(r'^\d+$');
+  static final RegExp _englishLettersOrDigitsRegex = RegExp(r'^[A-Za-z0-9]+$');
 
   static ValidationErrorKey? validateIdentityName(String? value) {
     final trimmed = value?.trim() ?? '';
@@ -41,6 +49,9 @@ abstract final class FormValidators {
     }
     if (trimmed.length < 2) {
       return ValidationErrorKey.nameTooShort;
+    }
+    if (trimmed.length > 50) {
+      return ValidationErrorKey.nameTooLong;
     }
     return null;
   }
@@ -58,7 +69,12 @@ abstract final class FormValidators {
           ? null
           : ValidationErrorKey.yemenPhoneInvalid;
     }
-    return _genericPhoneRegex.hasMatch(digits)
+    if (!_digitsOnlyRegex.hasMatch(digits)) {
+      return ValidationErrorKey.phoneInvalid;
+    }
+    final country = CountryCodeOption.fromDialCode(dialCode);
+    return (digits.length >= country.minLength &&
+            digits.length <= country.maxLength)
         ? null
         : ValidationErrorKey.phoneInvalid;
   }
@@ -83,8 +99,7 @@ abstract final class FormValidators {
       return ValidationErrorKey.passwordRequired;
     }
     if (password.length < minLength ||
-        !_hasLetterRegex.hasMatch(password) ||
-        !_hasDigitRegex.hasMatch(password)) {
+        !_englishLettersOrDigitsRegex.hasMatch(password)) {
       return ValidationErrorKey.passwordStrengthInvalid;
     }
     return null;
@@ -113,6 +128,7 @@ abstract final class FormValidators {
     return switch (key) {
       ValidationErrorKey.fieldRequired => l10n.errorValidationFieldRequired,
       ValidationErrorKey.nameTooShort => l10n.errorValidationNameTooShort,
+      ValidationErrorKey.nameTooLong => l10n.errorValidationNameTooLong,
       ValidationErrorKey.phoneRequired => l10n.errorValidationPhoneRequired,
       ValidationErrorKey.yemenPhoneInvalid =>
         l10n.errorValidationYemenPhoneInvalid,
@@ -128,6 +144,16 @@ abstract final class FormValidators {
         l10n.errorValidationConfirmPasswordRequired,
       ValidationErrorKey.passwordsDoNotMatch =>
         l10n.errorValidationPasswordsDoNotMatch,
+      ValidationErrorKey.invalidIdNumber =>
+        l10n.errorValidationInvalidIdNumber,
+      ValidationErrorKey.underAge => l10n.errorValidationUnderAge,
+      ValidationErrorKey.issueDateBeforeBirth =>
+        l10n.errorValidationIssueBeforeBirth,
+      ValidationErrorKey.issueDateInFuture =>
+        l10n.errorValidationIssueInFuture,
+      ValidationErrorKey.expiryBeforeIssue =>
+        l10n.errorValidationExpiryBeforeIssue,
+      ValidationErrorKey.documentExpired => l10n.errorValidationDocumentExpired,
     };
   }
 
@@ -145,5 +171,36 @@ abstract final class FormValidators {
       SystemErrorKey.httpServerError => l10n.errorHttpServerError,
       SystemErrorKey.unknown => l10n.errorUnknown,
     };
+  }
+}
+
+/// Normalizes Arabic-Indic (`٠-٩`) and Persian (`۰-۹`) digits to ASCII `0-9`.
+class AsciiDigitsInputFormatter extends TextInputFormatter {
+  const AsciiDigitsInputFormatter();
+
+  static String normalize(String input) {
+    final buf = StringBuffer();
+    for (final rune in input.runes) {
+      if (rune >= 0x30 && rune <= 0x39) {
+        buf.writeCharCode(rune);
+      } else if (rune >= 0x0660 && rune <= 0x0669) {
+        buf.writeCharCode(0x30 + (rune - 0x0660));
+      } else if (rune >= 0x06F0 && rune <= 0x06F9) {
+        buf.writeCharCode(0x30 + (rune - 0x06F0));
+      }
+    }
+    return buf.toString();
+  }
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final normalized = normalize(newValue.text);
+    return TextEditingValue(
+      text: normalized,
+      selection: TextSelection.collapsed(offset: normalized.length),
+    );
   }
 }

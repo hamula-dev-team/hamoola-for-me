@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +18,8 @@ import 'package:shipper_app/features/verification/data/verification_repository.d
 import 'package:shipper_app/features/verification/domain/verification_models.dart';
 import 'package:shipper_app/features/verification/presentation/controllers/verify_identity_controller.dart';
 import 'package:shipper_app/features/verification/presentation/widgets/verify_identity_widgets.dart';
+import 'package:shipper_app/shared/widgets/numeric_wheel_date_picker.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 /// Account Identity Verification screen matching the approved Hamoola design and Rule 09 validation.
 class VerifyIdentityScreen extends StatefulWidget {
@@ -47,8 +50,11 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
   late final VerifyIdentityController _controller;
   late final IdentityPhotoCaptureService _photoCaptureService;
   List<NationalityCatalogItem> _nationalities = const <NationalityCatalogItem>[];
-  VerifyIdentityField? _processingPhotoField;
+  bool _isPickingPhoto = false;
   bool _isSubmitting = false;
+  late bool _isInitializing = widget.verificationRepository != null &&
+      (widget.loadRemoteOnInit ||
+          widget.sessionController.currentTokens != null);
 
   @override
   void initState() {
@@ -62,51 +68,100 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
       initialThirdName: widget.sessionController.thirdName,
       initialLastName: widget.sessionController.lastName,
     );
-    if (widget.verificationRepository != null &&
-        (widget.loadRemoteOnInit ||
-            widget.sessionController.currentTokens != null)) {
+    if (_isInitializing) {
       unawaited(_loadVerificationCatalogAndDraft());
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await _controller.recoverPendingPhotoIfNeeded(_photoCaptureService);
+      });
     }
   }
 
   Future<void> _loadVerificationCatalogAndDraft() async {
     final repo = widget.verificationRepository;
     if (repo == null) return;
-    final lang = widget.localeController.locale.languageCode;
-    final natFuture = repo.fetchNationalities(languageCode: lang);
-    final meFuture = widget.sessionController.currentTokens != null
-        ? repo.fetchMyPersonalIdVerification(languageCode: lang)
-        : Future<ApiResult<PersonalIdVerificationState>?>.value(null);
+    try {
+      final lang = widget.localeController.locale.languageCode;
+      final natFuture = repo.fetchNationalities(languageCode: lang);
+      final meFuture =
+          (widget.loadRemoteOnInit ||
+                  widget.sessionController.currentTokens != null)
+              ? repo.fetchMyPersonalIdVerification(languageCode: lang)
+              : Future<ApiResult<PersonalIdVerificationState>?>.value(null);
 
-    final natResult = await natFuture;
-    final meResult = await meFuture;
-    if (!mounted) return;
+      unawaited(
+        _controller
+            .recoverPendingPhotoIfNeeded(_photoCaptureService)
+            .then((recovered) {
+          if (recovered && mounted && _isInitializing) {
+            setState(() => _isInitializing = false);
+          }
+        }),
+      );
 
-    if (natResult case Ok<List<NationalityCatalogItem>>(value: final items)) {
-      if (items.isNotEmpty) {
-        setState(() {
-          _nationalities = items.where((item) => item.isActive).toList();
-        });
+      final natResult = await natFuture;
+      final meResult = await meFuture;
+      if (!mounted) return;
+
+      if (natResult case Ok<List<NationalityCatalogItem>>(value: final items)) {
+        if (items.isNotEmpty) {
+          setState(() {
+            _nationalities = items.where((item) => item.isActive).toList();
+          });
+        }
       }
-    }
 
-    if (meResult case Ok<PersonalIdVerificationState>(value: final state)) {
-      _controller.hydrateFromVerificationState(state);
-      _syncSessionStatusFromRemote(state);
+      if (mounted) {
+        setState(() => _isInitializing = false);
+      }
+
+      if (meResult case Ok<PersonalIdVerificationState>(value: final state)) {
+        _controller.hydrateFromVerificationState(state);
+        _syncSessionStatusFromRemote(state);
+      } else if (meResult case final Failure failure) {
+        if (failure.isNetworkError) {
+          await showShipperDataFetchErrorDialog(context);
+        } else {
+          await showShipperSystemErrorDialog(
+            context,
+            message: resolveAuthFailureMessage(context.l10n, failure),
+          );
+        }
+      } else if (natResult case final Failure failure) {
+        if (failure.isNetworkError) {
+          await showShipperDataFetchErrorDialog(context);
+        } else {
+          await showShipperSystemErrorDialog(
+            context,
+            message: resolveAuthFailureMessage(context.l10n, failure),
+          );
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isInitializing = false);
+      }
     }
   }
 
   void _syncSessionStatusFromRemote(PersonalIdVerificationState state) {
     if (state.isApproved) {
       widget.sessionController.setAccountStatus(ShipperAccountStatus.active);
+      widget.sessionController.setRejectionReason(null);
     } else if (state.isUnderReview || state.isLockedForReview) {
       widget.sessionController.setAccountStatus(
         ShipperAccountStatus.underReview,
       );
+      widget.sessionController.setRejectionReason(null);
+    } else if (state.isRejected) {
+      widget.sessionController.setAccountStatus(ShipperAccountStatus.rejected);
+      widget.sessionController.setRejectionReason(null);
     } else {
       widget.sessionController.setAccountStatus(
         ShipperAccountStatus.unverified,
       );
+      widget.sessionController.setRejectionReason(null);
     }
   }
 
@@ -146,13 +201,19 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
             (code: 'OM', label: l10n.screenVerifyNationalityOman),
           ];
 
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
     final chosen = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: ShipperColors.surface,
+      backgroundColor: sem.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) {
+        final sheetSem =
+            Theme.of(sheetContext).extension<HamoulaSemanticTheme>() ??
+            HamoulaSemanticTheme.light;
         return SafeArea(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 420),
@@ -164,11 +225,11 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                 children: [
                   Text(
                     l10n.screenVerifyNationalityPlaceholder,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: ShipperTheme.fontFamily,
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: ShipperColors.textPrimary,
+                      color: sheetSem.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -178,18 +239,18 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                           const EdgeInsetsDirectional.symmetric(horizontal: 8),
                       title: Text(
                         item.label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: ShipperTheme.fontFamily,
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
-                          color: ShipperColors.textPrimary,
+                          color: sheetSem.textPrimary,
                         ),
                       ),
                       trailing: _controller.nationalityCode == item.code
-                          ? const AppIcon(
+                          ? AppIcon(
                               AppIconName.check,
                               size: AppIconSize.sm,
-                              color: ShipperColors.primary,
+                              color: sheetSem.primary,
                             )
                           : null,
                       onTap: () => Navigator.of(sheetContext).pop(item.code),
@@ -208,7 +269,7 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
   }
 
   Future<void> _pickIdentityPhoto(VerifyIdentityField field) async {
-    if (_controller.isLocked || _processingPhotoField != null) return;
+    if (_controller.isLocked || _isPickingPhoto) return;
     final slot = VerifyIdentityController.slotForField(field);
     if (slot == null) return;
 
@@ -216,8 +277,9 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
     final source = await showIdentityPhotoSourceSheet(context: context);
     if (source == null || !mounted) return;
 
-    setState(() => _processingPhotoField = field);
+    _isPickingPhoto = true;
     try {
+      await _controller.savePendingCameraContext(slot);
       final photo = await _photoCaptureService.capturePhoto(
         slot: slot,
         source: source,
@@ -226,18 +288,13 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
       _controller.setCapturedPhoto(field, photo);
     } on PhotoCaptureException {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            backgroundColor: ShipperColors.error,
-            content: Text(context.l10n.screenVerifyPhotoPickError),
-          ),
-        );
+      await showShipperSystemErrorDialog(
+        context,
+        message: context.l10n.screenVerifyPhotoPickError,
+      );
     } finally {
-      if (mounted) {
-        setState(() => _processingPhotoField = null);
-      }
+      unawaited(_controller.clearPendingCameraContext());
+      _isPickingPhoto = false;
     }
   }
 
@@ -252,18 +309,37 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
     FocusManager.instance.primaryFocus?.unfocus();
     _controller.clearErrorIfField(field);
     final now = DateTime.now();
-    final initial = current ?? DateTime(now.year - 20, now.month, now.day);
-    final effectiveFirst = firstDate ?? DateTime(1930);
-    final effectiveLast = lastDate ?? DateTime(now.year + 20);
+    final defaultInitial = switch (field) {
+      VerifyIdentityField.birthDate =>
+        DateTime(now.year - 25, now.month, now.day),
+      VerifyIdentityField.issueDate => now,
+      VerifyIdentityField.expiryDate =>
+        DateTime(now.year + 1, now.month, now.day),
+      _ => now,
+    };
+    final initial = current ?? defaultInitial;
+    final effectiveFirst = firstDate ??
+        (field == VerifyIdentityField.expiryDate
+            ? now
+            : DateTime(1930));
+    final effectiveLast = lastDate ??
+        (field == VerifyIdentityField.birthDate
+            ? DateTime(now.year - 18, now.month, now.day)
+            : field == VerifyIdentityField.issueDate
+                ? now
+                : DateTime(now.year + 25));
     final clampedInitial = initial.isBefore(effectiveFirst)
         ? effectiveFirst
         : (initial.isAfter(effectiveLast) ? effectiveLast : initial);
 
-    final picked = await showDatePicker(
+    final minYear = effectiveFirst.year;
+    final maxYear = effectiveLast.year < minYear ? minYear : effectiveLast.year;
+
+    final picked = await showShipperNumericWheelDatePicker(
       context: context,
       initialDate: clampedInitial,
-      firstDate: effectiveFirst,
-      lastDate: effectiveLast,
+      minYear: minYear,
+      maxYear: maxYear,
     );
     if (picked != null && mounted) {
       onSelected(picked);
@@ -283,6 +359,8 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
     final repo = widget.verificationRepository;
     if (!valid || !mounted || repo == null) return;
 
+    final isUpdate = _controller.remoteState != null &&
+        _controller.remoteState!.status.toUpperCase() != 'NOT_SUBMITTED';
     setState(() => _isSubmitting = true);
     try {
       final result = await repo.submitPersonalIdVerification(
@@ -302,30 +380,45 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
       );
       if (!mounted) return;
 
+      final l10n = context.l10n;
       switch (result) {
         case final Failure failure:
-          ScaffoldMessenger.maybeOf(context)
-            ?..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                backgroundColor: ShipperColors.error,
-                content: Text(resolveAuthFailureMessage(context.l10n, failure)),
-              ),
+          if (failure.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else if (failure.code == 'Verification.PersonalId.Submit.LockedForReview' ||
+              (failure.code ?? '').contains('LockedForReview')) {
+            await showShipperSystemErrorDialog(
+              context,
+              message: l10n.dialogRequestUnderReview,
             );
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(l10n, failure),
+            );
+          }
           return;
         case Ok<PersonalIdVerificationState>(value: final state):
+          setState(() => _isSubmitting = false);
+          _controller.markSubmitted(state);
           _syncSessionStatusFromRemote(state);
-          final messenger = ScaffoldMessenger.maybeOf(context);
-          final submittedMessage = context.l10n.screenVerifySubmittedToast;
-          context.go('/home');
-          messenger
-            ?..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                backgroundColor: ShipperColors.primary,
-                content: Text(submittedMessage),
-              ),
+          unawaited(widget.sessionController.syncCurrentUserProfile());
+          if (isUpdate) {
+            await showShipperSuccessDialog(
+              context,
+              message: l10n.dialogDataUpdatedSuccess,
+              buttonLabel: l10n.dialogAcknowledgeBtn,
             );
+          } else {
+            await showShipperSuccessDialog(
+              context,
+              message: l10n.screenVerifySubmittedToast,
+              buttonLabel: l10n.dialogBackToHomeBtn,
+              onPressed: () {
+                if (mounted) context.go('/home');
+              },
+            );
+          }
       }
     } finally {
       if (mounted) {
@@ -375,19 +468,22 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
 
     return PopScope(
       canPop: true,
       child: Scaffold(
-        backgroundColor: ShipperColors.background,
+        backgroundColor: sem.canvas,
         appBar: AppBar(
-          backgroundColor: ShipperColors.surface,
+          backgroundColor: sem.surface,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           centerTitle: true,
-          bottom: const PreferredSize(
-            preferredSize: Size.fromHeight(1.0),
-            child: Divider(height: 1.0, color: ShipperColors.borderDefault),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1.0),
+            child: Divider(height: 1.0, color: sem.borderDefault),
           ),
           leading: IconButton(
             onPressed: () {
@@ -397,26 +493,28 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                 context.go('/home');
               }
             },
-            icon: const AppIcon(
+            icon: AppIcon(
               AppIconName.arrowBack,
               size: AppIconSize.md,
-              color: ShipperColors.textPrimary,
+              color: sem.textPrimary,
               matchTextDirection: true,
             ),
           ),
           title: Text(
             l10n.screenVerifyAccountTitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: ShipperTheme.fontFamily,
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: ShipperColors.textPrimary,
+              color: sem.textPrimary,
             ),
           ),
         ),
         body: SafeArea(
           top: false,
-          child: LayoutBuilder(
+          child: _isInitializing
+              ? const Center(child: CircularProgressIndicator())
+              : LayoutBuilder(
             builder: (context, constraints) {
               final horizontalPadding = constraints.maxWidth < 360 ? 14.0 : 16.0;
               final availableWidth =
@@ -446,19 +544,14 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                           children: [
                             Text(
                               l10n.screenVerifySectionHeading,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: ShipperTheme.fontFamily,
                                 fontSize: 22,
                                 fontWeight: FontWeight.w700,
-                                color: ShipperColors.textPrimary,
+                                color: sem.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 14),
-
-                            if (_controller.remoteState != null) ...[
-                              VerifyStatusBanner(state: _controller.remoteState!),
-                              const SizedBox(height: 14),
-                            ],
 
                             // Card 1: Full Name (4-part)
                             VerifySectionCard(
@@ -483,6 +576,9 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                                     focusNode: _controller.idNumberFocusNode,
                                     hint: l10n.screenVerifyIdNumberHint,
                                     keyboardType: TextInputType.number,
+                                    inputFormatters: const [
+                                      AsciiDigitsInputFormatter(),
+                                    ],
                                     forceLtr: true,
                                   ),
                                   const SizedBox(height: 12),
@@ -514,7 +610,6 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                                     onTap: () => _pickDate(
                                       field: VerifyIdentityField.birthDate,
                                       current: _controller.birthDate,
-                                      lastDate: DateTime.now(),
                                       onSelected: _controller.setBirthDate,
                                     ),
                                   ),
@@ -523,106 +618,145 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                             ),
                             const SizedBox(height: 16),
 
-                            // Card 3: National ID Photos
-                            VerifySectionCard(
-                              title: l10n.screenVerifyPhotosSectionTitle,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  VerifyPhotoUploadTile(
-                                    key: _fieldKeys[
-                                        VerifyIdentityField.frontPhoto],
-                                    title: l10n.screenVerifyPhotoFrontTitle,
-                                    subtitle: _processingPhotoField ==
-                                            VerifyIdentityField.frontPhoto
-                                        ? l10n.screenVerifyPhotoProcessingLabel
-                                        : (_controller.frontPhotoAttached
-                                            ? l10n.screenVerifyPhotoAttachedLabel
-                                            : l10n.screenVerifyPhotoFrontHint),
-                                    attached: _controller.frontPhotoAttached,
-                                    isLoading: _processingPhotoField ==
-                                        VerifyIdentityField.frontPhoto,
-                                    errorText: _resolveErrorMessage(
-                                      VerifyIdentityField.frontPhoto,
-                                    ),
-                                    onTap: () => _pickIdentityPhoto(
-                                      VerifyIdentityField.frontPhoto,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  VerifyPhotoUploadTile(
-                                    key: _fieldKeys[
-                                        VerifyIdentityField.backPhoto],
-                                    title: l10n.screenVerifyPhotoBackTitle,
-                                    subtitle: _processingPhotoField ==
-                                            VerifyIdentityField.backPhoto
-                                        ? l10n.screenVerifyPhotoProcessingLabel
-                                        : (_controller.backPhotoAttached
-                                            ? l10n.screenVerifyPhotoAttachedLabel
-                                            : l10n.screenVerifyPhotoBackHint),
-                                    attached: _controller.backPhotoAttached,
-                                    isLoading: _processingPhotoField ==
-                                        VerifyIdentityField.backPhoto,
-                                    errorText: _resolveErrorMessage(
-                                      VerifyIdentityField.backPhoto,
-                                    ),
-                                    onTap: () => _pickIdentityPhoto(
-                                      VerifyIdentityField.backPhoto,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  VerifyPhotoUploadTile(
-                                    key: _fieldKeys[
-                                        VerifyIdentityField.selfiePhoto],
-                                    title: l10n.screenVerifyPhotoSelfieTitle,
-                                    subtitle: _processingPhotoField ==
-                                            VerifyIdentityField.selfiePhoto
-                                        ? l10n.screenVerifyPhotoProcessingLabel
-                                        : (_controller.selfiePhotoAttached
-                                            ? l10n.screenVerifyPhotoAttachedLabel
-                                            : l10n.screenVerifyPhotoSelfieHint),
-                                    attached: _controller.selfiePhotoAttached,
-                                    isLoading: _processingPhotoField ==
-                                        VerifyIdentityField.selfiePhoto,
-                                    errorText: _resolveErrorMessage(
-                                      VerifyIdentityField.selfiePhoto,
-                                    ),
-                                    onTap: () => _pickIdentityPhoto(
-                                      VerifyIdentityField.selfiePhoto,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-
-                            ElevatedButton(
-                              onPressed: (_isSubmitting || _controller.isLocked)
-                                  ? null
-                                  : _handleSubmit,
-                              style: ElevatedButton.styleFrom(
-                                minimumSize: const Size(
-                                  double.infinity,
-                                  ShipperSizes.ctaHeight,
-                                ),
-                                backgroundColor: ShipperColors.primary,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                elevation: 0,
-                              ),
-                              child: _isSubmitting
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.2,
-                                        color: Colors.white,
+                            // Card 3: National ID Photos (hidden completely in VERIFIED + VALID)
+                            if (_controller.showPhotosSection) ...[
+                              VerifySectionCard(
+                                title: l10n.screenVerifyPhotosSectionTitle,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    VerifyPhotoUploadTile(
+                                      key: _fieldKeys[
+                                          VerifyIdentityField.frontPhoto],
+                                      title: l10n.screenVerifyPhotoFrontTitle,
+                                      subtitle: _controller.hasPhotoFor(
+                                              IdentityPhotoSlot.front)
+                                          ? l10n.screenVerifyPhotoAttachedLabel
+                                          : l10n.screenVerifyPhotoFrontHint,
+                                      attached: _controller.hasPhotoFor(
+                                        IdentityPhotoSlot.front,
                                       ),
-                                    )
-                                  : Text(l10n.screenVerifySubmitBtn),
-                            ),
+                                      localBytes: _controller
+                                          .capturedPhotos[
+                                              IdentityPhotoSlot.front]
+                                          ?.bytes,
+                                      serverDoc: _controller.serverDocFor(
+                                        IdentityPhotoSlot.front,
+                                      ),
+                                      repository: widget.verificationRepository,
+                                      bytesCache: _controller.serverDocCache,
+                                      errorText: _resolveErrorMessage(
+                                        VerifyIdentityField.frontPhoto,
+                                      ),
+                                      onTap: _controller.isLocked
+                                          ? null
+                                          : () => _pickIdentityPhoto(
+                                                VerifyIdentityField.frontPhoto,
+                                              ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    VerifyPhotoUploadTile(
+                                      key: _fieldKeys[
+                                          VerifyIdentityField.backPhoto],
+                                      title: l10n.screenVerifyPhotoBackTitle,
+                                      subtitle: _controller.hasPhotoFor(
+                                              IdentityPhotoSlot.back)
+                                          ? l10n.screenVerifyPhotoAttachedLabel
+                                          : l10n.screenVerifyPhotoBackHint,
+                                      attached: _controller.hasPhotoFor(
+                                        IdentityPhotoSlot.back,
+                                      ),
+                                      localBytes: _controller
+                                          .capturedPhotos[
+                                              IdentityPhotoSlot.back]
+                                          ?.bytes,
+                                      serverDoc: _controller.serverDocFor(
+                                        IdentityPhotoSlot.back,
+                                      ),
+                                      repository: widget.verificationRepository,
+                                      bytesCache: _controller.serverDocCache,
+                                      errorText: _resolveErrorMessage(
+                                        VerifyIdentityField.backPhoto,
+                                      ),
+                                      onTap: _controller.isLocked
+                                          ? null
+                                          : () => _pickIdentityPhoto(
+                                                VerifyIdentityField.backPhoto,
+                                              ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    VerifyPhotoUploadTile(
+                                      key: _fieldKeys[
+                                          VerifyIdentityField.selfiePhoto],
+                                      title: l10n.screenVerifyPhotoSelfieTitle,
+                                      subtitle: _controller.hasPhotoFor(
+                                              IdentityPhotoSlot.selfie)
+                                          ? l10n.screenVerifyPhotoAttachedLabel
+                                          : l10n.screenVerifyPhotoSelfieHint,
+                                      attached: _controller.hasPhotoFor(
+                                        IdentityPhotoSlot.selfie,
+                                      ),
+                                      localBytes: _controller
+                                          .capturedPhotos[
+                                              IdentityPhotoSlot.selfie]
+                                          ?.bytes,
+                                      serverDoc: _controller.serverDocFor(
+                                        IdentityPhotoSlot.selfie,
+                                      ),
+                                      repository: widget.verificationRepository,
+                                      bytesCache: _controller.serverDocCache,
+                                      errorText: _resolveErrorMessage(
+                                        VerifyIdentityField.selfiePhoto,
+                                      ),
+                                      onTap: _controller.isLocked
+                                          ? null
+                                          : () => _pickIdentityPhoto(
+                                                VerifyIdentityField.selfiePhoto,
+                                              ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            if (_controller.showSubmitButton) ...[
+                              const SizedBox(height: 20),
+                              ElevatedButton(
+                                onPressed: _isSubmitting ? null : _handleSubmit,
+                                style: ElevatedButton.styleFrom(
+                                  minimumSize: const Size(
+                                    double.infinity,
+                                    ShipperSizes.ctaHeight,
+                                  ),
+                                  backgroundColor: sem.primary,
+                                  foregroundColor:
+                                      Theme.of(context).colorScheme.onPrimary,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  elevation: 0,
+                                ),
+                                child: _isSubmitting
+                                    ? SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.2,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onPrimary,
+                                        ),
+                                      )
+                                    : Text(
+                                        (_controller.remoteState != null &&
+                                                _controller.remoteState!.status
+                                                        .toUpperCase() !=
+                                                    'NOT_SUBMITTED')
+                                            ? l10n.screenVerifyUpdateDataBtn
+                                            : l10n.screenVerifySubmitBtn,
+                                      ),
+                              ),
+                            ],
                           ],
                         );
                       },
@@ -753,8 +887,13 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
     required String hint,
     TextInputType keyboardType = TextInputType.text,
     TextInputAction textInputAction = TextInputAction.next,
+    List<TextInputFormatter>? inputFormatters,
     bool forceLtr = false,
   }) {
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
     final errorText = _resolveErrorMessage(field);
     return TextField(
       key: _fieldKeys[field],
@@ -764,47 +903,48 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
       onTap: () => _controller.clearErrorIfField(field),
       keyboardType: keyboardType,
       textInputAction: textInputAction,
+      inputFormatters: inputFormatters,
       textDirection: forceLtr ? TextDirection.ltr : null,
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: ShipperTheme.fontFamily,
         fontSize: 14,
         fontWeight: FontWeight.w600,
-        color: ShipperColors.textPrimary,
+        color: sem.textPrimary,
       ),
       decoration: InputDecoration(
         hintText: hint,
         errorText: errorText,
         filled: true,
-        fillColor: ShipperColors.surface,
+        fillColor: sem.surface,
         contentPadding: const EdgeInsetsDirectional.symmetric(
           horizontal: 14,
           vertical: 14,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: ShipperColors.borderStrong,
+          borderSide: BorderSide(
+            color: sem.borderDefault,
             width: 1.2,
           ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: ShipperColors.primary,
+          borderSide: BorderSide(
+            color: sem.primary,
             width: 1.8,
           ),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: ShipperColors.error,
+          borderSide: BorderSide(
+            color: errorColor,
             width: 1.3,
           ),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: ShipperColors.error,
+          borderSide: BorderSide(
+            color: errorColor,
             width: 1.8,
           ),
         ),
@@ -814,16 +954,19 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
 
   Widget _buildReadOnlyDocType() {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
     return Container(
       padding: const EdgeInsetsDirectional.symmetric(
         horizontal: 14,
         vertical: 10,
       ),
       decoration: BoxDecoration(
-        color: ShipperColors.readOnlyPillBg,
+        color: sem.surfaceSubtle,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: ShipperColors.borderDefault,
+          color: sem.borderDefault,
           width: 1.2,
         ),
       ),
@@ -832,21 +975,21 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
         children: [
           Text(
             l10n.screenVerifyDocTypeLabel,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: ShipperTheme.fontFamily,
               fontSize: 11.5,
               fontWeight: FontWeight.w500,
-              color: ShipperColors.textSecondary,
+              color: sem.textSecondary,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             l10n.screenVerifyDocTypeValue,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: ShipperTheme.fontFamily,
               fontSize: 14.5,
               fontWeight: FontWeight.w700,
-              color: ShipperColors.textPrimary,
+              color: sem.textPrimary,
             ),
           ),
         ],
@@ -856,6 +999,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
 
   Widget _buildNationalityField() {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
     final selectedLabel =
         _resolveNationalityLabel(_controller.nationalityCode);
     final errorText = _resolveErrorMessage(VerifyIdentityField.nationality);
@@ -874,12 +1021,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
               vertical: 8,
             ),
             decoration: BoxDecoration(
-              color: ShipperColors.surface,
+              color: sem.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: errorText != null
-                    ? ShipperColors.error
-                    : ShipperColors.borderStrong,
+                color: errorText != null ? errorColor : sem.borderDefault,
                 width: 1.2,
               ),
             ),
@@ -892,11 +1037,11 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                     children: [
                       Text(
                         l10n.screenVerifyNationalityLabel,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: ShipperTheme.fontFamily,
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
-                          color: ShipperColors.textSecondary,
+                          color: sem.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -909,17 +1054,17 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                               ? FontWeight.w600
                               : FontWeight.w400,
                           color: selectedLabel != null
-                              ? ShipperColors.textPrimary
-                              : ShipperColors.placeholder,
+                              ? sem.textPrimary
+                              : sem.textMuted,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const AppIcon(
+                AppIcon(
                   AppIconName.chevronDown,
                   size: AppIconSize.sm,
-                  color: ShipperColors.textSecondary,
+                  color: sem.textSecondary,
                 ),
               ],
             ),
@@ -931,11 +1076,11 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
             padding: const EdgeInsetsDirectional.only(start: 12),
             child: Text(
               errorText,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: ShipperTheme.fontFamily,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: ShipperColors.error,
+                color: sem.danger,
               ),
             ),
           ),
@@ -950,6 +1095,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
     required DateTime? selectedDate,
     required VoidCallback onTap,
   }) {
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
     final errorText = _resolveErrorMessage(field);
     final formatted = selectedDate != null ? _formatDate(selectedDate) : null;
 
@@ -967,12 +1116,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
               vertical: 8,
             ),
             decoration: BoxDecoration(
-              color: ShipperColors.surface,
+              color: sem.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: errorText != null
-                    ? ShipperColors.error
-                    : ShipperColors.borderStrong,
+                color: errorText != null ? errorColor : sem.borderDefault,
                 width: 1.2,
               ),
             ),
@@ -987,11 +1134,11 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: ShipperTheme.fontFamily,
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
-                          color: ShipperColors.textSecondary,
+                          color: sem.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1008,8 +1155,8 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                                 ? FontWeight.w600
                                 : FontWeight.w400,
                             color: formatted != null
-                                ? ShipperColors.textPrimary
-                                : ShipperColors.placeholder,
+                                ? sem.textPrimary
+                                : sem.textMuted,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -1018,10 +1165,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const AppIcon(
+                AppIcon(
                   AppIconName.calendar,
                   size: AppIconSize.md,
-                  color: ShipperColors.primary,
+                  color: sem.primary,
                 ),
               ],
             ),
@@ -1033,11 +1180,11 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
             padding: const EdgeInsetsDirectional.only(start: 12),
             child: Text(
               errorText,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: ShipperTheme.fontFamily,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: ShipperColors.error,
+                color: sem.danger,
               ),
             ),
           ),

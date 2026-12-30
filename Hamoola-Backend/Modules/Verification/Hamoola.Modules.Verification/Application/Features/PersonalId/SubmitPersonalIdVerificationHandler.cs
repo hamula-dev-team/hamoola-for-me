@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.Storage;
 using Hamoola.Modules.Identity.Application.Contracts;
@@ -44,22 +45,16 @@ public sealed class SubmitPersonalIdVerificationHandler(
         SubmitPersonalIdCommand command,
         CancellationToken cancellationToken)
     {
-        if (command.UserId == Guid.Empty || command.PortalAccountId == Guid.Empty)
+        var gate = await ApplicantVerificationShared.ValidateActiveApplicantAsync(
+            command.UserId,
+            command.PortalAccountId,
+            identityReader,
+            cancellationToken,
+            expectedPrimaryRole: "SHIPPER",
+            allowedPortals: ["SHIPPER_APP", "SHIPPER_WEB"]);
+        if (gate.IsFailure)
         {
-            return Result.Failure<MyPersonalIdVerificationDto>(
-                DomainError.Unauthorized("Common.Auth.Unauthorized"));
-        }
-
-        var userSummary = await identityReader.GetUserSummaryAsync(command.UserId, cancellationToken);
-        var accountSummary = await identityReader.GetPortalAccountSummaryAsync(command.PortalAccountId, cancellationToken);
-        if (userSummary is null ||
-            accountSummary is null ||
-            accountSummary.UserId != command.UserId ||
-            !string.Equals(userSummary.GlobalStatus, "ACTIVE", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(accountSummary.AccountStatus, "ACTIVE", StringComparison.OrdinalIgnoreCase))
-        {
-            return Result.Failure<MyPersonalIdVerificationDto>(
-                DomainError.Forbidden(VerificationErrors.PersonalIdSubmitAccountNotActive));
+            return Result.Failure<MyPersonalIdVerificationDto>(gate.Error);
         }
 
         if (!IdentityDraft.AreValidNames(command.FirstName, command.SecondName, command.ThirdName, command.LastName))
@@ -91,14 +86,21 @@ public sealed class SubmitPersonalIdVerificationHandler(
                 DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidInput));
         }
 
-        if (command.IdIssueDate <= command.DateOfBirth || command.IdExpiryDate <= command.IdIssueDate)
+        var now = timeProvider.GetUtcNow();
+        var todayUtc = DateOnly.FromDateTime(now.UtcDateTime);
+        if (command.DateOfBirth > todayUtc.AddYears(-18))
+        {
+            return Result.Failure<MyPersonalIdVerificationDto>(
+                DomainError.Validation(VerificationErrors.PersonalIdSubmitUnderAge));
+        }
+
+        if (command.IdIssueDate <= command.DateOfBirth ||
+            command.IdExpiryDate <= command.IdIssueDate)
         {
             return Result.Failure<MyPersonalIdVerificationDto>(
                 DomainError.Validation(VerificationErrors.PersonalIdSubmitInvalidDates));
         }
 
-        var now = timeProvider.GetUtcNow();
-        var todayUtc = DateOnly.FromDateTime(now.UtcDateTime);
         if (command.IdExpiryDate < todayUtc)
         {
             return Result.Failure<MyPersonalIdVerificationDto>(
@@ -146,6 +148,26 @@ public sealed class SubmitPersonalIdVerificationHandler(
             }
         }
 
+        var fields = new PersonalIdUpsertFields(
+            IdentityDraft.NormalizeText(command.FirstName),
+            IdentityDraft.NormalizeText(command.SecondName),
+            IdentityDraft.NormalizeText(command.ThirdName),
+            IdentityDraft.NormalizeText(command.LastName),
+            normalizedNationality,
+            command.IdNumber.Trim(),
+            IdentityDraft.NormalizeText(command.IdIssuingAuthority),
+            command.IdIssueDate,
+            command.IdExpiryDate,
+            IdentityDraft.NormalizeText(command.PlaceOfBirth),
+            command.DateOfBirth);
+
+        var docHashes = ApplicantVerificationShared.ComputeDocumentHashes(dedupedUploads);
+        if (await repository.IsPersonalIdSubmissionUnchangedAsync(command.UserId, fields, docHashes, cancellationToken))
+        {
+            return Result.Failure<MyPersonalIdVerificationDto>(
+                DomainError.Conflict(VerificationErrors.SubmitNoChangesToSubmit));
+        }
+
         var requestId = await repository.FindEditablePersonalIdDraftIdAsync(
             command.UserId,
             cancellationToken);
@@ -163,25 +185,14 @@ public sealed class SubmitPersonalIdVerificationHandler(
                     doc.Content,
                     cancellationToken);
 
+                var checksumSha256 = Convert.ToHexString(SHA256.HashData(doc.Content.Span)).ToLowerInvariant();
                 prepared.Add(new PreparedVerificationDocument(
                     doc.DocumentType,
                     saved.StorageKey,
                     saved.MimeType,
-                    saved.SizeBytes));
+                    saved.SizeBytes,
+                    checksumSha256));
             }
-
-            var fields = new PersonalIdUpsertFields(
-                IdentityDraft.NormalizeText(command.FirstName),
-                IdentityDraft.NormalizeText(command.SecondName),
-                IdentityDraft.NormalizeText(command.ThirdName),
-                IdentityDraft.NormalizeText(command.LastName),
-                normalizedNationality,
-                command.IdNumber.Trim(),
-                IdentityDraft.NormalizeText(command.IdIssuingAuthority),
-                command.IdIssueDate,
-                command.IdExpiryDate,
-                IdentityDraft.NormalizeText(command.PlaceOfBirth),
-                command.DateOfBirth);
 
             var outcome = await repository.SaveAndSubmitPersonalIdAsync(
                 requestId,
@@ -199,17 +210,23 @@ public sealed class SubmitPersonalIdVerificationHandler(
             }
 
             await CleanupFilesAsync(outcome.ReplacedOldStorageKeys, cancellationToken);
-            await identityCoordinator.MarkPortalAccountUnderReviewAsync(command.PortalAccountId, cancellationToken);
-
-            var updated = await repository.GetMyPersonalIdVerificationAsync(command.UserId, cancellationToken);
-            queueNotifier?.NotifyQueueChanged("REQUEST_SUBMITTED");
-            return Result.Success(updated);
         }
         catch
         {
+            // Only clean up newly uploaded files if the DB transaction failed before commit.
             await CleanupFilesAsync(prepared.Select(x => x.StorageKey), CancellationToken.None);
             throw;
         }
+
+        if (!string.Equals(gate.Value.Account.VerificationStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase))
+        {
+            await identityCoordinator.MarkPortalAccountUnderReviewAsync(command.PortalAccountId, cancellationToken);
+        }
+
+        var updated = await repository.GetMyPersonalIdVerificationAsync(
+            command.UserId, command.PortalAccountId, cancellationToken);
+        queueNotifier?.NotifyQueueChanged("REQUEST_SUBMITTED");
+        return Result.Success(updated);
     }
 
     private async Task CleanupFilesAsync(IEnumerable<string> storageKeys, CancellationToken cancellationToken)
@@ -229,6 +246,9 @@ public sealed class SubmitPersonalIdVerificationHandler(
 
     private static DomainError MapPersistenceError(string? code) => code switch
     {
+        VerificationErrors.SectionFinalRejected => DomainError.Forbidden(VerificationErrors.SectionFinalRejected),
+        VerificationErrors.SectionLockedForReview => DomainError.Conflict(VerificationErrors.SectionLockedForReview),
+        VerificationErrors.PersonalIdSubmitUnderAge => DomainError.Validation(VerificationErrors.PersonalIdSubmitUnderAge),
         VerificationErrors.PersonalIdSubmitLockedForReview => DomainError.Conflict(VerificationErrors.PersonalIdSubmitLockedForReview),
         VerificationErrors.PersonalIdSubmitAlreadySubmitted => DomainError.Conflict(VerificationErrors.PersonalIdSubmitAlreadySubmitted),
         VerificationErrors.PersonalIdSubmitAlreadyVerified => DomainError.Conflict(VerificationErrors.PersonalIdSubmitAlreadyVerified),

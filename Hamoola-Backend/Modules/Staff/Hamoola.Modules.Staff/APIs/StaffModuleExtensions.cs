@@ -29,6 +29,7 @@ public static class StaffModuleExtensions
     public static IServiceCollection AddStaffModule(this IServiceCollection services)
     {
         services.AddMemoryCache();
+        services.AddDataProtection();
 
         services.TryAddSingleton(sp =>
         {
