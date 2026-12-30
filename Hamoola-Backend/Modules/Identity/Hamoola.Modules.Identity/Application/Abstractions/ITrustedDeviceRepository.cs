@@ -59,12 +59,6 @@ public interface ITrustedDeviceRepository
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);
 
-    Task<Result> ResetPrimaryDeviceAsync(
-        Guid userId,
-        string reason,
-        DateTimeOffset nowUtc,
-        CancellationToken cancellationToken);
-
     Task<Result<int>> RevokeAllDevicesAsync(
         Guid userId,
         string reason,

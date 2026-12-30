@@ -319,22 +319,6 @@ internal static class AdminIdentityEndpoints
         .RequireAuthorization(Perm("identity.sessions.manage"))
         .WithSummary("Revokes trust for a secondary device and terminates its active sessions.");
 
-        group.MapPost("/users/{userId:guid}/devices/reset-primary", async (
-            Guid userId,
-            AdminSessionReasonRequest? request,
-            ICurrentActorContext actor,
-            AdminSessionAndSupportHandler handler,
-            IStringLocalizer<IdentityResource> localizer,
-            IStringLocalizer<SharedResource> sharedLocalizer,
-            HttpContext httpContext,
-            CancellationToken ct) =>
-        {
-            var result = await handler.ResetPrimaryDeviceAsync(StaffId(actor), userId, request?.Reason, ct);
-            return result.ToHttpResult(IdentityErrors.AdminDevicesResetPrimarySuccess, localizer, sharedLocalizer, httpContext);
-        })
-        .RequireAuthorization(Perm("identity.sessions.manage"))
-        .WithSummary("Revokes the user's primary device so the next verified device becomes primary.");
-
         group.MapPost("/users/{userId:guid}/devices/revoke-all", async (
             Guid userId,
             AdminSessionReasonRequest? request,

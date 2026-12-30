@@ -150,7 +150,6 @@ public static class IdentityErrors
     public const string AdminDevicesRevokeSuccess = "Identity.Admin.Devices.Revoke.Success";
     public const string AdminDevicesCannotRevokePrimary = "Identity.Admin.Devices.CannotRevokePrimary";
     public const string AdminDevicesNotFound = "Identity.Admin.Devices.NotFound";
-    public const string AdminDevicesResetPrimarySuccess = "Identity.Admin.Devices.ResetPrimary.Success";
     public const string AdminDevicesRevokeAllSuccess = "Identity.Admin.Devices.RevokeAll.Success";
     public const string AdminOtpLogsSuccess = "Identity.Admin.Otp.Logs.Success";
     public const string AdminOtpResetRateLimitSuccess = "Identity.Admin.Otp.ResetRateLimit.Success";

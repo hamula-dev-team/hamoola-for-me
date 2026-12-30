@@ -193,18 +193,6 @@ export const identityAdminApi = {
     });
   },
 
-  resetUserPrimaryDevice(
-    language: string,
-    userId: string,
-    body: { reason: string },
-  ): Promise<AdminApiResult<null>> {
-    return requestAdminApi(`${BASE}/users/${userId}/devices/reset-primary`, {
-      method: 'POST',
-      language,
-      body,
-    });
-  },
-
   revokeAllUserTrustedDevices(
     language: string,
     userId: string,
