@@ -16,7 +16,8 @@ public sealed record IssuedIdentityRefreshToken(
     string RawToken,
     DateTimeOffset ExpiresAt,
     Guid TokenFamilyId = default,
-    Guid? TrustedDeviceId = null);
+    Guid? TrustedDeviceId = null,
+    IReadOnlyList<Guid>? RevokedTokenFamilyIds = null);
 
 public enum IdentityRefreshRotationStatus
 {

@@ -253,6 +253,60 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
 
         try
         {
+            var revokedFamilyIds = new List<Guid>();
+
+            if (dbContext.Database.IsNpgsql())
+            {
+                var userIdText = userId.ToString();
+                var portalAccountIdText = portalAccountId.ToString();
+                await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT pg_advisory_xact_lock(hashtext({userIdText}), hashtext({portalAccountIdText}))",
+                    cancellationToken);
+            }
+
+            var trimmedDeviceId = string.IsNullOrWhiteSpace(metadata.DeviceId) ? null : metadata.DeviceId.Trim();
+            if (trustedDeviceId.HasValue || trimmedDeviceId is not null)
+            {
+                var sameDeviceQuery = dbContext.Set<IdentityRefreshToken>()
+                    .Where(x => x.UserId == userId &&
+                                x.PortalAccountId == portalAccountId &&
+                                x.RevokedAt == null);
+
+                sameDeviceQuery = trustedDeviceId.HasValue
+                    ? sameDeviceQuery.Where(x => x.TrustedDeviceId == trustedDeviceId.Value)
+                    : sameDeviceQuery.Where(x => x.TrustedDeviceId == null && x.DeviceId == trimmedDeviceId);
+
+                var sameDeviceFamilyIds = await sameDeviceQuery
+                    .Select(x => x.TokenFamilyId)
+                    .Distinct()
+                    .ToListAsync(cancellationToken);
+
+                if (sameDeviceFamilyIds.Count > 0)
+                {
+                    if (dbContext.Database.IsRelational())
+                    {
+                        await sameDeviceQuery.ExecuteUpdateAsync(
+                            setters => setters
+                                .SetProperty(x => x.RevokedAt, nowUtc)
+                                .SetProperty(x => x.RevokeReason, "DEVICE_SESSION_REPLACED"),
+                            cancellationToken);
+                        DetachTrackedTokens();
+                    }
+                    else
+                    {
+                        var tokensToRevoke = await sameDeviceQuery.ToListAsync(cancellationToken);
+                        foreach (var token in tokensToRevoke)
+                        {
+                            token.Revoke("DEVICE_SESSION_REPLACED", nowUtc);
+                        }
+
+                        await dbContext.SaveChangesAsync(cancellationToken);
+                    }
+
+                    revokedFamilyIds.AddRange(sameDeviceFamilyIds);
+                }
+            }
+
             var issued = await CreateAsync(
                 userId,
                 portalAccountId,
@@ -291,6 +345,7 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
                     foreach (var familyId in secondaryToRevoke)
                     {
                         await RevokeFamilySqlAsync(familyId, "MAX_SESSIONS_EXCEEDED", nowUtc, cancellationToken);
+                        revokedFamilyIds.Add(familyId);
                     }
                 }
             }
@@ -300,7 +355,12 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
                 await ownedTx.CommitAsync(cancellationToken);
             }
 
-            return issued;
+            return issued with
+            {
+                RevokedTokenFamilyIds = revokedFamilyIds.Count == 0
+                    ? Array.Empty<Guid>()
+                    : revokedFamilyIds.Distinct().ToArray()
+            };
         }
         catch
         {

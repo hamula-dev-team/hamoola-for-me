@@ -44,6 +44,7 @@ This rule governs **all modules, portals, and mobile apps** in `hamoola-for-me` 
 * **Refresh Token Integrity:**
   * `RotateAsync` MUST reject expired/revoked `TrustedDevice` records (`DEVICE_UNTRUSTED`).
   * `RevokeOtherDevicesSessionsAsync` MUST exclude `currentTokenFamilyId`, fail-safe reject if all current identifiers are missing, and explicitly handle SQL `NULL` (`x.TrustedDeviceId == null || x.TrustedDeviceId != ...`).
+  * **One Active Session Per Device+Portal:** `identity.refresh_tokens` MUST enforce at most 1 active session (`revoked_at IS NULL`) per `(user_id, portal_account_id, trusted_device_id)` and per `(user_id, portal_account_id, device_id)` (when `trusted_device_id IS NULL`) via partial unique indexes (`uq_identity_refresh_tokens_one_active_per_trusted_device`, `uq_identity_refresh_tokens_one_active_per_untrusted_device`). `CreateWithCapAsync` MUST acquire `pg_advisory_xact_lock`, revoke prior active sessions for the same device+portal (`DEVICE_SESSION_REPLACED`), and callers MUST evict cache & abort replaced SignalR families post-commit.
 
 ---
 

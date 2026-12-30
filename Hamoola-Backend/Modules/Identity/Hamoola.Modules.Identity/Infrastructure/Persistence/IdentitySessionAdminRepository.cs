@@ -60,7 +60,7 @@ internal sealed class IdentitySessionAdminRepository(
                 ((rt.TrustedDeviceId.HasValue && rt.TrustedDeviceId.Value == primaryTrustedDevice.Id) ||
                  (rt.DeviceId != null && rt.DeviceId == primaryTrustedDevice.DeviceId)),
                 rt.UserAgent,
-                rt.DeviceName ?? (td != null ? td.DeviceName : null)))
+                td != null && !string.IsNullOrWhiteSpace(td.DeviceName) ? td.DeviceName : rt.DeviceName))
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
