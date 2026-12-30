@@ -14,6 +14,11 @@
   * `.\Hamoola-Backend\database\bootstrap-db.ps1`
 * لتطبيق هجرات EF Core لأي موديول يحتوي على مجلد `Migrations/` بعد الدمج:
   * `.\Hamoola-Backend\database\bootstrap-db.ps1 -ApplyEfMigrations`
+* **تطبيق ومزامنة الهجرات التراكمية (`Rule 18` — بعد كل `git pull` / `git merge`):**
+  * لفحص الهجرات المعلّقة دون تعديل:
+    `.\Hamoola-Backend\database\migrate-db.ps1 -CheckOnly`
+  * لتطبيق كل الهجرات الجديدة في `sql/migrations/` مع تسجيلها في `public.hamoola_sql_migrations`:
+    `.\Hamoola-Backend\database\migrate-db.ps1`
 
 ## ملاحظات الصيانة
 
