@@ -423,8 +423,14 @@ internal sealed class BiddingService(
 
                 if (notifications is not null)
                 {
+                    var loadSource = await db.LoadPublishingSnapshots.AsNoTracking()
+                        .Where(s => s.PublishingCycleId == cycle.PublishingCycleId)
+                        .Select(s => s.LoadSource)
+                        .FirstOrDefaultAsync(innerCt);
+                    var isOutbound = string.Equals(loadSource, "Outbound", StringComparison.OrdinalIgnoreCase);
+
                     await notifications.PublishAsync(new NotificationPublishRequest(
-                        PortalScope: NotificationPortalScopes.ShipperWeb,
+                        PortalScope: isOutbound ? NotificationPortalScopes.PartnerWeb : NotificationPortalScopes.ShipperWeb,
                         RecipientAccountId: cycle.OwnerAccountId,
                         RecipientStaffId: null,
                         TargetStaffRole: null,
@@ -435,7 +441,7 @@ internal sealed class BiddingService(
                         TitleEn: "New Bid Received on Your Load",
                         BodyAr: "تم تقديم عرض نقل جديد على إحدى حمولاتك المنشورة. راجع العروض المتاحة لاتخاذ القرار.",
                         BodyEn: "A transport partner submitted a new bid on your published load. Review available bids to decide.",
-                        ActionRoute: $"/loads/active/{cycle.LoadId}",
+                        ActionRoute: isOutbound ? $"/outbound-loads/{cycle.LoadId}" : $"/loads/active/{cycle.LoadId}",
                         EntityType: "Bid",
                         EntityId: bidRes.Value!.BidId,
                         DedupeKey: $"bid-submitted:{bidRes.Value!.BidId:N}"), innerCt);
@@ -584,8 +590,14 @@ internal sealed class BiddingService(
 
             if (ownerAccountId is not null)
             {
+                var loadSource = await db.LoadPublishingSnapshots.AsNoTracking()
+                    .Where(s => s.PublishingCycleId == bid.PublishingCycleId)
+                    .Select(s => s.LoadSource)
+                    .FirstOrDefaultAsync(ct);
+                var isOutbound = string.Equals(loadSource, "Outbound", StringComparison.OrdinalIgnoreCase);
+
                 await notifications.PublishAsync(new NotificationPublishRequest(
-                    PortalScope: NotificationPortalScopes.ShipperWeb,
+                    PortalScope: isOutbound ? NotificationPortalScopes.PartnerWeb : NotificationPortalScopes.ShipperWeb,
                     RecipientAccountId: ownerAccountId.OwnerAccountId,
                     RecipientStaffId: null,
                     TargetStaffRole: null,
@@ -596,7 +608,7 @@ internal sealed class BiddingService(
                     TitleEn: "Existing Bid Revised",
                     BodyAr: "قام أحد شركاء النقل بتعديل عرضه على حمولتك المنشورة. يمكنك مقارنة التفاصيل الآن.",
                     BodyEn: "A transport partner revised their bid on your published load. Review the updated terms.",
-                    ActionRoute: $"/loads/active/{ownerAccountId.LoadId}",
+                    ActionRoute: isOutbound ? $"/outbound-loads/{ownerAccountId.LoadId}" : $"/loads/active/{ownerAccountId.LoadId}",
                     EntityType: "Bid",
                     EntityId: bid.BidId,
                     DedupeKey: $"bid-revised:{bid.BidId:N}:v{bid.BidVersion}"), ct);

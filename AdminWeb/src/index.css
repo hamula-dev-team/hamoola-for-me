@@ -1118,3 +1118,34 @@ html.dark {
 .hamoola-map-dark .maplibregl-canvas {
   filter: invert(0.92) hue-rotate(180deg) brightness(0.88) contrast(0.92) saturate(0.75);
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  #hamoola-printable-waybill,
+  #hamoola-printable-waybill * {
+    visibility: visible;
+  }
+
+  #hamoola-printable-waybill {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: none !important;
+    background: #ffffff !important;
+    color: #11131c !important;
+    box-shadow: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

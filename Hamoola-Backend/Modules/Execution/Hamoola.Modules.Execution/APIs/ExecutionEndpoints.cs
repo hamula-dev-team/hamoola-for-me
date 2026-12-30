@@ -218,6 +218,15 @@ internal static class ExecutionEndpoints
         // ── Admin Control Tower ───────────────────────────────────────────────
         var admin = exec.MapGroup("/admin").WithTags("Admin — Execution Control Tower & Claims");
 
+        admin.MapGet("/executive-summary", async (
+            TripExecutionService service,
+            HttpContext http,
+            IStringLocalizer<ExecutionResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await service.GetAdminExecutiveSummaryAsync(ct), http, loc, shared));
+
         admin.MapGet("/assignments", async (
             string? status,
             bool? exceptionsOnly,

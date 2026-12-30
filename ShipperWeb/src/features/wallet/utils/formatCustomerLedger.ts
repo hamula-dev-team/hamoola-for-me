@@ -58,8 +58,23 @@ function translateMemo(memo: string, lang: 'ar' | 'en'): string {
   if (lower.includes('approved wallet top-up')) {
     return lang === 'ar' ? 'شحن محفظة معتمد' : 'Approved wallet top-up';
   }
-  if (lower.includes('dev opening balance')) {
-    return lang === 'ar' ? 'رصيد افتتاحي' : 'Opening balance';
+  if (lower.includes('dev opening balance') || lower.includes('demo funding') || lower.includes('dev demo')) {
+    return lang === 'ar' ? 'رصيد افتتاحي / تجريبي معتمد' : 'Approved opening / demo balance';
+  }
+  if (lower.includes('treasury inflow')) {
+    return lang === 'ar' ? 'تغذية رصيد من الخزينة' : 'Treasury funding inflow';
+  }
+  if (lower.includes('security deposit funded')) {
+    return lang === 'ar' ? 'تمويل الضمان المالي' : 'Security deposit funded';
+  }
+  if (lower.includes('single-payout freight earnings')) {
+    return lang === 'ar' ? 'صرف مستحقات أجرة النقل' : 'Single-payout freight earnings';
+  }
+  if (lower.includes('release freight escrow')) {
+    return lang === 'ar' ? 'تحرير أجرة النقل المحجوزة عند التسليم' : 'Freight escrow released on delivery';
+  }
+  if (lower.includes('outbound escrow hold')) {
+    return lang === 'ar' ? 'حجز أجرة نقل لتكليف صادر' : 'Outbound subcontract escrow hold';
   }
   if (lower.includes('reserve payout amount') || lower.includes('payout hold bucket')) {
     return lang === 'ar' ? 'حجز طلب سحب' : 'Payout request reserved';

@@ -97,6 +97,7 @@
       "title": "ملخص التشغيل والسوق والضمان المالي",
       "subtitle": "مؤشرات حية مباشرة من سوق الحمولات والضمانات المالية والرسائل التشغيلية",
       "openLoadsTower": "برج إدارة الحمولات",
+      "openExecutionTower": "برج التنفيذ والتسليم",
       "openPolicies": "سياسات السوق",
       "openSettings": "إعدادات التشغيل",
       "openDeposits": "الضمان المالي",
@@ -108,7 +109,16 @@
       "pendingReversals": "طلبات إلغاء ترسية",
       "openDisputes": "نزاعات مفتوحة",
       "outboxHealth": "مهام المزامنة المعلقة",
-      "loadError": "تعذر تحميل مؤشرات سوق الحمولات حالياً."
+      "loadError": "تعذر تحميل مؤشرات سوق الحمولات حالياً.",
+      "execTitle": "مؤشرات التنفيذ والتسوية المالية (PH06–PH09)",
+      "execActiveTrips": "رحلات قيد التنفيذ",
+      "execEmergencies": "طوارئ تشغيلية نشطة",
+      "execOpenClaims": "مطالبات ما بعد الإغلاق",
+      "execHeldRatings": "تقييمات بانتظار المراجعة",
+      "execCleanEpod": "نسبة التسليم النظيف (ePOD)",
+      "execSettledTitle": "إجمالي الأجرة المُسوّاة حسب العملة",
+      "execSettledTrips": "{{count}} رحلة مكتملة",
+      "execNoSettlements": "لا توجد تسويات مكتملة بعد"
     }
   },
   "queue": {

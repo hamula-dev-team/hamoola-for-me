@@ -8,6 +8,7 @@ import { PartnerShell } from '../../../shared/components/layout/PartnerShell.tsx
 import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { useToast } from '../../../shared/toast/toastContext.ts';
+import { DispatchOrderWaybillModal } from '../components/DispatchOrderWaybillModal.tsx';
 import {
   advanceTripMilestone,
   assignDriverAndVehicle,
@@ -77,6 +78,7 @@ export function TripExecutionRoomPage() {
   // PH07 Milestone & Exception
   const [milestoneNotes, setMilestoneNotes] = useState('');
   const [exceptionOpen, setExceptionOpen] = useState(false);
+  const [waybillOpen, setWaybillOpen] = useState(false);
   const [exceptionCode, setExceptionCode] = useState<string>('RouteCheckpointDelay');
   const [exceptionSummary, setExceptionSummary] = useState('');
 
@@ -301,16 +303,28 @@ export function TripExecutionRoomPage() {
             <span>{t('execution:backToTrips')}</span>
           </Link>
 
-          {detail && detail.executionStatus !== 'Completed' && (
-            <button
-              type="button"
-              onClick={() => setExceptionOpen(true)}
-              className="partner-btn-press inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-danger-border bg-danger-soft px-3.5 text-[12.5px] font-bold text-danger-strong hover:bg-danger hover:text-on-accent"
-            >
-              <AppIcon name="alertTriangle" size="xs" />
-              <span>{t('execution:milestones.reportException')}</span>
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {detail && (
+              <button
+                type="button"
+                onClick={() => setWaybillOpen(true)}
+                className="partner-btn-press inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-primary-border bg-primary-soft px-3.5 text-[12.5px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
+              >
+                <AppIcon name="file-text" size="xs" />
+                <span>{lang === 'en' ? 'Dispatch Waybill (PDF)' : 'بوليصة الشحن (PDF)'}</span>
+              </button>
+            )}
+            {detail && detail.executionStatus !== 'Completed' && (
+              <button
+                type="button"
+                onClick={() => setExceptionOpen(true)}
+                className="partner-btn-press inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-danger-border bg-danger-soft px-3.5 text-[12.5px] font-bold text-danger-strong hover:bg-danger hover:text-on-accent"
+              >
+                <AppIcon name="alertTriangle" size="xs" />
+                <span>{t('execution:milestones.reportException')}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {loading ? (
@@ -751,6 +765,39 @@ export function TripExecutionRoomPage() {
           </div>
         </form>
       </CenteredModal>
+
+      {detail && (
+        <DispatchOrderWaybillModal
+          open={waybillOpen}
+          onClose={() => setWaybillOpen(false)}
+          data={{
+            publicLoadNumber: detail.publicLoadNumber,
+            statusLabel: t(`execution:statuses.${detail.executionStatus}`, {
+              defaultValue: detail.executionStatus,
+            }),
+            issuerName: detail.ownerDisplayName,
+            carrierName: detail.providerDisplayName,
+            driverName: detail.assignedDriverName,
+            driverPhone: detail.assignedDriverPhone,
+            vehiclePlate: detail.assignedVehiclePlate,
+            originSummary:
+              lang === 'en' ? 'Verified Pickup Origin (see trip route)' : 'محطة التحميل الموثّقة (وفق تفاصيل المسار)',
+            destinationSummary:
+              lang === 'en' ? 'Verified Dropoff Destination (see trip route)' : 'محطة التفريغ الموثّقة (وفق تفاصيل المسار)',
+            pickupWindowUtc: detail.pickupWindowStartUtc,
+            deliveryDeadlineUtc: detail.deliveryDeadlineUtc,
+            agreedFreightAmount: detail.agreedFreightAmount,
+            netPayoutAmount: detail.estimatedNetPayoutAmount,
+            currencyCode: detail.currencyCode,
+            epodStatusLabel: t(`execution:proofStatuses.${detail.deliveryProof.proofStatus}`, {
+              defaultValue: detail.deliveryProof.proofStatus,
+            }),
+            receiverName: detail.deliveryProof.receiverName,
+            receiverPhone: detail.deliveryProof.receiverPhone,
+            escrowReference: detail.escrowOperationId,
+          }}
+        />
+      )}
     </PartnerShell>
   );
 }

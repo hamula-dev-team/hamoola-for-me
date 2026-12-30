@@ -848,3 +848,34 @@ html.dark {
 .sidebar-scroll:hover::-webkit-scrollbar {
   width: 4px;
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  #hamoola-printable-waybill,
+  #hamoola-printable-waybill * {
+    visibility: visible;
+  }
+
+  #hamoola-printable-waybill {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: none !important;
+    background: #ffffff !important;
+    color: #11131c !important;
+    box-shadow: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

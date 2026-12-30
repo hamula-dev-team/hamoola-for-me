@@ -7,6 +7,10 @@ import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { PartnerShell } from '../../../shared/components/layout/PartnerShell.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import {
+  downloadPartnerCsv,
+  formatCsvUtcDate,
+} from '../../../shared/utils/exportPartnerCsv.ts';
+import {
   getCarrierReliability,
   listMyExecutionAssignments,
 } from '../api/executionApi.ts';
@@ -137,15 +141,60 @@ export function ExecutionTripsPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void loadData()}
-            disabled={loading}
-            className="partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:border-primary"
-          >
-            <AppIcon name="refresh" size="xs" />
-            <span>{t('execution:refresh')}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                downloadPartnerCsv(
+                  [
+                    'PublicLoadNumber',
+                    'ExecutionStatus',
+                    'OwnerDisplayName',
+                    'DriverName',
+                    'DriverPhone',
+                    'VehiclePlate',
+                    'ProofStatus',
+                    'HasActiveException',
+                    'AgreedFreightAmount',
+                    'EstimatedNetPayoutAmount',
+                    'Currency',
+                    'PickupWindowUtc',
+                    'CompletedAtUtc',
+                  ],
+                  items.map((item) => [
+                    item.publicLoadNumber,
+                    item.executionStatus,
+                    item.ownerDisplayName,
+                    item.assignedDriverName ?? '',
+                    item.assignedDriverPhone ?? '',
+                    item.assignedVehiclePlate ?? '',
+                    item.proofStatus,
+                    item.hasActiveException ? 'Yes' : 'No',
+                    item.agreedFreightAmount,
+                    item.estimatedNetPayoutAmount,
+                    item.currencyCode,
+                    formatCsvUtcDate(item.pickupWindowStartUtc),
+                    formatCsvUtcDate(item.completedAtUtc),
+                  ]),
+                  `hamoola-partner-trips-${new Date().toISOString().slice(0, 10)}.csv`,
+                );
+              }}
+              disabled={items.length === 0}
+              className="partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:border-primary disabled:opacity-50"
+            >
+              <AppIcon name="file-text" size="xs" />
+              <span>{lang === 'en' ? 'Export CSV' : 'تصدير CSV'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              disabled={loading}
+              className="partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:border-primary"
+            >
+              <AppIcon name="refresh" size="xs" />
+              <span>{t('execution:refresh')}</span>
+            </button>
+          </div>
         </header>
 
         {/* Carrier Operational Reliability Strip (DEC-PROD-012) */}

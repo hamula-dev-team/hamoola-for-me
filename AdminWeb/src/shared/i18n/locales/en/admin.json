@@ -97,6 +97,7 @@
       "title": "Marketplace, Escrow & Operations Pulse",
       "subtitle": "Live operational KPIs across published loads, pre-holds, disputes, and sync health",
       "openLoadsTower": "Loads Control Tower",
+      "openExecutionTower": "Execution Tower",
       "openPolicies": "Market Policies",
       "openSettings": "System Settings",
       "openDeposits": "Security Deposits",
@@ -108,7 +109,16 @@
       "pendingReversals": "Pending Reversals",
       "openDisputes": "Open Disputes",
       "outboxHealth": "Sync Outbox Queue",
-      "loadError": "Unable to load live marketplace operational KPIs right now."
+      "loadError": "Unable to load live marketplace operational KPIs right now.",
+      "execTitle": "Executive Execution & Settlement Health (PH06–PH09)",
+      "execActiveTrips": "Active Trips",
+      "execEmergencies": "Active Emergencies",
+      "execOpenClaims": "Open Post-Closure Claims",
+      "execHeldRatings": "Held Ratings",
+      "execCleanEpod": "Clean ePOD Rate",
+      "execSettledTitle": "Settled Freight Volume by Currency",
+      "execSettledTrips": "{{count}} completed trips",
+      "execNoSettlements": "No completed settlements yet"
     }
   },
   "queue": {

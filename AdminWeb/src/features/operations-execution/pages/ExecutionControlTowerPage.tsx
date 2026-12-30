@@ -10,6 +10,11 @@ import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { adminExecutionApi } from '../api/adminExecutionApi.ts';
+import {
+  exportExecutionTripsCsv,
+  exportPostClosureClaimsCsv,
+  exportTripRatingsCsv,
+} from '../utils/exportExecutionCsv.ts';
 import type {
   PostClosureClaimDto,
   TripAssignmentSummaryDto,
@@ -191,14 +196,33 @@ export function ExecutionControlTowerPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void loadAll()}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:border-primary"
-          >
-            <AppIcon name="refresh" size="xs" />
-            <span>{t('execution:refresh')}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (tab === 'trips') exportExecutionTripsCsv(trips);
+                else if (tab === 'claims') exportPostClosureClaimsCsv(claims);
+                else exportTripRatingsCsv(ratings);
+              }}
+              disabled={
+                (tab === 'trips' && trips.length === 0) ||
+                (tab === 'claims' && claims.length === 0) ||
+                (tab === 'ratings' && ratings.length === 0)
+              }
+              className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:border-primary disabled:opacity-50"
+            >
+              <AppIcon name="fileText" size="xs" />
+              <span>{i18n.language.toLowerCase().startsWith('en') ? 'Export CSV' : 'تصدير CSV'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadAll()}
+              className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:border-primary"
+            >
+              <AppIcon name="refresh" size="xs" />
+              <span>{t('execution:refresh')}</span>
+            </button>
+          </div>
         </header>
 
         {/* Tabs */}

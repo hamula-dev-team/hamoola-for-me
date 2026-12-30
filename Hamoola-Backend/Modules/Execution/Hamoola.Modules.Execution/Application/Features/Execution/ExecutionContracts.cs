@@ -246,3 +246,21 @@ public sealed record DecidePostClosureClaimRequest(
     string SettlementChannel,
     Guid? SecurityDepositCaseId,
     string DecisionNotes);
+
+public sealed record CurrencySettlementVolumeDto(
+    string CurrencyCode,
+    int CompletedTripsCount,
+    decimal TotalAgreedFreightAmount,
+    decimal TotalNetPayoutAmount);
+
+public sealed record AdminExecutiveExecutionSummaryDto(
+    int ActiveTripsCount,
+    int PendingAssignmentCount,
+    int InTransitCount,
+    int ActiveExceptionsCount,
+    int OpenPostClosureClaimsCount,
+    int HeldRatingsCount,
+    int CompletedTripsCount,
+    int CleanEpodTripsCount,
+    decimal? CleanEpodRatePercent,
+    IReadOnlyList<CurrencySettlementVolumeDto> SettledByCurrency);

@@ -13,6 +13,10 @@ import {
   type ToastTone,
   useToastNotifications,
 } from '../../../shared/hooks/useToastNotifications.ts';
+import {
+  downloadShipperCsv,
+  formatCsvUtcDate,
+} from '../../../shared/utils/exportShipperCsv.ts';
 import { loadShipperCatalogBundle } from '../api/publicCatalogsApi.ts';
 import { shipperLoadsApi } from '../api/shipperLoadsApi.ts';
 import type {
@@ -203,6 +207,61 @@ export function ActiveLoadsPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={items.length === 0}
+              onClick={() => {
+                downloadShipperCsv(
+                  [
+                    'PublicLoadNumber',
+                    'Status',
+                    'Origin',
+                    'Destination',
+                    'WeightKg',
+                    'PricingMode',
+                    'Amount',
+                    'Currency',
+                    'PickupWindowUtc',
+                    'UpdatedAtUtc',
+                  ],
+                  items.map((item) => [
+                    item.publicLoadNumber,
+                    item.loadStatus,
+                    resolveStopDisplayLabel(
+                      {
+                        regionId: item.originRegionId,
+                        cityId: item.originCityId,
+                        hubId: item.originHubId,
+                        customCityName: item.originCustomCityName,
+                      },
+                      catalogs,
+                      lang,
+                    ),
+                    resolveStopDisplayLabel(
+                      {
+                        regionId: item.destinationRegionId,
+                        cityId: item.destinationCityId,
+                        hubId: item.destinationHubId,
+                        customCityName: item.destinationCustomCityName,
+                      },
+                      catalogs,
+                      lang,
+                    ),
+                    item.estimatedTotalWeightKg ?? '',
+                    item.isNegotiable ? 'OpenBidding' : 'FixedPriceInstantBook',
+                    item.freightPriceAmount ?? '',
+                    item.loadCurrency ?? '',
+                    formatCsvUtcDate(item.pickupWindowStartUtc),
+                    formatCsvUtcDate(item.updatedAtUtc),
+                  ]),
+                  `hamoola-shipper-loads-${new Date().toISOString().slice(0, 10)}.csv`,
+                );
+              }}
+              className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[13.5px] font-bold text-ink hover:border-primary disabled:opacity-55"
+            >
+              <AppIcon name="fileText" size="sm" />
+              <span>{lang === 'en' ? 'Export CSV' : 'تصدير CSV'}</span>
+            </button>
             <button
               type="button"
               onClick={triggerReload}

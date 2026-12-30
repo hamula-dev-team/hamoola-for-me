@@ -29,7 +29,8 @@ internal sealed class LoadDraftsService(
         int? page,
         int? pageSize,
         CancellationToken ct,
-        Guid? batchId = null)
+        Guid? batchId = null,
+        string? loadSource = null)
     {
         if (!actor.IsAuthenticated || actor.ActorUserId is null)
         {
@@ -40,11 +41,43 @@ internal sealed class LoadDraftsService(
         var (normalizedPage, normalizedSize) = PaginationMeta.Normalize(page, pageSize);
         var query = db.Loads.AsNoTracking().Where(x => !x.IsDeleted);
 
-        // Enforce strict Owner-Only isolation for shippers & partners (PH01-F02 v1)
-        if (!actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin))
+        var requestedSource = string.IsNullOrWhiteSpace(loadSource) ? null : loadSource.Trim();
+        if (requestedSource is not null
+            && !string.Equals(requestedSource, "ShipperLoad", StringComparison.Ordinal)
+            && !string.Equals(requestedSource, "Outbound", StringComparison.Ordinal))
         {
+            return Result<PagedLoadsDto>.Failure(
+                new DomainError("TransportRequests.Loads.InvalidSource", ErrorKind.Validation));
+        }
+
+        // Enforce strict Owner-Only and source-role isolation for shippers & transport partners (PH01-F02 / DB-PH01-048)
+        var isAdmin = actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin);
+        if (!isAdmin)
+        {
+            var isPartner = actor.IsInAnyRole(HamoolaActorRoles.PartnerDispatcher);
+            var isShipper = actor.IsInAnyRole(HamoolaActorRoles.ShipperOwner);
+
+            var effectiveSource = requestedSource
+                ?? (isPartner && !isShipper ? "Outbound" : "ShipperLoad");
+
+            if (effectiveSource == "Outbound" && !isPartner)
+            {
+                return Result<PagedLoadsDto>.Failure(
+                    new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+            }
+
+            if (effectiveSource == "ShipperLoad" && !isShipper)
+            {
+                return Result<PagedLoadsDto>.Failure(
+                    new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+            }
+
             var ownerAccountId = actor.AccountId ?? actor.ActorUserId.Value;
-            query = query.Where(x => x.OwnerAccountId == ownerAccountId && x.LoadSource == "ShipperLoad");
+            query = query.Where(x => x.OwnerAccountId == ownerAccountId && x.LoadSource == effectiveSource);
+        }
+        else if (requestedSource is not null)
+        {
+            query = query.Where(x => x.LoadSource == requestedSource);
         }
 
         var trimmedStatus = status?.Trim();
@@ -83,6 +116,8 @@ internal sealed class LoadDraftsService(
             query = query.Where(x =>
                 x.PublicLoadNumber.Contains(term)
                 || (x.ShipperReferenceNumber != null && x.ShipperReferenceNumber.Contains(term))
+                || (x.LoadSource == "Outbound" && x.ExternalClientName != null && x.ExternalClientName.Contains(term))
+                || (x.LoadSource == "Outbound" && x.ExternalClientReference != null && x.ExternalClientReference.Contains(term))
                 || (x.CustomCargoCategoryName != null && x.CustomCargoCategoryName.Contains(term))
                 || (x.PrimaryCargoCategoryId.HasValue && matchedCategories.Contains(x.PrimaryCargoCategoryId.Value))
                 || db.LoadItems.Any(i =>
@@ -229,7 +264,9 @@ internal sealed class LoadDraftsService(
                 loadItems.Count,
                 readiness.Issues,
                 load.CreationBatchId,
-                load.BatchSequenceNumber);
+                load.BatchSequenceNumber,
+                load.LoadSource == "Outbound" ? load.ExternalClientName : null,
+                load.LoadSource == "Outbound" ? load.ExternalClientReference : null);
         }).ToList();
 
         var hasNextPage = (normalizedPage * normalizedSize) < totalCount;

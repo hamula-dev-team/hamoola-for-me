@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { adminExecutionApi } from '../../operations-execution/api/adminExecutionApi.ts';
+import type { AdminExecutiveExecutionSummaryDto } from '../../operations-execution/types/execution.types.ts';
 import { loadsMarketplaceApi } from '../../operations-loads-marketplace/api/loadsMarketplaceApi.ts';
 import type { AdminMarketplaceDashboardSummaryDto } from '../../operations-loads-marketplace/types/loadsMarketplace.types.ts';
 
@@ -27,6 +29,7 @@ export function DashboardOperationsCommandStrip() {
   const { t } = useTranslation('admin');
   const { role } = useAdminSession();
   const [summary, setSummary] = useState<AdminMarketplaceDashboardSummaryDto | null>(null);
+  const [execSummary, setExecSummary] = useState<AdminExecutiveExecutionSummaryDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -36,19 +39,22 @@ export function DashboardOperationsCommandStrip() {
   useEffect(() => {
     if (!canViewOperations) return;
     const controller = new AbortController();
-    loadsMarketplaceApi
-      .getDashboardSummary(controller.signal)
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        setSummary(data);
+    Promise.allSettled([
+      loadsMarketplaceApi.getDashboardSummary(controller.signal),
+      adminExecutionApi.getExecutiveSummary(controller.signal),
+    ]).then(([marketRes, execRes]) => {
+      if (controller.signal.aborted) return;
+      if (marketRes.status === 'fulfilled') {
+        setSummary(marketRes.value);
         setError(false);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (controller.signal.aborted) return;
+      } else {
         setError(true);
-        setLoading(false);
-      });
+      }
+      if (execRes.status === 'fulfilled') {
+        setExecSummary(execRes.value);
+      }
+      setLoading(false);
+    });
     return () => controller.abort();
   }, [canViewOperations]);
 
@@ -164,6 +170,13 @@ export function DashboardOperationsCommandStrip() {
             <span>{t('dashboard.opsStrip.openLoadsTower')}</span>
           </Link>
           <Link
+            to="/operations/execution"
+            className="btn-secondary inline-flex h-9 items-center gap-1.5 px-3 text-[12.5px]"
+          >
+            <AppIcon name="truck" size="xs" />
+            <span>{t('dashboard.opsStrip.openExecutionTower')}</span>
+          </Link>
+          <Link
             to="/governance/policies"
             className="btn-secondary inline-flex h-9 items-center gap-1.5 px-3 text-[12.5px]"
           >
@@ -226,6 +239,125 @@ export function DashboardOperationsCommandStrip() {
               </span>
             </Link>
           ))}
+        </div>
+      )}
+
+      {/* Executive Execution & Settlement Health Strip (Wave 3B) */}
+      {execSummary && (
+        <div className="space-y-3 border-t border-line-subtle pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[14px] font-extrabold text-ink">
+              {t('dashboard.opsStrip.execTitle')}
+            </h3>
+            <Link
+              to="/operations/execution"
+              className="text-[12.5px] font-bold text-primary-text hover:underline"
+            >
+              {t('dashboard.opsStrip.openExecutionTower')}
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <Link
+              to="/operations/execution"
+              className="surface-card-interactive card-stripe-primary rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5"
+            >
+              <p className="text-[11.5px] font-semibold text-ink-muted">
+                {t('dashboard.opsStrip.execActiveTrips')}
+              </p>
+              <p dir="ltr" className="mt-1 text-[20px] font-extrabold tabular-nums text-ink">
+                {execSummary.activeTripsCount}
+              </p>
+            </Link>
+
+            <Link
+              to="/operations/execution"
+              className={`surface-card-interactive rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5 ${
+                execSummary.activeExceptionsCount > 0 ? 'card-stripe-danger' : ''
+              }`}
+            >
+              <p className="text-[11.5px] font-semibold text-ink-muted">
+                {t('dashboard.opsStrip.execEmergencies')}
+              </p>
+              <p
+                dir="ltr"
+                className={`mt-1 text-[20px] font-extrabold tabular-nums ${
+                  execSummary.activeExceptionsCount > 0 ? 'text-danger-strong' : 'text-ink'
+                }`}
+              >
+                {execSummary.activeExceptionsCount}
+              </p>
+            </Link>
+
+            <Link
+              to="/operations/execution"
+              className={`surface-card-interactive rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5 ${
+                execSummary.openPostClosureClaimsCount > 0 ? 'card-stripe-warning' : ''
+              }`}
+            >
+              <p className="text-[11.5px] font-semibold text-ink-muted">
+                {t('dashboard.opsStrip.execOpenClaims')}
+              </p>
+              <p dir="ltr" className="mt-1 text-[20px] font-extrabold tabular-nums text-ink">
+                {execSummary.openPostClosureClaimsCount}
+              </p>
+            </Link>
+
+            <Link
+              to="/operations/execution"
+              className={`surface-card-interactive rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5 ${
+                execSummary.heldRatingsCount > 0 ? 'card-stripe-warning' : ''
+              }`}
+            >
+              <p className="text-[11.5px] font-semibold text-ink-muted">
+                {t('dashboard.opsStrip.execHeldRatings')}
+              </p>
+              <p dir="ltr" className="mt-1 text-[20px] font-extrabold tabular-nums text-ink">
+                {execSummary.heldRatingsCount}
+              </p>
+            </Link>
+
+            <div className="card-stripe-success rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5">
+              <p className="text-[11.5px] font-semibold text-ink-muted">
+                {t('dashboard.opsStrip.execCleanEpod')}
+              </p>
+              <p dir="ltr" className="mt-1 text-[20px] font-extrabold tabular-nums text-success-strong">
+                {execSummary.cleanEpodRatePercent != null
+                  ? `${execSummary.cleanEpodRatePercent}%`
+                  : '—'}
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5">
+            <p className="text-[12px] font-bold text-ink-muted">
+              {t('dashboard.opsStrip.execSettledTitle')}
+            </p>
+            {execSummary.settledByCurrency.length === 0 ? (
+              <p className="mt-1 text-[12.5px] text-ink-secondary">
+                {t('dashboard.opsStrip.execNoSettlements')}
+              </p>
+            ) : (
+              <div className="mt-2 flex flex-wrap gap-3">
+                {execSummary.settledByCurrency.map((vol) => (
+                  <div
+                    key={vol.currencyCode}
+                    className="rounded-[10px] border border-line bg-surface px-3.5 py-2"
+                  >
+                    <p dir="ltr" className="text-[15px] font-extrabold tabular-nums text-ink">
+                      {new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(
+                        vol.totalAgreedFreightAmount,
+                      )}{' '}
+                      {vol.currencyCode}
+                    </p>
+                    <p className="text-[11.5px] text-ink-muted">
+                      {t('dashboard.opsStrip.execSettledTrips', { count: vol.completedTripsCount })}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </section>

@@ -74,13 +74,14 @@ internal static class TransportRequestsEndpoints
             int? page,
             int? pageSize,
             Guid? batchId,
+            string? loadSource,
             LoadDraftsService svc,
             HttpContext http,
             IStringLocalizer<TransportRequestsResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
             EndpointResultMapper.ToOk(
-                await svc.ListAsync(status, search, sortBy, page, pageSize, ct, batchId),
+                await svc.ListAsync(status, search, sortBy, page, pageSize, ct, batchId, loadSource),
                 http,
                 loc,
                 shared))

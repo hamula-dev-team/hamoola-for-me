@@ -158,6 +158,26 @@ export interface TripAssignmentSummaryDto {
   updatedAtUtc: string;
 }
 
+export interface CurrencySettlementVolumeDto {
+  currencyCode: string;
+  completedTripsCount: number;
+  totalAgreedFreightAmount: number;
+  totalNetPayoutAmount: number;
+}
+
+export interface AdminExecutiveExecutionSummaryDto {
+  activeTripsCount: number;
+  pendingAssignmentCount: number;
+  inTransitCount: number;
+  activeExceptionsCount: number;
+  openPostClosureClaimsCount: number;
+  heldRatingsCount: number;
+  completedTripsCount: number;
+  cleanEpodTripsCount: number;
+  cleanEpodRatePercent: number | null;
+  settledByCurrency: CurrencySettlementVolumeDto[];
+}
+
 export interface TripExecutionDetailDto {
   assignmentId: string;
   loadId: string;
@@ -183,6 +203,8 @@ export interface TripExecutionDetailDto {
   agreedFreightAmount: number;
   estimatedNetPayoutAmount: number;
   currencyCode: string;
+  pickupWindowStartUtc?: string | null;
+  deliveryDeadlineUtc?: string | null;
   completedAtUtc: string | null;
   concurrencyVersion: number;
   deliveryProof: DeliveryProofSummaryDto;

@@ -5,6 +5,7 @@ import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { adminExecutionApi } from '../api/adminExecutionApi.ts';
+import { AdminDispatchWaybillModal } from './AdminDispatchWaybillModal.tsx';
 import type { TripExecutionDetailDto } from '../types/execution.types.ts';
 
 export interface AdminLoadExecutionTabProps {
@@ -30,6 +31,7 @@ export function AdminLoadExecutionTab({
   const [busy, setBusy] = useState(false);
   const [resolveNotes, setResolveNotes] = useState('');
   const [overrideReason, setOverrideReason] = useState('');
+  const [waybillOpen, setWaybillOpen] = useState(false);
 
   const loadDetail = useCallback(
     async (signal?: AbortSignal) => {
@@ -66,7 +68,7 @@ export function AdminLoadExecutionTab({
   }
 
   const fmtTime = (iso: string) =>
-    new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ar-SA', {
+    new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ar-YE-u-nu-latn', {
       dateStyle: 'medium',
       timeStyle: 'short',
     }).format(new Date(iso));
@@ -136,10 +138,20 @@ export function AdminLoadExecutionTab({
             </div>
           </div>
 
-          <StatusBadge
-            tone={detail.executionStatus === 'Completed' ? 'success' : detail.hasActiveException ? 'danger' : 'info'}
-            label={t(`execution:statuses.${detail.executionStatus}`, { defaultValue: detail.executionStatus })}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setWaybillOpen(true)}
+              className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-primary-border bg-primary-soft px-3 text-[12px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
+            >
+              <AppIcon name="fileText" size="xs" />
+              <span>{lang === 'en' ? 'Waybill (PDF)' : 'بوليصة الشحن (PDF)'}</span>
+            </button>
+            <StatusBadge
+              tone={detail.executionStatus === 'Completed' ? 'success' : detail.hasActiveException ? 'danger' : 'info'}
+              label={t(`execution:statuses.${detail.executionStatus}`, { defaultValue: detail.executionStatus })}
+            />
+          </div>
         </div>
 
         {/* OTP Audit (No Plaintext!) + Carrier Operational Reliability */}
@@ -278,6 +290,12 @@ export function AdminLoadExecutionTab({
           ))}
         </ol>
       </section>
+
+      <AdminDispatchWaybillModal
+        open={waybillOpen}
+        onClose={() => setWaybillOpen(false)}
+        detail={detail}
+      />
     </div>
   );
 }

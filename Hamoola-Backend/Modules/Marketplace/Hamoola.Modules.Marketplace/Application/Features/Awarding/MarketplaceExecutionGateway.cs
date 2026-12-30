@@ -99,6 +99,7 @@ internal sealed class MarketplaceExecutionGateway(IMarketplaceDbContext db) : IM
             .Select(s => new
             {
                 s.PublicLoadNumber,
+                s.LoadSource,
                 s.PickupWindowStartUtc,
                 s.DeliveryDeadlineUtc,
             })
@@ -133,6 +134,7 @@ internal sealed class MarketplaceExecutionGateway(IMarketplaceDbContext db) : IM
             DeliveryDeadlineUtc: snapshot?.DeliveryDeadlineUtc,
             AwardedAtUtc: award.AwardedAtUtc,
             HasOpenDispute: hasOpenDispute,
-            HasActiveReversal: hasActiveReversal);
+            HasActiveReversal: hasActiveReversal,
+            LoadSource: snapshot?.LoadSource ?? "ShipperLoad");
     }
 }

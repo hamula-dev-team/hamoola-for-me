@@ -20,6 +20,7 @@ import {
   OpenDisputeModal,
   ReversalRequestModal,
 } from '../components/AwardActionModals.tsx';
+import { DispatchOrderWaybillModal } from '../components/DispatchOrderWaybillModal.tsx';
 import { LoadAttachmentsSection } from '../components/LoadAttachmentsSection.tsx';
 import { ShipperExecutionPanel } from '../components/ShipperExecutionPanel.tsx';
 import type {
@@ -87,6 +88,7 @@ export function ActiveLoadMarketplacePage() {
   const [rejectingBid, setRejectingBid] = useState<OwnerMarketplaceBidDto | null>(null);
   const [reversalModalOpen, setReversalModalOpen] = useState(false);
   const [disputeModalOpen, setDisputeModalOpen] = useState(false);
+  const [waybillModalOpen, setWaybillModalOpen] = useState(false);
   const [reversalResponseNotes, setReversalResponseNotes] = useState('');
   const [mutating, setMutating] = useState(false);
 
@@ -523,6 +525,16 @@ export function ActiveLoadMarketplacePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {load && (
+              <button
+                type="button"
+                onClick={() => setWaybillModalOpen(true)}
+                className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-primary-border bg-primary-soft px-4 text-[13.5px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
+              >
+                <AppIcon name="fileText" size="sm" />
+                <span>{lang === 'en' ? 'Waybill (PDF)' : 'بوليصة الشحن (PDF)'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => navigate('/loads/active')}
@@ -1294,6 +1306,61 @@ export function ActiveLoadMarketplacePage() {
         onClose={() => setDisputeModalOpen(false)}
         onSubmit={(category, summary) => void handleOpenDispute(category, summary)}
       />
+
+      {load && (
+        <DispatchOrderWaybillModal
+          open={waybillModalOpen}
+          onClose={() => setWaybillModalOpen(false)}
+          data={{
+            publicLoadNumber: load.publicLoadNumber,
+            statusLabel: t(`loads:table.loadStatuses.${load.loadStatus}`, {
+              defaultValue: load.loadStatus,
+            }),
+            isAwardedOrFunded: Boolean(activeAward) || ['EscrowFunded', 'InTransit', 'Completed', 'Disputed'].includes(load.loadStatus),
+            shipperName: lang === 'en' ? 'Registered Shipper Account' : 'حساب الشاحن الموثّق',
+            carrierName:
+              activeAward?.winningProviderAccountId
+                ? (lang === 'en' ? `Verified Carrier (${activeAward.winningProviderAccountId.slice(0, 8)})` : `شريك نقل موثّق (${activeAward.winningProviderAccountId.slice(0, 8)})`)
+                : (lang === 'en' ? 'Pending Carrier Award' : 'بانتظار الترسية لشريك نقل'),
+            originCityLabel: resolveStopDisplayLabel(
+              {
+                regionId: pickupStop?.regionId ?? null,
+                cityId: pickupStop?.cityId ?? null,
+                hubId: pickupStop?.logisticsHubId ?? null,
+                customCityName: pickupStop?.customCityName ?? null,
+              },
+              catalogs,
+              lang,
+            ),
+            originFacility: pickupStop?.facilityName,
+            originAddress: pickupStop?.addressLine,
+            originContactName: pickupStop?.contactName,
+            originContactPhone: pickupStop?.contactPhone,
+            destinationCityLabel: resolveStopDisplayLabel(
+              {
+                regionId: dropoffStop?.regionId ?? null,
+                cityId: dropoffStop?.cityId ?? null,
+                hubId: dropoffStop?.logisticsHubId ?? null,
+                customCityName: dropoffStop?.customCityName ?? null,
+              },
+              catalogs,
+              lang,
+            ),
+            destinationFacility: dropoffStop?.facilityName,
+            destinationAddress: dropoffStop?.addressLine,
+            destinationContactName: dropoffStop?.contactName,
+            destinationContactPhone: dropoffStop?.contactPhone,
+            pickupWindowUtc: load.pickupWindowStartUtc,
+            deliveryDeadlineUtc: load.deliveryDeadlineUtc,
+            cargoCategoryLabel: load.customCargoCategoryName,
+            weightKg: load.estimatedTotalWeightKg,
+            handlingInstructions: load.handlingInstructions,
+            agreedFreightAmount: activeAward?.agreedFreightAmount ?? load.freightPriceAmount,
+            currencyCode: activeAward?.loadCurrency ?? load.loadCurrency,
+            escrowReference: activeAward?.escrowOperationId ?? load.loadId,
+          }}
+        />
+      )}
 
       <ToastBanner
         toasts={toasts}

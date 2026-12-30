@@ -26,7 +26,8 @@ public sealed record AwardExecutionContextDto(
     DateTimeOffset? DeliveryDeadlineUtc,
     DateTimeOffset AwardedAtUtc,
     bool HasOpenDispute,
-    bool HasActiveReversal);
+    bool HasActiveReversal,
+    string LoadSource = "ShipperLoad");
 
 /// <summary>
 /// Cross-module contract allowing <c>Hamoola.Modules.Execution</c> to inspect funded awards,

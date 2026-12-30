@@ -303,8 +303,9 @@ internal sealed class TripExecutionService(
 
         if (notifications is not null)
         {
+            var (ownerPortal, ownerRoute) = ResolveOwnerNotificationTarget(awardCtx?.LoadSource, assignment.LoadId);
             await notifications.PublishAsync(new NotificationPublishRequest(
-                PortalScope: NotificationPortalScopes.ShipperWeb,
+                PortalScope: ownerPortal,
                 RecipientAccountId: assignment.OwnerAccountId,
                 RecipientStaffId: null,
                 TargetStaffRole: null,
@@ -315,7 +316,7 @@ internal sealed class TripExecutionService(
                 TitleEn: isReassignment ? "Driver & Vehicle Updated" : "Driver & Vehicle Assigned",
                 BodyAr: $"السائق: {assignment.AssignedDriverName} • اللوحة: {assignment.AssignedVehiclePlate}. يمكنك متابعة مراحل التنفيذ الآن.",
                 BodyEn: $"Driver: {assignment.AssignedDriverName} • Plate: {assignment.AssignedVehiclePlate}. Track execution live now.",
-                ActionRoute: $"/loads/active/{assignment.LoadId}",
+                ActionRoute: ownerRoute,
                 EntityType: "Trip",
                 EntityId: assignment.AssignmentId,
                 DedupeKey: $"exec-driver-assigned:{assignment.AssignmentId:N}:{(isReassignment ? nowUtc.ToUnixTimeSeconds() : 0)}"), ct);
@@ -437,12 +438,15 @@ internal sealed class TripExecutionService(
                 "Carrier confirmed cargo loaded and departed pickup."), ct);
         }
 
+        var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, ct);
+
         if (notifications is not null)
         {
+            var (ownerPortal, ownerRoute) = ResolveOwnerNotificationTarget(awardCtx?.LoadSource, assignment.LoadId);
             if (target == "InTransit")
             {
                 await notifications.PublishAsync(new NotificationPublishRequest(
-                    PortalScope: NotificationPortalScopes.ShipperWeb,
+                    PortalScope: ownerPortal,
                     RecipientAccountId: assignment.OwnerAccountId,
                     RecipientStaffId: null,
                     TargetStaffRole: null,
@@ -453,7 +457,7 @@ internal sealed class TripExecutionService(
                     TitleEn: "Your Shipment Is Now In Transit",
                     BodyAr: "أكد الناقل إتمام التحميل وانطلاق الشاحنة نحو وجهة التفريغ.",
                     BodyEn: "The carrier confirmed cargo loading and departed toward the destination.",
-                    ActionRoute: $"/loads/active/{assignment.LoadId}",
+                    ActionRoute: ownerRoute,
                     EntityType: "Trip",
                     EntityId: assignment.AssignmentId,
                     DedupeKey: $"exec-intransit-notif:{assignment.AssignmentId:N}"), ct);
@@ -462,7 +466,7 @@ internal sealed class TripExecutionService(
             {
                 // Security invariant: NEVER embed raw 6-digit OTP digits inside notification text.
                 await notifications.PublishAsync(new NotificationPublishRequest(
-                    PortalScope: NotificationPortalScopes.ShipperWeb,
+                    PortalScope: ownerPortal,
                     RecipientAccountId: assignment.OwnerAccountId,
                     RecipientStaffId: null,
                     TargetStaffRole: null,
@@ -473,14 +477,13 @@ internal sealed class TripExecutionService(
                     TitleEn: "Shipment Arrived — Delivery OTP Ready",
                     BodyAr: "وصلت الشاحنة إلى نقطة التفريغ. افتح صفحة الحمولة لعرض رمز التسليم المؤقت وتزويد المستلم به بعد المعاينة.",
                     BodyEn: "The truck arrived at dropoff. Open the load page to view the temporary delivery code once cargo is inspected.",
-                    ActionRoute: $"/loads/active/{assignment.LoadId}",
+                    ActionRoute: ownerRoute,
                     EntityType: "Trip",
                     EntityId: assignment.AssignmentId,
                     DedupeKey: $"exec-dropoff-otp-ready:{assignment.AssignmentId:N}"), ct);
             }
         }
 
-        var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, ct);
         return Result<TripExecutionDetailDto>.Success(
             await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: false, ct));
     }
@@ -548,12 +551,15 @@ internal sealed class TripExecutionService(
 
         await db.SaveChangesAsync(ct);
 
+        var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, ct);
+
         if (notifications is not null)
         {
+            var (ownerPortal, ownerRoute) = ResolveOwnerNotificationTarget(awardCtx?.LoadSource, assignment.LoadId);
             await notifications.PublishBatchAsync(
             [
                 new NotificationPublishRequest(
-                    PortalScope: NotificationPortalScopes.ShipperWeb,
+                    PortalScope: ownerPortal,
                     RecipientAccountId: assignment.OwnerAccountId,
                     RecipientStaffId: null,
                     TargetStaffRole: null,
@@ -564,7 +570,7 @@ internal sealed class TripExecutionService(
                     TitleEn: "Operational Exception Reported on Trip",
                     BodyAr: "أبلغ الناقل عن عارض تشغيلي أثناء تنفيذ الرحلة. راجع سجل الرحلة والتفاصيل الآن.",
                     BodyEn: "The carrier reported an operational exception during transit. Review the trip timeline now.",
-                    ActionRoute: $"/loads/active/{assignment.LoadId}",
+                    ActionRoute: ownerRoute,
                     EntityType: "Trip",
                     EntityId: assignment.AssignmentId,
                     DedupeKey: $"exec-exception:{assignment.AssignmentId:N}:{nowUtc.ToUnixTimeSeconds()}:owner"),
@@ -587,7 +593,6 @@ internal sealed class TripExecutionService(
             ], ct);
         }
 
-        var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, ct);
         return Result<TripExecutionDetailDto>.Success(
             await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: false, ct));
     }
@@ -1008,8 +1013,9 @@ internal sealed class TripExecutionService(
 
                     if (notifications is not null)
                     {
+                        var (ownerPortal, ownerRoute) = ResolveOwnerNotificationTarget(awardCtx.LoadSource, assignment.LoadId);
                         await notifications.PublishAsync(new NotificationPublishRequest(
-                            PortalScope: NotificationPortalScopes.ShipperWeb,
+                            PortalScope: ownerPortal,
                             RecipientAccountId: assignment.OwnerAccountId,
                             RecipientStaffId: null,
                             TargetStaffRole: null,
@@ -1020,7 +1026,7 @@ internal sealed class TripExecutionService(
                             TitleEn: "Delivery Proof Uploaded — Confirmation Needed",
                             BodyAr: "رفع شريك النقل مستندات إثبات التسليم (ePOD). يرجى مراجعتها وتأكيد الاستلام لتحرير أجرة النقل.",
                             BodyEn: "The carrier uploaded delivery proof (ePOD). Review the files and confirm receipt to release freight payout.",
-                            ActionRoute: $"/loads/active/{assignment.LoadId}",
+                            ActionRoute: ownerRoute,
                             EntityType: "Trip",
                             EntityId: assignment.AssignmentId,
                             DedupeKey: $"exec-epod-pending:{assignment.AssignmentId:N}"), token);
@@ -1029,6 +1035,7 @@ internal sealed class TripExecutionService(
 
                 if (assignment.ExecutionStatus == "Completed" && notifications is not null)
                 {
+                    var (ownerPortal, ownerRoute) = ResolveOwnerNotificationTarget(awardCtx.LoadSource, assignment.LoadId);
                     await notifications.PublishBatchAsync(
                     [
                         new NotificationPublishRequest(
@@ -1048,7 +1055,7 @@ internal sealed class TripExecutionService(
                             EntityId: assignment.AssignmentId,
                             DedupeKey: $"exec-settled:{assignment.AssignmentId:N}:provider"),
                         new NotificationPublishRequest(
-                            PortalScope: NotificationPortalScopes.ShipperWeb,
+                            PortalScope: ownerPortal,
                             RecipientAccountId: assignment.OwnerAccountId,
                             RecipientStaffId: null,
                             TargetStaffRole: null,
@@ -1059,7 +1066,7 @@ internal sealed class TripExecutionService(
                             TitleEn: "Shipment Delivery Completed",
                             BodyAr: "تم توثيق استلام الشحنة وإتمام التسوية المالية للرحلة بنجاح.",
                             BodyEn: "Shipment delivery was verified and the trip financial settlement is complete.",
-                            ActionRoute: $"/loads/active/{assignment.LoadId}",
+                            ActionRoute: ownerRoute,
                             EntityType: "Trip",
                             EntityId: assignment.AssignmentId,
                             DedupeKey: $"exec-settled:{assignment.AssignmentId:N}:owner"),
@@ -1282,6 +1289,7 @@ internal sealed class TripExecutionService(
 
                 if (notifications is not null)
                 {
+                    var (ownerPortal, ownerRoute) = ResolveOwnerNotificationTarget(awardCtx.LoadSource, assignment.LoadId);
                     await notifications.PublishBatchAsync(
                     [
                         new NotificationPublishRequest(
@@ -1301,7 +1309,7 @@ internal sealed class TripExecutionService(
                             EntityId: assignment.AssignmentId,
                             DedupeKey: $"exec-settled:{assignment.AssignmentId:N}:provider"),
                         new NotificationPublishRequest(
-                            PortalScope: NotificationPortalScopes.ShipperWeb,
+                            PortalScope: ownerPortal,
                             RecipientAccountId: assignment.OwnerAccountId,
                             RecipientStaffId: null,
                             TargetStaffRole: null,
@@ -1312,7 +1320,7 @@ internal sealed class TripExecutionService(
                             TitleEn: "Shipment Delivery Finalized by Admin",
                             BodyAr: "أكملت الإدارة العليا مراجعة إثبات التسليم وأغلقت الرحلة.",
                             BodyEn: "SuperAdmin completed delivery proof review and finalized the shipment.",
-                            ActionRoute: $"/loads/active/{assignment.LoadId}",
+                            ActionRoute: ownerRoute,
                             EntityType: "Trip",
                             EntityId: assignment.AssignmentId,
                             DedupeKey: $"exec-settled:{assignment.AssignmentId:N}:owner"),
@@ -1324,6 +1332,98 @@ internal sealed class TripExecutionService(
             },
             shouldCommit: r => r.IsSuccess,
             ct);
+    }
+
+    public async Task<Result<AdminExecutiveExecutionSummaryDto>> GetAdminExecutiveSummaryAsync(
+        CancellationToken ct = default)
+    {
+        if (!IsAdminRole())
+        {
+            return Result<AdminExecutiveExecutionSummaryDto>.Failure(
+                new DomainError("Execution.Access.AdminRequired", ErrorKind.Forbidden));
+        }
+
+        var assignments = await db.LoadAssignments
+            .AsNoTracking()
+            .Select(a => new { a.AssignmentId, a.ExecutionStatus, a.HasActiveException })
+            .ToListAsync(ct);
+
+        static bool IsTerminal(string status) =>
+            status is "Completed" or "CancelledByReversal" or "TerminatedByAdmin";
+
+        var activeTrips = assignments.Where(a => !IsTerminal(a.ExecutionStatus)).ToList();
+        var activeTripsCount = activeTrips.Count;
+        var pendingAssignmentCount = activeTrips.Count(a => a.ExecutionStatus == "PendingAssignment");
+        var inTransitCount = activeTrips.Count(a => a.ExecutionStatus != "PendingAssignment");
+        var activeExceptionsCount = activeTrips.Count(a => a.HasActiveException);
+
+        var completedIds = assignments
+            .Where(a => a.ExecutionStatus == "Completed")
+            .Select(a => a.AssignmentId)
+            .ToArray();
+        var completedTripsCount = completedIds.Length;
+
+        var openClaimsCount = await db.PostClosureClaims
+            .AsNoTracking()
+            .CountAsync(c => c.ClaimStatus == "Open" || c.ClaimStatus == "UnderInvestigation", ct);
+
+        var heldRatingsCount = await db.TripRatings
+            .AsNoTracking()
+            .CountAsync(r => r.ModerationStatus == "HeldForModeration", ct);
+
+        var cleanEpodTripsCount = 0;
+        var settledByCurrency = new List<CurrencySettlementVolumeDto>();
+
+        if (completedIds.Length > 0)
+        {
+            var completedProofs = await db.DeliveryProofs
+                .AsNoTracking()
+                .Where(p => completedIds.Contains(p.AssignmentId))
+                .Select(p => new
+                {
+                    p.ProofStatus,
+                    p.ReleasedCurrencyCode,
+                    p.ReleasedNetPayoutAmount,
+                    p.ReleasedPlatformFeeAmount,
+                })
+                .ToListAsync(ct);
+
+            cleanEpodTripsCount = completedProofs.Count(p =>
+                p.ProofStatus is "VerifiedByOtp" or "ConfirmedByShipper" or "AutoConfirmed");
+
+            settledByCurrency = completedProofs
+                .Where(p => !string.IsNullOrWhiteSpace(p.ReleasedCurrencyCode))
+                .GroupBy(p => p.ReleasedCurrencyCode!.Trim().ToUpperInvariant())
+                .Select(g => new CurrencySettlementVolumeDto(
+                    CurrencyCode: g.Key,
+                    CompletedTripsCount: g.Count(),
+                    TotalAgreedFreightAmount: decimal.Round(
+                        g.Sum(x => (x.ReleasedNetPayoutAmount ?? 0m) + (x.ReleasedPlatformFeeAmount ?? 0m)),
+                        2,
+                        MidpointRounding.AwayFromZero),
+                    TotalNetPayoutAmount: decimal.Round(
+                        g.Sum(x => x.ReleasedNetPayoutAmount ?? 0m),
+                        2,
+                        MidpointRounding.AwayFromZero)))
+                .OrderBy(x => x.CurrencyCode, StringComparer.Ordinal)
+                .ToList();
+        }
+
+        decimal? cleanEpodRatePercent = completedTripsCount > 0
+            ? decimal.Round((decimal)cleanEpodTripsCount / completedTripsCount * 100m, 1, MidpointRounding.AwayFromZero)
+            : null;
+
+        return Result<AdminExecutiveExecutionSummaryDto>.Success(new AdminExecutiveExecutionSummaryDto(
+            ActiveTripsCount: activeTripsCount,
+            PendingAssignmentCount: pendingAssignmentCount,
+            InTransitCount: inTransitCount,
+            ActiveExceptionsCount: activeExceptionsCount,
+            OpenPostClosureClaimsCount: openClaimsCount,
+            HeldRatingsCount: heldRatingsCount,
+            CompletedTripsCount: completedTripsCount,
+            CleanEpodTripsCount: cleanEpodTripsCount,
+            CleanEpodRatePercent: cleanEpodRatePercent,
+            SettledByCurrency: settledByCurrency));
     }
 
     public async Task<Result<CarrierReliabilityDto>> GetCarrierReliabilityAsync(
@@ -1893,6 +1993,13 @@ internal sealed class TripExecutionService(
             canSubmitRating,
             existingRatingDto);
     }
+
+    private static (string PortalScope, string ActionRoute) ResolveOwnerNotificationTarget(
+        string? loadSource,
+        Guid loadId) =>
+        string.Equals(loadSource, "Outbound", StringComparison.OrdinalIgnoreCase)
+            ? (NotificationPortalScopes.PartnerWeb, $"/outbound-loads/{loadId}")
+            : (NotificationPortalScopes.ShipperWeb, $"/loads/active/{loadId}");
 
     private bool IsOwner(Guid ownerAccountId) =>
         actor.AccountId.HasValue && actor.AccountId.Value == ownerAccountId;

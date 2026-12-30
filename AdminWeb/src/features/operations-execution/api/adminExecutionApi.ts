@@ -5,6 +5,7 @@ import {
 } from '../../../shared/api/httpClient.ts';
 import { getActiveAdminToken } from '../../../shared/auth/sessionManager.ts';
 import type {
+  AdminExecutiveExecutionSummaryDto,
   PostClosureClaimDto,
   TripAssignmentSummaryDto,
   TripExecutionDetailDto,
@@ -14,6 +15,13 @@ import type {
 const requestExec = createApiClient('/api/v1/execution');
 
 export const adminExecutionApi = {
+  getExecutiveSummary(signal?: AbortSignal): Promise<AdminExecutiveExecutionSummaryDto> {
+    return requestExec<AdminExecutiveExecutionSummaryDto>('/admin/executive-summary', {
+      method: 'GET',
+      signal,
+    });
+  },
+
   async listAssignments(
     params: { status?: string; exceptionsOnly?: boolean; search?: string; page?: number; pageSize?: number },
     signal?: AbortSignal,

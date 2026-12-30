@@ -25,6 +25,7 @@ import { getActiveShipperToken } from '../../../shared/session/sessionManager.ts
 import { StatusBadge, type StatusBadgeTone } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
+import { downloadShipperCsv } from '../../../shared/utils/exportShipperCsv.ts';
 import { shipperWalletApi } from '../api/walletApi.ts';
 import { PlatformAccountPicker } from '../components/PlatformAccountPicker.tsx';
 import { SecurityDepositCard } from '../components/SecurityDepositCard.tsx';
@@ -705,15 +706,41 @@ export function ShipperWalletPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             {!walletAccessForbidden && (
-              <button
-                type="button"
-                onClick={() => void handleDownloadStatementPdf()}
-                title={t('wallet:actions.downloadPdf')}
-                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface px-3 text-[13px] font-bold text-ink-secondary transition hover:border-line hover:text-ink"
-              >
-                <AppIcon name="fileText" size="xs" />
-                <span>PDF</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={ledger.length === 0}
+                  onClick={() => {
+                    const rows = buildCustomerLedgerRows(ledger, lang);
+                    downloadShipperCsv(
+                      ['Sequence', 'Title', 'Direction', 'Amount', 'Currency', 'CaseReference'],
+                      rows.map((r) => [
+                        r.ledgerSequence,
+                        r.title,
+                        r.isInternalTransfer ? 'InternalTransfer' : r.isCredit ? 'Credit' : 'Debit',
+                        r.amount,
+                        r.currencyCode,
+                        r.caseReference ?? '',
+                      ]),
+                      `hamoola-wallet-ledger-${activeWallet?.currencyCode ?? 'ALL'}-${new Date().toISOString().slice(0, 10)}.csv`,
+                    );
+                  }}
+                  title={lang === 'en' ? 'Export CSV' : 'تصدير CSV'}
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface px-3 text-[13px] font-bold text-ink-secondary transition hover:border-line hover:text-ink disabled:opacity-50"
+                >
+                  <AppIcon name="fileText" size="xs" />
+                  <span>CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadStatementPdf()}
+                  title={t('wallet:actions.downloadPdf')}
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface px-3 text-[13px] font-bold text-ink-secondary transition hover:border-line hover:text-ink"
+                >
+                  <AppIcon name="fileText" size="xs" />
+                  <span>PDF</span>
+                </button>
+              </>
             )}
 
             <button

@@ -59,6 +59,18 @@ const TripExecutionRoomPage = lazy(async () => {
   const m = await import('../features/execution/index.ts');
   return { default: m.TripExecutionRoomPage };
 });
+const OutboundLoadsPage = lazy(async () => {
+  const m = await import('../features/outbound-loads/index.ts');
+  return { default: m.OutboundLoadsPage };
+});
+const OutboundLoadEditorPage = lazy(async () => {
+  const m = await import('../features/outbound-loads/index.ts');
+  return { default: m.OutboundLoadEditorPage };
+});
+const OutboundLoadDetailPage = lazy(async () => {
+  const m = await import('../features/outbound-loads/index.ts');
+  return { default: m.OutboundLoadDetailPage };
+});
 const PartnerWalletPage = lazy(async () => {
   const m = await import('../features/wallet/index.ts');
   return { default: m.PartnerWalletPage };
@@ -267,10 +279,31 @@ export function AppRouter() {
             path="/outbound-loads"
             element={
               <RequireAuth>
-                <PlannedFeaturePage
-                  titleKey="nav.items.outboundLoads"
-                  icon="packageBox"
-                />
+                <OutboundLoadsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/outbound-loads/new"
+            element={
+              <RequireAuth>
+                <OutboundLoadEditorPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/outbound-loads/:loadId/edit"
+            element={
+              <RequireAuth>
+                <OutboundLoadEditorPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/outbound-loads/:loadId"
+            element={
+              <RequireAuth>
+                <OutboundLoadDetailPage />
               </RequireAuth>
             }
           />

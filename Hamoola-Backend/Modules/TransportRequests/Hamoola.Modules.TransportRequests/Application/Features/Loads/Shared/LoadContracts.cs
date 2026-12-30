@@ -273,7 +273,9 @@ public sealed record LoadListItemDto(
     int ItemsCount = 0,
     IReadOnlyList<string>? ReadinessIssues = null,
     Guid? CreationBatchId = null,
-    int? BatchSequenceNumber = null);
+    int? BatchSequenceNumber = null,
+    string? ExternalClientName = null,
+    string? ExternalClientReference = null);
 
 public sealed record PagedLoadsDto(
     IReadOnlyList<LoadListItemDto> Items,

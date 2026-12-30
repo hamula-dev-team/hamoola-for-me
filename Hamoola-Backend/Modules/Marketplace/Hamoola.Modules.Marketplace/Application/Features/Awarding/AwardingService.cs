@@ -679,8 +679,14 @@ internal sealed class AwardingService(
         if (notifications is not null)
         {
             var award = awardRes.Value!;
+            var loadSource = await db.LoadPublishingSnapshots.AsNoTracking()
+                .Where(s => s.PublishingCycleId == award.PublishingCycleId)
+                .Select(s => s.LoadSource)
+                .FirstOrDefaultAsync(ct);
+            var isOutbound = string.Equals(loadSource, "Outbound", StringComparison.OrdinalIgnoreCase);
+
             await notifications.PublishAsync(new NotificationPublishRequest(
-                PortalScope: NotificationPortalScopes.ShipperWeb,
+                PortalScope: isOutbound ? NotificationPortalScopes.PartnerWeb : NotificationPortalScopes.ShipperWeb,
                 RecipientAccountId: award.OwnerAccountId,
                 RecipientStaffId: null,
                 TargetStaffRole: null,
@@ -691,7 +697,7 @@ internal sealed class AwardingService(
                 TitleEn: "Instant Book Confirmed on Your Load",
                 BodyAr: "قام شريك نقل بحجز حمولتك فوراً وتم تثبيت أجرة النقل المحجوزة. يمكنك متابعة التعيين والتنفيذ الآن.",
                 BodyEn: "A transport partner instant-booked your load and escrow is funded. Track dispatch and execution now.",
-                ActionRoute: $"/loads/active/{award.LoadId}",
+                ActionRoute: isOutbound ? $"/outbound-loads/{award.LoadId}" : $"/loads/active/{award.LoadId}",
                 EntityType: "Award",
                 EntityId: award.AwardId,
                 DedupeKey: $"instant-book:{award.AwardId:N}:{award.OwnerAccountId:N}"), ct);
