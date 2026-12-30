@@ -30,6 +30,7 @@ All file-creation, code-modification, deletion, and repository gates live in [`.
 * `.agent/rules/15-session-hygiene-rtl-and-team-sync.md` (`always_on`) — RTL bullet-list formatting, Mandatory Compact Gate & read-only Shehab sync protocol.
 * `.agent/rules/16-keyboard-shortcuts.md` (`glob`: `*Web`) — Physical-key (`event.code`) Web shortcuts, LIFO `Escape` stack & `Ctrl/Cmd+K`.
 * `.agent/rules/17-mobile-modal-messages.md` (`glob`: `DriverApp`, `ShipperApp`) — Centered modal dialogs for offline, data-fetch failure & system messages (Rule 17).
+* `.agent/rules/18-database-migration-sync-and-schema-parity.md` (`glob`: Backend, SQL, DB docs) — Timestamped `migrations/` sync, `hamoola_sql_migrations` ledger & pre-merge/deploy Schema Parity Gate (Rule 18).
 
 ### B. `.agent/skills/` & Canonical Design Sources of Truth
 * `.agent/skills/hamoola-db-spec/SKILL.md` — Database-First 8-section table blueprint & 5-platform visibility matrix.
