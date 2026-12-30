@@ -4,7 +4,19 @@
   "breadcrumb": ["الطلبات والسوق", "برج مراقبة التنفيذ"],
   "tabs": {
     "trips": "الرحلات قيد التنفيذ",
-    "claims": "مطالبات ما بعد الإغلاق"
+    "claims": "مطالبات ما بعد الإغلاق",
+    "ratings": "مراجعة التقييمات"
+  },
+  "activeExceptionBadge": "طارئ نشط",
+  "proofStatuses": {
+    "NotSubmitted": "لم يُرفع بعد",
+    "OtpIssued": "رمز التسليم فعّال",
+    "PendingShipperConfirmation": "بانتظار تأكيد الشاحن",
+    "VerifiedByOtp": "موثّق برمز التسليم",
+    "ConfirmedByShipper": "مؤكّد من الشاحن",
+    "AutoConfirmed": "مؤكّد تلقائياً",
+    "OverriddenBySuperAdmin": "معتمد إدارياً",
+    "Disputed": "متنازع عليه"
   },
   "filters": {
     "All": "الكل",
@@ -49,6 +61,10 @@
     "driverAndVehicle": "السائق والمركبة المعيّنان",
     "otpAudit": "سجل تدقيق رمز التسليم (بدون كشف النص الصريح)",
     "otpAttempts": "محاولات التحقق: {{used}} / {{max}}",
+    "reliabilityLabel": "موثوقية الناقل والتقييم الموثّق",
+    "completionShort": "إتمام",
+    "epodShort": "تسليم نظيف",
+    "reliabilityBuilding": "قيد البناء ({{count}} من {{min}} رحلات محسومة)",
     "epodTitle": "ملفات إثبات التسليم الإلكتروني",
     "resolveExceptionTitle": "توثيق معالجة الطارئ النشط",
     "resolveNotesPlaceholder": "أدخل ملاحظة المعالجة الإدارية (5 أحرف على الأقل)...",
@@ -107,5 +123,28 @@
     }
   },
   "emptyTrips": "لا توجد رحلات تنفيذ مطابقة للفلاتر الحالية.",
-  "emptyClaims": "لا توجد مطالبات ما بعد الإغلاق مطابقة."
+  "emptyClaims": "لا توجد مطالبات ما بعد الإغلاق مطابقة.",
+  "ratings": {
+    "colScore": "التقييم",
+    "colStatus": "حالة المراجعة",
+    "colNote": "الملاحظة",
+    "moderateCta": "مراجعة وقرار",
+    "modalTitle": "مراجعة تقييم الرحلة",
+    "decisionLabel": "القرار الإداري",
+    "reasonLabel": "سبب القرار للتدقيق (10 أحرف على الأقل)",
+    "reasonPlaceholder": "وثّق سبب اعتماد نشر التقييم أو إخفائه...",
+    "submitModeration": "اعتماد قرار المراجعة",
+    "moderatedSuccess": "تم تحديث حالة مراجعة التقييم بنجاح.",
+    "empty": "لا توجد تقييمات مطابقة للفلتر الحالي.",
+    "statuses": {
+      "All": "الكل",
+      "HeldForModeration": "محجوز للمراجعة",
+      "Published": "منشور",
+      "HiddenByAdmin": "مخفي إدارياً"
+    },
+    "holdReasons": {
+      "OPEN_POST_CLOSURE_CLAIM": "محجوز تلقائياً لوجود مطالبة ما بعد الإغلاق",
+      "OPEN_LOAD_DISPUTE": "محجوز تلقائياً لوجود نزاع مفتوح"
+    }
+  }
 }

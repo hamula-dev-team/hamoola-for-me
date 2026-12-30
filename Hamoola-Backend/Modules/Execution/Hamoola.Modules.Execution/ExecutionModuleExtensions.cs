@@ -5,6 +5,8 @@ using Hamoola.Modules.Execution.Application.Abstractions;
 using Hamoola.Modules.Execution.Application.Features.Claims;
 using Hamoola.Modules.Execution.Application.Features.Execution;
 using Hamoola.Modules.Execution.Application.Features.Outbox;
+using Hamoola.Modules.Execution.Application.Features.Ratings;
+using Hamoola.Modules.Execution.Application.Features.Reliability;
 using Hamoola.Modules.Execution.Infrastructure.Persistence;
 using Hamoola.Modules.Execution.Infrastructure.Security;
 using Microsoft.AspNetCore.Routing;
@@ -40,6 +42,8 @@ public static class ExecutionModuleExtensions
         services.TryAddScoped<IFleetResourceReader, DefaultFleetResourceReader>();
         services.AddScoped<TripExecutionService>();
         services.AddScoped<PostClosureClaimsService>();
+        services.AddScoped<TripRatingsService>();
+        services.AddScoped<ICarrierReliabilityReader, CarrierReliabilityReader>();
 
         if (configuration.GetValue("Execution:BackgroundWorker:Enabled", true))
         {

@@ -624,6 +624,20 @@ export interface OwnerCycleHoldSummaryDto {
   placedAtUtc: string;
 }
 
+export interface CarrierReliabilityBadgeDto {
+  providerAccountId: string;
+  isSampleSufficient: boolean;
+  minimumTripsRequired: number;
+  resolvedTripsCount: number;
+  completionRatePercent: number | null;
+  cleanEpodRatePercent: number | null;
+  reliabilityTier: 'NewVerified' | 'HighReliability' | 'SteadyPerformance' | 'UnderMonitoring' | string;
+  publishedRatingsCount: number;
+  minimumRatingsRequired: number;
+  isRatingSampleSufficient: boolean;
+  averageRating: number | null;
+}
+
 /** Shipper-facing bid DTO: strictly omits BidRevisionHistory (only isEdited & lastRevisedAtUtc). */
 export interface OwnerMarketplaceBidDto {
   bidId: string;
@@ -642,6 +656,7 @@ export interface OwnerMarketplaceBidDto {
   isEdited: boolean;
   lastRevisedAtUtc: string | null;
   createdAtUtc: string;
+  carrierReliability?: CarrierReliabilityBadgeDto | null;
 }
 
 export interface OwnerMarketplaceOverviewDto {

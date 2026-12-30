@@ -1,6 +1,7 @@
 using Hamoola.Modules.TransportRequests.Application.Abstractions;
 using Hamoola.Modules.TransportRequests.Domain.Loads;
 using Hamoola.Modules.TransportRequests.Domain.Outbox;
+using Hamoola.Modules.TransportRequests.Domain.SavedLocations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
@@ -20,6 +21,7 @@ internal sealed class TransportRequestsDbContext(
     public DbSet<LoadHandlingRequirement> LoadHandlingRequirements => Set<LoadHandlingRequirement>();
     public DbSet<LoadAttachment> LoadAttachments => Set<LoadAttachment>();
     public DbSet<LoadStatusHistory> LoadStatusHistory => Set<LoadStatusHistory>();
+    public DbSet<ShipperSavedLocation> ShipperSavedLocations => Set<ShipperSavedLocation>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public PropertyEntry<TEntity, uint> RowVersionEntry<TEntity>(TEntity entity)

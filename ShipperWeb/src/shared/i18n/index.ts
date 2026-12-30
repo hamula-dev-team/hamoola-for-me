@@ -7,6 +7,7 @@ import arExecution from './locales/ar/execution.json';
 import arFinancialAccounts from './locales/ar/financialAccounts.json';
 import arLoads from './locales/ar/loads.json';
 import arNotifications from './locales/ar/notifications.json';
+import arSavedLocations from './locales/ar/savedLocations.json';
 import arVerification from './locales/ar/verification.json';
 import arWallet from './locales/ar/wallet.json';
 import enAuth from './locales/en/auth.json';
@@ -15,6 +16,7 @@ import enExecution from './locales/en/execution.json';
 import enFinancialAccounts from './locales/en/financialAccounts.json';
 import enLoads from './locales/en/loads.json';
 import enNotifications from './locales/en/notifications.json';
+import enSavedLocations from './locales/en/savedLocations.json';
 import enVerification from './locales/en/verification.json';
 import enWallet from './locales/en/wallet.json';
 
@@ -62,6 +64,7 @@ void i18n.use(initReactI18next).init({
       auth: arAuth,
       verification: arVerification,
       loads: arLoads,
+      savedLocations: arSavedLocations,
       notifications: arNotifications,
       execution: arExecution,
       wallet: arWallet,
@@ -72,6 +75,7 @@ void i18n.use(initReactI18next).init({
       auth: enAuth,
       verification: enVerification,
       loads: enLoads,
+      savedLocations: enSavedLocations,
       notifications: enNotifications,
       execution: enExecution,
       wallet: enWallet,
@@ -81,7 +85,7 @@ void i18n.use(initReactI18next).init({
   lng: initialLocale,
   fallbackLng: 'ar',
   defaultNS: 'auth',
-  ns: ['common', 'auth', 'verification', 'loads', 'notifications', 'execution', 'wallet', 'financialAccounts'],
+  ns: ['common', 'auth', 'verification', 'loads', 'savedLocations', 'notifications', 'execution', 'wallet', 'financialAccounts'],
   interpolation: {
     escapeValue: false,
   },

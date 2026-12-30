@@ -96,4 +96,31 @@
   <data name="Execution.Claims.DecisionNotesRequired" xml:space="preserve">
     <value>يجب توثيق ملاحظات القرار (10 أحرف على الأقل) وتحديد الطرف المسؤول قبل الاعتماد.</value>
   </data>
+  <data name="Execution.Ratings.InvalidStars" xml:space="preserve">
+    <value>يرجى اختيار تقييم بين 1 و5 نجوم.</value>
+  </data>
+  <data name="Execution.Ratings.InvalidTag" xml:space="preserve">
+    <value>يوجد وسم تشغيلي غير معتمد ضمن الخيارات المحددة.</value>
+  </data>
+  <data name="Execution.Ratings.CommentTooLong" xml:space="preserve">
+    <value>يجب ألا تتجاوز ملاحظة التقييم 300 حرف.</value>
+  </data>
+  <data name="Execution.Ratings.TripNotCompleted" xml:space="preserve">
+    <value>يمكن تقييم الناقل فقط بعد اكتمال الرحلة وتسوية أجرتها.</value>
+  </data>
+  <data name="Execution.Ratings.WindowExpired" xml:space="preserve">
+    <value>انتهت المهلة المتاحة لتقييم هذه الرحلة (14 يوماً بعد الإغلاق).</value>
+  </data>
+  <data name="Execution.Ratings.AlreadySubmitted" xml:space="preserve">
+    <value>تم إرسال تقييم موثّق لهذه الرحلة مسبقاً.</value>
+  </data>
+  <data name="Execution.Ratings.NotFound" xml:space="preserve">
+    <value>سجل التقييم المطلوب غير موجود.</value>
+  </data>
+  <data name="Execution.Ratings.InvalidModerationStatus" xml:space="preserve">
+    <value>يجب أن تكون حالة المراجعة إما «منشور» أو «مخفي إدارياً».</value>
+  </data>
+  <data name="Execution.Ratings.ModerationReasonRequired" xml:space="preserve">
+    <value>يرجى توثيق سبب قرار المراجعة بوضوح (10 أحرف على الأقل).</value>
+  </data>
 </root>

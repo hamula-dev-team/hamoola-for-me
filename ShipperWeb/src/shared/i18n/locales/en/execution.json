@@ -71,5 +71,29 @@
     "CancelledByReversal": "Cancelled",
     "TerminatedByAdmin": "Terminated"
   },
-  "timelineTitle": "Immutable Trip Timeline"
+  "timelineTitle": "Immutable Trip Timeline",
+  "rating": {
+    "title": "Rate Carrier Performance for This Trip",
+    "subtitle": "Your verified feedback helps shippers select reliable carriers while keeping your private details masked.",
+    "starsLabel": "Overall Rating (1 to 5 Stars)",
+    "tagsLabel": "Operational Performance Tags (Optional)",
+    "commentLabel": "Brief Factual Note (Max 300 chars)",
+    "commentPlaceholder": "Summarize pickup, transit, communication, and handover quality...",
+    "submit": "Submit Verified Rating",
+    "submittedSuccess": "Your verified rating has been published.",
+    "submittedHeld": "Your rating was saved and held for admin review because a claim is open on this trip.",
+    "alreadyRatedTitle": "Your Verified Rating for This Trip",
+    "heldBadge": "Held for Admin Review",
+    "publishedBadge": "Published",
+    "tags": {
+      "punctual": "Arrived on Time",
+      "delayed": "Pickup / Delivery Delay",
+      "cargo_safe": "Damage-Free Delivery",
+      "handling_issue": "Cargo Handling Note",
+      "clear_communication": "Clear Communication",
+      "communication_gap": "Communication Gap",
+      "clean_epod": "Fast & Clean ePOD",
+      "docs_issue": "Documentation Issue"
+    }
+  }
 }

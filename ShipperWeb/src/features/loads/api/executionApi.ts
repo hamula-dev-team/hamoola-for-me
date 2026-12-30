@@ -6,6 +6,7 @@ import {
 import type {
   PostClosureClaimDto,
   TripExecutionDetailDto,
+  TripRatingDto,
 } from '../types/execution.types.ts';
 
 export function getShipperExecutionByLoad(
@@ -50,6 +51,18 @@ export function filePostClosureClaim(
 ): Promise<PostClosureClaimDto> {
   return requestShipperApi<PostClosureClaimDto>(
     `/api/v1/execution/loads/${loadId}/post-closure-claims`,
+    { method: 'POST', body: JSON.stringify(payload) },
+    actor,
+  );
+}
+
+export function submitTripRating(
+  loadId: string,
+  payload: { overallStars: number; operationalTags?: string[]; commentText?: string | null },
+  actor: RequestActorContext,
+): Promise<TripRatingDto> {
+  return requestShipperApi<TripRatingDto>(
+    `/api/v1/execution/loads/${loadId}/rating`,
     { method: 'POST', body: JSON.stringify(payload) },
     actor,
   );

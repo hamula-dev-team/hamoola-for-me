@@ -6,6 +6,7 @@ import {
 } from '../../../shared/api/httpClient.ts';
 import type {
   AssignDriverVehiclePayload,
+  CarrierRatingsSummaryDto,
   CarrierReliabilityDto,
   DeliveryEvidenceFileDto,
   SubmitDeliveryProofPayload,
@@ -51,6 +52,18 @@ export function getCarrierReliability(
 ): Promise<CarrierReliabilityDto> {
   return requestPartnerApi<CarrierReliabilityDto>(
     `/api/v1/execution/carriers/${providerAccountId}/reliability`,
+    { method: 'GET', signal },
+    actor,
+  );
+}
+
+export function getCarrierRatingsSummary(
+  providerAccountId: string,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<CarrierRatingsSummaryDto> {
+  return requestPartnerApi<CarrierRatingsSummaryDto>(
+    `/api/v1/execution/carriers/${providerAccountId}/ratings`,
     { method: 'GET', signal },
     actor,
   );

@@ -12,10 +12,14 @@ using Hamoola.BuildingBlocks.Storage;
 using Hamoola.BuildingBlocks.TransportRequests;
 using Hamoola.Modules.Execution.Application.Abstractions;
 using Hamoola.Modules.Execution.Application.Features.Outbox;
+using Hamoola.Modules.Execution.Application.Features.Ratings;
+using Hamoola.Modules.Execution.Application.Features.Reliability;
 using Hamoola.Modules.Execution.Domain.Assignments;
 using Hamoola.Modules.Execution.Domain.Delivery;
 using Hamoola.Modules.Execution.Domain.Outbox;
+using Hamoola.Modules.Execution.Domain.Ratings;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Hamoola.Modules.Execution.Application.Features.Execution;
 
@@ -1382,6 +1386,20 @@ internal sealed class TripExecutionService(
             ? decimal.Round((decimal)cleanEpodCount / completedCount * 100m, 1, MidpointRounding.AwayFromZero)
             : null;
 
+        var publishedStars = await db.TripRatings
+            .AsNoTracking()
+            .Where(r => r.RatedProviderAccountId == providerAccountId && r.ModerationStatus == "Published")
+            .Select(r => (int)r.OverallStars)
+            .ToListAsync(ct);
+
+        var publishedRatingsCount = publishedStars.Count;
+        var isRatingSufficient = publishedRatingsCount >= TripRating.MinimumRatingsForAverage;
+        decimal? avgRating = isRatingSufficient && publishedRatingsCount > 0
+            ? decimal.Round((decimal)publishedStars.Average(), 2, MidpointRounding.AwayFromZero)
+            : null;
+
+        var tier = CarrierReliabilityReader.ResolveTier(sufficient, completionRate, cleanEpodRate);
+
         return new CarrierReliabilityDto(
             providerAccountId,
             resolvedCount,
@@ -1392,7 +1410,12 @@ internal sealed class TripExecutionService(
             MinimumTripsForReliability,
             sufficient,
             completionRate,
-            cleanEpodRate);
+            cleanEpodRate,
+            tier,
+            publishedRatingsCount,
+            TripRating.MinimumRatingsForAverage,
+            isRatingSufficient,
+            avgRating);
     }
 
     private async Task<Result> SettleAndCompleteAsync(
@@ -1552,9 +1575,17 @@ internal sealed class TripExecutionService(
             await db.SaveChangesAsync(ct);
             return created;
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            return await db.LoadAssignments.FirstAsync(a => a.AwardId == awardCtx.AwardId, ct);
+            db.ClearTrackedChanges();
+            var raceWinner = await db.LoadAssignments
+                .FirstOrDefaultAsync(a => a.AwardId == awardCtx.AwardId, ct);
+            if (raceWinner is not null)
+            {
+                return raceWinner;
+            }
+
+            throw;
         }
     }
 
@@ -1778,6 +1809,36 @@ internal sealed class TripExecutionService(
                 false, false, null, null, null, null, null, [], null, null, null, null, null,
                 null, null, null, null, null);
 
+        var existingRatingEntity = await db.TripRatings
+            .AsNoTracking()
+            .FirstOrDefaultAsync(r => r.AssignmentId == assignment.AssignmentId, ct);
+
+        TripRatingDto? existingRatingDto = existingRatingEntity is null
+            ? null
+            : new TripRatingDto(
+                existingRatingEntity.RatingId,
+                existingRatingEntity.AssignmentId,
+                existingRatingEntity.LoadId,
+                existingRatingEntity.PublicLoadNumber,
+                existingRatingEntity.RaterAccountId,
+                ownerDisp?.DisplayName,
+                existingRatingEntity.RatedProviderAccountId,
+                providerDisp?.DisplayName,
+                existingRatingEntity.OverallStars,
+                existingRatingEntity.OperationalTags,
+                existingRatingEntity.CommentText,
+                existingRatingEntity.ModerationStatus,
+                existingRatingEntity.AutoHeldReason,
+                existingRatingEntity.ModerationReason,
+                existingRatingEntity.ModeratedAtUtc,
+                existingRatingEntity.CreatedAtUtc);
+
+        var canSubmitRating = assignment.ExecutionStatus == "Completed"
+            && assignment.CompletedAtUtc.HasValue
+            && existingRatingEntity is null
+            && IsOwner(assignment.OwnerAccountId)
+            && nowUtc <= assignment.CompletedAtUtc.Value.AddDays(TripRating.RatingWindowDays);
+
         return new TripExecutionDetailDto(
             assignment.AssignmentId,
             assignment.LoadId,
@@ -1828,7 +1889,9 @@ internal sealed class TripExecutionService(
             proofDto,
             reliability,
             events,
-            claimDtos);
+            claimDtos,
+            canSubmitRating,
+            existingRatingDto);
     }
 
     private bool IsOwner(Guid ownerAccountId) =>

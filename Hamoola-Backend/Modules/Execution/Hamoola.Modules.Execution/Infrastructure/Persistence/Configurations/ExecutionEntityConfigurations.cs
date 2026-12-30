@@ -2,6 +2,7 @@ using Hamoola.Modules.Execution.Domain.Assignments;
 using Hamoola.Modules.Execution.Domain.Claims;
 using Hamoola.Modules.Execution.Domain.Delivery;
 using Hamoola.Modules.Execution.Domain.Outbox;
+using Hamoola.Modules.Execution.Domain.Ratings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -24,6 +25,10 @@ internal sealed class CapacityCommitmentConfiguration : IEntityTypeConfiguration
     {
         b.ToTable("capacity_commitments", ExecutionDbContext.SchemaName);
         b.HasKey(x => x.CommitmentId);
+        b.HasOne<LoadAssignment>()
+            .WithMany()
+            .HasForeignKey(x => x.AssignmentId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -34,6 +39,10 @@ internal sealed class LoadExecutionEventConfiguration : IEntityTypeConfiguration
         b.ToTable("load_execution_events", ExecutionDbContext.SchemaName);
         b.HasKey(x => x.EventId);
         b.Property(x => x.MetadataJson).HasColumnType("jsonb");
+        b.HasOne<LoadAssignment>()
+            .WithMany()
+            .HasForeignKey(x => x.AssignmentId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -45,6 +54,10 @@ internal sealed class DeliveryProofConfiguration : IEntityTypeConfiguration<Deli
         b.HasKey(x => x.DeliveryProofId);
         b.Property(x => x.EvidenceFilesJson).HasColumnType("jsonb");
         b.Property(x => x.ConcurrencyVersion).IsConcurrencyToken();
+        b.HasOne<LoadAssignment>()
+            .WithMany()
+            .HasForeignKey(x => x.AssignmentId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -56,6 +69,25 @@ internal sealed class PostClosureClaimConfiguration : IEntityTypeConfiguration<P
         b.HasKey(x => x.ClaimId);
         b.Property(x => x.EvidenceFilesJson).HasColumnType("jsonb");
         b.Property(x => x.ConcurrencyVersion).IsConcurrencyToken();
+        b.HasOne<LoadAssignment>()
+            .WithMany()
+            .HasForeignKey(x => x.AssignmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class TripRatingConfiguration : IEntityTypeConfiguration<TripRating>
+{
+    public void Configure(EntityTypeBuilder<TripRating> b)
+    {
+        b.ToTable("trip_ratings", ExecutionDbContext.SchemaName);
+        b.HasKey(x => x.RatingId);
+        b.Property(x => x.OperationalTags).HasColumnType("text[]");
+        b.Property(x => x.ConcurrencyVersion).IsConcurrencyToken();
+        b.HasOne<LoadAssignment>()
+            .WithMany()
+            .HasForeignKey(x => x.AssignmentId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 

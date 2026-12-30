@@ -459,6 +459,17 @@
       "emptyBidsTitle": "No bids submitted yet",
       "emptyBidsDesc": "Quotes from transport partners and independent drivers will appear here as soon as they submit.",
       "colBidder": "Carrier",
+      "reliabilityTiers": {
+        "HighReliability": "High Reliability",
+        "SteadyPerformance": "Steady Performance",
+        "UnderMonitoring": "Under Review",
+        "NewVerified": "Verified Carrier • Building History"
+      },
+      "reliabilityCompletion": "{{rate}}% completion",
+      "reliabilityReviews": "({{count}} reviews)",
+      "sortBidsLabel": "Sort bids",
+      "sortByPrice": "Lowest Price",
+      "sortByReliability": "Highest Reliability",
       "colAmount": "Offered Amount",
       "colVehicle": "Vehicle & Notes",
       "colStatus": "Status",

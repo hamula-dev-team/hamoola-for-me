@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Execution;
 using Hamoola.BuildingBlocks.Results;
 
 namespace Hamoola.BuildingBlocks.Marketplace;
@@ -81,7 +82,8 @@ public sealed record OwnerMarketplaceBidDto(
     string? DriverNotes,
     bool IsEdited,
     DateTimeOffset? LastRevisedAtUtc,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    CarrierReliabilityBadgeDto? CarrierReliability = null);
 
 public sealed record OwnerMarketplaceOverviewDto(
     Guid LoadId,

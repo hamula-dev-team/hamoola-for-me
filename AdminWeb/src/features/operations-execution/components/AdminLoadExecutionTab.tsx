@@ -142,17 +142,51 @@ export function AdminLoadExecutionTab({
           />
         </div>
 
-        {/* OTP Audit (No Plaintext!) */}
-        <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 text-[12.5px]">
-          <p className="font-extrabold text-ink">{t('execution:detail.otpAudit')}</p>
-          <p className="mt-1 text-ink-secondary">
-            {t('execution:detail.otpAttempts', {
-              used: detail.deliveryProof.otpAttemptCount,
-              max: detail.deliveryProof.otpMaxAttempts,
-            })}
-            {' • '}
-            {detail.deliveryProof.proofStatus}
-          </p>
+        {/* OTP Audit (No Plaintext!) + Carrier Operational Reliability */}
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 text-[12.5px]">
+            <p className="font-extrabold text-ink">{t('execution:detail.otpAudit')}</p>
+            <p className="mt-1 text-ink-secondary">
+              {t('execution:detail.otpAttempts', {
+                used: detail.deliveryProof.otpAttemptCount,
+                max: detail.deliveryProof.otpMaxAttempts,
+              })}
+              {' • '}
+              {t(`execution:proofStatuses.${detail.deliveryProof.proofStatus}`, {
+                defaultValue: detail.deliveryProof.proofStatus,
+              })}
+            </p>
+          </div>
+
+          <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 text-[12.5px]">
+            <p className="font-extrabold text-ink">{t('execution:detail.reliabilityLabel')}</p>
+            {detail.carrierReliability.isSampleSufficient ? (
+              <p className="mt-1 font-semibold text-ink-secondary">
+                <span dir="ltr" className="tabular-nums font-bold text-success-strong">
+                  {detail.carrierReliability.completionRatePercent ?? 0}%
+                </span>{' '}
+                {t('execution:detail.completionShort')} •{' '}
+                <span dir="ltr" className="tabular-nums font-bold text-primary-text">
+                  {detail.carrierReliability.cleanEpodRatePercent ?? 0}%
+                </span>{' '}
+                {t('execution:detail.epodShort')}
+                {detail.carrierReliability.isRatingSampleSufficient &&
+                  detail.carrierReliability.averageRating !== null &&
+                  detail.carrierReliability.averageRating !== undefined && (
+                    <span dir="ltr" className="ms-2 font-bold tabular-nums text-warning-strong">
+                      ★ {detail.carrierReliability.averageRating.toFixed(1)} ({detail.carrierReliability.publishedRatingsCount})
+                    </span>
+                  )}
+              </p>
+            ) : (
+              <p className="mt-1 text-ink-muted">
+                {t('execution:detail.reliabilityBuilding', {
+                  count: detail.carrierReliability.resolvedTripsCount,
+                  min: detail.carrierReliability.minimumTripsRequired,
+                })}
+              </p>
+            )}
+          </div>
         </div>
 
         {/* ePOD Files */}

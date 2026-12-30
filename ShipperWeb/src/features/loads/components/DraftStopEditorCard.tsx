@@ -8,6 +8,7 @@ import {
 } from '../../../shared/keyboard/keyboardUtils.ts';
 import { useEscapeLayer } from '../../../shared/keyboard/useEscapeLayer.ts';
 import type { LocalDraftStopPayload } from '../../../shared/storage/shipperIndexedDb.ts';
+import type { SavedLocationDto } from '../../saved-locations/types/savedLocations.types.ts';
 import { useStopLocationResolver } from '../hooks/useStopLocationResolver.ts';
 import type { ShipperMapStyleMode } from '../services/shipperMapStyleService.ts';
 import type { ShipperCatalogBundle } from '../types/loads.types.ts';
@@ -23,24 +24,34 @@ export interface DraftStopEditorCardProps {
   index: number;
   stop: LocalDraftStopPayload;
   catalogs: ShipperCatalogBundle | null;
+  savedLocations?: SavedLocationDto[];
   readOnly: boolean;
   canRemove: boolean;
   onChange: (nextStop: LocalDraftStopPayload) => void;
   onRemove?: () => void;
+  onPickSavedLocation?: (saved: SavedLocationDto) => void;
+  onQuickSaveLocation?: (label: string, stop: LocalDraftStopPayload) => Promise<void>;
 }
 
 export function DraftStopEditorCard({
   index,
   stop,
   catalogs,
+  savedLocations = [],
   readOnly,
   canRemove,
   onChange,
   onRemove,
+  onPickSavedLocation,
+  onQuickSaveLocation,
 }: DraftStopEditorCardProps) {
-  const { i18n, t } = useTranslation(['loads', 'common']);
+  const { i18n, t } = useTranslation(['loads', 'savedLocations', 'common']);
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const uid = useId();
+  const [appliedSavedLabel, setAppliedSavedLabel] = useState<string | null>(null);
+  const [savePromptOpen, setSavePromptOpen] = useState(false);
+  const [saveLabel, setSaveLabel] = useState('');
+  const [savingFacility, setSavingFacility] = useState(false);
 
   const [mapStyleMode, setMapStyleMode] =
     useState<ShipperMapStyleMode>('streets');
@@ -160,6 +171,65 @@ export function DraftStopEditorCard({
       ),
     [catalogs, scopedRegionIds],
   );
+
+  const matchingSavedLocations = useMemo(
+    () =>
+      savedLocations.filter(
+        (loc) =>
+          loc.locationRole === 'Both' || loc.locationRole === stop.locationType,
+      ),
+    [savedLocations, stop.locationType],
+  );
+
+  const handleApplySavedLocation = (savedId: string) => {
+    const picked = matchingSavedLocations.find((x) => x.savedLocationId === savedId);
+    if (!picked) return;
+    setAppliedSavedLabel(picked.label);
+    const mergedLandmark = [picked.locationLandmarkNotes, picked.gateInstructions]
+      .filter(Boolean)
+      .join(' • ') || null;
+    onChange({
+      ...stop,
+      regionId: picked.regionId ?? stop.regionId,
+      cityId: picked.cityId,
+      logisticsHubId: picked.logisticsHubId,
+      logisticsHubAccessPointId: picked.logisticsHubAccessPointId,
+      districtId: picked.districtId,
+      customCityName: picked.customCityName,
+      customDistrictName: picked.customDistrictName,
+      latitude: picked.latitude,
+      longitude: picked.longitude,
+      coordinatePrecision:
+        picked.coordinatePrecision === 'CityCenterApprox'
+          ? 'CityCenterApprox'
+          : picked.latitude !== null
+            ? 'ExactPin'
+            : null,
+      facilityName: picked.facilityName ?? picked.label,
+      addressLine: picked.addressLine,
+      locationLandmarkNotes: mergedLandmark,
+      contactName: picked.contactName,
+      contactPhone: picked.contactPhone,
+    });
+    if (picked.addressLine || picked.contactName || picked.contactPhone) {
+      setShowExtraDetails(true);
+    }
+    onPickSavedLocation?.(picked);
+  };
+
+  const handleQuickSaveSubmit = async () => {
+    if (!onQuickSaveLocation) return;
+    const trimmed = saveLabel.trim() || stop.facilityName?.trim() || '';
+    if (trimmed.length < 2) return;
+    setSavingFacility(true);
+    try {
+      await onQuickSaveLocation(trimmed, stop);
+      setSavePromptOpen(false);
+      setSaveLabel('');
+    } finally {
+      setSavingFacility(false);
+    }
+  };
 
   // Dynamic quick-pick chips from active verified catalog (zero hardcoded IDs).
   const quickPickItems = useMemo(() => {
@@ -400,7 +470,26 @@ export function DraftStopEditorCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {!readOnly && matchingSavedLocations.length > 0 && (
+            <div className="min-w-[210px] max-w-[280px]">
+              <SearchableSelect
+                aria-label={t('savedLocations:picker.title')}
+                value=""
+                onValueChange={handleApplySavedLocation}
+                className="rounded-[10px] border border-primary-border bg-primary-soft px-2.5 py-1.5 text-[12.5px] font-bold text-primary-text outline-none focus:border-primary"
+              >
+                <option value="">
+                  {t('savedLocations:picker.placeholder')}
+                </option>
+                {matchingSavedLocations.map((loc) => (
+                  <option key={loc.savedLocationId} value={loc.savedLocationId}>
+                    {loc.isFavorite ? `★ ${loc.label}` : loc.label}
+                  </option>
+                ))}
+              </SearchableSelect>
+            </div>
+          )}
           {!readOnly && (
             <SearchableSelect
               aria-label={stopHeading}
@@ -431,6 +520,14 @@ export function DraftStopEditorCard({
       </div>
 
       {/* Map-First Full-Width Hero Canvas */}
+      {appliedSavedLabel && (
+        <div className="flex items-center gap-2 rounded-[10px] border border-primary-border bg-primary-soft px-3 py-2 text-[12px] font-semibold text-primary-text">
+          <AppIcon name="shieldCheck" size="xs" className="shrink-0" />
+          <span>
+            {t('savedLocations:picker.appliedBadge', { label: appliedSavedLabel })}
+          </span>
+        </div>
+      )}
       <div
         data-shortcut-map="true"
         tabIndex={0}
@@ -555,6 +652,45 @@ export function DraftStopEditorCard({
       </div>
 
       {/* Collapsible Auto-Filled Administrative Fields & Contacts */}
+      {!readOnly && onQuickSaveLocation && (stop.cityId || stop.logisticsHubId || stop.latitude !== null) && (
+        <div className="rounded-[12px] border border-line-subtle bg-surface-subtle px-3.5 py-2.5">
+          <label className="flex cursor-pointer items-center gap-2 text-[12.5px] font-semibold text-ink-secondary">
+            <input
+              type="checkbox"
+              checked={savePromptOpen}
+              onChange={(e) => {
+                setSavePromptOpen(e.target.checked);
+                if (e.target.checked && !saveLabel) {
+                  setSaveLabel(stop.facilityName ?? '');
+                }
+              }}
+              className="h-4 w-4 accent-primary"
+            />
+            <span>{t('savedLocations:picker.saveCheckbox')}</span>
+          </label>
+          {savePromptOpen && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={saveLabel}
+                onChange={(e) => setSaveLabel(e.target.value)}
+                placeholder={t('savedLocations:picker.saveLabelPrompt')}
+                className="shipper-input min-w-[220px] flex-1 px-3 text-[12.5px]"
+              />
+              <button
+                type="button"
+                disabled={savingFacility || (saveLabel.trim().length < 2 && (stop.facilityName?.trim().length ?? 0) < 2)}
+                onClick={() => void handleQuickSaveSubmit()}
+                className="shipper-btn-press inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
+              >
+                <AppIcon name="plus" size="xs" />
+                <span>{t('savedLocations:picker.saveNowBtn')}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-4 border-t border-line-subtle pt-3">
         <button
           type="button"

@@ -7,7 +7,6 @@ import {
   Routes,
   useLocation,
 } from 'react-router-dom';
-import { PlannedFeaturePage } from '../shared/pages/PlannedFeaturePage.tsx';
 import { useShipperSession } from '../shared/session/shipperSession.ts';
 
 const LoginPage = lazy(async () => {
@@ -61,6 +60,10 @@ const BulkLoadCreationPage = lazy(async () => {
 const LoadDraftWorkspacePage = lazy(async () => {
   const m = await import('../features/loads/index.ts');
   return { default: m.LoadDraftWorkspacePage };
+});
+const SavedLocationsPage = lazy(async () => {
+  const m = await import('../features/saved-locations/index.ts');
+  return { default: m.SavedLocationsPage };
 });
 const ActiveLoadsPage = lazy(async () => {
   const m = await import('../features/loads/index.ts');
@@ -280,6 +283,10 @@ export function AppRouter() {
             }
           />
           <Route
+            path="/loads/drafts/new"
+            element={<Navigate to="/loads/new" replace />}
+          />
+          <Route
             path="/loads/bulk-create"
             element={
               <RequireAuth>
@@ -315,10 +322,7 @@ export function AppRouter() {
             path="/saved-locations"
             element={
               <RequireAuth>
-                <PlannedFeaturePage
-                  titleKey="nav.items.savedLocations"
-                  icon="mapPin"
-                />
+                <SavedLocationsPage />
               </RequireAuth>
             }
           />

@@ -1,5 +1,6 @@
 using Hamoola.Modules.TransportRequests.Domain.Loads;
 using Hamoola.Modules.TransportRequests.Domain.Outbox;
+using Hamoola.Modules.TransportRequests.Domain.SavedLocations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
@@ -14,6 +15,7 @@ internal interface ITransportRequestsDbContext
     DbSet<LoadHandlingRequirement> LoadHandlingRequirements { get; }
     DbSet<LoadAttachment> LoadAttachments { get; }
     DbSet<LoadStatusHistory> LoadStatusHistory { get; }
+    DbSet<ShipperSavedLocation> ShipperSavedLocations { get; }
     DbSet<OutboxMessage> OutboxMessages { get; }
 
     PropertyEntry<TEntity, uint> RowVersionEntry<TEntity>(TEntity entity)

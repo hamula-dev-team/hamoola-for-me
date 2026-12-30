@@ -66,24 +66,33 @@ export function ExecutionTripsPage() {
       setLoading(true);
       setError(null);
       try {
-        const [listRes, relRes] = await Promise.all([
+        const [listSettled, relSettled] = await Promise.allSettled([
           listMyExecutionAssignments(
             { status: statusFilter, search, page: 1, pageSize: 40 },
             actor,
             signal,
           ),
-          getCarrierReliability(actor.partnerAccountId, actor, signal).catch(() => null),
+          getCarrierReliability(actor.partnerAccountId, actor, signal),
         ]);
         if (signal?.aborted) return;
-        setItems(listRes.items);
-        setReliability(relRes);
-      } catch (err) {
-        if ((err as Error).name === 'AbortError' || signal?.aborted) return;
-        setError(
-          err instanceof PartnerApiError
-            ? err.message
-            : t('common:errors.apiUnavailable'),
-        );
+        if (relSettled.status === 'fulfilled') {
+          setReliability(relSettled.value);
+        }
+        if (listSettled.status === 'fulfilled') {
+          setItems(listSettled.value.items);
+        } else {
+          const err = listSettled.reason;
+          if ((err as Error)?.name === 'AbortError') return;
+          const isGenericServerErr =
+            err instanceof PartnerApiError && (err.httpStatus ?? 0) >= 500;
+          setError(
+            isGenericServerErr
+              ? t('common:errors.apiUnavailable')
+              : err instanceof PartnerApiError
+                ? err.message
+                : t('common:errors.apiUnavailable'),
+          );
+        }
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
@@ -231,6 +240,8 @@ export function ExecutionTripsPage() {
 
           <div className="relative w-full sm:w-[280px]">
             <input
+              id="partner-execution-search"
+              name="partnerExecutionSearch"
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}

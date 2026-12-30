@@ -11,6 +11,11 @@ import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { loadShipperCatalogBundle } from '../api/publicCatalogsApi.ts';
 import { shipperLoadsApi } from '../api/shipperLoadsApi.ts';
+import {
+  savedLocationsApi,
+  type SavedLocationDto,
+  useSavedLocations,
+} from '../../saved-locations/index.ts';
 import type {
   BulkCreateDraftsResultDto,
   ShipperCatalogBundle,
@@ -46,10 +51,13 @@ function defaultTomorrowDate(): string {
  * zero operational LoadGroup coupling, PublishPreHold notice for InstantBook).
  */
 export function BulkLoadCreationPage() {
-  const { t, i18n } = useTranslation(['loads', 'common']);
+  const { t, i18n } = useTranslation(['loads', 'savedLocations', 'common']);
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const navigate = useNavigate();
   const { actorUserId, ownerAccountId, profileType } = useShipperProfileSession();
+  const { items: savedLocations } = useSavedLocations();
+  const [selectedOriginSaved, setSelectedOriginSaved] = useState<SavedLocationDto | null>(null);
+  const [selectedDestSaved, setSelectedDestSaved] = useState<SavedLocationDto | null>(null);
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
 
@@ -330,22 +338,26 @@ export function BulkLoadCreationPage() {
             {
               locationType: 'Dropoff',
               sequenceOrder: 2,
-              regionId: destCity.regionId,
-              cityId: destCity.cityId,
-              logisticsHubId: null,
-              districtId: null,
-              customCityName: null,
-              customDistrictName: null,
-              latitude: destCity.centerLatitude,
-              longitude: destCity.centerLongitude,
-              coordinatePrecision: 'CityCenterApprox',
-              facilityName: null,
-              addressLine: null,
-              locationLandmarkNotes: null,
+              regionId: selectedDestSaved?.regionId ?? destCity.regionId,
+              cityId: selectedDestSaved?.cityId ?? destCity.cityId,
+              logisticsHubId: selectedDestSaved?.logisticsHubId ?? null,
+              districtId: selectedDestSaved?.districtId ?? null,
+              customCityName: selectedDestSaved?.customCityName ?? null,
+              customDistrictName: selectedDestSaved?.customDistrictName ?? null,
+              latitude: selectedDestSaved?.latitude ?? destCity.centerLatitude,
+              longitude: selectedDestSaved?.longitude ?? destCity.centerLongitude,
+              coordinatePrecision:
+                selectedDestSaved?.latitude !== null &&
+                selectedDestSaved?.latitude !== undefined
+                  ? 'ExactPin'
+                  : 'CityCenterApprox',
+              facilityName: selectedDestSaved?.facilityName ?? selectedDestSaved?.label ?? null,
+              addressLine: selectedDestSaved?.addressLine ?? null,
+              locationLandmarkNotes: selectedDestSaved?.locationLandmarkNotes ?? null,
               windowStartUtc: null,
               windowEndUtc: null,
-              contactName: null,
-              contactPhone: null,
+              contactName: selectedDestSaved?.contactName ?? null,
+              contactPhone: selectedDestSaved?.contactPhone ?? null,
             },
           ],
           trips: plannedTrips.map((row) => {
@@ -565,6 +577,65 @@ export function BulkLoadCreationPage() {
                 {/* STEP 1: Route & Cargo */}
                 {step === 1 && (
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {savedLocations.length > 0 && (
+                      <div className="grid gap-3 rounded-[12px] border border-primary-border bg-primary-soft/50 p-3.5 md:col-span-2 md:grid-cols-2">
+                        <div>
+                          <label htmlFor="bulk-saved-origin" className="mb-1 block text-[12px] font-bold text-primary-text">
+                            {t('savedLocations:picker.title')} ({t('savedLocations:roles.Pickup')})
+                          </label>
+                          <SearchableSelect
+                            id="bulk-saved-origin"
+                            value={selectedOriginSaved?.savedLocationId ?? ''}
+                            onValueChange={(id) => {
+                              const picked = savedLocations.find((s) => s.savedLocationId === id) ?? null;
+                              setSelectedOriginSaved(picked);
+                              if (picked?.cityId) setOriginCityId(picked.cityId);
+                              if (picked) {
+                                void savedLocationsApi.recordUse(picked.savedLocationId, actor).catch(() => undefined);
+                              }
+                            }}
+                            className="shipper-input px-3 text-[12.5px]"
+                          >
+                            <option value="">{t('savedLocations:picker.placeholder')}</option>
+                            {savedLocations
+                              .filter((s) => s.locationRole === 'Pickup' || s.locationRole === 'Both')
+                              .map((s) => (
+                                <option key={s.savedLocationId} value={s.savedLocationId}>
+                                  {s.isFavorite ? `★ ${s.label}` : s.label}
+                                </option>
+                              ))}
+                          </SearchableSelect>
+                        </div>
+                        <div>
+                          <label htmlFor="bulk-saved-dest" className="mb-1 block text-[12px] font-bold text-primary-text">
+                            {t('savedLocations:picker.title')} ({t('savedLocations:roles.Dropoff')})
+                          </label>
+                          <SearchableSelect
+                            id="bulk-saved-dest"
+                            value={selectedDestSaved?.savedLocationId ?? ''}
+                            onValueChange={(id) => {
+                              const picked = savedLocations.find((s) => s.savedLocationId === id) ?? null;
+                              setSelectedDestSaved(picked);
+                              if (picked?.cityId) setDestinationCityId(picked.cityId);
+                              if (picked) {
+                                void savedLocationsApi.recordUse(picked.savedLocationId, actor).catch(() => undefined);
+                              }
+                            }}
+                            className="shipper-input px-3 text-[12.5px]"
+                          >
+                            <option value="">{t('savedLocations:picker.placeholder')}</option>
+                            {savedLocations
+                              .filter((s) => s.locationRole === 'Dropoff' || s.locationRole === 'Both')
+                              .map((s) => (
+                                <option key={s.savedLocationId} value={s.savedLocationId}>
+                                  {s.isFavorite ? `★ ${s.label}` : s.label}
+                                </option>
+                              ))}
+                          </SearchableSelect>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="md:col-span-2">
                       <label htmlFor="bulk-label" className="mb-1.5 block text-[13px] font-bold text-ink">
                         {t('loads:bulk.fields.batchLabel')}

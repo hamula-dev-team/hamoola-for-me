@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Execution;
 using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Identity;
@@ -18,7 +19,8 @@ internal sealed class MarketplaceCycleManagementGateway(
     IAccountDisplayReader accountDisplay,
     TimeProvider timeProvider,
     IGeographyReferenceReader? geoReader = null,
-    IFinanceEscrowGateway? escrowGateway = null) : IMarketplaceCycleManagementGateway
+    IFinanceEscrowGateway? escrowGateway = null,
+    ICarrierReliabilityReader? reliabilityReader = null) : IMarketplaceCycleManagementGateway
 {
     private static readonly string[] AllowedRepublishFromStatuses =
         ["BiddingExpired", "BiddingClosed", "ClosedByAdmin"];
@@ -75,12 +77,18 @@ internal sealed class MarketplaceCycleManagementGateway(
             ? new Dictionary<Guid, AccountDisplaySummary>()
             : await accountDisplay.GetAccountSummariesAsync(bidderIds, ct);
 
+        var reliabilityMap = bidderIds.Count == 0 || reliabilityReader is null
+            ? new Dictionary<Guid, CarrierReliabilityBadgeDto>()
+            : await reliabilityReader.GetReliabilitySummariesAsync(bidderIds, ct);
+
         // §5.10 / CONF-02: Owner NEVER sees BidRevisionHistory — only IsEdited & LastRevisedAtUtc
         var bidDtos = bids.Select(b =>
         {
             var bidderName = accounts.TryGetValue(b.BidderAccountId, out var info)
                 ? info.DisplayName
                 : $"ناقل #{b.BidderAccountId.ToString("N")[..8].ToUpperInvariant()}";
+
+            reliabilityMap.TryGetValue(b.BidderAccountId, out var reliability);
 
             return new OwnerMarketplaceBidDto(
                 BidId: b.BidId,
@@ -98,7 +106,8 @@ internal sealed class MarketplaceCycleManagementGateway(
                 DriverNotes: b.DriverNotes,
                 IsEdited: b.IsEdited,
                 LastRevisedAtUtc: b.LastRevisedAtUtc,
-                CreatedAtUtc: b.CreatedAtUtc);
+                CreatedAtUtc: b.CreatedAtUtc,
+                CarrierReliability: reliability);
         }).ToList();
 
         var cycleDto = new OwnerPublishingCycleSummaryDto(

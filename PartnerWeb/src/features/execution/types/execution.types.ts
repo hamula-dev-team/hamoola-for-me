@@ -80,6 +80,29 @@ export interface CarrierReliabilityDto {
   isSampleSufficient: boolean;
   completionRatePercent: number | null;
   cleanEpodRatePercent: number | null;
+  reliabilityTier?: string;
+  publishedRatingsCount?: number;
+  minimumRatingsRequired?: number;
+  isRatingSampleSufficient?: boolean;
+  averageRating?: number | null;
+}
+
+export interface CarrierRatingsSummaryDto {
+  providerAccountId: string;
+  publishedRatingsCount: number;
+  minimumRatingsRequired: number;
+  isRatingSampleSufficient: boolean;
+  averageRating: number | null;
+  tagCounts: Record<string, number>;
+  recentRatings: Array<{
+    ratingId: string;
+    loadId: string;
+    publicLoadNumber: string;
+    overallStars: number;
+    operationalTags: string[];
+    commentText: string | null;
+    createdAtUtc: string;
+  }>;
 }
 
 export interface PostClosureClaimDto {

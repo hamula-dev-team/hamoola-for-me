@@ -1,6 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  isOutsideOperatingHours,
+  savedLocationsApi,
+  type SavedLocationDto,
+  useSavedLocations,
+} from '../../saved-locations/index.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { ShipperShell } from '../../../shared/components/layout/ShipperShell.tsx';
 import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
@@ -31,12 +37,84 @@ export function LoadDraftWorkspacePage() {
   const [searchParams] = useSearchParams();
   const initialLocalId = searchParams.get('localId');
 
-  const { i18n, t } = useTranslation(['loads', 'common']);
+  const { i18n, t } = useTranslation(['loads', 'savedLocations', 'common']);
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const navigate = useNavigate();
 
   const ws = useLoadDraftWorkspace(loadId, initialLocalId);
+  const { actor: savedActor, items: savedLocations, reload: reloadSaved } = useSavedLocations();
+  const [selectedPickupFacility, setSelectedPickupFacility] = useState<SavedLocationDto | null>(null);
+  const [savedQuickNotice, setSavedQuickNotice] = useState<string | null>(null);
   const programmaticFocusRef = useRef(false);
+
+  const defaultPair = useMemo(() => {
+    const pickup =
+      savedLocations.find((l) => l.isDefaultPickup) ??
+      savedLocations.find((l) => l.locationRole === 'Pickup' || l.locationRole === 'Both') ??
+      null;
+    const dropoff =
+      savedLocations.find((l) => l.isDefaultDropoff && l.savedLocationId !== pickup?.savedLocationId) ??
+      savedLocations.find(
+        (l) =>
+          l.savedLocationId !== pickup?.savedLocationId &&
+          (l.locationRole === 'Dropoff' || l.locationRole === 'Both'),
+      ) ??
+      null;
+    return pickup && dropoff ? { pickup, dropoff } : null;
+  }, [savedLocations]);
+
+  const applySavedPair = () => {
+    if (!defaultPair) return;
+    const mapToStop = (
+      saved: SavedLocationDto,
+      locationType: 'Pickup' | 'Dropoff',
+      sequenceOrder: number,
+    ) => ({
+      ...createDefaultStop(locationType, sequenceOrder),
+      regionId: saved.regionId ?? '',
+      cityId: saved.cityId,
+      logisticsHubId: saved.logisticsHubId,
+      logisticsHubAccessPointId: saved.logisticsHubAccessPointId,
+      districtId: saved.districtId,
+      customCityName: saved.customCityName,
+      customDistrictName: saved.customDistrictName,
+      latitude: saved.latitude,
+      longitude: saved.longitude,
+      coordinatePrecision: (saved.coordinatePrecision === 'CityCenterApprox'
+        ? 'CityCenterApprox'
+        : saved.latitude !== null
+          ? 'ExactPin'
+          : null) as 'CityCenterApprox' | 'ExactPin' | null,
+      facilityName: saved.facilityName ?? saved.label,
+      addressLine: saved.addressLine,
+      locationLandmarkNotes:
+        [saved.locationLandmarkNotes, saved.gateInstructions].filter(Boolean).join(' • ') || null,
+      contactName: saved.contactName,
+      contactPhone: saved.contactPhone,
+    });
+    setSelectedPickupFacility(defaultPair.pickup);
+    ws.updatePayload((prev) => ({
+      ...prev,
+      locations: [
+        mapToStop(defaultPair.pickup, 'Pickup', 1),
+        mapToStop(defaultPair.dropoff, 'Dropoff', 2),
+      ],
+    }));
+    void savedLocationsApi.recordUse(defaultPair.pickup.savedLocationId, savedActor).catch(() => undefined);
+    void savedLocationsApi.recordUse(defaultPair.dropoff.savedLocationId, savedActor).catch(() => undefined);
+  };
+
+  const pickupOffHours = useMemo(
+    () =>
+      selectedPickupFacility
+        ? isOutsideOperatingHours(
+            ws.payload.pickupWindowStartUtc,
+            selectedPickupFacility.operatingHoursSummary,
+            selectedPickupFacility.is24Hours,
+          )
+        : false,
+    [selectedPickupFacility, ws.payload.pickupWindowStartUtc],
+  );
 
   // Rule 09: Scroll & focus first offending control whenever sequential validation fires.
   useEffect(() => {
@@ -238,14 +316,85 @@ export function LoadDraftWorkspacePage() {
         >
         {ws.activeStep === 0 && (
           <div className="space-y-4">
+            {savedQuickNotice && (
+              <div
+                role="status"
+                className="flex items-center justify-between gap-2 rounded-[12px] border border-success-border bg-success-soft px-4 py-2.5 text-[12.5px] font-bold text-success-strong"
+              >
+                <span>{savedQuickNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setSavedQuickNotice(null)}
+                  className="cursor-pointer text-[12px] underline"
+                >
+                  {t('common:actions.close')}
+                </button>
+              </div>
+            )}
+            {ws.isEditing && defaultPair && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-primary-border bg-primary-soft px-4 py-2.5">
+                <span className="text-[12.5px] font-bold text-primary-text">
+                  {t('savedLocations:picker.title')}
+                </span>
+                <button
+                  type="button"
+                  onClick={applySavedPair}
+                  className="shipper-btn-press inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12px] font-bold text-on-accent hover:bg-primary-hover"
+                >
+                  <AppIcon name="mapPin" size="xs" />
+                  <span>
+                    {t('savedLocations:picker.quickRouteBtn', {
+                      pickup: defaultPair.pickup.label,
+                      dropoff: defaultPair.dropoff.label,
+                    })}
+                  </span>
+                </button>
+              </div>
+            )}
+
             {ws.payload.locations.map((stop, idx) => (
               <DraftStopEditorCard
                 key={`${stop.sequenceOrder}-${idx}`}
                 index={idx}
                 stop={stop}
                 catalogs={ws.catalogs}
+                savedLocations={savedLocations}
                 readOnly={!ws.isEditing}
                 canRemove={ws.canAddStops && ws.payload.locations.length > 2}
+                onPickSavedLocation={(picked) => {
+                  if (stop.locationType === 'Pickup') {
+                    setSelectedPickupFacility(picked);
+                  }
+                  void savedLocationsApi.recordUse(picked.savedLocationId, savedActor).catch(() => undefined);
+                }}
+                onQuickSaveLocation={async (label, currentStop) => {
+                  await savedLocationsApi.create(
+                    {
+                      label,
+                      facilityName: currentStop.facilityName,
+                      locationRole: currentStop.locationType === 'Pickup' ? 'Pickup' : 'Dropoff',
+                      regionId: currentStop.regionId,
+                      cityId: currentStop.cityId,
+                      logisticsHubId: currentStop.logisticsHubId,
+                      logisticsHubAccessPointId: currentStop.logisticsHubAccessPointId,
+                      districtId: currentStop.districtId,
+                      customCityName: currentStop.customCityName,
+                      customDistrictName: currentStop.customDistrictName,
+                      latitude: currentStop.latitude,
+                      longitude: currentStop.longitude,
+                      coordinatePrecision:
+                        currentStop.coordinatePrecision ??
+                        (currentStop.latitude !== null ? 'ExactPin' : null),
+                      addressLine: currentStop.addressLine,
+                      locationLandmarkNotes: currentStop.locationLandmarkNotes,
+                      contactName: currentStop.contactName,
+                      contactPhone: currentStop.contactPhone,
+                    },
+                    savedActor,
+                  );
+                  setSavedQuickNotice(t('savedLocations:picker.savedToast'));
+                  await reloadSaved();
+                }}
                 onChange={(nextStop) =>
                   ws.updatePayload((prev) => ({
                     ...prev,
@@ -328,7 +477,21 @@ export function LoadDraftWorkspacePage() {
 
         {/* STEP 4: Schedule & Pricing */}
         {ws.activeStep === 3 && (
-          <SchedulePricingStep
+          <div className="space-y-3">
+            {pickupOffHours && selectedPickupFacility?.operatingHoursSummary && (
+              <div
+                role="status"
+                className="flex items-center gap-2 rounded-[12px] border border-warning-border bg-warning-soft px-4 py-2.5 text-[12.5px] font-bold text-warning-strong"
+              >
+                <AppIcon name="clock" size="sm" className="shrink-0" />
+                <span>
+                  {t('savedLocations:picker.offHoursWarning', {
+                    hours: selectedPickupFacility.operatingHoursSummary,
+                  })}
+                </span>
+              </div>
+            )}
+            <SchedulePricingStep
             payload={ws.payload}
             lang={lang}
             isEditing={ws.isEditing}
@@ -349,6 +512,7 @@ export function LoadDraftWorkspacePage() {
             onChangeAudience={ws.setAudience}
             onUpdatePayload={ws.updatePayload}
           />
+          </div>
         )}
 
         {/* STEP 5: Cargo Photos & Documents */}

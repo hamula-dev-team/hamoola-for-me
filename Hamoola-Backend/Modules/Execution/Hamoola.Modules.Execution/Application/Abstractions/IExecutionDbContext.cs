@@ -2,6 +2,7 @@ using Hamoola.Modules.Execution.Domain.Assignments;
 using Hamoola.Modules.Execution.Domain.Claims;
 using Hamoola.Modules.Execution.Domain.Delivery;
 using Hamoola.Modules.Execution.Domain.Outbox;
+using Hamoola.Modules.Execution.Domain.Ratings;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hamoola.Modules.Execution.Application.Abstractions;
@@ -13,6 +14,7 @@ internal interface IExecutionDbContext
     DbSet<LoadExecutionEvent> LoadExecutionEvents { get; }
     DbSet<DeliveryProof> DeliveryProofs { get; }
     DbSet<PostClosureClaim> PostClosureClaims { get; }
+    DbSet<TripRating> TripRatings { get; }
     DbSet<ExecutionOutboxMessage> OutboxMessages { get; }
 
     Task<T> ExecuteWithAdvisoryLockAsync<T>(
@@ -22,4 +24,5 @@ internal interface IExecutionDbContext
         CancellationToken cancellationToken = default);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+    void ClearTrackedChanges();
 }

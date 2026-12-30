@@ -9,6 +9,7 @@ using Hamoola.Modules.TransportRequests.Application.Features.Loads.Operations;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Publishing;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
 using Hamoola.Modules.TransportRequests.Application.Features.Outbox;
+using Hamoola.Modules.TransportRequests.Application.Features.SavedLocations;
 using Hamoola.Modules.TransportRequests.Infrastructure.Identity;
 using Hamoola.Modules.TransportRequests.Infrastructure.Persistence;
 using Hamoola.Modules.TransportRequests.Infrastructure.Storage;
@@ -50,6 +51,7 @@ public static class TransportRequestsModuleExtensions
         services.AddScoped<LoadDraftsService>();
         services.AddScoped<BulkLoadCreationService>();
         services.AddScoped<ShipperDashboardSummaryService>();
+        services.AddScoped<ShipperSavedLocationsService>();
         services.AddScoped<PublishLoadService>();
         services.AddScoped<ITransportLoadOperationsGateway, TransportLoadOperationsGateway>();
         services.AddHostedService<TransportRequestsOutboxDispatcher>();
@@ -60,6 +62,7 @@ public static class TransportRequestsModuleExtensions
     public static IEndpointRouteBuilder MapTransportRequestsModuleEndpoints(
         this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapSavedLocationsEndpoints();
         return endpoints.MapTransportRequestsEndpoints();
     }
 }

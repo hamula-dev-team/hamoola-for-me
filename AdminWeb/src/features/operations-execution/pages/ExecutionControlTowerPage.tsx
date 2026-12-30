@@ -13,6 +13,7 @@ import { adminExecutionApi } from '../api/adminExecutionApi.ts';
 import type {
   PostClosureClaimDto,
   TripAssignmentSummaryDto,
+  TripRatingDto,
 } from '../types/execution.types.ts';
 
 const TRIP_FILTERS = [
@@ -31,15 +32,22 @@ export function ExecutionControlTowerPage() {
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
 
-  const [tab, setTab] = useState<'trips' | 'claims'>('trips');
+  const [tab, setTab] = useState<'trips' | 'claims' | 'ratings'>('trips');
   const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [ratingStatusFilter, setRatingStatusFilter] = useState<string>('All');
   const [exceptionsOnly, setExceptionsOnly] = useState(false);
   const [search, setSearch] = useState('');
 
   const [trips, setTrips] = useState<TripAssignmentSummaryDto[]>([]);
   const [claims, setClaims] = useState<PostClosureClaimDto[]>([]);
+  const [ratings, setRatings] = useState<TripRatingDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+
+  // Rating Moderation Modal
+  const [activeRating, setActiveRating] = useState<TripRatingDto | null>(null);
+  const [modStatus, setModStatus] = useState<'Published' | 'HiddenByAdmin'>('Published');
+  const [modReason, setModReason] = useState('');
 
   // Claim Adjudication Modal
   const [activeClaim, setActiveClaim] = useState<PostClosureClaimDto | null>(null);
@@ -54,16 +62,21 @@ export function ExecutionControlTowerPage() {
     async (signal?: AbortSignal) => {
       setLoading(true);
       try {
-        const [tRes, cRes] = await Promise.all([
+        const [tRes, cRes, rRes] = await Promise.all([
           adminExecutionApi.listAssignments(
             { status: statusFilter, exceptionsOnly, search, page: 1, pageSize: 40 },
             signal,
           ),
           adminExecutionApi.listPostClosureClaims({ search, page: 1, pageSize: 40 }, signal),
+          adminExecutionApi.listRatings(
+            { moderationStatus: ratingStatusFilter, search, page: 1, pageSize: 40 },
+            signal,
+          ),
         ]);
         if (signal?.aborted) return;
         setTrips(tRes.items);
         setClaims(cRes.items);
+        setRatings(rRes.items);
       } catch (err) {
         if ((err as Error).name === 'AbortError' || signal?.aborted) return;
         pushToast('error', err instanceof CatalogApiError ? err.message : t('common:errors.apiUnavailable'));
@@ -71,7 +84,7 @@ export function ExecutionControlTowerPage() {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [exceptionsOnly, pushToast, search, statusFilter, t],
+    [exceptionsOnly, pushToast, ratingStatusFilter, search, statusFilter, t],
   );
 
   useEffect(() => {
@@ -130,8 +143,36 @@ export function ExecutionControlTowerPage() {
     }
   };
 
+  const openRatingModal = (rating: TripRatingDto) => {
+    setActiveRating(rating);
+    setModStatus(rating.moderationStatus === 'Published' ? 'HiddenByAdmin' : 'Published');
+    setModReason(rating.moderationReason ?? '');
+  };
+
+  const handleModerateRating = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!activeRating) return;
+    setBusy(true);
+    try {
+      await adminExecutionApi.moderateRating(activeRating.ratingId, {
+        moderationStatus: modStatus,
+        moderationReason: modReason.trim(),
+      });
+      setActiveRating(null);
+      setModReason('');
+      pushToast('success', t('execution:ratings.moderatedSuccess'));
+      await loadAll();
+    } catch (err) {
+      pushToast('error', err instanceof CatalogApiError ? err.message : t('common:errors.apiUnavailable'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const breadcrumb = t('execution:breadcrumb', { returnObjects: true }) as string[];
-  const lang = i18n.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
+  const heldRatingsCount = ratings.filter((r) => r.moderationStatus === 'HeldForModeration').length;
+  const _lang = i18n.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
+  void _lang;
 
   return (
     <AdminShell
@@ -179,11 +220,27 @@ export function ExecutionControlTowerPage() {
                 tab === 'claims' ? 'bg-primary text-on-accent' : 'bg-surface text-ink-secondary hover:text-ink'
               }`}
             >
-              {t('execution:tabs.claims')} ({claims.length})
+              {t('execution:tabs.claims')} (<span dir="ltr" className="tabular-nums">{claims.length}</span>)
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('ratings')}
+              className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[12px] px-4 text-[13.5px] font-bold ${
+                tab === 'ratings' ? 'bg-primary text-on-accent' : 'bg-surface text-ink-secondary hover:text-ink'
+              }`}
+            >
+              <span>{t('execution:tabs.ratings')} (<span dir="ltr" className="tabular-nums">{ratings.length}</span>)</span>
+              {heldRatingsCount > 0 && (
+                <span dir="ltr" className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-warning-strong">
+                  {heldRatingsCount}
+                </span>
+              )}
             </button>
           </div>
 
           <input
+            id="admin-execution-search"
+            name="adminExecutionSearch"
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -244,7 +301,7 @@ export function ExecutionControlTowerPage() {
                           <div className="flex items-center gap-2">
                             <span dir="ltr" className="font-mono font-extrabold text-ink">{tr.publicLoadNumber}</span>
                             {tr.hasActiveException && (
-                              <StatusBadge tone="danger" label={t('execution:filters.exceptionsOnly')} />
+                              <StatusBadge tone="danger" label={t('execution:activeExceptionBadge')} />
                             )}
                           </div>
                         </td>
@@ -267,7 +324,7 @@ export function ExecutionControlTowerPage() {
                           />
                         </td>
                         <td dir="ltr" className="font-mono font-bold tabular-nums text-ink">
-                          {tr.estimatedNetPayoutAmount.toLocaleString(lang === 'en' ? 'en-US' : 'ar-SA')} {tr.currencyCode}
+                          {tr.estimatedNetPayoutAmount.toLocaleString('en-US')} {tr.currencyCode}
                         </td>
                         <td>
                           <Link
@@ -337,7 +394,175 @@ export function ExecutionControlTowerPage() {
             </table>
           </div>
         )}
+
+        {tab === 'ratings' && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {(['All', 'HeldForModeration', 'Published', 'HiddenByAdmin'] as const).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setRatingStatusFilter(key)}
+                  className={`min-h-[34px] cursor-pointer rounded-full px-3 text-[12px] font-bold ${
+                    ratingStatusFilter === key
+                      ? 'bg-primary text-on-accent'
+                      : 'border border-line-subtle bg-surface text-ink-secondary hover:border-primary'
+                  }`}
+                >
+                  {t(`execution:ratings.statuses.${key}`)}
+                </button>
+              ))}
+            </div>
+
+            <div className="admin-table-shell overflow-x-auto">
+              <table className="admin-data-table w-full">
+                <thead>
+                  <tr>
+                    <th>{t('execution:cols.load')}</th>
+                    <th>{t('execution:cols.parties')}</th>
+                    <th>{t('execution:ratings.colScore')}</th>
+                    <th>{t('execution:ratings.colStatus')}</th>
+                    <th>{t('execution:ratings.colNote')}</th>
+                    <th>{t('execution:cols.actions')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr><td colSpan={6} className="py-8 text-center text-ink-muted">...</td></tr>
+                  ) : ratings.length === 0 ? (
+                    <tr><td colSpan={6} className="py-8 text-center text-ink-muted">{t('execution:ratings.empty')}</td></tr>
+                  ) : (
+                    ratings.map((rt) => (
+                      <tr key={rt.ratingId}>
+                        <td dir="ltr" className="font-mono font-extrabold text-ink">
+                          {rt.publicLoadNumber}
+                        </td>
+                        <td className="text-[12.5px]">
+                          <div className="font-bold text-ink">{rt.raterDisplayName ?? '—'}</div>
+                          <div className="text-ink-muted">{rt.providerDisplayName ?? '—'}</div>
+                        </td>
+                        <td>
+                          <span dir="ltr" className="font-mono font-extrabold tabular-nums text-warning-strong">
+                            ★ {rt.overallStars}/5
+                          </span>
+                        </td>
+                        <td>
+                          <div className="flex flex-col items-start gap-1">
+                            <StatusBadge
+                              tone={
+                                rt.moderationStatus === 'Published'
+                                  ? 'success'
+                                  : rt.moderationStatus === 'HeldForModeration'
+                                    ? 'warning'
+                                    : 'danger'
+                              }
+                              label={t(`execution:ratings.statuses.${rt.moderationStatus}`, {
+                                defaultValue: rt.moderationStatus,
+                              })}
+                            />
+                            {rt.autoHeldReason && (
+                              <span className="text-[11px] font-semibold text-warning-strong">
+                                {t(`execution:ratings.holdReasons.${rt.autoHeldReason}`, {
+                                  defaultValue: rt.autoHeldReason,
+                                })}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="max-w-[280px] text-[12.5px] text-ink-secondary">
+                          <p className="line-clamp-2">{rt.commentText || '—'}</p>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            onClick={() => openRatingModal(rt)}
+                            className="inline-flex min-h-[34px] cursor-pointer items-center rounded-[10px] border border-primary-border bg-primary-soft px-3 text-[12px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
+                          >
+                            {t('execution:ratings.moderateCta')}
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Rating Moderation Modal */}
+      <CenteredModal
+        open={Boolean(activeRating)}
+        title={activeRating ? `${t('execution:ratings.modalTitle')} — ${activeRating.publicLoadNumber}` : ''}
+        closeAriaLabel={t('common:actions.close')}
+        onClose={() => setActiveRating(null)}
+      >
+        {activeRating && (
+          <form onSubmit={(e) => void handleModerateRating(e)} className="space-y-4">
+            <div className="space-y-1.5 rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 text-[13px]">
+              <div className="flex items-center justify-between gap-2">
+                <strong className="text-ink">{activeRating.providerDisplayName ?? '—'}</strong>
+                <span dir="ltr" className="font-mono font-extrabold tabular-nums text-warning-strong">
+                  ★ {activeRating.overallStars} / 5
+                </span>
+              </div>
+              {activeRating.commentText && (
+                <p className="text-ink-secondary">{activeRating.commentText}</p>
+              )}
+              {activeRating.autoHeldReason && (
+                <p className="text-[12px] font-bold text-warning-strong">
+                  {t(`execution:ratings.holdReasons.${activeRating.autoHeldReason}`, {
+                    defaultValue: activeRating.autoHeldReason,
+                  })}
+                </p>
+              )}
+            </div>
+
+            <label className="block space-y-1 text-[12.5px] font-bold text-ink-secondary">
+              <span>{t('execution:ratings.decisionLabel')}</span>
+              <select
+                value={modStatus}
+                onChange={(e) => setModStatus(e.target.value as 'Published' | 'HiddenByAdmin')}
+                className="min-h-[40px] w-full rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink"
+              >
+                <option value="Published">{t('execution:ratings.statuses.Published')}</option>
+                <option value="HiddenByAdmin">{t('execution:ratings.statuses.HiddenByAdmin')}</option>
+              </select>
+            </label>
+
+            <label className="block space-y-1 text-[12.5px] font-bold text-ink-secondary">
+              <span>{t('execution:ratings.reasonLabel')}</span>
+              <textarea
+                required
+                minLength={10}
+                rows={3}
+                value={modReason}
+                onChange={(e) => setModReason(e.target.value)}
+                placeholder={t('execution:ratings.reasonPlaceholder')}
+                className="w-full rounded-[10px] border border-line bg-canvas p-2.5 text-[13px] text-ink"
+              />
+            </label>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveRating(null)}
+                className="min-h-[40px] cursor-pointer rounded-[10px] border border-line px-4 text-[13px] font-bold text-ink"
+              >
+                {t('common:actions.cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={busy || modReason.trim().length < 10}
+                className="min-h-[40px] cursor-pointer rounded-[10px] bg-primary px-5 text-[13px] font-extrabold text-on-accent disabled:opacity-50"
+              >
+                {t('execution:ratings.submitModeration')}
+              </button>
+            </div>
+          </form>
+        )}
+      </CenteredModal>
 
       {/* Post-Closure Claim Investigation & SuperAdmin Adjudication Modal */}
       <CenteredModal

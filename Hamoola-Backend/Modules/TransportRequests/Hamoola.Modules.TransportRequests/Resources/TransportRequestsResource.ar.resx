@@ -234,4 +234,34 @@
   <data name="TransportRequests.Loads.InvalidBulkTripWeight" xml:space="preserve">
     <value>يجب إدخال وزن صحيح أكبر من الصفر لكل نقلة في الدفعة.</value>
   </data>
+  <data name="TransportRequests.SavedLocations.InvalidLabel" xml:space="preserve">
+    <value>يجب أن يتراوح اسم الموقع المحفوظ بين حرفين و120 حرفاً.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.InvalidRole" xml:space="preserve">
+    <value>يجب تحديد دور الموقع كـ «تحميل» أو «تفريغ» أو «كلاهما».</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.InvalidAppointmentMode" xml:space="preserve">
+    <value>نظام الدخول يجب أن يكون «أولوية الوصول» أو «بموعد مسبق».</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.InvalidCoordinates" xml:space="preserve">
+    <value>يرجى إدخال إحداثيات خط العرض وخط الطول الصحيحة معاً.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.AnchorRequired" xml:space="preserve">
+    <value>يرجى اختيار مدينة أو مرفق لوجستي أو تحديد نقطة على الخريطة قبل الحفظ.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.InvalidGateTag" xml:space="preserve">
+    <value>يوجد وسم غير معتمد ضمن تعليمات البوابة المحددة.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.DuplicateLabel" xml:space="preserve">
+    <value>يوجد لديك بالفعل موقع محفوظ نشط بالاسم نفسه.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.LimitReached" xml:space="preserve">
+    <value>لقد بلغت الحد الأقصى للمواقع المحفوظة النشطة لهذا الحساب.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.NotFound" xml:space="preserve">
+    <value>الموقع المحفوظ المطلوب غير موجود.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.Forbidden" xml:space="preserve">
+    <value>لا تملك صلاحية الوصول إلى هذا الموقع المحفوظ أو تعديله.</value>
+  </data>
 </root>

@@ -462,6 +462,17 @@
       "emptyBidsTitle": "لا توجد عروض أسعار حتى الآن",
       "emptyBidsDesc": "ستظهر عروض شركات النقل والسائقين المستقلين هنا فور تقديمها.",
       "colBidder": "الناقل",
+      "reliabilityTiers": {
+        "HighReliability": "موثوقية عالية",
+        "SteadyPerformance": "أداء مستقر",
+        "UnderMonitoring": "تحت المتابعة",
+        "NewVerified": "ناقل موثّق • سجل قيد البناء"
+      },
+      "reliabilityCompletion": "إتمام {{rate}}%",
+      "reliabilityReviews": "({{count}} تقييم)",
+      "sortBidsLabel": "ترتيب العروض",
+      "sortByPrice": "الأقل سعراً",
+      "sortByReliability": "الأعلى موثوقية",
       "colAmount": "السعر المعروض",
       "colVehicle": "المركبة والملاحظات",
       "colStatus": "الحالة",

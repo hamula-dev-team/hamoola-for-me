@@ -70,6 +70,30 @@ export interface CarrierReliabilityDto {
   isSampleSufficient: boolean;
   completionRatePercent: number | null;
   cleanEpodRatePercent: number | null;
+  reliabilityTier?: string;
+  publishedRatingsCount?: number;
+  minimumRatingsRequired?: number;
+  isRatingSampleSufficient?: boolean;
+  averageRating?: number | null;
+}
+
+export interface TripRatingDto {
+  ratingId: string;
+  assignmentId: string;
+  loadId: string;
+  publicLoadNumber: string;
+  raterAccountId: string;
+  raterDisplayName: string | null;
+  ratedProviderAccountId: string;
+  providerDisplayName: string | null;
+  overallStars: number;
+  operationalTags: string[];
+  commentText: string | null;
+  moderationStatus: 'Published' | 'HeldForModeration' | 'HiddenByAdmin' | string;
+  autoHeldReason: string | null;
+  moderationReason: string | null;
+  moderatedAtUtc: string | null;
+  createdAtUtc: string;
 }
 
 export interface PostClosureClaimDto {
@@ -119,4 +143,6 @@ export interface TripExecutionDetailDto {
   carrierReliability: CarrierReliabilityDto;
   timeline: ExecutionTimelineEventDto[];
   postClosureClaims: PostClosureClaimDto[];
+  canSubmitRating?: boolean;
+  existingRating?: TripRatingDto | null;
 }

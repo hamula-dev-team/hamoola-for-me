@@ -4,6 +4,7 @@ using Hamoola.Modules.Execution.Domain.Assignments;
 using Hamoola.Modules.Execution.Domain.Claims;
 using Hamoola.Modules.Execution.Domain.Delivery;
 using Hamoola.Modules.Execution.Domain.Outbox;
+using Hamoola.Modules.Execution.Domain.Ratings;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hamoola.Modules.Execution.Infrastructure.Persistence;
@@ -20,7 +21,10 @@ internal sealed class ExecutionDbContext(
     public DbSet<LoadExecutionEvent> LoadExecutionEvents => Set<LoadExecutionEvent>();
     public DbSet<DeliveryProof> DeliveryProofs => Set<DeliveryProof>();
     public DbSet<PostClosureClaim> PostClosureClaims => Set<PostClosureClaim>();
+    public DbSet<TripRating> TripRatings => Set<TripRating>();
     public DbSet<ExecutionOutboxMessage> OutboxMessages => Set<ExecutionOutboxMessage>();
+
+    public void ClearTrackedChanges() => ChangeTracker.Clear();
 
     public async Task<T> ExecuteWithAdvisoryLockAsync<T>(
         string lockKey,

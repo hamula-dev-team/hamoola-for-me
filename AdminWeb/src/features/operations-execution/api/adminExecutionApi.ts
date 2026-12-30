@@ -8,6 +8,7 @@ import type {
   PostClosureClaimDto,
   TripAssignmentSummaryDto,
   TripExecutionDetailDto,
+  TripRatingDto,
 } from '../types/execution.types.ts';
 
 const requestExec = createApiClient('/api/v1/execution');
@@ -94,6 +95,38 @@ export const adminExecutionApi = {
     },
   ): Promise<PostClosureClaimDto> {
     return requestExec<PostClosureClaimDto>(`/admin/post-closure-claims/${claimId}/decide`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async listRatings(
+    params: { moderationStatus?: string; search?: string; page?: number; pageSize?: number },
+    signal?: AbortSignal,
+  ): Promise<{ items: TripRatingDto[]; totalCount: number }> {
+    const qs = new URLSearchParams();
+    if (params.moderationStatus && params.moderationStatus !== 'All') {
+      qs.set('moderationStatus', params.moderationStatus);
+    }
+    if (params.search?.trim()) qs.set('search', params.search.trim());
+    if (params.page) qs.set('page', String(params.page));
+    if (params.pageSize) qs.set('pageSize', String(params.pageSize));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    const env = await requestApiEnvelope<TripRatingDto[]>(
+      `/api/v1/execution/admin/ratings${suffix}`,
+      { method: 'GET', signal },
+    );
+    return {
+      items: env.data ?? [],
+      totalCount: env.meta?.totalCount ?? (env.data?.length ?? 0),
+    };
+  },
+
+  moderateRating(
+    ratingId: string,
+    payload: { moderationStatus: 'Published' | 'HiddenByAdmin'; moderationReason: string },
+  ): Promise<TripRatingDto> {
+    return requestExec<TripRatingDto>(`/admin/ratings/${ratingId}/moderate`, {
       method: 'POST',
       body: JSON.stringify(payload),
     });

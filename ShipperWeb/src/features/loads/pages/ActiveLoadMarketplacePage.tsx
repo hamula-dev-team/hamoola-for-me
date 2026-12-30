@@ -81,6 +81,7 @@ export function ActiveLoadMarketplacePage() {
   const [attachments, setAttachments] = useState<LoadAttachmentDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorState, setErrorState] = useState<'none' | 'notFound' | 'forbidden' | 'failed'>('none');
+  const [bidSortMode, setBidSortMode] = useState<'price' | 'reliability'>('price');
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [acceptingBid, setAcceptingBid] = useState<OwnerMarketplaceBidDto | null>(null);
   const [rejectingBid, setRejectingBid] = useState<OwnerMarketplaceBidDto | null>(null);
@@ -930,13 +931,41 @@ export function ActiveLoadMarketplacePage() {
 
             {!(activeAward?.awardSource === 'InstantBook' && overview.bids.length === 0) && (
             <section className="shipper-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
-              <div className="border-b border-line-subtle px-5 py-4">
-                <h2 className="text-[16px] font-bold text-ink">
-                  {t('loads:marketplace.bidsSectionTitle')}
-                </h2>
-                <p className="mt-0.5 text-[13px] text-ink-muted">
-                  {t('loads:marketplace.bidsPrivacyNote')}
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle px-5 py-4">
+                <div>
+                  <h2 className="text-[16px] font-bold text-ink">
+                    {t('loads:marketplace.bidsSectionTitle')}
+                  </h2>
+                  <p className="mt-0.5 text-[13px] text-ink-muted">
+                    {t('loads:marketplace.bidsPrivacyNote')}
+                  </p>
+                </div>
+                {overview.bids.length > 1 && (
+                  <div className="flex items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface-subtle p-1 text-[12px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setBidSortMode('price')}
+                      className={`min-h-[32px] cursor-pointer rounded-[8px] px-3 transition ${
+                        bidSortMode === 'price'
+                          ? 'bg-primary text-on-accent'
+                          : 'text-ink-secondary hover:text-ink'
+                      }`}
+                    >
+                      {t('loads:marketplace.sortByPrice')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBidSortMode('reliability')}
+                      className={`min-h-[32px] cursor-pointer rounded-[8px] px-3 transition ${
+                        bidSortMode === 'reliability'
+                          ? 'bg-primary text-on-accent'
+                          : 'text-ink-secondary hover:text-ink'
+                      }`}
+                    >
+                      {t('loads:marketplace.sortByReliability')}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {overview.bids.length === 0 ? (
@@ -973,7 +1002,28 @@ export function ActiveLoadMarketplacePage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line-subtle text-[13.5px]">
-                      {overview.bids.map((bid) => (
+                      {[...overview.bids]
+                        .sort((a, b) => {
+                          if (bidSortMode === 'reliability') {
+                            const scoreA =
+                              (a.carrierReliability?.isSampleSufficient
+                                ? (a.carrierReliability.completionRatePercent ?? 0)
+                                : -1) +
+                              (a.carrierReliability?.isRatingSampleSufficient
+                                ? (a.carrierReliability.averageRating ?? 0) * 10
+                                : 0);
+                            const scoreB =
+                              (b.carrierReliability?.isSampleSufficient
+                                ? (b.carrierReliability.completionRatePercent ?? 0)
+                                : -1) +
+                              (b.carrierReliability?.isRatingSampleSufficient
+                                ? (b.carrierReliability.averageRating ?? 0) * 10
+                                : 0);
+                            if (scoreB !== scoreA) return scoreB - scoreA;
+                          }
+                          return a.offeredAmount - b.offeredAmount;
+                        })
+                        .map((bid) => (
                         <tr key={bid.bidId}>
                           <td className="px-4 py-3.5">
                             <div className="font-bold text-ink">
@@ -993,6 +1043,41 @@ export function ActiveLoadMarketplacePage() {
                                 />
                               )}
                             </div>
+                            {bid.carrierReliability && (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                <StatusBadge
+                                  tone={
+                                    bid.carrierReliability.reliabilityTier === 'HighReliability'
+                                      ? 'success'
+                                      : bid.carrierReliability.reliabilityTier === 'SteadyPerformance'
+                                        ? 'info'
+                                        : bid.carrierReliability.reliabilityTier === 'UnderMonitoring'
+                                          ? 'warning'
+                                          : 'neutral'
+                                  }
+                                  label={
+                                    bid.carrierReliability.isSampleSufficient &&
+                                    bid.carrierReliability.completionRatePercent !== null
+                                      ? `${t(`loads:marketplace.reliabilityTiers.${bid.carrierReliability.reliabilityTier}`, { defaultValue: bid.carrierReliability.reliabilityTier })} • ${t('loads:marketplace.reliabilityCompletion', { rate: bid.carrierReliability.completionRatePercent })}`
+                                      : t('loads:marketplace.reliabilityTiers.NewVerified')
+                                  }
+                                />
+                                {bid.carrierReliability.isRatingSampleSufficient &&
+                                  bid.carrierReliability.averageRating !== null && (
+                                    <span
+                                      dir="ltr"
+                                      className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-soft px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-warning-strong"
+                                    >
+                                      ★ {bid.carrierReliability.averageRating.toFixed(1)}{' '}
+                                      <span dir="auto" className="font-semibold">
+                                        {t('loads:marketplace.reliabilityReviews', {
+                                          count: bid.carrierReliability.publishedRatingsCount,
+                                        })}
+                                      </span>
+                                    </span>
+                                  )}
+                              </div>
+                            )}
                           </td>
                           <td className="px-4 py-3.5 font-bold tabular-nums text-ink">
                             {bid.offeredAmount.toLocaleString()} {bid.currencyCode}

@@ -3,6 +3,7 @@ using Hamoola.BuildingBlocks.Http;
 using Hamoola.BuildingBlocks.Resources;
 using Hamoola.Modules.Execution.Application.Features.Claims;
 using Hamoola.Modules.Execution.Application.Features.Execution;
+using Hamoola.Modules.Execution.Application.Features.Ratings;
 using Hamoola.Modules.Execution.Resources;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -191,6 +192,29 @@ internal static class ExecutionEndpoints
             EndpointResultMapper.ToOk(
                 await service.GetCarrierReliabilityAsync(providerAccountId, ct), http, loc, shared));
 
+        exec.MapPost("/loads/{loadId:guid}/rating", async (
+            Guid loadId,
+            SubmitTripRatingRequest request,
+            TripRatingsService service,
+            HttpContext http,
+            IStringLocalizer<ExecutionResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToCreated(
+                await service.SubmitRatingAsync(loadId, request, ct),
+                r => $"/api/v1/execution/carriers/{r.RatedProviderAccountId}/ratings",
+                http, loc, shared));
+
+        exec.MapGet("/carriers/{providerAccountId:guid}/ratings", async (
+            Guid providerAccountId,
+            TripRatingsService service,
+            HttpContext http,
+            IStringLocalizer<ExecutionResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await service.GetCarrierRatingsSummaryAsync(providerAccountId, ct), http, loc, shared));
+
         // ── Admin Control Tower ───────────────────────────────────────────────
         var admin = exec.MapGroup("/admin").WithTags("Admin — Execution Control Tower & Claims");
 
@@ -294,5 +318,34 @@ internal static class ExecutionEndpoints
             CancellationToken ct) =>
             EndpointResultMapper.ToOk(
                 await service.DecideClaimAsync(claimId, request, ct), http, loc, shared));
+
+        admin.MapGet("/ratings", async (
+            string? moderationStatus,
+            string? search,
+            int? page,
+            int? pageSize,
+            TripRatingsService service,
+            HttpContext http,
+            IStringLocalizer<ExecutionResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+        {
+            var res = await service.ListAdminRatingsAsync(
+                moderationStatus, search, page is > 0 ? page.Value : 1, pageSize is > 0 ? pageSize.Value : 20, ct);
+            if (!res.IsSuccess) return res.Error.ToErrorHttpResult(loc, shared, http);
+            return Results.Ok(ApiResponse<IReadOnlyList<TripRatingDto>>.Ok(
+                res.Value.Items, meta: res.Value.Meta, traceId: EndpointResultMapper.ResolveTraceId(http)));
+        });
+
+        admin.MapPost("/ratings/{ratingId:guid}/moderate", async (
+            Guid ratingId,
+            ModerateTripRatingRequest request,
+            TripRatingsService service,
+            HttpContext http,
+            IStringLocalizer<ExecutionResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await service.ModerateRatingAsync(ratingId, request, ct), http, loc, shared));
     }
 }

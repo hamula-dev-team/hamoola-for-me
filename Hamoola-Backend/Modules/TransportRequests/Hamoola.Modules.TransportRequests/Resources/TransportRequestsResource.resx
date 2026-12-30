@@ -234,4 +234,34 @@
   <data name="TransportRequests.Loads.InvalidBulkTripWeight" xml:space="preserve">
     <value>Each trip in the batch must specify a positive cargo weight.</value>
   </data>
+  <data name="TransportRequests.SavedLocations.InvalidLabel" xml:space="preserve">
+    <value>Saved location label must be between 2 and 120 characters.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.InvalidRole" xml:space="preserve">
+    <value>Location role must be Pickup, Dropoff, or Both.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.InvalidAppointmentMode" xml:space="preserve">
+    <value>Appointment mode must be FirstComeFirstServed or AppointmentRequired.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.InvalidCoordinates" xml:space="preserve">
+    <value>Please provide valid latitude and longitude coordinates together.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.AnchorRequired" xml:space="preserve">
+    <value>Select a verified city, logistics hub, or map pin before saving this location.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.InvalidGateTag" xml:space="preserve">
+    <value>One or more selected gate instruction tags are not supported.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.DuplicateLabel" xml:space="preserve">
+    <value>You already have an active saved location with this exact name.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.LimitReached" xml:space="preserve">
+    <value>You have reached the maximum number of active saved locations for this account.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.NotFound" xml:space="preserve">
+    <value>The requested saved location was not found.</value>
+  </data>
+  <data name="TransportRequests.SavedLocations.Forbidden" xml:space="preserve">
+    <value>You do not have permission to access or modify this saved location.</value>
+  </data>
 </root>

@@ -96,4 +96,31 @@
   <data name="Execution.Claims.DecisionNotesRequired" xml:space="preserve">
     <value>Detailed decision notes (at least 10 characters) and liability attribution are required.</value>
   </data>
+  <data name="Execution.Ratings.InvalidStars" xml:space="preserve">
+    <value>Please choose a rating between 1 and 5 stars.</value>
+  </data>
+  <data name="Execution.Ratings.InvalidTag" xml:space="preserve">
+    <value>One or more selected operational tags are not recognized.</value>
+  </data>
+  <data name="Execution.Ratings.CommentTooLong" xml:space="preserve">
+    <value>The rating note must not exceed 300 characters.</value>
+  </data>
+  <data name="Execution.Ratings.TripNotCompleted" xml:space="preserve">
+    <value>You can only rate a carrier after the trip is completed and settled.</value>
+  </data>
+  <data name="Execution.Ratings.WindowExpired" xml:space="preserve">
+    <value>The post-delivery rating window (14 days) for this trip has closed.</value>
+  </data>
+  <data name="Execution.Ratings.AlreadySubmitted" xml:space="preserve">
+    <value>A verified rating has already been submitted for this trip.</value>
+  </data>
+  <data name="Execution.Ratings.NotFound" xml:space="preserve">
+    <value>The requested trip rating was not found.</value>
+  </data>
+  <data name="Execution.Ratings.InvalidModerationStatus" xml:space="preserve">
+    <value>Moderation status must be either Published or HiddenByAdmin.</value>
+  </data>
+  <data name="Execution.Ratings.ModerationReasonRequired" xml:space="preserve">
+    <value>Please document a clear moderation reason (at least 10 characters).</value>
+  </data>
 </root>

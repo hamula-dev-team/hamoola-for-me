@@ -13,6 +13,7 @@ import {
   filePostClosureClaim,
   getShipperExecutionByLoad,
   regenerateDeliveryOtp,
+  submitTripRating,
 } from '../api/executionApi.ts';
 import type { TripExecutionDetailDto } from '../types/execution.types.ts';
 
@@ -33,6 +34,17 @@ const CLAIM_CATEGORIES = [
   'LateDeliveryPenalty',
   'DocumentDiscrepancy',
   'OtherOperationalClaim',
+] as const;
+
+const RATING_TAGS = [
+  'punctual',
+  'cargo_safe',
+  'clear_communication',
+  'clean_epod',
+  'delayed',
+  'handling_issue',
+  'communication_gap',
+  'docs_issue',
 ] as const;
 
 export interface ShipperExecutionPanelProps {
@@ -61,6 +73,9 @@ export function ShipperExecutionPanel({
   const [claimCategory, setClaimCategory] = useState<string>('CargoDamage');
   const [claimSummary, setClaimSummary] = useState('');
   const [claimedAmount, setClaimedAmount] = useState('');
+  const [ratingStars, setRatingStars] = useState<number>(5);
+  const [ratingTags, setRatingTags] = useState<string[]>(['punctual', 'cargo_safe']);
+  const [ratingComment, setRatingComment] = useState('');
   const confirmIdemRef = useRef<string | null>(null);
 
   const loadExecution = useCallback(
@@ -186,6 +201,39 @@ export function ShipperExecutionPanel({
       onNotifySuccess(t('execution:claims.filedSuccess'));
       await loadExecution();
       onLifecycleMutated?.();
+    } catch (err) {
+      onNotifyError(err instanceof ShipperApiError ? err.message : t('common:errors.apiUnavailable'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleRatingTag = (tag: string) => {
+    setRatingTags((prev) =>
+      prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag],
+    );
+  };
+
+  const handleSubmitRating = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const created = await submitTripRating(
+        loadId,
+        {
+          overallStars: ratingStars,
+          operationalTags: ratingTags,
+          commentText: ratingComment.trim() || null,
+        },
+        actor,
+      );
+      setRatingComment('');
+      onNotifySuccess(
+        created.moderationStatus === 'HeldForModeration'
+          ? t('execution:rating.submittedHeld')
+          : t('execution:rating.submittedSuccess'),
+      );
+      await loadExecution();
     } catch (err) {
       onNotifyError(err instanceof ShipperApiError ? err.message : t('common:errors.apiUnavailable'));
     } finally {
@@ -413,6 +461,130 @@ export function ShipperExecutionPanel({
           </div>
         )}
       </div>
+
+      {/* Wave 3A: One-Tap Verified Post-Delivery Rating Card */}
+      {detail.executionStatus === 'Completed' && (detail.canSubmitRating || detail.existingRating) && (
+        <div
+          data-testid="shipper-rating-card"
+          className="space-y-3 rounded-[14px] border border-primary-border bg-primary-soft/50 p-4"
+        >
+          {detail.existingRating ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-[14px] font-extrabold text-ink">
+                  {t('execution:rating.alreadyRatedTitle')}
+                </h3>
+                <div className="flex items-center gap-2">
+                  <span dir="ltr" className="text-[15px] font-extrabold text-warning-strong tabular-nums">
+                    {'★'.repeat(detail.existingRating.overallStars)}
+                    {'☆'.repeat(5 - detail.existingRating.overallStars)} ({detail.existingRating.overallStars}/5)
+                  </span>
+                  <StatusBadge
+                    tone={detail.existingRating.moderationStatus === 'Published' ? 'success' : 'warning'}
+                    label={
+                      detail.existingRating.moderationStatus === 'Published'
+                        ? t('execution:rating.publishedBadge')
+                        : t('execution:rating.heldBadge')
+                    }
+                  />
+                </div>
+              </div>
+              {detail.existingRating.operationalTags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {detail.existingRating.operationalTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11.5px] font-bold text-ink-secondary"
+                    >
+                      {t(`execution:rating.tags.${tag}`, { defaultValue: tag })}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {detail.existingRating.commentText && (
+                <p className="text-[12.5px] text-ink-secondary">{detail.existingRating.commentText}</p>
+              )}
+            </div>
+          ) : (
+            <form onSubmit={(e) => void handleSubmitRating(e)} className="space-y-3">
+              <div>
+                <h3 className="text-[14.5px] font-extrabold text-ink">
+                  {t('execution:rating.title')}
+                </h3>
+                <p className="mt-0.5 text-[12px] text-ink-secondary">
+                  {t('execution:rating.subtitle')}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[12.5px] font-bold text-ink-secondary">
+                  {t('execution:rating.starsLabel')}:
+                </span>
+                <div className="flex items-center gap-1" role="radiogroup" aria-label={t('execution:rating.starsLabel')}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      aria-label={`${star} / 5`}
+                      onClick={() => setRatingStars(star)}
+                      className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] border text-[18px] transition ${
+                        star <= ratingStars
+                          ? 'border-warning-border bg-warning-soft text-warning-strong'
+                          : 'border-line bg-surface text-ink-muted hover:border-warning-border'
+                      }`}
+                    >
+                      ★
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-[12px] font-bold text-ink-secondary">
+                  {t('execution:rating.tagsLabel')}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {RATING_TAGS.map((tag) => {
+                    const active = ratingTags.includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => toggleRatingTag(tag)}
+                        className={`min-h-[32px] cursor-pointer rounded-full border px-3 text-[11.5px] font-bold transition ${
+                          active
+                            ? 'border-primary bg-primary text-on-accent'
+                            : 'border-line bg-surface text-ink-secondary hover:border-primary'
+                        }`}
+                      >
+                        {t(`execution:rating.tags.${tag}`)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={ratingComment}
+                  onChange={(e) => setRatingComment(e.target.value)}
+                  placeholder={t('execution:rating.commentPlaceholder')}
+                  className="min-h-[40px] flex-1 rounded-[10px] border border-line bg-surface px-3 text-[13px] text-ink"
+                />
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="shipper-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[13px] font-extrabold text-on-accent hover:bg-primary-hover disabled:opacity-60"
+                >
+                  <span>{t('execution:rating.submit')}</span>
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
 
       {/* PH09 Independent Post-Closure Claims */}
       {detail.executionStatus === 'Completed' && (

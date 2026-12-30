@@ -1,3 +1,4 @@
+using Hamoola.Modules.Execution.Application.Features.Ratings;
 using Hamoola.Modules.Execution.Domain.Assignments;
 using Hamoola.Modules.Execution.Domain.Delivery;
 
@@ -60,7 +61,12 @@ public sealed record CarrierReliabilityDto(
     int MinimumTripsRequired,
     bool IsSampleSufficient,
     decimal? CompletionRatePercent,
-    decimal? CleanEpodRatePercent);
+    decimal? CleanEpodRatePercent,
+    string ReliabilityTier = "NewVerified",
+    int PublishedRatingsCount = 0,
+    int MinimumRatingsRequired = 3,
+    bool IsRatingSampleSufficient = false,
+    decimal? AverageRating = null);
 
 public sealed record PostClosureClaimDto(
     Guid ClaimId,
@@ -173,7 +179,9 @@ public sealed record TripExecutionDetailDto(
     DeliveryProofSummaryDto DeliveryProof,
     CarrierReliabilityDto CarrierReliability,
     IReadOnlyList<ExecutionTimelineEventDto> Timeline,
-    IReadOnlyList<PostClosureClaimDto> PostClosureClaims);
+    IReadOnlyList<PostClosureClaimDto> PostClosureClaims,
+    bool CanSubmitRating = false,
+    TripRatingDto? ExistingRating = null);
 
 public sealed record AssignDriverVehicleRequest(
     Guid? DriverId,

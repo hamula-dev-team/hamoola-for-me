@@ -1,0 +1,99 @@
+{
+  "pageTitle": "Saved Locations & Facilities",
+  "pageSubtitle": "Save your recurring warehouses, gates, dock hours, and contacts for one-click load creation.",
+  "breadcrumb": ["Loads", "Saved Locations"],
+  "privacyNotice": "Automatic Privacy Protection: Exact coordinates (ExactPin), facility names, contacts, and gate notes remain strictly private until an escrow-funded award. Only the approximate city or public hub area is visible on the load board.",
+  "addLocation": "Add Saved Location",
+  "editLocation": "Edit Saved Location",
+  "searchPlaceholder": "Search by label, facility, address, or contact...",
+  "filters": {
+    "All": "All",
+    "Pickup": "Pickup Sites",
+    "Dropoff": "Dropoff Sites",
+    "favorites": "Favorites Only"
+  },
+  "roles": {
+    "Pickup": "Pickup",
+    "Dropoff": "Dropoff",
+    "Both": "Pickup & Dropoff"
+  },
+  "appointmentModes": {
+    "FirstComeFirstServed": "First Come, First Served (FCFS)",
+    "AppointmentRequired": "Appointment Required"
+  },
+  "gateTags": {
+    "truck_gate": "Truck Gate",
+    "entry_permit": "Entry Permit Required",
+    "forklift_available": "Forklift Available",
+    "weighbridge": "Weighbridge On-Site"
+  },
+  "badges": {
+    "favorite": "Favorite",
+    "defaultPickup": "Default Pickup",
+    "defaultDropoff": "Default Dropoff",
+    "exactPinPrivate": "Private ExactPin",
+    "usageCount": "Used {{count}} times",
+    "hours24": "Open 24/7"
+  },
+  "actions": {
+    "toggleFavorite": "Toggle Favorite",
+    "setDefaultPickup": "Set Default Pickup",
+    "setDefaultDropoff": "Set Default Dropoff",
+    "edit": "Edit",
+    "archive": "Archive",
+    "save": "Save Location",
+    "update": "Save Changes",
+    "cancel": "Cancel"
+  },
+  "form": {
+    "label": "Short Location Label *",
+    "labelPlaceholder": "e.g., Sanaa Main Warehouse — Airport Rd",
+    "facilityName": "Facility / Warehouse Name",
+    "facilityPlaceholder": "e.g., Logistics Distribution Complex",
+    "locationRole": "Location Role",
+    "cityOrHub": "Verified City or Public Logistics Hub",
+    "selectCity": "Select verified city...",
+    "selectHub": "Optional: link to a public logistics hub...",
+    "mapHint": "Click the map to pin the exact truck gate (kept private until funded award).",
+    "addressLine": "Detailed Address",
+    "landmark": "Nearest Landmark",
+    "contactName": "Site Contact Name",
+    "contactPhone": "Site Contact Mobile",
+    "operatingHours": "Standard Operating Hours",
+    "operatingHoursPlaceholder": "e.g., 07:00 - 17:00",
+    "is24Hours": "Facility operates 24/7",
+    "appointmentMode": "Dock & Gate Access Mode",
+    "gateInstructions": "Truck Gate & Entry Instructions",
+    "gateInstructionsPlaceholder": "e.g., Enter through rear heavy-truck gate with dispatch notice...",
+    "gateTagsLabel": "Gate & Dock Capabilities",
+    "pinFlagsLabel": "Quick-Pin Preferences",
+    "isFavorite": "Mark as Favorite",
+    "isDefaultPickup": "Default Pickup Location",
+    "isDefaultDropoff": "Default Dropoff Location"
+  },
+  "picker": {
+    "title": "Pick from Saved Locations",
+    "placeholder": "Quick-fill from saved locations...",
+    "quickRouteBtn": "Quick-Fill Default Route ({{pickup}} → {{dropoff}})",
+    "appliedBadge": "Filled from \"{{label}}\" • Edits here apply only to this load and won't alter your saved facility.",
+    "saveCheckbox": "Save this site to \"Saved Locations\" for one-click reuse later",
+    "saveLabelPrompt": "Short name for this saved site",
+    "saveNowBtn": "Save to My Locations",
+    "savedToast": "Saved to your facility address book.",
+    "offHoursWarning": "Soft Reminder: Selected pickup time falls outside this facility's usual operating hours ({{hours}})."
+  },
+  "toasts": {
+    "created": "Saved location created successfully.",
+    "updated": "Saved location updated.",
+    "pinsUpdated": "Quick-pin preferences updated.",
+    "archived": "Location archived without affecting past or active loads."
+  },
+  "empty": {
+    "title": "No saved locations yet",
+    "description": "Save your recurring warehouses and loading sites to fill new loads in one click."
+  },
+  "archiveConfirm": {
+    "title": "Archive Saved Location",
+    "message": "\"{{label}}\" will be hidden from quick-pick lists without affecting any past or active loads."
+  }
+}

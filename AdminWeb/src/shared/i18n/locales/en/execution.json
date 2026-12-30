@@ -4,7 +4,19 @@
   "breadcrumb": ["Loads & Marketplace", "Execution Control Tower"],
   "tabs": {
     "trips": "Active Trips",
-    "claims": "Post-Closure Claims"
+    "claims": "Post-Closure Claims",
+    "ratings": "Ratings Moderation"
+  },
+  "activeExceptionBadge": "Active Exception",
+  "proofStatuses": {
+    "NotSubmitted": "Not Submitted",
+    "OtpIssued": "Delivery Code Active",
+    "PendingShipperConfirmation": "Awaiting Shipper Confirmation",
+    "VerifiedByOtp": "Verified by OTP",
+    "ConfirmedByShipper": "Confirmed by Shipper",
+    "AutoConfirmed": "Auto-Confirmed",
+    "OverriddenBySuperAdmin": "Approved by SuperAdmin",
+    "Disputed": "Disputed"
   },
   "filters": {
     "All": "All",
@@ -49,6 +61,10 @@
     "driverAndVehicle": "Assigned Driver & Vehicle",
     "otpAudit": "Delivery OTP Audit Log (Plaintext Never Exposed)",
     "otpAttempts": "Verification attempts: {{used}} / {{max}}",
+    "reliabilityLabel": "Carrier Operational Reliability & Rating",
+    "completionShort": "completion",
+    "epodShort": "clean ePOD",
+    "reliabilityBuilding": "Building history ({{count}} / {{min}} resolved trips)",
     "epodTitle": "Electronic Proof of Delivery Files",
     "resolveExceptionTitle": "Resolve Active Exception",
     "resolveNotesPlaceholder": "Document operational resolution notes (at least 5 characters)...",
@@ -107,5 +123,28 @@
     }
   },
   "emptyTrips": "No execution trips match the active filters.",
-  "emptyClaims": "No post-closure claims match the active filters."
+  "emptyClaims": "No post-closure claims match the active filters.",
+  "ratings": {
+    "colScore": "Rating",
+    "colStatus": "Moderation Status",
+    "colNote": "Note",
+    "moderateCta": "Moderate",
+    "modalTitle": "Moderate Trip Rating",
+    "decisionLabel": "Moderation Decision",
+    "reasonLabel": "Audit Reason (min 10 characters)",
+    "reasonPlaceholder": "Document why this rating is being published or hidden...",
+    "submitModeration": "Save Moderation Decision",
+    "moderatedSuccess": "Trip rating moderation decision saved.",
+    "empty": "No trip ratings match the active filter.",
+    "statuses": {
+      "All": "All",
+      "HeldForModeration": "Held for Review",
+      "Published": "Published",
+      "HiddenByAdmin": "Hidden by Admin"
+    },
+    "holdReasons": {
+      "OPEN_POST_CLOSURE_CLAIM": "Auto-held due to open post-closure claim",
+      "OPEN_LOAD_DISPUTE": "Auto-held due to open load dispute"
+    }
+  }
 }

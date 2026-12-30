@@ -129,5 +129,29 @@
   "empty": {
     "title": "No matching execution trips",
     "description": "Funded awards will appear here so you can assign drivers, update road milestones, and submit delivery proof."
+  },
+  "trustSnapshot": {
+    "title": "Performance Trust Snapshot",
+    "subtitle": "How your operational reliability and verified ratings appear to shippers on bids.",
+    "verifiedRating": "Verified Rating",
+    "unlockProgress": "Progress to Reliability Badge",
+    "unlockHint": "Operational percentages unlock after {{min}} resolved trips for fair sample sizing.",
+    "viewTrips": "Open Trips →",
+    "tiers": {
+      "HighReliability": "High Reliability",
+      "SteadyPerformance": "Steady Performance",
+      "UnderMonitoring": "Under Review",
+      "NewVerified": "Verified • Building History"
+    },
+    "tags": {
+      "punctual": "On Time",
+      "delayed": "Delay Note",
+      "cargo_safe": "Damage-Free",
+      "handling_issue": "Handling Note",
+      "clear_communication": "Clear Comms",
+      "communication_gap": "Comms Gap",
+      "clean_epod": "Clean ePOD",
+      "docs_issue": "Docs Note"
+    }
   }
 }
