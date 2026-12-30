@@ -124,6 +124,7 @@ class DeviceInfoService {
         final android = await plugin.androidInfo;
         final model = android.model.trim();
         final manufacturer = android.manufacturer.trim();
+        final osDeviceName = android.name.trim();
         final release = android.version.release.trim();
         final osName = release.isNotEmpty ? 'Android $release' : 'Android';
         final marketingName = await _safeMarketingName(
@@ -132,6 +133,7 @@ class DeviceInfoService {
           model,
         );
         final resolvedName = _formatAndroidName(
+          osDeviceName: osDeviceName,
           marketingName: marketingName,
           manufacturer: manufacturer,
           model: model,
@@ -202,10 +204,18 @@ class DeviceInfoService {
   }
 
   String _formatAndroidName({
+    required String osDeviceName,
     required String marketingName,
     required String manufacturer,
     required String model,
   }) {
+    final normalizedOsName = osDeviceName.trim();
+    if (normalizedOsName.isNotEmpty &&
+        normalizedOsName.toLowerCase() != model.toLowerCase() &&
+        normalizedOsName.toLowerCase() != 'android' &&
+        normalizedOsName.toLowerCase() != 'localhost') {
+      return normalizedOsName;
+    }
     if (marketingName.isNotEmpty && marketingName != model) {
       return marketingName;
     }

@@ -113,8 +113,10 @@ class DeviceInfoService {
         final android = await _deviceInfoPlugin.androidInfo;
         final rawModel = android.model.trim();
         final rawBrand = android.brand.trim();
+        final osDeviceName = android.name.trim();
         final marketing = _safeLookupMarketingName(DeviceType.android, rawModel);
         final resolvedName = _resolveAndroidName(
+          osDeviceName: osDeviceName,
           marketingName: marketing,
           brand: rawBrand,
           model: rawModel,
@@ -165,10 +167,18 @@ class DeviceInfoService {
   }
 
   String _resolveAndroidName({
+    required String osDeviceName,
     required String marketingName,
     required String brand,
     required String model,
   }) {
+    final normalizedOsName = osDeviceName.trim();
+    if (normalizedOsName.isNotEmpty &&
+        normalizedOsName.toLowerCase() != model.toLowerCase() &&
+        normalizedOsName.toLowerCase() != 'android' &&
+        normalizedOsName.toLowerCase() != 'localhost') {
+      return normalizedOsName;
+    }
     if (marketingName.isNotEmpty &&
         marketingName.toLowerCase() != model.toLowerCase()) {
       return marketingName;
