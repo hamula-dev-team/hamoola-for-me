@@ -141,7 +141,8 @@ internal sealed class SystemSettingsService(
                 actorUserId: actorId,
                 actorRole: actorRole,
                 nowUtc: nowUtc,
-                maxPendingBidsPerTransportPartner: req.MaxPendingBidsPerTransportPartner);
+                maxPendingBidsPerTransportPartner: req.MaxPendingBidsPerTransportPartner,
+                maxBulkLoadsPerBatch: req.MaxBulkLoadsPerBatch);
 
             db.SystemSettings.Add(nextEntity);
 
@@ -200,6 +201,7 @@ internal sealed class SystemSettingsService(
             || req.BidWithdrawCutoffMinutes < 0
             || req.MaxPendingBidsPerIndependentDriver < 1
             || req.MaxPendingBidsPerTransportPartner < 1
+            || req.MaxBulkLoadsPerBatch is < 1 or > 200
             || req.ReversalResponseWindowMinutes < 5
             || req.FreeReversalHoursBeforePickup < 0
             || req.LateReversalCompensationRate is < 0m or > 1m
@@ -247,6 +249,7 @@ internal sealed class SystemSettingsService(
         ["bidWithdrawCutoffMinutes"] = s.BidWithdrawCutoffMinutes,
         ["maxPendingBidsPerIndependentDriver"] = s.MaxPendingBidsPerIndependentDriver,
         ["maxPendingBidsPerTransportPartner"] = s.MaxPendingBidsPerTransportPartner,
+        ["maxBulkLoadsPerBatch"] = s.MaxBulkLoadsPerBatch,
         ["reversalResponseWindowMinutes"] = s.ReversalResponseWindowMinutes,
         ["freeReversalHoursBeforePickup"] = s.FreeReversalHoursBeforePickup,
         ["lateReversalCompensationRate"] = s.LateReversalCompensationRate,
@@ -290,6 +293,7 @@ internal sealed class SystemSettingsService(
         ["bidWithdrawCutoffMinutes"] = r.BidWithdrawCutoffMinutes,
         ["maxPendingBidsPerIndependentDriver"] = r.MaxPendingBidsPerIndependentDriver,
         ["maxPendingBidsPerTransportPartner"] = r.MaxPendingBidsPerTransportPartner,
+        ["maxBulkLoadsPerBatch"] = r.MaxBulkLoadsPerBatch,
         ["reversalResponseWindowMinutes"] = r.ReversalResponseWindowMinutes,
         ["freeReversalHoursBeforePickup"] = r.FreeReversalHoursBeforePickup,
         ["lateReversalCompensationRate"] = decimal.Round(r.LateReversalCompensationRate, 4, MidpointRounding.AwayFromZero),
@@ -347,7 +351,8 @@ internal sealed class SystemSettingsService(
         s.CreatedByActorUserId,
         s.CreatedByRole,
         s.CreatedAtUtc,
-        s.MaxPendingBidsPerTransportPartner);
+        s.MaxPendingBidsPerTransportPartner,
+        s.MaxBulkLoadsPerBatch);
 
     private static SystemSettingsAuditLogDto MapAuditEntry(SystemSettingsAuditLog entry)
     {

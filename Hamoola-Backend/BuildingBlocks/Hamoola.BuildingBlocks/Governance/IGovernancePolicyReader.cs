@@ -94,4 +94,5 @@ public sealed record GovernanceSystemSettingsDto(
     int BiddingAntiSnipingThresholdMinutes = 0,
     int BiddingAntiSnipingExtendMinutes = 0,
     int BiddingAntiSnipingMaxExtensions = 0,
-    int MaxPendingBidsPerTransportPartner = 50);
+    int MaxPendingBidsPerTransportPartner = 50,
+    int MaxBulkLoadsPerBatch = 30);

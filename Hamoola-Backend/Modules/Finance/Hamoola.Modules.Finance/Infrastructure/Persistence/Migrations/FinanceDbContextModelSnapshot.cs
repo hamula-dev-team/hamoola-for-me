@@ -321,6 +321,19 @@ namespace Hamoola.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("dispute_id");
 
+                    b.Property<string>("DisputeLockReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("dispute_lock_reason");
+
+                    b.Property<DateTimeOffset?>("DisputeLockedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dispute_locked_at_utc");
+
+                    b.Property<Guid?>("DisputeLockedByActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("dispute_locked_by_actor_user_id");
+
                     b.Property<decimal>("FreightAmount")
                         .HasPrecision(20, 4)
                         .HasColumnType("numeric(20,4)")
@@ -338,6 +351,12 @@ namespace Hamoola.Modules.Finance.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("idempotency_key");
+
+                    b.Property<bool>("IsDisputeLocked")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_dispute_locked");
 
                     b.Property<string>("LastFailureCode")
                         .HasColumnType("text")

@@ -198,6 +198,7 @@ export function PoliciesTable({
 
                     <td className="px-4 py-3.5">
                       {row.maxPublishedLoadsOverride === null &&
+                      row.maxPendingBidsMode !== 'Unlimited' &&
                       row.maxPendingBidsOverride === null ? (
                         <span className="text-[12.5px] font-medium text-ink-muted">
                           {t('policies:badges.globalDefault')}
@@ -212,14 +213,19 @@ export function PoliciesTable({
                               tone="info"
                             />
                           )}
-                          {row.maxPendingBidsOverride !== null && (
+                          {row.maxPendingBidsMode === 'Unlimited' ? (
+                            <StatusBadge
+                              label={t('policies:badges.bidsUnlimited')}
+                              tone="success"
+                            />
+                          ) : row.maxPendingBidsOverride !== null ? (
                             <StatusBadge
                               label={t('policies:badges.bidsCap', {
                                 count: row.maxPendingBidsOverride,
                               })}
                               tone="warning"
                             />
-                          )}
+                          ) : null}
                         </div>
                       )}
                     </td>

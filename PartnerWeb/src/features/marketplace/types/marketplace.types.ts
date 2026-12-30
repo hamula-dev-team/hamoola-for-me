@@ -115,6 +115,26 @@ export interface MarketplaceLoadSummaryDto {
   destinationAnchorSource?: string;
   originPublicAnchor?: MarketplacePublicAnchorDto | null;
   destinationPublicAnchor?: MarketplacePublicAnchorDto | null;
+  hasPublishPreHold?: boolean;
+}
+
+export interface PartnerDashboardRecentBidDto {
+  bidId: string;
+  publishingCycleId: string;
+  publicLoadNumber: string;
+  offeredAmount: number;
+  loadCurrency: string;
+  bidStatus: string;
+  updatedAtUtc: string;
+}
+
+export interface PartnerMarketplaceDashboardSummaryDto {
+  availableMarketplaceLoadsCount: number;
+  instantBookAvailableCount: number;
+  myPendingBidsCount: number;
+  myAcceptedAwardsCount: number;
+  myOpenDisputesCount: number;
+  recentBids: PartnerDashboardRecentBidDto[];
 }
 
 export interface LoadAttachmentDto {

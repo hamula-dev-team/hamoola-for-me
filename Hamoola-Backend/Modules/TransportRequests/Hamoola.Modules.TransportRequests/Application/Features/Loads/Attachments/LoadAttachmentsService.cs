@@ -339,6 +339,12 @@ internal sealed class LoadAttachmentsService(
                 new DomainError("TransportRequests.Loads.AttachmentNotFound", ErrorKind.NotFound));
         }
 
+        if (attachment.LegalHoldActive)
+        {
+            return Result<AttachmentDeletionResultDto>.Failure(
+                new DomainError("TransportRequests.Loads.AttachmentUnderLegalHold", ErrorKind.Conflict));
+        }
+
         var nowUtc = timeProvider.GetUtcNow();
         attachment.MarkSoftDeleted(nowUtc);
         load.BumpDraftUpdated(nowUtc);
@@ -445,5 +451,7 @@ internal sealed class LoadAttachmentsService(
         a.CreatedAtUtc,
         $"/api/v1/transport-requests/loads/{a.LoadId}/attachments/{a.AttachmentId}/content",
         load?.RowVersion.ToString(),
-        load?.DraftVersion);
+        load?.DraftVersion,
+        a.LegalHoldActive,
+        a.LegalHoldReason);
 }

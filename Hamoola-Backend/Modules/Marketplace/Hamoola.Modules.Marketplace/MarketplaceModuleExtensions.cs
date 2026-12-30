@@ -8,6 +8,7 @@ using Hamoola.Modules.Marketplace.Application.Features.Bidding;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Publishing;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
 using Hamoola.Modules.Marketplace.Application.Features.Operations;
+using Hamoola.Modules.Marketplace.Application.Features.Outbox;
 using Hamoola.Modules.Marketplace.Infrastructure.Identity;
 using Hamoola.Modules.Marketplace.Infrastructure.Persistence;
 using Hamoola.Modules.Marketplace.Infrastructure.Persistence.Queries;
@@ -60,6 +61,8 @@ public static class MarketplaceModuleExtensions
         services.AddScoped<AwardingService>();
         services.AddScoped<ReversalsAndDisputesService>();
         services.AddScoped<AdminMarketplaceOperationsService>();
+        services.AddScoped<MarketplaceDashboardSummaryService>();
+        services.AddHostedService<MarketplaceOutboxDispatcher>();
 
         return services;
     }

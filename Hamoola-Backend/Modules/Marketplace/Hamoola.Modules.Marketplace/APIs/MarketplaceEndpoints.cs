@@ -3,6 +3,7 @@ using Hamoola.BuildingBlocks.Http;
 using Hamoola.BuildingBlocks.Resources;
 using Hamoola.Modules.Marketplace.Application.Features.Bidding;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
+using Hamoola.Modules.Marketplace.Application.Features.Operations;
 using Hamoola.Modules.Marketplace.Resources;
 using System.Globalization;
 using Microsoft.AspNetCore.Builder;
@@ -19,6 +20,17 @@ internal static class MarketplaceEndpoints
     {
         var group = endpoints.MapGroup("/api/v1/marketplace")
             .WithTags("Marketplace - Published Loads & Bids");
+
+        group.MapGet("/partner-dashboard-summary", async (
+            MarketplaceDashboardSummaryService svc,
+            HttpContext http,
+            IStringLocalizer<MarketplaceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.GetPartnerSummaryAsync(ct), http, loc, shared))
+            .WithName("GetPartnerMarketplaceDashboardSummary")
+            .WithSummary("Returns bounded real-time Marketplace opportunities, active bids, active awards, and disputes for PartnerWeb Dashboard.")
+            .Produces<ApiResponse<PartnerMarketplaceDashboardSummaryDto>>(StatusCodes.Status200OK);
 
         group.MapGet("/loads", async (
             Guid? originRegionId,

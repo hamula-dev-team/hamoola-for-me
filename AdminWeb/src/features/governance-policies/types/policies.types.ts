@@ -8,6 +8,8 @@ export type ActorRoleCode =
   | 'TransportPartner'
   | 'IndependentDriver';
 
+export type MaxPendingBidsMode = 'InheritDefault' | 'CustomLimit' | 'Unlimited';
+
 export type ActorCapabilityKey =
   | 'canCreateAndPublishLoads'
   | 'canUsePrivateNetwork'
@@ -49,6 +51,7 @@ export interface ActorOperationPolicyDto {
   canWithdrawPayout: boolean;
   maxPublishedLoadsOverride: number | null;
   maxPendingBidsOverride: number | null;
+  maxPendingBidsMode?: MaxPendingBidsMode;
   isActive: boolean;
   updatedAtUtc?: string | null;
   rowVersion?: string | null;
@@ -83,6 +86,7 @@ export interface ActorPolicyFormInput {
   canInstantBook: boolean;
   canRequestReversal: boolean;
   maxPublishedLoadsOverride: string;
+  maxPendingBidsMode: MaxPendingBidsMode;
   maxPendingBidsOverride: string;
   isActive: boolean;
   auditReason: string;

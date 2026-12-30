@@ -48,6 +48,8 @@ public static class TransportRequestsModuleExtensions
         services.AddScoped<LoadItemsProcessor>();
         services.AddScoped<LoadAttachmentsService>();
         services.AddScoped<LoadDraftsService>();
+        services.AddScoped<BulkLoadCreationService>();
+        services.AddScoped<ShipperDashboardSummaryService>();
         services.AddScoped<PublishLoadService>();
         services.AddScoped<ITransportLoadOperationsGateway, TransportLoadOperationsGateway>();
         services.AddHostedService<TransportRequestsOutboxDispatcher>();

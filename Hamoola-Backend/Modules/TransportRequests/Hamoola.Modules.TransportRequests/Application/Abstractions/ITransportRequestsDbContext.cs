@@ -8,6 +8,7 @@ namespace Hamoola.Modules.TransportRequests.Application.Abstractions;
 internal interface ITransportRequestsDbContext
 {
     DbSet<Load> Loads { get; }
+    DbSet<LoadCreationBatch> LoadCreationBatches { get; }
     DbSet<LoadLocation> LoadLocations { get; }
     DbSet<LoadItem> LoadItems { get; }
     DbSet<LoadHandlingRequirement> LoadHandlingRequirements { get; }

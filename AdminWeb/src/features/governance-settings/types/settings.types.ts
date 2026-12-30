@@ -21,6 +21,7 @@ export interface SystemSettingsSnapshotDto {
   noShowGraceMinutes: number;
   maxActiveDraftsPerOwner: number;
   maxActivePublishedLoadsPerOwner: number;
+  maxBulkLoadsPerBatch?: number;
 
   // 2. Stops, Items & Attachments
   maxStopsPerLoad: number;
@@ -50,6 +51,7 @@ export interface SystemSettingsSnapshotDto {
   maxBidRevisionsPerBid: number;
   bidWithdrawCutoffMinutes: number;
   maxPendingBidsPerIndependentDriver: number;
+  maxPendingBidsPerTransportPartner?: number;
   reversalResponseWindowMinutes: number;
   freeReversalHoursBeforePickup: number;
   lateReversalCompensationRate: number;
@@ -87,6 +89,7 @@ export interface SystemSettingsFormDraft {
   noShowGraceMinutes: string;
   maxActiveDraftsPerOwner: string;
   maxActivePublishedLoadsPerOwner: string;
+  maxBulkLoadsPerBatch: string;
 
   maxStopsPerLoad: string;
   allowMultistopForIndividual: boolean;
@@ -114,6 +117,7 @@ export interface SystemSettingsFormDraft {
   maxBidRevisionsPerBid: string;
   bidWithdrawCutoffMinutes: string;
   maxPendingBidsPerIndependentDriver: string;
+  maxPendingBidsPerTransportPartner: string;
   reversalResponseWindowMinutes: string;
   freeReversalHoursBeforePickup: string;
   lateReversalCompensationPercent: string;
@@ -154,6 +158,7 @@ export function snapshotToDraft(
     noShowGraceMinutes: String(s.noShowGraceMinutes),
     maxActiveDraftsPerOwner: String(s.maxActiveDraftsPerOwner),
     maxActivePublishedLoadsPerOwner: String(s.maxActivePublishedLoadsPerOwner),
+    maxBulkLoadsPerBatch: String(s.maxBulkLoadsPerBatch ?? 30),
 
     maxStopsPerLoad: String(s.maxStopsPerLoad),
     allowMultistopForIndividual: s.allowMultistopForIndividual,
@@ -188,6 +193,9 @@ export function snapshotToDraft(
     bidWithdrawCutoffMinutes: String(s.bidWithdrawCutoffMinutes),
     maxPendingBidsPerIndependentDriver: String(
       s.maxPendingBidsPerIndependentDriver,
+    ),
+    maxPendingBidsPerTransportPartner: String(
+      s.maxPendingBidsPerTransportPartner ?? 50,
     ),
     reversalResponseWindowMinutes: String(s.reversalResponseWindowMinutes),
     freeReversalHoursBeforePickup: String(s.freeReversalHoursBeforePickup),
@@ -259,6 +267,11 @@ export function computeSettingsDiff(
     'maxActivePublishedLoadsPerOwner',
     current.maxActivePublishedLoadsPerOwner,
     draft.maxActivePublishedLoadsPerOwner,
+  );
+  checkNum(
+    'maxBulkLoadsPerBatch',
+    current.maxBulkLoadsPerBatch ?? 30,
+    draft.maxBulkLoadsPerBatch,
   );
 
   checkNum('maxStopsPerLoad', current.maxStopsPerLoad, draft.maxStopsPerLoad);
@@ -396,6 +409,11 @@ export function computeSettingsDiff(
     'maxPendingBidsPerIndependentDriver',
     current.maxPendingBidsPerIndependentDriver,
     draft.maxPendingBidsPerIndependentDriver,
+  );
+  checkNum(
+    'maxPendingBidsPerTransportPartner',
+    current.maxPendingBidsPerTransportPartner ?? 50,
+    draft.maxPendingBidsPerTransportPartner,
   );
   checkNum(
     'reversalResponseWindowMinutes',

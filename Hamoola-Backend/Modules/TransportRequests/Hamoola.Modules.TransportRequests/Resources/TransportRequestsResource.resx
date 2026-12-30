@@ -213,4 +213,25 @@
   <data name="TransportRequests.Loads.CannotRepublishInCurrentStatus" xml:space="preserve">
     <value>This load cannot be republished in its current status.</value>
   </data>
+  <data name="TransportRequests.Loads.AttachmentUnderLegalHold" xml:space="preserve">
+    <value>This attachment is under Legal Hold for dispute evidence preservation and cannot be deleted.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkIdempotencyRequired" xml:space="preserve">
+    <value>An idempotency key is required to safely create a bulk load batch.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkIdempotencyPayloadMismatch" xml:space="preserve">
+    <value>This bulk creation key was already used with a different payload.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkTripsRequired" xml:space="preserve">
+    <value>At least one trip specification is required for bulk load creation.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkBatchLimitExceeded" xml:space="preserve">
+    <value>The requested number of trips exceeds the configured maximum per batch.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkAttachmentsTotalSizeExceeded" xml:space="preserve">
+    <value>The projected total size of copied attachments exceeds the batch safety limit.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidBulkTripWeight" xml:space="preserve">
+    <value>Each trip in the batch must specify a positive cargo weight.</value>
+  </data>
 </root>

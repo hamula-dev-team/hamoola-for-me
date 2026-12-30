@@ -347,6 +347,12 @@ export function MarketplaceLoadDetailsPage() {
                       {load.publicLoadNumber}
                     </span>
                     <StatusBadge label={pricingLabel} tone={load.pricingMode === 'OpenBidding' ? 'info' : 'success'} showDot />
+                    {(load.hasPublishPreHold || load.pricingMode === 'FixedPriceInstantBook') && (
+                      <StatusBadge
+                        label={t('marketplace:search.mapFirst.preHoldBadge')}
+                        tone="success"
+                      />
+                    )}
                     <StatusBadge label={audienceLabel} tone="neutral" />
                     {load.ownBidStatus && (
                       <StatusBadge

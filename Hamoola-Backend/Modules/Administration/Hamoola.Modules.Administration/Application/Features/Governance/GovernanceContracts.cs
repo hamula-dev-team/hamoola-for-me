@@ -151,7 +151,8 @@ public sealed record SystemSettingsSnapshotDto(
     Guid CreatedByActorUserId,
     string CreatedByRole,
     DateTimeOffset CreatedAtUtc,
-    int MaxPendingBidsPerTransportPartner = 50);
+    int MaxPendingBidsPerTransportPartner = 50,
+    int MaxBulkLoadsPerBatch = 30);
 
 public sealed record SystemSettingsAuditLogDto(
     Guid AuditId,
@@ -205,7 +206,8 @@ public sealed record PublishSystemSettingsRequest(
     int DisputeClaimWindowHours,
     int SagaMaxAutoRetries,
     string ChangeReason,
-    int MaxPendingBidsPerTransportPartner = 50);
+    int MaxPendingBidsPerTransportPartner = 50,
+    int MaxBulkLoadsPerBatch = 30);
 
 public sealed record PublicCommissionRateDto(
     string ActorRoleCode,
@@ -244,4 +246,5 @@ public sealed record PublicGovernanceLimitsDto(
     int DefaultDriverSearchRadiusKm,
     int MaxDriverSearchRadiusKm,
     bool RequirePreHoldOnInstantBookPublish,
-    bool AllowOpenBiddingWithZeroBalance);
+    bool AllowOpenBiddingWithZeroBalance,
+    int MaxBulkLoadsPerBatch = 30);

@@ -38,6 +38,19 @@
         "goToVerify": "الانتقال لتوثيق الهوية",
         "goToUpgrade": "الترقية إلى شاحن تجاري",
         "goToDocuments": "عرض ملفي ووثائقي"
+      },
+      "opsHub": {
+        "subtitle": "ملخص فوري لحمولاتك ومسوداتك والدفعات المتعددة",
+        "newSingleLoad": "حمولة واحدة جديدة",
+        "newBulkBatch": "حمولات متعددة",
+        "drafts": "مسودات",
+        "published": "منشورة الآن",
+        "fundedAndTransit": "ممولة / قيد التنفيذ",
+        "bulkBatches": "دفعات متعددة",
+        "completed": "مكتملة",
+        "disputed": "متنازع عليها",
+        "recentLoadsTitle": "أحدث الحمولات",
+        "loadError": "تعذر تحميل ملخص الحمولات حالياً."
       }
     },
     "LifecycleStepper": {

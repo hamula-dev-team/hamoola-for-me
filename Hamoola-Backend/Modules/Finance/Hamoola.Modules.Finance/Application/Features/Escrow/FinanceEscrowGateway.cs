@@ -65,6 +65,12 @@ internal sealed class FinanceEscrowGateway(
                     new DomainError("Finance.Escrow.PreHoldNotFound", ErrorKind.NotFound));
             }
 
+            if (preHold.LoadId != command.LoadId || preHold.OwnerAccountId != command.OwnerAccountId)
+            {
+                return Result<AwardEscrowHoldResult>.Failure(
+                    new DomainError("Finance.Escrow.PreHoldMismatch", ErrorKind.Conflict));
+            }
+
             if (preHold.OperationStage == "ActiveEscrowHeld" && preHold.LoadAwardId == command.LoadAwardId && preHold.HoldLedgerCommitId.HasValue)
             {
                 return Result<AwardEscrowHoldResult>.Success(new AwardEscrowHoldResult(
@@ -491,6 +497,274 @@ internal sealed class FinanceEscrowGateway(
                 escrowStage = escrow.OperationStage,
                 failureCode = command.FailureCode,
                 occurredAtUtc = nowUtc,
+            }),
+            nowUtc: nowUtc));
+
+        await db.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
+    public async Task<Result<PublishPreHoldResult>> CreatePublishPreHoldAsync(
+        CreatePublishPreHoldCommand command,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(command.IdempotencyKey))
+        {
+            return Result<PublishPreHoldResult>.Failure(
+                new DomainError("Finance.Escrow.IdempotencyRequired", ErrorKind.Validation));
+        }
+
+        var normalizedCurrency = Wallet.NormalizeCurrencyCode(command.CurrencyCode);
+        if (normalizedCurrency is null)
+        {
+            return Result<PublishPreHoldResult>.Failure(
+                new DomainError("Finance.Wallets.InvalidCurrencyCode", ErrorKind.Validation));
+        }
+
+        var key = command.IdempotencyKey.Trim();
+        var existingByIdem = await db.EscrowOperations
+            .FirstOrDefaultAsync(x => x.OwnerAccountId == command.OwnerAccountId && x.IdempotencyKey == key, ct);
+        if (existingByIdem is not null && existingByIdem.HoldLedgerCommitId.HasValue)
+        {
+            return Result<PublishPreHoldResult>.Success(new PublishPreHoldResult(
+                existingByIdem.EscrowOperationId,
+                existingByIdem.HoldLedgerCommitId.Value,
+                existingByIdem.TotalHoldAmount,
+                existingByIdem.CurrencyCode,
+                existingByIdem.HeldAtUtc ?? existingByIdem.CreatedAtUtc));
+        }
+
+        var totalHoldAmount = decimal.Round(command.FreightAmount + command.OwnerFeeAmount, 4, MidpointRounding.AwayFromZero);
+        if (command.FreightAmount <= 0m || command.OwnerFeeAmount < 0m || totalHoldAmount <= 0m)
+        {
+            return Result<PublishPreHoldResult>.Failure(
+                new DomainError("Finance.Escrow.InvalidAmounts", ErrorKind.Validation));
+        }
+
+        var walletRes = await ledgerService.EnsureWalletWithLedgerAccountAsync(
+            command.OwnerAccountId,
+            normalizedCurrency,
+            command.ConfirmedByActorUserId,
+            ct);
+        if (!walletRes.IsSuccess)
+        {
+            return Result<PublishPreHoldResult>.Failure(walletRes.Error!);
+        }
+
+        var (ownerWallet, ownerLedgerAccount) = walletRes.Value!;
+        if (ownerWallet.AvailableBalance < totalHoldAmount)
+        {
+            return Result<PublishPreHoldResult>.Failure(
+                new DomainError("Finance.Wallets.InsufficientAvailableBalance", ErrorKind.Unprocessable));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var escrowOperationId = Guid.CreateVersion7();
+
+        var commitRes = await ledgerService.PostBalancedCommitAsync(new PostLedgerCommitCommand(
+            IdempotencyScope: "PublishPreHold",
+            IdempotencyKey: $"publish-prehold:{command.OwnerAccountId:N}:{key}",
+            SourceOperationType: "EscrowOperation",
+            SourceOperationId: escrowOperationId,
+            CommitType: "PublishPreHold",
+            CurrencyCode: normalizedCurrency,
+            CreatedByActorUserId: command.ConfirmedByActorUserId,
+            Notes: $"InstantBook PublishPreHold for load {command.LoadId} / cycle {command.PublishingCycleId}",
+            Lines:
+            [
+                new PostLedgerLineCommand(ownerLedgerAccount.LedgerAccountId, "Available", "Debit", totalHoldAmount, "Publish pre-hold debit from available balance"),
+                new PostLedgerLineCommand(ownerLedgerAccount.LedgerAccountId, "Held", "Credit", totalHoldAmount, "Publish pre-hold credit into held bucket"),
+            ]), ct);
+
+        if (!commitRes.IsSuccess)
+        {
+            return Result<PublishPreHoldResult>.Failure(commitRes.Error!);
+        }
+
+        var createdPreHold = EscrowOperation.CreatePublishPreHold(
+            escrowOperationId: escrowOperationId,
+            loadId: command.LoadId,
+            publishingCycleId: command.PublishingCycleId,
+            ownerAccountId: command.OwnerAccountId,
+            ownerWalletId: ownerWallet.WalletId,
+            confirmedByActorUserId: command.ConfirmedByActorUserId,
+            freightAmount: command.FreightAmount,
+            ownerFeeAmount: command.OwnerFeeAmount,
+            providerCommissionAmount: command.ProviderCommissionAmount,
+            currencyCode: normalizedCurrency,
+            settingsSnapshotVersion: command.SettingsSnapshotVersion,
+            ownerCommissionRateSnapshot: command.OwnerCommissionRateSnapshot,
+            providerCommissionRateSnapshot: command.ProviderCommissionRateSnapshot,
+            holdLedgerCommitId: commitRes.Value!.LedgerCommitId,
+            idempotencyKey: key,
+            nowUtc: nowUtc);
+
+        if (!createdPreHold.IsSuccess)
+        {
+            return Result<PublishPreHoldResult>.Failure(createdPreHold.Error!);
+        }
+
+        db.EscrowOperations.Add(createdPreHold.Value!);
+        db.OutboxMessages.Add(FinanceOutboxMessage.CreatePending(
+            eventType: "Finance.PublishPreHoldCreatedV1",
+            sourceOperationType: "EscrowOperation",
+            sourceOperationId: escrowOperationId,
+            payloadJson: JsonSerializer.Serialize(new
+            {
+                escrowOperationId,
+                loadId = command.LoadId,
+                publishingCycleId = command.PublishingCycleId,
+                holdLedgerCommitId = commitRes.Value!.LedgerCommitId,
+                totalHoldAmount,
+                currencyCode = normalizedCurrency,
+                heldAtUtc = nowUtc,
+            }),
+            nowUtc: nowUtc));
+
+        await db.SaveChangesAsync(ct);
+
+        return Result<PublishPreHoldResult>.Success(new PublishPreHoldResult(
+            escrowOperationId,
+            commitRes.Value!.LedgerCommitId,
+            totalHoldAmount,
+            normalizedCurrency,
+            nowUtc));
+    }
+
+    public async Task<Result<ReleasePreHoldResult>> ReleasePublishPreHoldAsync(
+        ReleasePublishPreHoldCommand command,
+        CancellationToken ct = default)
+    {
+        var escrow = await db.EscrowOperations
+            .FirstOrDefaultAsync(x => x.EscrowOperationId == command.EscrowOperationId, ct);
+        if (escrow is null)
+        {
+            return Result<ReleasePreHoldResult>.Failure(
+                new DomainError("Finance.Escrow.PreHoldNotFound", ErrorKind.NotFound));
+        }
+
+        if (escrow.OperationStage == "PreHoldReleased" && escrow.SettledLedgerCommitId.HasValue)
+        {
+            return Result<ReleasePreHoldResult>.Success(new ReleasePreHoldResult(
+                escrow.EscrowOperationId,
+                escrow.SettledLedgerCommitId.Value,
+                escrow.TotalHoldAmount,
+                escrow.CurrencyCode,
+                escrow.SettledAtUtc ?? escrow.UpdatedAtUtc));
+        }
+
+        if (escrow.OperationStage != "PublishPreHold")
+        {
+            return Result<ReleasePreHoldResult>.Failure(
+                new DomainError("Finance.Escrow.NotInPreHoldStage", ErrorKind.Conflict));
+        }
+
+        var walletRes = await ledgerService.EnsureWalletWithLedgerAccountAsync(
+            escrow.OwnerAccountId,
+            escrow.CurrencyCode,
+            command.RequestedByActorUserId,
+            ct);
+        if (!walletRes.IsSuccess)
+        {
+            return Result<ReleasePreHoldResult>.Failure(walletRes.Error!);
+        }
+
+        var (_, ownerLedger) = walletRes.Value!;
+        var nowUtc = timeProvider.GetUtcNow();
+
+        var commitRes = await ledgerService.PostBalancedCommitAsync(new PostLedgerCommitCommand(
+            IdempotencyScope: "PublishPreHoldRelease",
+            IdempotencyKey: $"publish-prehold-release:{escrow.EscrowOperationId:N}",
+            SourceOperationType: "EscrowOperation",
+            SourceOperationId: escrow.EscrowOperationId,
+            CommitType: "PublishPreHoldRelease",
+            CurrencyCode: escrow.CurrencyCode,
+            CreatedByActorUserId: command.RequestedByActorUserId,
+            Notes: string.IsNullOrWhiteSpace(command.ReasonNotes)
+                ? $"Release PublishPreHold for load {escrow.LoadId}"
+                : command.ReasonNotes.Trim(),
+            Lines:
+            [
+                new PostLedgerLineCommand(ownerLedger.LedgerAccountId, "Held", "Debit", escrow.TotalHoldAmount, "Release publish pre-hold from held bucket"),
+                new PostLedgerLineCommand(ownerLedger.LedgerAccountId, "Available", "Credit", escrow.TotalHoldAmount, "Return publish pre-hold to available balance"),
+            ],
+            AllowDebitWhenFrozen: true), ct);
+
+        if (!commitRes.IsSuccess)
+        {
+            return Result<ReleasePreHoldResult>.Failure(commitRes.Error!);
+        }
+
+        var markRes = escrow.MarkPreHoldReleased(
+            commitRes.Value!.LedgerCommitId,
+            command.RequestedByActorUserId,
+            command.ReasonNotes,
+            nowUtc);
+        if (!markRes.IsSuccess)
+        {
+            return Result<ReleasePreHoldResult>.Failure(markRes.Error!);
+        }
+
+        db.OutboxMessages.Add(FinanceOutboxMessage.CreatePending(
+            eventType: "Finance.PublishPreHoldReleasedV1",
+            sourceOperationType: "EscrowOperation",
+            sourceOperationId: escrow.EscrowOperationId,
+            payloadJson: JsonSerializer.Serialize(new
+            {
+                escrowOperationId = escrow.EscrowOperationId,
+                loadId = escrow.LoadId,
+                publishingCycleId = escrow.PublishingCycleId,
+                releaseLedgerCommitId = commitRes.Value!.LedgerCommitId,
+                releasedAmount = escrow.TotalHoldAmount,
+                currencyCode = escrow.CurrencyCode,
+                releasedAtUtc = nowUtc,
+            }),
+            nowUtc: nowUtc));
+
+        await db.SaveChangesAsync(ct);
+
+        return Result<ReleasePreHoldResult>.Success(new ReleasePreHoldResult(
+            escrow.EscrowOperationId,
+            commitRes.Value!.LedgerCommitId,
+            escrow.TotalHoldAmount,
+            escrow.CurrencyCode,
+            nowUtc));
+    }
+
+    public async Task<Result> SetDisputeLockAsync(
+        SetEscrowDisputeLockCommand command,
+        CancellationToken ct = default)
+    {
+        var escrow = await db.EscrowOperations
+            .FirstOrDefaultAsync(x => x.EscrowOperationId == command.EscrowOperationId, ct);
+        if (escrow is null)
+        {
+            return Result.Failure(new DomainError("Finance.Escrow.NotFound", ErrorKind.NotFound));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var lockRes = escrow.SetDisputeLock(
+            command.IsLocked,
+            command.DisputeId,
+            command.ActorUserId,
+            command.ReasonNotes,
+            nowUtc);
+        if (!lockRes.IsSuccess)
+        {
+            return lockRes;
+        }
+
+        db.OutboxMessages.Add(FinanceOutboxMessage.CreatePending(
+            eventType: "Finance.EscrowDisputeLockChangedV1",
+            sourceOperationType: "EscrowOperation",
+            sourceOperationId: escrow.EscrowOperationId,
+            payloadJson: JsonSerializer.Serialize(new
+            {
+                escrowOperationId = escrow.EscrowOperationId,
+                loadId = escrow.LoadId,
+                isDisputeLocked = escrow.IsDisputeLocked,
+                disputeId = escrow.DisputeId,
+                changedAtUtc = nowUtc,
             }),
             nowUtc: nowUtc));
 

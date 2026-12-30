@@ -20,6 +20,7 @@ import {
   type ActorPolicyFormInput,
   type MatrixActorKey,
   type MatrixPolicyFormInput,
+  type MaxPendingBidsMode,
   type PolicyDrawerMode,
   type PolicyFieldError,
   type PublishingPolicyMatrixDto,
@@ -119,6 +120,9 @@ function PolicyEditModalBody({
         canRequestReversal: a.canRequestReversal,
         maxPublishedLoadsOverride:
           a.maxPublishedLoadsOverride !== null ? String(a.maxPublishedLoadsOverride) : '',
+        maxPendingBidsMode:
+          a.maxPendingBidsMode ??
+          (a.maxPendingBidsOverride !== null ? 'CustomLimit' : 'InheritDefault'),
         maxPendingBidsOverride:
           a.maxPendingBidsOverride !== null ? String(a.maxPendingBidsOverride) : '',
         isActive: a.isActive,
@@ -134,6 +138,7 @@ function PolicyEditModalBody({
       canInstantBook: false,
       canRequestReversal: true,
       maxPublishedLoadsOverride: '',
+      maxPendingBidsMode: 'InheritDefault',
       maxPendingBidsOverride: '',
       isActive: true,
       auditReason: '',
@@ -503,46 +508,86 @@ function PolicyEditModalBody({
                 />
               </FormFieldShell>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <FormFieldShell
+              <FormFieldShell
+                id="act-loads-cap"
+                label={t('policies:fields.maxPublishedLoadsOverride')}
+                error={errFor('maxPublishedLoadsOverride')}
+              >
+                <input
                   id="act-loads-cap"
-                  label={t('policies:fields.maxPublishedLoadsOverride')}
-                  error={errFor('maxPublishedLoadsOverride')}
-                >
-                  <input
-                    id="act-loads-cap"
-                    type="number"
-                    min="1"
-                    step="1"
-                    dir="ltr"
-                    value={actorForm.maxPublishedLoadsOverride}
-                    onChange={(e) => {
-                      markDirty();
-                      setActorForm((p) => ({ ...p, maxPublishedLoadsOverride: e.target.value }));
-                    }}
-                    className="admin-input font-mono"
-                  />
-                </FormFieldShell>
-                <FormFieldShell
-                  id="act-bids-cap"
-                  label={t('policies:fields.maxPendingBidsOverride')}
-                  error={errFor('maxPendingBidsOverride')}
-                >
-                  <input
-                    id="act-bids-cap"
-                    type="number"
-                    min="1"
-                    step="1"
-                    dir="ltr"
-                    value={actorForm.maxPendingBidsOverride}
-                    onChange={(e) => {
-                      markDirty();
-                      setActorForm((p) => ({ ...p, maxPendingBidsOverride: e.target.value }));
-                    }}
-                    className="admin-input font-mono"
-                  />
-                </FormFieldShell>
-              </div>
+                  type="number"
+                  min="1"
+                  step="1"
+                  dir="ltr"
+                  value={actorForm.maxPublishedLoadsOverride}
+                  onChange={(e) => {
+                    markDirty();
+                    setActorForm((p) => ({ ...p, maxPublishedLoadsOverride: e.target.value }));
+                  }}
+                  className="admin-input font-mono"
+                />
+              </FormFieldShell>
+
+              <FormFieldShell
+                id="act-bids-mode"
+                label={t('policies:fields.maxPendingBidsMode')}
+                error={errFor('maxPendingBidsOverride')}
+              >
+                <div className="space-y-2">
+                  <div
+                    role="radiogroup"
+                    aria-label={t('policies:fields.maxPendingBidsMode')}
+                    className="grid grid-cols-3 gap-1.5"
+                  >
+                    {(['InheritDefault', 'CustomLimit', 'Unlimited'] as const).map((m: MaxPendingBidsMode) => {
+                      const active = actorForm.maxPendingBidsMode === m;
+                      return (
+                        <button
+                          key={m}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => {
+                            markDirty();
+                            setActorForm((p) => ({
+                              ...p,
+                              maxPendingBidsMode: m,
+                              maxPendingBidsOverride:
+                                m === 'CustomLimit'
+                                  ? p.maxPendingBidsOverride || '50'
+                                  : '',
+                            }));
+                          }}
+                          className={`min-h-[38px] cursor-pointer rounded-[10px] border px-2 py-1.5 text-[11.5px] font-bold transition ${
+                            active
+                              ? 'border-primary bg-primary-soft text-primary-text'
+                              : 'border-line-subtle bg-surface-subtle text-ink-muted hover:border-line hover:text-ink'
+                          }`}
+                        >
+                          {t(`policies:modes.${m}`)}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {actorForm.maxPendingBidsMode === 'CustomLimit' && (
+                    <input
+                      id="act-bids-cap"
+                      type="number"
+                      min="1"
+                      step="1"
+                      dir="ltr"
+                      value={actorForm.maxPendingBidsOverride}
+                      placeholder={t('policies:fields.maxPendingBidsOverride')}
+                      onChange={(e) => {
+                        markDirty();
+                        setActorForm((p) => ({ ...p, maxPendingBidsOverride: e.target.value }));
+                      }}
+                      className={`admin-input font-mono ${errFor('maxPendingBidsOverride') ? 'admin-input--error' : ''}`}
+                    />
+                  )}
+                </div>
+              </FormFieldShell>
 
               <ToggleFieldRow
                 id="act-is-active"

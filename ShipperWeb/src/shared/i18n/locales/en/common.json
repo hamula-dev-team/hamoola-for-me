@@ -31,6 +31,7 @@
     "items": {
       "drafts": "My Drafts",
       "newLoad": "New Load",
+      "bulkCreate": "Bulk Loads (Batch)",
       "activeLoads": "Published Loads",
       "savedLocations": "Saved Locations",
       "wallet": "Wallet & Escrow",

@@ -107,7 +107,13 @@ export function validateActorPolicyForm(
     }
   }
 
-  if (draft.maxPendingBidsOverride.trim() !== '') {
+  if (draft.maxPendingBidsMode === 'CustomLimit') {
+    if (draft.maxPendingBidsOverride.trim() === '') {
+      return {
+        field: 'maxPendingBidsOverride',
+        messageKey: 'validation.overrideCustomRequired',
+      };
+    }
     const bidsCap = Number(draft.maxPendingBidsOverride);
     if (!Number.isInteger(bidsCap) || bidsCap < 1) {
       return {

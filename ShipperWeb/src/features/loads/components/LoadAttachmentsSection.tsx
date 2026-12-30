@@ -420,7 +420,13 @@ export function LoadAttachmentsSection({
                         <AppIcon name="eye" size="xs" />
                         <span>{t('loads:editor.attachments.previewBtn')}</span>
                       </button>
-                      {isEditing && onDelete && (
+                      {photo.legalHoldActive && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-notice-soft px-2 py-0.5 text-[10.5px] font-bold text-warning-strong">
+                          <AppIcon name="lock" size="xs" />
+                          <span>{t('loads:editor.attachments.legalHoldBadge')}</span>
+                        </span>
+                      )}
+                      {isEditing && onDelete && !photo.legalHoldActive && (
                         <button
                           type="button"
                           onClick={() => void onDelete(photo.attachmentId)}
@@ -639,7 +645,13 @@ export function LoadAttachmentsSection({
                           <AppIcon name="edit" size="xs" />
                         </button>
                       )}
-                      {isEditing && onDelete && (
+                      {doc.legalHoldActive && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-notice-soft px-2 py-0.5 text-[10.5px] font-bold text-warning-strong">
+                          <AppIcon name="lock" size="xs" />
+                          <span>{t('loads:editor.attachments.legalHoldBadge')}</span>
+                        </span>
+                      )}
+                      {isEditing && onDelete && !doc.legalHoldActive && (
                         <button
                           type="button"
                           onClick={() => void onDelete(doc.attachmentId)}

@@ -52,7 +52,13 @@
     "lastActorOption": "آخر خيار نشط لفئة",
     "globalDefault": "السقف العام",
     "loadsCap": "{{count}} حمولة",
-    "bidsCap": "{{count}} عرض"
+    "bidsCap": "{{count}} عرض",
+    "bidsUnlimited": "عروض بلا حد"
+  },
+  "modes": {
+    "InheritDefault": "السقف العام",
+    "CustomLimit": "حد مخصص",
+    "Unlimited": "بلا حد"
   },
   "capabilities": {
     "canCreateAndPublishLoads": "إنشاء ونشر الحمولات",
@@ -91,6 +97,7 @@
     "ownerCommissionPercent": "عمولة طالب النقل (%)",
     "providerCommissionPercent": "عمولة الناقل المنفذ (%)",
     "maxPublishedLoadsOverride": "سقف الحمولات المنشورة لهذا الدور",
+    "maxPendingBidsMode": "سياسة سقف العروض المعلقة",
     "maxPendingBidsOverride": "سقف العروض المعلقة لهذا الدور",
     "sortOrder": "ترتيب العرض",
     "isActive": "القاعدة مفعّلة",
@@ -116,6 +123,7 @@
     "nameEnRequired": "يرجى إدخال الاسم بالإنجليزية.",
     "commissionRange": "نسبة العمولة يجب أن تكون رقماً بين 0 و100.",
     "overridePositive": "تجاوز السقف يجب أن يكون عدداً صحيحاً موجباً (1 فأكثر) أو يُترك فارغاً.",
+    "overrideCustomRequired": "يرجى إدخال حد مخصص للعروض المعلقة (1 فأكثر).",
     "lastActiveForIndividualLocked": "لا يمكن تعطيل أو سحب آخر خيار نشط متاح للشاحن العادي في هذا الجدول.",
     "lastActiveForCommercialLocked": "لا يمكن تعطيل أو سحب آخر خيار نشط متاح للشاحن التجاري في هذا الجدول.",
     "lastActiveForOutboundLocked": "لا يمكن تعطيل أو سحب آخر خيار نشط متاح لشريك النقل في هذا الجدول.",

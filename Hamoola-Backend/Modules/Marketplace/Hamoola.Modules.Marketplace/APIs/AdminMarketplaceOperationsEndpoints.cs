@@ -19,6 +19,17 @@ internal static class AdminMarketplaceOperationsEndpoints
         var group = endpoints.MapGroup("/api/v1/admin/operations/loads-marketplace")
             .WithTags("Admin Operations - Loads & Marketplace");
 
+        group.MapGet("/dashboard-summary", async (
+            MarketplaceDashboardSummaryService svc,
+            HttpContext http,
+            IStringLocalizer<MarketplaceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.GetAdminSummaryAsync(ct), http, loc, shared))
+            .WithName("AdminGetLoadsMarketplaceDashboardSummary")
+            .WithSummary("Returns bounded real-time Marketplace, Escrow, Holds, Reversals, Disputes, and Outbox KPIs for AdminWeb Dashboard.")
+            .Produces<ApiResponse<AdminMarketplaceDashboardSummaryDto>>(StatusCodes.Status200OK);
+
         group.MapGet("/loads", async (
             string? status,
             string? search,
@@ -28,6 +39,7 @@ internal static class AdminMarketplaceOperationsEndpoints
             string? holdCategory,
             bool? restrictedOnly,
             bool? requiresPermitOnly,
+            Guid? creationBatchId,
             int? page,
             int? pageSize,
             AdminMarketplaceOperationsService svc,
@@ -47,7 +59,8 @@ internal static class AdminMarketplaceOperationsEndpoints
                 pricingMode,
                 holdCategory,
                 restrictedOnly,
-                requiresPermitOnly);
+                requiresPermitOnly,
+                creationBatchId);
             if (!res.IsSuccess)
             {
                 return res.Error.ToErrorHttpResult(loc, shared, http);

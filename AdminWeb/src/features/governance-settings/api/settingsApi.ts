@@ -34,6 +34,7 @@ export const settingsApi = {
         maxActivePublishedLoadsPerOwner: Number(
           draft.maxActivePublishedLoadsPerOwner,
         ),
+        maxBulkLoadsPerBatch: Number(draft.maxBulkLoadsPerBatch),
         maxStopsPerLoad: Number(draft.maxStopsPerLoad),
         allowMultistopForIndividual: draft.allowMultistopForIndividual,
         maxItemsPerLoad: Number(draft.maxItemsPerLoad),
@@ -66,6 +67,9 @@ export const settingsApi = {
         bidWithdrawCutoffMinutes: Number(draft.bidWithdrawCutoffMinutes),
         maxPendingBidsPerIndependentDriver: Number(
           draft.maxPendingBidsPerIndependentDriver,
+        ),
+        maxPendingBidsPerTransportPartner: Number(
+          draft.maxPendingBidsPerTransportPartner,
         ),
         reversalResponseWindowMinutes: Number(
           draft.reversalResponseWindowMinutes,

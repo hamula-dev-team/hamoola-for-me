@@ -22,6 +22,8 @@ public sealed class Load
     public string? DeletionReason { get; private set; }
 
     public string? ShipperReferenceNumber { get; private set; }
+    public Guid? CreationBatchId { get; private set; }
+    public int? BatchSequenceNumber { get; private set; }
     public Guid? ExternalClientId { get; private set; }
     public string? ExternalClientName { get; private set; }
     public string? ExternalClientReference { get; private set; }
@@ -164,6 +166,12 @@ public sealed class Load
         DeletedByActorUserId = actorUserId;
         DeletionReason = TrimOrNull(reason);
         UpdatedAtUtc = nowUtc;
+    }
+
+    public void AssignCreationBatch(Guid creationBatchId, int batchSequenceNumber)
+    {
+        CreationBatchId = creationBatchId;
+        BatchSequenceNumber = batchSequenceNumber;
     }
 
     public void BumpLocationsUpdated(decimal? estimatedDistanceKm, DateTimeOffset nowUtc)

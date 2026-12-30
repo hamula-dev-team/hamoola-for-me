@@ -29,6 +29,35 @@ public interface IFinanceEscrowGateway
     Task<Result> TriggerEscrowCompensationAsync(
         TriggerEscrowCompensationCommand command,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Atomically verifies available funds and reserves a <c>PublishPreHold</c> before publishing
+    /// a <c>FixedPriceInstantBook</c> cycle (DEC-PROD-003).
+    /// </summary>
+    Task<Result<PublishPreHoldResult>> CreatePublishPreHoldAsync(
+        CreatePublishPreHoldCommand command,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result<PublishPreHoldResult>.Failure(
+            new DomainError("Finance.Escrow.PreHoldNotConfigured", ErrorKind.Unprocessable)));
+
+    /// <summary>
+    /// Releases an unpromoted <c>PublishPreHold</c> back to owner available balance when the
+    /// cycle is closed, cancelled, or expires without an award.
+    /// </summary>
+    Task<Result<ReleasePreHoldResult>> ReleasePublishPreHoldAsync(
+        ReleasePublishPreHoldCommand command,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result<ReleasePreHoldResult>.Failure(
+            new DomainError("Finance.Escrow.PreHoldNotConfigured", ErrorKind.Unprocessable)));
+
+    /// <summary>
+    /// Applies or releases per-load <c>DisputeLocked</c> on a single <c>EscrowOperation</c>
+    /// without freezing the owner's or provider's wallet (DEC-PROD-013).
+    /// </summary>
+    Task<Result> SetDisputeLockAsync(
+        SetEscrowDisputeLockCommand command,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result.Success());
 }
 
 /// <summary>Command to reserve 100% escrow funds atomically for an instant-funded award.</summary>
@@ -85,3 +114,43 @@ public sealed record TriggerEscrowCompensationCommand(
     Guid RequestedByActorUserId,
     string FailureCode,
     string ReasonNotes);
+
+public sealed record CreatePublishPreHoldCommand(
+    Guid LoadId,
+    Guid PublishingCycleId,
+    Guid OwnerAccountId,
+    Guid ConfirmedByActorUserId,
+    string CurrencyCode,
+    decimal FreightAmount,
+    decimal OwnerFeeAmount,
+    decimal ProviderCommissionAmount,
+    int SettingsSnapshotVersion,
+    decimal OwnerCommissionRateSnapshot,
+    decimal ProviderCommissionRateSnapshot,
+    string IdempotencyKey);
+
+public sealed record PublishPreHoldResult(
+    Guid EscrowOperationId,
+    Guid HoldLedgerCommitId,
+    decimal TotalHoldAmount,
+    string CurrencyCode,
+    DateTimeOffset HeldAtUtc);
+
+public sealed record ReleasePublishPreHoldCommand(
+    Guid EscrowOperationId,
+    Guid RequestedByActorUserId,
+    string ReasonNotes);
+
+public sealed record ReleasePreHoldResult(
+    Guid EscrowOperationId,
+    Guid ReleaseLedgerCommitId,
+    decimal ReleasedAmount,
+    string CurrencyCode,
+    DateTimeOffset ReleasedAtUtc);
+
+public sealed record SetEscrowDisputeLockCommand(
+    Guid EscrowOperationId,
+    bool IsLocked,
+    Guid? DisputeId,
+    Guid ActorUserId,
+    string? ReasonNotes);

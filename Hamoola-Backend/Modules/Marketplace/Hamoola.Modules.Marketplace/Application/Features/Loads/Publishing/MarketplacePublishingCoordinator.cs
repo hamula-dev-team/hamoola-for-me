@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.BuildingBlocks.Results;
@@ -17,7 +18,8 @@ namespace Hamoola.Modules.Marketplace.Application.Features.Loads.Publishing;
 internal sealed class MarketplacePublishingCoordinator(
     IMarketplaceDbContext db,
     TimeProvider timeProvider,
-    IGeographyReferenceReader? geoReader = null) : ILoadPublishingCoordinator
+    IGeographyReferenceReader? geoReader = null,
+    IFinanceEscrowGateway? escrowGateway = null) : ILoadPublishingCoordinator
 {
     private static readonly string[] AllowedPricingModes = ["OpenBidding", "FixedPriceInstantBook"];
     private static readonly string[] AllowedAudiences = ["AllProviders", "IndependentDriversOnly", "TransportPartnersOnly"];
@@ -35,7 +37,7 @@ internal sealed class MarketplacePublishingCoordinator(
                 new DomainError("Marketplace.Publishing.InvalidPolicyOption", ErrorKind.Validation));
         }
 
-        if (command.PricingMode == "FixedPriceInstantBook" && command.RequirePreHoldOnInstantBookPublish)
+        if (command.PricingMode == "FixedPriceInstantBook" && command.RequirePreHoldOnInstantBookPublish && escrowGateway is null)
         {
             return Result<PublishLoadCycleResult>.Failure(
                 new DomainError("Marketplace.Publishing.PreHoldRequired", ErrorKind.Unprocessable));
@@ -130,6 +132,66 @@ internal sealed class MarketplacePublishingCoordinator(
             command.ProviderCommissionRateSnapshot,
             command.DefaultNetworkPhaseMinutes);
 
+        Guid? createdPreHoldId = null;
+        if (command.PricingMode == "FixedPriceInstantBook" && command.RequirePreHoldOnInstantBookPublish)
+        {
+            if (escrowGateway is null)
+            {
+                return Result<PublishLoadCycleResult>.Failure(
+                    new DomainError("Marketplace.Publishing.PreHoldRequired", ErrorKind.Unprocessable));
+            }
+
+            if (command.FreightPriceAmount is null or <= 0m || string.IsNullOrWhiteSpace(command.LoadCurrency))
+            {
+                return Result<PublishLoadCycleResult>.Failure(
+                    new DomainError("Marketplace.Awards.FixedPriceMissing", ErrorKind.Unprocessable));
+            }
+
+            var freight = command.FreightPriceAmount.Value;
+            var ownerFee = decimal.Round(freight * command.OwnerCommissionRateSnapshot, 2, MidpointRounding.AwayFromZero);
+            var providerFee = decimal.Round(freight * command.ProviderCommissionRateSnapshot, 2, MidpointRounding.AwayFromZero);
+            var preHoldIdemKey = string.IsNullOrWhiteSpace(command.IdempotencyKey)
+                ? $"prehold:{command.LoadId:N}:c{cycleNumber}"
+                : $"prehold:{command.IdempotencyKey.Trim()}";
+
+            var preHoldRes = await escrowGateway.CreatePublishPreHoldAsync(new CreatePublishPreHoldCommand(
+                LoadId: command.LoadId,
+                PublishingCycleId: cycle.PublishingCycleId,
+                OwnerAccountId: command.OwnerAccountId,
+                ConfirmedByActorUserId: command.PublishedByActorUserId,
+                CurrencyCode: command.LoadCurrency,
+                FreightAmount: freight,
+                OwnerFeeAmount: ownerFee,
+                ProviderCommissionAmount: providerFee,
+                SettingsSnapshotVersion: command.SettingsVersionSnapshot,
+                OwnerCommissionRateSnapshot: command.OwnerCommissionRateSnapshot,
+                ProviderCommissionRateSnapshot: command.ProviderCommissionRateSnapshot,
+                IdempotencyKey: preHoldIdemKey), ct);
+
+            if (!preHoldRes.IsSuccess)
+            {
+                return Result<PublishLoadCycleResult>.Failure(preHoldRes.Error!);
+            }
+
+            createdPreHoldId = preHoldRes.Value!.EscrowOperationId;
+            cycle = LoadPublishingCycle.CreateOpenMarket(
+                command.LoadId,
+                command.OwnerAccountId,
+                command.PublishedByActorUserId,
+                cycleNumber,
+                command.PricingMode,
+                command.Audience,
+                command.DistributionScope,
+                deadline,
+                preHoldOperationId: createdPreHoldId,
+                command.IdempotencyKey,
+                nowUtc,
+                command.SettingsVersionSnapshot,
+                command.OwnerCommissionRateSnapshot,
+                command.ProviderCommissionRateSnapshot,
+                command.DefaultNetworkPhaseMinutes);
+        }
+
         var snapshotPayloadJson = BuildSnapshotPayloadJson(command, cycle.PublishedAtUtc);
 
         var snapshot = LoadPublishingSnapshot.Create(
@@ -189,7 +251,21 @@ internal sealed class MarketplacePublishingCoordinator(
         db.LoadPublishingCycles.Add(cycle);
         db.LoadPublishingSnapshots.Add(snapshot);
         db.LoadPublicSearchIndices.Add(publicSearchIndex);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            if (createdPreHoldId.HasValue && escrowGateway is not null)
+            {
+                await escrowGateway.ReleasePublishPreHoldAsync(new ReleasePublishPreHoldCommand(
+                    createdPreHoldId.Value,
+                    command.PublishedByActorUserId,
+                    "Automatic release after publishing cycle persistence failure."), CancellationToken.None);
+            }
+            throw;
+        }
 
         return Result<PublishLoadCycleResult>.Success(new PublishLoadCycleResult(
             cycle.PublishingCycleId,

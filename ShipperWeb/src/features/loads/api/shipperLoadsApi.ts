@@ -5,6 +5,9 @@ import {
 import type {
   AcceptBidRequest,
   AttachmentDeletionResultDto,
+  BulkBatchSummaryDto,
+  BulkCreateDraftsRequest,
+  BulkCreateDraftsResultDto,
   CloseLoadBiddingRequest,
   LoadAttachmentDto,
   LoadAwardDto,
@@ -18,11 +21,49 @@ import type {
   PublishLoadRequest,
   PublishLoadResponseDto,
   RespondReversalRequest,
+  ShipperDashboardSummaryDto,
   SubmitReversalRequest,
   UpsertLoadDraftRequest,
 } from '../types/loads.types.ts';
 
 export const shipperLoadsApi = {
+  getDashboardSummary(
+    actor: RequestActorContext,
+    signal?: AbortSignal,
+  ): Promise<ShipperDashboardSummaryDto> {
+    return requestShipperApi<ShipperDashboardSummaryDto>(
+      '/api/v1/transport-requests/loads/dashboard-summary',
+      { method: 'GET', signal },
+      actor,
+    );
+  },
+
+  listBatches(
+    actor: RequestActorContext,
+    signal?: AbortSignal,
+  ): Promise<BulkBatchSummaryDto[]> {
+    return requestShipperApi<BulkBatchSummaryDto[]>(
+      '/api/v1/transport-requests/loads/batches',
+      { method: 'GET', signal },
+      actor,
+    );
+  },
+
+  bulkCreateDrafts(
+    payload: BulkCreateDraftsRequest,
+    idempotencyKey: string,
+    actor: RequestActorContext,
+  ): Promise<BulkCreateDraftsResultDto> {
+    return requestShipperApi<BulkCreateDraftsResultDto>(
+      '/api/v1/transport-requests/loads/bulk-drafts',
+      {
+        method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body: JSON.stringify(payload),
+      },
+      actor,
+    );
+  },
   list(
     params: {
       status?: string;

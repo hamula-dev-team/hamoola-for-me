@@ -96,6 +96,15 @@ export function MarketplaceCompactLoadCard({
             tone={load.pricingMode === 'OpenBidding' ? 'info' : 'success'}
             showDot
           />
+          {(load.hasPublishPreHold || load.pricingMode === 'FixedPriceInstantBook') && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-success-border bg-success-soft px-2 py-0.5 text-[10.5px] font-bold text-success-strong"
+              title={t('search.mapFirst.preHoldHint')}
+            >
+              <AppIcon name="shield-check" size="xs" />
+              {t('search.mapFirst.preHoldBadge')}
+            </span>
+          )}
           {readinessScore >= 2 && (
             <span
               className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[10.5px] font-bold text-success-strong"
@@ -138,8 +147,8 @@ export function MarketplaceCompactLoadCard({
               {t('search.mapFirst.privateOriginBadge')}
             </span>
           ) : hasDistance ? (
-            <span dir="ltr" className="tabular-nums">
-              ~{formatNumeric(load.estimatedDistanceKm, lang, 0)} {t('search.card.distanceUnit')}
+            <span dir="ltr" className="tabular-nums" title={t('search.mapFirst.approxDistanceHint')}>
+              ~{formatNumeric(load.estimatedDistanceKm, lang, 0)} {t('search.card.distanceUnit')} ({t('search.mapFirst.approxShort')})
             </span>
           ) : null}
           {(load.cargoPhotoCount ?? 0) > 0 && (

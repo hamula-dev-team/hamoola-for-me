@@ -50,7 +50,8 @@ internal sealed class AdminMarketplaceOperationsService(
         string? pricingMode = null,
         string? holdCategory = null,
         bool? restrictedOnly = null,
-        bool? requiresPermitOnly = null)
+        bool? requiresPermitOnly = null,
+        Guid? creationBatchId = null)
     {
         if (EnsureOperationsReaderAuthorized() is { } authErr)
         {
@@ -80,7 +81,8 @@ internal sealed class AdminMarketplaceOperationsService(
                 RequiresPermitOnly: requiresPermitOnly,
                 IncludeLoadIds: includeLoadIds,
                 Page: page,
-                PageSize: pageSize),
+                PageSize: pageSize,
+                CreationBatchId: creationBatchId),
             ct);
         if (sources.Count == 0)
         {
@@ -792,7 +794,9 @@ internal sealed class AdminMarketplaceOperationsService(
                     a.ScanStatus,
                     a.QuarantinedReason,
                     a.ModeratedAtUtc,
-                    a.CreatedAtUtc)).ToList(),
+                    a.CreatedAtUtc,
+                    a.LegalHoldActive,
+                    a.LegalHoldReason)).ToList(),
                 StatusHistory: src.StatusHistory.Select(sh => new AdminLoadStatusHistoryItemDto(
                     sh.HistoryId,
                     sh.FromStatus,
@@ -892,7 +896,10 @@ internal sealed class AdminMarketplaceOperationsService(
                         d.DisputeStatus,
                         d.DisputeCategory,
                         d.UpdatedAtUtc)).ToList()
-                    : []);
+                    : [],
+                CreationBatchId: src.CreationBatchId,
+                BatchSequenceNumber: src.BatchSequenceNumber,
+                HasActivePreHold: activeCycle?.PreHoldOperationId.HasValue == true);
         }).ToList();
     }
 

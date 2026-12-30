@@ -19,7 +19,21 @@
       "accountTypeLabel": "نوع الحساب",
       "accountTypePartner": "شركة نقل (شريك معتمد)",
       "phoneLabel": "رقم الجوال",
-      "verificationLabel": "حالة التوثيق"
+      "verificationLabel": "حالة التوثيق",
+      "opsHub": {
+        "title": "ملخص السوق وعروضك النشطة",
+        "subtitle": "نظرة فورية على الحمولات المتاحة، الحجز الفوري المضمون، وعروضك الحالية",
+        "browseMarket": "تصفح سوق الحمولات",
+        "myBids": "عروضي",
+        "walletAndDeposit": "المحفظة والضمان المالي",
+        "availableLoads": "حمولات متاحة الآن",
+        "instantBookLoads": "حجز فوري مضمون",
+        "pendingBids": "عروضي المعلقة",
+        "activeAwards": "ترسيات ممولة",
+        "openDisputes": "نزاعات مفتوحة",
+        "recentBidsTitle": "أحدث عروض الأسعار",
+        "loadError": "تعذر تحميل ملخص السوق حالياً."
+      }
     }
   }
 }

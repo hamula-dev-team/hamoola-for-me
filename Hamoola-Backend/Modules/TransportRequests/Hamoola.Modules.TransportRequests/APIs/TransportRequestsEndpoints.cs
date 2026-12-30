@@ -23,6 +23,50 @@ internal static class TransportRequestsEndpoints
         var group = endpoints.MapGroup("/api/v1/transport-requests/loads")
             .WithTags("TransportRequests - Loads");
 
+        group.MapGet("/dashboard-summary", async (
+            ShipperDashboardSummaryService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.GetSummaryAsync(ct), http, loc, shared))
+            .WithName("GetShipperDashboardSummary")
+            .WithSummary("Returns bounded real-time load counts and recent loads for the ShipperWeb dashboard.")
+            .Produces<ApiResponse<ShipperDashboardSummaryDto>>(StatusCodes.Status200OK);
+
+        group.MapGet("/batches", async (
+            BulkLoadCreationService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListMyBatchesAsync(ct), http, loc, shared))
+            .WithName("ListLoadCreationBatches")
+            .WithSummary("Lists the authenticated owner's PH01 Bulk Load Creation batches with per-status counters.")
+            .Produces<ApiResponse<IReadOnlyList<BulkBatchSummaryDto>>>(StatusCodes.Status200OK);
+
+        group.MapPost("/bulk-drafts", async (
+            BulkCreateDraftsRequest request,
+            BulkLoadCreationService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+        {
+            var idemHeader = http.Request.Headers["Idempotency-Key"].FirstOrDefault();
+            return EndpointResultMapper.ToCreated(
+                await svc.BulkCreateDraftsAsync(request, idemHeader, ct),
+                r => $"/api/v1/transport-requests/loads?batchId={r.CreationBatchId}",
+                http,
+                loc,
+                shared);
+        })
+            .WithName("BulkCreateLoadDrafts")
+            .WithSummary("Atomically creates 1..N independent draft loads (PH01 Bulk Load Creation) with Idempotency-Key + PayloadHash guard and physical attachment copying.")
+            .Produces<ApiResponse<BulkCreateDraftsResultDto>>(StatusCodes.Status201Created)
+            .Produces<ApiResponse<BulkCreateDraftsResultDto>>(StatusCodes.Status409Conflict)
+            .Produces<ApiResponse<BulkCreateDraftsResultDto>>(StatusCodes.Status422UnprocessableEntity);
+
         group.MapGet("/", async (
             string? status,
             string? search,

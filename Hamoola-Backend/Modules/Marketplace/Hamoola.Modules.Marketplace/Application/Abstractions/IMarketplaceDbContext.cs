@@ -1,6 +1,7 @@
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
 using Hamoola.Modules.Marketplace.Domain.Awarding;
+using Hamoola.Modules.Marketplace.Domain.Outbox;
 using Hamoola.Modules.Marketplace.Domain.Publishing;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,6 +18,7 @@ internal interface IMarketplaceDbContext
     DbSet<LoadAward> LoadAwards { get; }
     DbSet<LoadReversalRequest> LoadReversalRequests { get; }
     DbSet<LoadDispute> LoadDisputes { get; }
+    DbSet<MarketplaceOutboxMessage> OutboxMessages { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

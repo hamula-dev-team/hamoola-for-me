@@ -69,6 +69,18 @@ export type DisputeOutcomeType =
   | 'FullReleaseToProvider'
   | 'SplitSettlement';
 
+export interface AdminMarketplaceDashboardSummaryDto {
+  activePublishedLoadsCount: number;
+  activePreHoldCyclesCount: number;
+  activePendingBidsCount: number;
+  activeEscrowFundedAwardsCount: number;
+  activeHoldsCount: number;
+  pendingReversalsCount: number;
+  openDisputesCount: number;
+  outboxPendingCount: number;
+  outboxDeadLetterCount: number;
+}
+
 export interface LoadPaginationMeta {
   page: number;
   pageSize: number;
@@ -88,6 +100,7 @@ export interface LoadsQueryFilters {
   loadSource?: string;
   pricingMode?: string;
   holdCategory?: string;
+  creationBatchId?: string;
   restrictedOnly?: boolean;
   requiresPermitOnly?: boolean;
   page?: number;
@@ -125,6 +138,7 @@ export interface LoadPublishingCycleSummaryDto {
   originalBiddingDeadlineUtc?: string | null;
   biddingDeadlineUtc?: string | null;
   biddingExtensionCount: number;
+  preHoldOperationId?: string | null;
   publishedAtUtc: string;
   closedAtUtc?: string | null;
   closeReasonCode?: string | null;
@@ -167,6 +181,8 @@ export interface LoadAttachmentModerationDto {
   scanStatus: 'Pending' | 'Clean' | 'Quarantined';
   quarantinedReason?: string | null;
   moderatedAtUtc?: string | null;
+  legalHoldActive?: boolean;
+  legalHoldReason?: string | null;
   createdAtUtc: string;
 }
 
@@ -297,6 +313,9 @@ export interface LoadOperationRecordDto {
 
   createdAtUtc: string;
   updatedAtUtc: string;
+  creationBatchId?: string | null;
+  batchSequenceNumber?: number | null;
+  hasActivePreHold?: boolean;
   isRestrictedOrHazardous?: boolean;
   requiresSpecialPermit?: boolean;
   cargoPhotoCount?: number;

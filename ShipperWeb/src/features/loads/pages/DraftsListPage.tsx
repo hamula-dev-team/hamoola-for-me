@@ -60,6 +60,14 @@ export function DraftsListPage() {
             </button>
             <button
               type="button"
+              onClick={() => navigate('/loads/bulk-create')}
+              className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-primary-border bg-primary-soft px-4 text-[13.5px] font-bold text-primary-text hover:bg-primary/15"
+            >
+              <AppIcon name="layers" size="sm" />
+              <span>{t('common:nav.items.bulkCreate')}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => navigate('/loads/new')}
               className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-4 text-[14px] font-bold text-on-accent hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
@@ -238,8 +246,16 @@ export function DraftsListPage() {
                     return (
                       <tr key={item.loadId} className="hover:bg-surface-subtle/60">
                         <td className="px-4 py-3.5 align-middle">
-                          <div className="font-bold text-ink" dir="ltr">
-                            {item.publicLoadNumber || item.loadId.slice(0, 8)}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold text-ink" dir="ltr">
+                              {item.publicLoadNumber || item.loadId.slice(0, 8)}
+                            </span>
+                            {item.creationBatchId && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-info-soft px-2 py-0.5 text-[10.5px] font-bold text-info-strong">
+                                <AppIcon name="layers" size="xs" />
+                                #{item.batchSequenceNumber ?? 1}
+                              </span>
+                            )}
                           </div>
                           {item.shipperReferenceNumber && (
                             <div className="text-[11.5px] text-ink-muted">

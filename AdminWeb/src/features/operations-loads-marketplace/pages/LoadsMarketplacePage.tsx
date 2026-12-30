@@ -63,6 +63,7 @@ export function LoadsMarketplacePage() {
   const [pricingFilter, setPricingFilter] = useState('All');
   const [holdFilter, setHoldFilter] = useState('All');
   const [restrictedOnly, setRestrictedOnly] = useState(false);
+  const batchIdFilter = searchParams.get('batchId')?.trim() || '';
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
@@ -157,6 +158,7 @@ export function LoadsMarketplacePage() {
           loadSource: sourceFilter !== 'All' ? sourceFilter : undefined,
           pricingMode: pricingFilter !== 'All' ? pricingFilter : undefined,
           holdCategory: holdFilter !== 'All' ? holdFilter : undefined,
+          creationBatchId: batchIdFilter || undefined,
           restrictedOnly: restrictedOnly || undefined,
           page,
           pageSize,
@@ -183,6 +185,7 @@ export function LoadsMarketplacePage() {
     sourceFilter,
     pricingFilter,
     holdFilter,
+    batchIdFilter,
     restrictedOnly,
     page,
     pageSize,
@@ -655,6 +658,29 @@ export function LoadsMarketplacePage() {
 
         {/* Filter Chips + Search Bar */}
         <div className="space-y-3">
+          {batchIdFilter && activeTab === 'loads' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-info-border bg-info-soft px-3.5 py-2 text-[12.5px] font-semibold text-info-strong">
+              <span className="inline-flex items-center gap-2">
+                <AppIcon name="layers" size="xs" />
+                <span>{t('loadsMarketplace:badges.batchFilterActive')}</span>
+                <code dir="ltr" className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
+                  {batchIdFilter.slice(0, 8).toUpperCase()}
+                </code>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = new URLSearchParams(searchParams);
+                  next.delete('batchId');
+                  setSearchParams(next, { replace: true });
+                  setPage(1);
+                }}
+                className="cursor-pointer rounded-md border border-info-border bg-surface px-2.5 py-1 text-[11.5px] font-bold text-info-strong hover:bg-surface-subtle"
+              >
+                {t('loadsMarketplace:actions.clearBatchFilter')}
+              </button>
+            </div>
+          )}
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <FilterChips
               options={filterOptions}

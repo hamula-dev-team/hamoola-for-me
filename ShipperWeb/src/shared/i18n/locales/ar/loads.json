@@ -8,6 +8,76 @@
     "activeLoadsTitle": "حمولاتي المنشورة",
     "activeLoadsSubtitle": "تتبع الحمولات المفعّلة في السوق."
   },
+  "bulk": {
+    "pageTitle": "إنشاء حمولات متعددة (دفعة واحدة)",
+    "pageSubtitle": "أنشئ حتى {{max}} حمولة مستقلة في خطوة واحدة مع توزيع مرن للأوزان والمواعيد.",
+    "backToDrafts": "العودة للمسودات",
+    "steps": {
+      "s1": "المسار والبضاعة",
+      "s2": "توزيع الكميات",
+      "s3": "المواعيد والتسعير",
+      "s4": "المراجعة والإنشاء"
+    },
+    "fields": {
+      "batchLabel": "اسم أو وصف الدفعة (اختياري)",
+      "batchLabelPlaceholder": "مثال: دفعة إسمنت صنعاء ← تعز (100 طن)",
+      "originCity": "مدينة التحميل",
+      "destinationCity": "مدينة التفريغ",
+      "cargoCategory": "فئة البضاعة",
+      "truckType": "نوع الشاحنة",
+      "handlingNotes": "تعليمات مناولة مشتركة (اختياري)",
+      "handlingNotesPlaceholder": "مثال: تغطية بالشادر وتثبيت بالسلاسل",
+      "totalWeightTons": "إجمالي الوزن الكلي (طن)",
+      "maxWeightPerTripTons": "أقصى وزن لكل رحلة (طن)",
+      "tripCount": "عدد الرحلات (حتى {{max}})",
+      "currency": "عملة الشحن",
+      "indicativePricePerTrip": "السعر الاسترشادي لكل رحلة (اختياري)",
+      "fixedPricePerTrip": "السعر الثابت لكل رحلة",
+      "firstPickupDate": "تاريخ أول رحلة تحميل",
+      "schedulePattern": "جدولة مواعيد التحميل"
+    },
+    "splitModes": {
+      "byTripWeight": "حسب وزن كل رحلة",
+      "byTripCount": "حسب عدد الرحلات",
+      "manual": "توزيع يدوي مخصص"
+    },
+    "scheduleModes": {
+      "dailyStagger": "رحلة كل يوم (متتالية)",
+      "unified": "نفس يوم التحميل للجميع"
+    },
+    "pricingModes": {
+      "openBidding": "مزايدة مفتوحة (استقبال عروض)",
+      "instantBook": "سعر ثابت (حجز فوري)"
+    },
+    "preHoldNotice": "ملاحظة: عند نشر أي حمولة بنمط الحجز الفوري لاحقاً، سيُحجز مبلغ الأجرة المحدد من رصيدك المتاح كحجز احترازي (PublishPreHold) لضمان الجاهزية الفورية.",
+    "manualTripsHeading": "توزيع الأوزان اليدوي ({{count}} رحلات)",
+    "remainderBadge": "المتبقي: {{rem}} طن",
+    "addTripBtn": "إضافة رحلة",
+    "liveSplitSummary": "سيتم إنشاء {{count}} مسودة مستقلة بإجمالي وزن {{tons}} طن.",
+    "summaryTrips": "عدد الرحلات المستقلة",
+    "summaryTotalWeight": "إجمالي الوزن",
+    "colWeight": "الوزن",
+    "colPickupDate": "موعد التحميل",
+    "submitBtn": "إنشاء {{count}} مسودة مستقلة",
+    "creatingBtn": "جارٍ إنشاء الدفعة...",
+    "createdToast": "تم إنشاء {{count}} مسودة مستقلة بنجاح.",
+    "successTitle": "تم إنشاء {{count}} مسودة مستقلة ضمن الدفعة بنجاح",
+    "independentNote": "كل حمولة مستقلة بالكامل في النشر والترسية والتنفيذ.",
+    "viewAllDrafts": "فتح سجل المسودات",
+    "createAnotherBatch": "إنشاء دفعة جديدة",
+    "openAndPublish": "فتح / نشر",
+    "validation": {
+      "routeRequired": "يرجى اختيار مدينتي التحميل والتفريغ.",
+      "sameOriginDestination": "مدينة التحميل والتفريغ يجب أن تكونا مختلفتين.",
+      "cargoRequired": "يرجى اختيار فئة البضاعة.",
+      "minOneTrip": "أضف رحلة واحدة على الأقل.",
+      "maxBatchExceeded": "الحد الأقصى للدفعة الواحدة هو {{max}} حمولة.",
+      "tripWeightPositive": "يجب أن يكون وزن كل رحلة أكبر من صفر.",
+      "manualRemainderZero": "يجب أن يساوي مجموع أوزان الرحلات الوزن الإجمالي (المتبقي: {{rem}} طن).",
+      "pickupDateRequired": "يرجى تحديد تاريخ أول تحميل.",
+      "fixedPriceRequired": "أدخل السعر الثابت لكل رحلة لنمط الحجز الفوري."
+    }
+  },
   "kpi": {
     "officialDrafts": "مسودات الحساب",
     "readyToPublish": "جاهزة للنشر",
@@ -252,6 +322,7 @@
       "previewFailed": "تعذر تحميل معاينة المرفق. حاول مرة أخرى.",
       "previewUnsupported": "لا يتوفر عرض مباشر لهذا النوع؛ يمكنك تحميل الملف.",
       "hiddenUntilEscrowBadge": "محجوبة حتى حجز أجرة النقل",
+      "legalHoldBadge": "قفل قانوني (محمي من الحذف)",
       "docFallbackLabel": "وثيقة داعمة",
       "prevItem": "المرفق السابق",
       "nextItem": "المرفق التالي",

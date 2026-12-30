@@ -92,10 +92,12 @@ export const policiesApi = {
             input.maxPublishedLoadsOverride.trim() === ''
               ? null
               : Number(input.maxPublishedLoadsOverride),
+          maxPendingBidsMode: input.maxPendingBidsMode,
           maxPendingBidsOverride:
-            input.maxPendingBidsOverride.trim() === ''
-              ? null
-              : Number(input.maxPendingBidsOverride),
+            input.maxPendingBidsMode === 'CustomLimit' &&
+            input.maxPendingBidsOverride.trim() !== ''
+              ? Number(input.maxPendingBidsOverride)
+              : null,
           isActive: input.isActive,
           auditReason: auditReason?.trim() || null,
           rowVersion: rowVersion ?? null,

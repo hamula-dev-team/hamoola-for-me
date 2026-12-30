@@ -1,10 +1,13 @@
+using System.Text.Json;
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.TransportRequests;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
+using Hamoola.Modules.Marketplace.Application.Features.Outbox;
 using Hamoola.Modules.Marketplace.Domain.Awarding;
+using Hamoola.Modules.Marketplace.Domain.Outbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hamoola.Modules.Marketplace.Application.Features.Awarding;
@@ -400,10 +403,56 @@ internal sealed class ReversalsAndDisputesService(
             return Result<LoadDisputeDto>.Failure(created.Error!);
         }
 
-        db.LoadDisputes.Add(created.Value!);
+        var nowUtc = timeProvider.GetUtcNow();
+        var dispute = created.Value!;
+        var disputeSyncOutbox = MarketplaceOutboxMessage.CreatePending(
+            MarketplaceOutboxDispatcher.LoadStatusSyncEventType,
+            "LoadDispute",
+            dispute.DisputeId,
+            JsonSerializer.Serialize(new LoadStatusSyncOutboxPayload(
+                award.LoadId,
+                "Disputed",
+                actorUserId,
+                raisedByRole,
+                "DISPUTE_OPENED",
+                $"Dispute {dispute.DisputeCode} opened ({request.DisputeCategory}).")),
+            nowUtc,
+            idempotencyKey: $"dispute-open-sync:{dispute.DisputeId:N}");
+
+        db.LoadDisputes.Add(dispute);
+        db.OutboxMessages.Add(disputeSyncOutbox);
         await db.SaveChangesAsync(ct);
 
-        return Result<LoadDisputeDto>.Success(MapDispute(created.Value!));
+        await escrowGateway.SetDisputeLockAsync(new SetEscrowDisputeLockCommand(
+            award.EscrowOperationId,
+            IsLocked: true,
+            DisputeId: dispute.DisputeId,
+            ActorUserId: actorUserId,
+            ReasonNotes: $"Dispute {dispute.DisputeCode}: {request.DisputeCategory}"), ct);
+
+        await transportGateway.SetLoadAttachmentsLegalHoldAsync(
+            award.LoadId,
+            isLocked: true,
+            disputeId: dispute.DisputeId,
+            actorUserId: actorUserId,
+            reason: $"Legal hold for dispute {dispute.DisputeCode}",
+            ct: ct);
+
+        var syncRes = await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
+            LoadId: award.LoadId,
+            TargetLoadStatus: "Disputed",
+            ExpectedDraftVersion: null,
+            ActorUserId: actorUserId,
+            ActorRole: raisedByRole,
+            ReasonCode: "DISPUTE_OPENED",
+            ReasonNotes: $"Dispute {dispute.DisputeCode} opened ({request.DisputeCategory})."), ct);
+        if (syncRes.IsSuccess)
+        {
+            disputeSyncOutbox.MarkPublished(timeProvider.GetUtcNow());
+            await db.SaveChangesAsync(ct);
+        }
+
+        return Result<LoadDisputeDto>.Success(MapDispute(dispute));
     }
 
     public async Task<Result<LoadDisputeDto>> RecommendDisputeByAdminAsync(
@@ -514,6 +563,25 @@ internal sealed class ReversalsAndDisputesService(
         }
 
         await db.SaveChangesAsync(ct);
+
+        if (request.RejectDispute || request.FinalOutcome == "NoFinancialImpact")
+        {
+            await escrowGateway.SetDisputeLockAsync(new SetEscrowDisputeLockCommand(
+                award.EscrowOperationId,
+                IsLocked: false,
+                DisputeId: dispute.DisputeId,
+                ActorUserId: superAdminUserId,
+                ReasonNotes: $"Dispute {dispute.DisputeCode} resolved without financial disposition."), ct);
+        }
+
+        await transportGateway.SetLoadAttachmentsLegalHoldAsync(
+            award.LoadId,
+            isLocked: false,
+            disputeId: dispute.DisputeId,
+            actorUserId: superAdminUserId,
+            reason: null,
+            ct: ct);
+
         return Result<LoadDisputeDto>.Success(MapDispute(dispute));
     }
 

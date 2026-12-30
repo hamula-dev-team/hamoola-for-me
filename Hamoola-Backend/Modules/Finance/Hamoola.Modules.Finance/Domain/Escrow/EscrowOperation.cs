@@ -60,6 +60,12 @@ public sealed class EscrowOperation
     public Guid? SettledByActorUserId { get; private set; }
     public string? SettlementNotes { get; private set; }
 
+    /// <summary>Per-load dispute isolation lock (DEC-PROD-013); never freezes the whole wallet.</summary>
+    public bool IsDisputeLocked { get; private set; }
+    public DateTimeOffset? DisputeLockedAtUtc { get; private set; }
+    public Guid? DisputeLockedByActorUserId { get; private set; }
+    public string? DisputeLockReason { get; private set; }
+
     public string IdempotencyKey { get; private set; } = null!;
     public int ConcurrencyVersion { get; private set; } = 1;
     public string? LastFailureCode { get; private set; }
@@ -136,6 +142,135 @@ public sealed class EscrowOperation
         });
     }
 
+    public static Result<EscrowOperation> CreatePublishPreHold(
+        Guid escrowOperationId,
+        Guid loadId,
+        Guid publishingCycleId,
+        Guid ownerAccountId,
+        Guid ownerWalletId,
+        Guid confirmedByActorUserId,
+        decimal freightAmount,
+        decimal ownerFeeAmount,
+        decimal providerCommissionAmount,
+        string currencyCode,
+        int settingsSnapshotVersion,
+        decimal ownerCommissionRateSnapshot,
+        decimal providerCommissionRateSnapshot,
+        Guid holdLedgerCommitId,
+        string idempotencyKey,
+        DateTimeOffset nowUtc)
+    {
+        var normalizedCurrency = Wallet.NormalizeCurrencyCode(currencyCode);
+        if (normalizedCurrency is null)
+        {
+            return Result<EscrowOperation>.Failure(
+                new DomainError("Finance.Wallets.InvalidCurrencyCode", ErrorKind.Validation));
+        }
+
+        if (freightAmount <= 0m || ownerFeeAmount < 0m || providerCommissionAmount < 0m || settingsSnapshotVersion < 1)
+        {
+            return Result<EscrowOperation>.Failure(
+                new DomainError("Finance.Escrow.InvalidAmounts", ErrorKind.Validation));
+        }
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return Result<EscrowOperation>.Failure(
+                new DomainError("Finance.Escrow.IdempotencyRequired", ErrorKind.Validation));
+        }
+
+        var normalizedFreight = decimal.Round(freightAmount, 4, MidpointRounding.AwayFromZero);
+        var normalizedOwnerFee = decimal.Round(ownerFeeAmount, 4, MidpointRounding.AwayFromZero);
+        var normalizedProviderFee = decimal.Round(providerCommissionAmount, 4, MidpointRounding.AwayFromZero);
+
+        return Result<EscrowOperation>.Success(new EscrowOperation
+        {
+            EscrowOperationId = escrowOperationId == Guid.Empty ? Guid.CreateVersion7() : escrowOperationId,
+            LoadId = loadId,
+            PublishingCycleId = publishingCycleId,
+            LoadAwardId = null,
+            OwnerAccountId = ownerAccountId,
+            OwnerWalletId = ownerWalletId,
+            ConfirmedByActorUserId = confirmedByActorUserId,
+            OperationStage = "PublishPreHold",
+            FreightAmount = normalizedFreight,
+            OwnerFeeAmount = normalizedOwnerFee,
+            ProviderCommissionAmount = normalizedProviderFee,
+            TotalHoldAmount = normalizedFreight + normalizedOwnerFee,
+            CurrencyCode = normalizedCurrency,
+            SettingsSnapshotVersion = settingsSnapshotVersion,
+            OwnerCommissionRateSnapshot = decimal.Round(ownerCommissionRateSnapshot, 4, MidpointRounding.AwayFromZero),
+            ProviderCommissionRateSnapshot = decimal.Round(providerCommissionRateSnapshot, 4, MidpointRounding.AwayFromZero),
+            HoldLedgerCommitId = holdLedgerCommitId,
+            HeldAtUtc = nowUtc,
+            PromotedToAwardAtUtc = null,
+            IdempotencyKey = idempotencyKey.Trim(),
+            ConcurrencyVersion = 1,
+            CreatedAtUtc = nowUtc,
+            UpdatedAtUtc = nowUtc,
+        });
+    }
+
+    public Result MarkPreHoldReleased(
+        Guid releaseLedgerCommitId,
+        Guid actorUserId,
+        string? notes,
+        DateTimeOffset nowUtc)
+    {
+        if (OperationStage == "PreHoldReleased")
+        {
+            return Result.Success();
+        }
+
+        if (OperationStage != "PublishPreHold")
+        {
+            return Result.Failure(
+                new DomainError("Finance.Escrow.NotInPreHoldStage", ErrorKind.Conflict));
+        }
+
+        OperationStage = "PreHoldReleased";
+        SettledLedgerCommitId = releaseLedgerCommitId;
+        SettledAtUtc = nowUtc;
+        SettledByActorUserId = actorUserId;
+        SettlementNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        ConcurrencyVersion++;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
+    public Result SetDisputeLock(
+        bool locked,
+        Guid? disputeId,
+        Guid actorUserId,
+        string? reason,
+        DateTimeOffset nowUtc)
+    {
+        if (locked && OperationStage is not ("ActiveEscrowHeld" or "DispositionPending" or "DispositionProcessing"))
+        {
+            return Result.Failure(
+                new DomainError("Finance.Escrow.NotEligibleForDisputeLock", ErrorKind.Conflict));
+        }
+
+        IsDisputeLocked = locked;
+        if (locked)
+        {
+            if (disputeId.HasValue) DisputeId = disputeId;
+            DisputeLockedAtUtc = nowUtc;
+            DisputeLockedByActorUserId = actorUserId;
+            DisputeLockReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        }
+        else
+        {
+            DisputeLockedAtUtc = null;
+            DisputeLockedByActorUserId = null;
+            DisputeLockReason = null;
+        }
+
+        ConcurrencyVersion++;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
     public Result PromotePreHoldToActiveAward(
         Guid loadAwardId,
         Guid confirmedByActorUserId,
@@ -201,6 +336,7 @@ public sealed class EscrowOperation
             SettledAtUtc = nowUtc;
             SettledByActorUserId = settledByActorUserId;
             SettlementNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+            IsDisputeLocked = false;
         }
 
         ConcurrencyVersion++;

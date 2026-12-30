@@ -207,7 +207,9 @@ public sealed record LoadAttachmentDto(
     DateTimeOffset CreatedAtUtc,
     string ContentUrl,
     string? LoadRowVersion = null,
-    int? LoadDraftVersion = null);
+    int? LoadDraftVersion = null,
+    bool LegalHoldActive = false,
+    string? LegalHoldReason = null);
 
 public sealed record AttachmentDeletionResultDto(
     bool Deleted,
@@ -269,7 +271,9 @@ public sealed record LoadListItemDto(
     DateTimeOffset UpdatedAtUtc,
     string RowVersion,
     int ItemsCount = 0,
-    IReadOnlyList<string>? ReadinessIssues = null);
+    IReadOnlyList<string>? ReadinessIssues = null,
+    Guid? CreationBatchId = null,
+    int? BatchSequenceNumber = null);
 
 public sealed record PagedLoadsDto(
     IReadOnlyList<LoadListItemDto> Items,
@@ -282,3 +286,108 @@ public sealed record PublishLoadResponseDto(
     int CycleNumber,
     int OutboxSuggestionsQueued,
     DateTimeOffset PublishedAtUtc);
+
+public sealed record BulkLoadTripSpecDto(
+    decimal? EstimatedTotalWeightKg,
+    decimal? EnteredWeightValue = null,
+    decimal? EstimatedTotalVolumeCbm = null,
+    DateTimeOffset? PickupWindowStartUtc = null,
+    DateTimeOffset? PickupWindowEndUtc = null,
+    DateTimeOffset? DeliveryDeadlineUtc = null,
+    decimal? FreightPriceAmount = null,
+    string? ShipperReferenceNumber = null,
+    string? HandlingInstructions = null);
+
+public sealed record BulkCreateDraftsRequest(
+    IReadOnlyList<BulkLoadTripSpecDto> Trips,
+    string? IdempotencyKey = null,
+    string? BatchLabel = null,
+    string? LoadSource = "ShipperLoad",
+    string? BookingModel = "Spot",
+    string? ShipperReferenceNumber = null,
+    string? ExternalClientName = null,
+    string? ExternalClientReference = null,
+    Guid? PrimaryCargoCategoryId = null,
+    string? CustomCargoCategoryName = null,
+    string? WeightInputMode = "EstimatedTotalWeightAllowed",
+    Guid? PreferredWeightUnitId = null,
+    decimal? EstimatedTotalVolumeCbm = null,
+    DateTimeOffset? PickupWindowStartUtc = null,
+    DateTimeOffset? PickupWindowEndUtc = null,
+    DateTimeOffset? DeliveryDeadlineUtc = null,
+    string? TruckTypeSelectionMode = "Standard",
+    Guid? SelectedPresetId = null,
+    Guid? TruckTypeId = null,
+    string? CustomTruckSpecification = null,
+    Guid? BodyTypeId = null,
+    Guid? TrailerTypeId = null,
+    decimal? RequiredTempMinC = null,
+    decimal? RequiredTempMaxC = null,
+    string? TempControlMode = null,
+    bool RequiresSpecialPermit = false,
+    string? HandlingInstructions = null,
+    decimal? DeclaredCargoValue = null,
+    string? DeclaredCargoCurrencyCode = null,
+    bool IsNegotiable = true,
+    decimal? FreightPriceAmount = null,
+    string? LoadCurrency = "YER",
+    Guid? SourceLoadIdForAttachments = null,
+    IReadOnlyList<UpsertLoadLocationItem>? Locations = null,
+    IReadOnlyList<UpsertLoadItemRequest>? Items = null,
+    IReadOnlyList<UpsertLoadHandlingRequirementItem>? HandlingRequirements = null);
+
+public sealed record BulkCreatedLoadItemDto(
+    Guid LoadId,
+    string PublicLoadNumber,
+    int BatchSequenceNumber,
+    string LoadStatus,
+    decimal? EstimatedTotalWeightKg,
+    decimal? FreightPriceAmount,
+    string? LoadCurrency,
+    DateTimeOffset? PickupWindowStartUtc,
+    string RowVersion);
+
+public sealed record BulkCreateDraftsResultDto(
+    Guid CreationBatchId,
+    string? BatchLabel,
+    int RequestedCount,
+    int CreatedCount,
+    decimal? TotalPlannedWeightKg,
+    DateTimeOffset CreatedAtUtc,
+    IReadOnlyList<BulkCreatedLoadItemDto> CreatedLoads);
+
+public sealed record BulkBatchSummaryDto(
+    Guid CreationBatchId,
+    string? BatchLabel,
+    int RequestedCount,
+    int ActiveLoadsCount,
+    int DraftCount,
+    int PublishedCount,
+    int InProgressCount,
+    int CompletedCount,
+    decimal? TotalPlannedWeightKg,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record ShipperDashboardRecentLoadDto(
+    Guid LoadId,
+    string PublicLoadNumber,
+    string LoadStatus,
+    bool IsNegotiable,
+    decimal? FreightPriceAmount,
+    string? LoadCurrency,
+    decimal? EstimatedTotalWeightKg,
+    DateTimeOffset? PickupWindowStartUtc,
+    Guid? CreationBatchId,
+    int? BatchSequenceNumber,
+    DateTimeOffset UpdatedAtUtc);
+
+public sealed record ShipperDashboardSummaryDto(
+    int TotalLoads,
+    int DraftCount,
+    int PublishedCount,
+    int EscrowFundedCount,
+    int InTransitCount,
+    int DisputedCount,
+    int CompletedCount,
+    int CreationBatchesCount,
+    IReadOnlyList<ShipperDashboardRecentLoadDto> RecentLoads);

@@ -338,6 +338,7 @@ export interface PublicGovernanceLimits {
   maxDriverSearchRadiusKm: number;
   requirePreHoldOnInstantBookPublish: boolean;
   allowOpenBiddingWithZeroBalance: boolean;
+  maxBulkLoadsPerBatch?: number;
 }
 
 export interface PublicCommissionRateDto {
@@ -469,6 +470,8 @@ export interface LoadDetailDto {
   createdAtUtc: string;
   updatedAtUtc: string;
   rowVersion: string;
+  creationBatchId?: string | null;
+  batchSequenceNumber?: number | null;
   locations: LoadLocationDto[];
   shipperReferenceNumber: string | null;
   primaryCargoCategoryId: string | null;
@@ -518,6 +521,8 @@ export interface LoadAttachmentDto {
   scanStatus: string;
   createdAtUtc: string;
   contentUrl: string;
+  legalHoldActive?: boolean;
+  legalHoldReason?: string | null;
   loadRowVersion?: string | null;
   loadDraftVersion?: number | null;
 }
@@ -561,6 +566,8 @@ export interface LoadListItemDto {
   updatedAtUtc: string;
   rowVersion: string;
   itemsCount?: number;
+  creationBatchId?: string | null;
+  batchSequenceNumber?: number | null;
 }
 
 export interface PagedLoadsDto {
@@ -769,4 +776,103 @@ export interface LoadDisputeDto {
   concurrencyVersion: number;
   createdAtUtc: string;
   updatedAtUtc: string;
+}
+
+export interface BulkLoadTripSpecDto {
+  estimatedTotalWeightKg: number;
+  enteredWeightValue?: number | null;
+  estimatedTotalVolumeCbm?: number | null;
+  pickupWindowStartUtc?: string | null;
+  pickupWindowEndUtc?: string | null;
+  deliveryDeadlineUtc?: string | null;
+  freightPriceAmount?: number | null;
+  shipperReferenceNumber?: string | null;
+  handlingInstructions?: string | null;
+}
+
+export interface BulkCreateDraftsRequest {
+  trips: BulkLoadTripSpecDto[];
+  idempotencyKey?: string | null;
+  batchLabel?: string | null;
+  loadSource?: 'ShipperLoad';
+  bookingModel?: string;
+  shipperReferenceNumber?: string | null;
+  primaryCargoCategoryId?: string | null;
+  customCargoCategoryName?: string | null;
+  weightInputMode?: 'EstimatedTotalWeightAllowed' | 'ItemizedWeightRequired';
+  preferredWeightUnitId?: string | null;
+  pickupWindowStartUtc?: string | null;
+  pickupWindowEndUtc?: string | null;
+  deliveryDeadlineUtc?: string | null;
+  truckTypeSelectionMode?: 'Standard' | 'CustomCombination';
+  truckTypeId?: string | null;
+  bodyTypeId?: string | null;
+  trailerTypeId?: string | null;
+  requiresSpecialPermit?: boolean;
+  handlingInstructions?: string | null;
+  isNegotiable: boolean;
+  freightPriceAmount?: number | null;
+  loadCurrency: string;
+  locations: UpsertLoadLocationItem[];
+}
+
+export interface BulkCreatedLoadItemDto {
+  loadId: string;
+  publicLoadNumber: string;
+  batchSequenceNumber: number;
+  loadStatus: string;
+  estimatedTotalWeightKg: number | null;
+  freightPriceAmount: number | null;
+  loadCurrency: string | null;
+  pickupWindowStartUtc: string | null;
+  rowVersion: string;
+}
+
+export interface BulkCreateDraftsResultDto {
+  creationBatchId: string;
+  batchLabel: string | null;
+  requestedCount: number;
+  createdCount: number;
+  totalPlannedWeightKg: number | null;
+  createdAtUtc: string;
+  createdLoads: BulkCreatedLoadItemDto[];
+}
+
+export interface BulkBatchSummaryDto {
+  creationBatchId: string;
+  batchLabel: string | null;
+  requestedCount: number;
+  activeLoadsCount: number;
+  draftCount: number;
+  publishedCount: number;
+  inProgressCount: number;
+  completedCount: number;
+  totalPlannedWeightKg: number | null;
+  createdAtUtc: string;
+}
+
+export interface ShipperDashboardRecentLoadDto {
+  loadId: string;
+  publicLoadNumber: string;
+  loadStatus: string;
+  isNegotiable: boolean;
+  freightPriceAmount: number | null;
+  loadCurrency: string | null;
+  estimatedTotalWeightKg: number | null;
+  pickupWindowStartUtc: string | null;
+  creationBatchId: string | null;
+  batchSequenceNumber: number | null;
+  updatedAtUtc: string;
+}
+
+export interface ShipperDashboardSummaryDto {
+  totalLoads: number;
+  draftCount: number;
+  publishedCount: number;
+  escrowFundedCount: number;
+  inTransitCount: number;
+  disputedCount: number;
+  completedCount: number;
+  creationBatchesCount: number;
+  recentLoads: ShipperDashboardRecentLoadDto[];
 }

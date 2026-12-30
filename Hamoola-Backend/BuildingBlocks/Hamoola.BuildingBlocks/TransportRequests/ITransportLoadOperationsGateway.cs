@@ -57,6 +57,16 @@ public interface ITransportLoadOperationsGateway
         string actorRole,
         string reason,
         CancellationToken ct = default);
+
+    /// <summary>Applies or releases Legal Hold on all active attachments of a load (DEC-PROD-014).</summary>
+    Task<Result<int>> SetLoadAttachmentsLegalHoldAsync(
+        Guid loadId,
+        bool isLocked,
+        Guid? disputeId,
+        Guid actorUserId,
+        string? reason,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result<int>.Success(0));
 }
 
 public sealed record AdminOperationalLoadsFilter(
@@ -69,7 +79,8 @@ public sealed record AdminOperationalLoadsFilter(
     bool? RequiresPermitOnly = null,
     IReadOnlyCollection<Guid>? IncludeLoadIds = null,
     int? Page = 1,
-    int? PageSize = 20);
+    int? PageSize = 20,
+    Guid? CreationBatchId = null);
 
 public sealed record AdminLoadStopSourceDto(
     Guid LoadLocationId,
@@ -160,7 +171,9 @@ public sealed record AdminLoadOperationSourceDto(
     string? HandlingInstructions = null,
     IReadOnlyList<AdminLoadStopSourceDto>? Stops = null,
     IReadOnlyList<AdminLoadItemSourceDto>? Items = null,
-    IReadOnlyList<AdminLoadHandlingSourceDto>? HandlingRequirements = null);
+    IReadOnlyList<AdminLoadHandlingSourceDto>? HandlingRequirements = null,
+    Guid? CreationBatchId = null,
+    int? BatchSequenceNumber = null);
 
 public sealed record AdminLoadAttachmentSourceDto(
     Guid AttachmentId,
@@ -173,7 +186,9 @@ public sealed record AdminLoadAttachmentSourceDto(
     string ScanStatus,
     DateTimeOffset CreatedAtUtc,
     string? QuarantinedReason = null,
-    DateTimeOffset? ModeratedAtUtc = null);
+    DateTimeOffset? ModeratedAtUtc = null,
+    bool LegalHoldActive = false,
+    string? LegalHoldReason = null);
 
 public sealed record AdminLoadStatusHistorySourceDto(
     Guid HistoryId,

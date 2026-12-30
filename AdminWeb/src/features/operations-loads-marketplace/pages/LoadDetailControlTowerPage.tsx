@@ -350,6 +350,26 @@ export function LoadDetailControlTowerPage() {
                 {load.requiresSpecialPermit && (
                   <StatusBadge label={t('loadsMarketplace:badges.specialPermit')} tone="warning" />
                 )}
+                {(load.hasActivePreHold || Boolean(load.activeCycle?.preHoldOperationId)) && (
+                  <StatusBadge
+                    label={t('loadsMarketplace:badges.preHoldFunded')}
+                    tone="success"
+                    showDot
+                  />
+                )}
+                {load.creationBatchId && (
+                  <Link
+                    to={`/operations/loads-marketplace?batchId=${encodeURIComponent(load.creationBatchId)}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-info-border bg-info-soft px-2.5 py-1 text-[11.5px] font-bold text-info-strong transition hover:opacity-85"
+                  >
+                    <AppIcon name="layers" size="xs" />
+                    <span>
+                      {t('loadsMarketplace:badges.batchSequence', {
+                        seq: load.batchSequenceNumber ?? 1,
+                      })}
+                    </span>
+                  </Link>
+                )}
               </>
             )}
           </div>

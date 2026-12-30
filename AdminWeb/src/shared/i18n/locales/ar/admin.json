@@ -92,6 +92,23 @@
       "openSessions": "الجلسات وOTP",
       "openTerms": "موافقات الشروط",
       "openDeletionQueue": "طلبات الحذف"
+    },
+    "opsStrip": {
+      "title": "ملخص التشغيل والسوق والضمان المالي",
+      "subtitle": "مؤشرات حية مباشرة من سوق الحمولات والضمانات المالية والرسائل التشغيلية",
+      "openLoadsTower": "برج إدارة الحمولات",
+      "openPolicies": "سياسات السوق",
+      "openSettings": "إعدادات التشغيل",
+      "openDeposits": "الضمان المالي",
+      "publishedLoads": "حمولات منشورة الآن",
+      "activePreHolds": "حجوزات احترازية فعالة",
+      "pendingBids": "عروض أسعار معلقة",
+      "fundedAwards": "ترسيات ممولة بالضمان",
+      "activeHolds": "تجميدات نشطة",
+      "pendingReversals": "طلبات إلغاء ترسية",
+      "openDisputes": "نزاعات مفتوحة",
+      "outboxHealth": "مهام المزامنة المعلقة",
+      "loadError": "تعذر تحميل مؤشرات سوق الحمولات حالياً."
     }
   },
   "queue": {

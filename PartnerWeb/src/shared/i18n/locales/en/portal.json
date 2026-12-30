@@ -19,7 +19,21 @@
       "accountTypeLabel": "Account Type",
       "accountTypePartner": "Transport Partner",
       "phoneLabel": "Mobile Number",
-      "verificationLabel": "Verification Status"
+      "verificationLabel": "Verification Status",
+      "opsHub": {
+        "title": "Marketplace & Active Bids Pulse",
+        "subtitle": "Live view of available loads, pre-funded instant book trips, and your active bids",
+        "browseMarket": "Browse Marketplace",
+        "myBids": "My Bids",
+        "walletAndDeposit": "Wallet & Security Deposit",
+        "availableLoads": "Available Loads",
+        "instantBookLoads": "Funded Instant Book",
+        "pendingBids": "My Pending Bids",
+        "activeAwards": "Active Funded Awards",
+        "openDisputes": "Open Disputes",
+        "recentBidsTitle": "Recent Bids",
+        "loadError": "Unable to load live marketplace summary right now."
+      }
     }
   }
 }

@@ -111,6 +111,11 @@ internal sealed class TransportLoadOperationsGateway(
             query = query.Where(l => l.RequiresSpecialPermit);
         }
 
+        if (filter.CreationBatchId.HasValue)
+        {
+            query = query.Where(l => l.CreationBatchId == filter.CreationBatchId.Value);
+        }
+
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var term = filter.Search.Trim().ToUpperInvariant();
@@ -461,7 +466,9 @@ internal sealed class TransportLoadOperationsGateway(
                     a.ScanStatus,
                     a.CreatedAtUtc,
                     a.QuarantinedReason,
-                    a.ModeratedAtUtc)).ToList(),
+                    a.ModeratedAtUtc,
+                    a.LegalHoldActive,
+                    a.LegalHoldReason)).ToList(),
                 StatusHistory: history.Select(h => new AdminLoadStatusHistorySourceDto(
                     h.HistoryId,
                     h.FromStatus,
@@ -528,7 +535,36 @@ internal sealed class TransportLoadOperationsGateway(
                         hr.RequirementId,
                         hr.IsMandatory,
                         hr.CustomDescription)).ToList()
-                    : null);
+                    : null,
+                CreationBatchId: load.CreationBatchId,
+                BatchSequenceNumber: load.BatchSequenceNumber);
         }).ToList();
+    }
+
+    public async Task<Result<int>> SetLoadAttachmentsLegalHoldAsync(
+        Guid loadId,
+        bool isLocked,
+        Guid? disputeId,
+        Guid actorUserId,
+        string? reason,
+        CancellationToken ct = default)
+    {
+        var attachments = await db.LoadAttachments
+            .Where(a => a.LoadId == loadId && !a.IsDeleted)
+            .ToListAsync(ct);
+
+        if (attachments.Count == 0)
+        {
+            return Result<int>.Success(0);
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        foreach (var attachment in attachments)
+        {
+            attachment.SetLegalHold(isLocked, disputeId, actorUserId, reason, nowUtc);
+        }
+
+        await db.SaveChangesAsync(ct);
+        return Result<int>.Success(attachments.Count);
     }
 }

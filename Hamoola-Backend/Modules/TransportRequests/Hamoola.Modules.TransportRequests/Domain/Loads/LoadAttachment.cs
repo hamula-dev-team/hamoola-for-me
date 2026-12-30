@@ -29,6 +29,13 @@ public sealed class LoadAttachment
     public Guid? ModeratedByAdminUserId { get; private set; }
     public DateTimeOffset? ModeratedAtUtc { get; private set; }
 
+    /// <summary>Evidence preservation Legal Hold (DEC-PROD-014); blocks deletion while active.</summary>
+    public bool LegalHoldActive { get; private set; }
+    public string? LegalHoldReason { get; private set; }
+    public Guid? LegalHoldDisputeId { get; private set; }
+    public DateTimeOffset? LegalHoldSetAtUtc { get; private set; }
+    public Guid? LegalHoldSetByActorId { get; private set; }
+
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset UpdatedAtUtc { get; private set; }
     public bool IsDeleted { get; private set; }
@@ -100,6 +107,26 @@ public sealed class LoadAttachment
     {
         IsDeleted = true;
         DeletedAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    public void SetLegalHold(bool active, Guid? disputeId, Guid actorUserId, string? reason, DateTimeOffset nowUtc)
+    {
+        LegalHoldActive = active;
+        if (active)
+        {
+            LegalHoldDisputeId = disputeId;
+            LegalHoldReason = TrimOrNull(reason);
+            LegalHoldSetAtUtc = nowUtc;
+            LegalHoldSetByActorId = actorUserId;
+        }
+        else
+        {
+            LegalHoldReason = null;
+            LegalHoldSetAtUtc = null;
+            LegalHoldSetByActorId = null;
+        }
+
         UpdatedAtUtc = nowUtc;
     }
 

@@ -14,6 +14,7 @@ internal sealed class TransportRequestsDbContext(
     public const string SchemaName = "transport_requests";
 
     public DbSet<Load> Loads => Set<Load>();
+    public DbSet<LoadCreationBatch> LoadCreationBatches => Set<LoadCreationBatch>();
     public DbSet<LoadLocation> LoadLocations => Set<LoadLocation>();
     public DbSet<LoadItem> LoadItems => Set<LoadItem>();
     public DbSet<LoadHandlingRequirement> LoadHandlingRequirements => Set<LoadHandlingRequirement>();

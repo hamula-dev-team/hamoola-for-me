@@ -97,7 +97,9 @@ public sealed record AdminLoadAttachmentModerationDto(
     string ScanStatus,
     string? QuarantinedReason,
     DateTimeOffset? ModeratedAtUtc,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    bool LegalHoldActive = false,
+    string? LegalHoldReason = null);
 
 public sealed record AdminLoadStatusHistoryItemDto(
     Guid HistoryId,
@@ -218,4 +220,7 @@ public sealed record AdminLoadOperationRecordDto(
     IReadOnlyList<AdminLoadHandlingDto>? HandlingRequirements = null,
     AdminLoadAwardSummaryDto? ActiveAward = null,
     IReadOnlyList<AdminLoadLinkedCaseSummaryDto>? LinkedReversals = null,
-    IReadOnlyList<AdminLoadLinkedCaseSummaryDto>? LinkedDisputes = null);
+    IReadOnlyList<AdminLoadLinkedCaseSummaryDto>? LinkedDisputes = null,
+    Guid? CreationBatchId = null,
+    int? BatchSequenceNumber = null,
+    bool HasActivePreHold = false);

@@ -95,6 +95,14 @@ export function validateSystemSettingsDraft(
       'maxActivePublishedLoadsPerOwner',
       'validation.positiveInt',
     ),
+    checkIntRange(
+      draft.maxBulkLoadsPerBatch,
+      1,
+      200,
+      'scheduling',
+      'maxBulkLoadsPerBatch',
+      'validation.range1to200',
+    ),
   ];
   for (const err of tab1Checks) {
     if (err) return err;
@@ -302,6 +310,13 @@ export function validateSystemSettingsDraft(
       1,
       'reversalsFinance',
       'maxPendingBidsPerIndependentDriver',
+      'validation.positiveInt',
+    ),
+    checkIntMin(
+      draft.maxPendingBidsPerTransportPartner,
+      1,
+      'reversalsFinance',
+      'maxPendingBidsPerTransportPartner',
       'validation.positiveInt',
     ),
     checkIntMin(

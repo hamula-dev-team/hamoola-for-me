@@ -140,7 +140,13 @@
       "sortNewest": "Newest published",
       "sortPickupSoon": "Pickup soonest",
       "sortPricePerKm": "Highest rate / km",
-      "hasPhotosFilter": "With verified cargo photos only"
+      "hasPhotosFilter": "With verified cargo photos only",
+      "preHoldBadge": "Pre-Hold Funded",
+      "preHoldHint": "Freight funds are pre-held at publishing for guaranteed instant award.",
+      "approxShort": "approx.",
+      "approxDistanceHint": "Straight-line approximate corridor distance between public city/hub centers, not driving mileage.",
+      "unmappedOnPageBadge": "{{count}} private location (off-map)",
+      "unmappedOnPageHint": "These loads appear in the results list without map pins to protect exact location privacy."
     },
     "pricingModes": {
       "OpenBidding": "Open Bidding",

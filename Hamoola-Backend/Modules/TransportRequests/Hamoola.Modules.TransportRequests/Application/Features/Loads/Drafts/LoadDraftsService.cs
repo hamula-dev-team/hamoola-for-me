@@ -221,7 +221,9 @@ internal sealed class LoadDraftsService(
                 load.UpdatedAtUtc,
                 load.RowVersion.ToString(),
                 loadItems.Count,
-                readiness.Issues);
+                readiness.Issues,
+                load.CreationBatchId,
+                load.BatchSequenceNumber);
         }).ToList();
 
         var hasNextPage = (normalizedPage * normalizedSize) < totalCount;

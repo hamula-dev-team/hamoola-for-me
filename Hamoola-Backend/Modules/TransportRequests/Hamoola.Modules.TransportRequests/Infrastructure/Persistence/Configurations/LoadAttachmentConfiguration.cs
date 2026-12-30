@@ -33,6 +33,12 @@ internal sealed class LoadAttachmentConfiguration : IEntityTypeConfiguration<Loa
         builder.Property(x => x.ModeratedByAdminUserId).HasColumnName("moderated_by_admin_user_id");
         builder.Property(x => x.ModeratedAtUtc).HasColumnName("moderated_at_utc");
 
+        builder.Property(x => x.LegalHoldActive).HasColumnName("legal_hold_active").IsRequired();
+        builder.Property(x => x.LegalHoldReason).HasColumnName("legal_hold_reason");
+        builder.Property(x => x.LegalHoldDisputeId).HasColumnName("legal_hold_dispute_id");
+        builder.Property(x => x.LegalHoldSetAtUtc).HasColumnName("legal_hold_set_at_utc");
+        builder.Property(x => x.LegalHoldSetByActorId).HasColumnName("legal_hold_set_by_actor_id");
+
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
         builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc").IsRequired();
         builder.Property(x => x.IsDeleted).HasColumnName("is_deleted").IsRequired();

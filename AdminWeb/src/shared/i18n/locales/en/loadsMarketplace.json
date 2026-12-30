@@ -190,7 +190,11 @@
     "crValid": "Commercial Registration: Valid",
     "crExpiredNotice": "CR expired — renewal verification belongs to Accounts Team before lift",
     "withinFreeWindow": "Within free cancellation window",
-    "afterFreeWindow": "Outside free window (suggested rate {{rate}}%)"
+    "afterFreeWindow": "Outside free window (suggested rate {{rate}}%)",
+    "preHoldFunded": "Pre-Hold Funded",
+    "batchSequence": "Bulk Batch #{{seq}}",
+    "batchFilterActive": "Filtering loads from creation batch:",
+    "legalHoldActive": "Legal Hold Active — evidence protected against deletion during dispute"
   },
   "actions": {
     "inspect": "Quick Inspect",
@@ -199,6 +203,7 @@
     "expandRow": "Expand row details",
     "collapseRow": "Collapse row details",
     "backToList": "Back to Loads Registry",
+    "clearBatchFilter": "Show All Loads",
     "placeOperationalHold": "Place Operational Hold",
     "placeFinancialHold": "Place Financial Hold",
     "liftOperationalHold": "Lift Operational Hold",

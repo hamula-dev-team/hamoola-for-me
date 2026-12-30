@@ -54,6 +54,10 @@ const DraftsListPage = lazy(async () => {
   const m = await import('../features/loads/index.ts');
   return { default: m.DraftsListPage };
 });
+const BulkLoadCreationPage = lazy(async () => {
+  const m = await import('../features/loads/index.ts');
+  return { default: m.BulkLoadCreationPage };
+});
 const LoadDraftWorkspacePage = lazy(async () => {
   const m = await import('../features/loads/index.ts');
   return { default: m.LoadDraftWorkspacePage };
@@ -268,6 +272,14 @@ export function AppRouter() {
             element={
               <RequireAuth>
                 <LoadDraftWorkspacePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/loads/bulk-create"
+            element={
+              <RequireAuth>
+                <BulkLoadCreationPage />
               </RequireAuth>
             }
           />

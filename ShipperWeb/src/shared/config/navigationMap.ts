@@ -39,6 +39,14 @@ export const SHIPPER_NAVIGATION_GROUPS: ShipperNavGroup[] = [
         implemented: true,
       },
       {
+        id: 'bulk-create',
+        path: '/loads/bulk-create',
+        labelKey: 'nav.items.bulkCreate',
+        icon: 'layers',
+        profiles: ['Individual', 'Commercial'],
+        implemented: true,
+      },
+      {
         id: 'active-loads',
         path: '/loads/active',
         labelKey: 'nav.items.activeLoads',

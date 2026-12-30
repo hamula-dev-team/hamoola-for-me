@@ -20,6 +20,10 @@ internal sealed class EscrowOperationConfiguration : IEntityTypeConfiguration<Es
         builder.Property(x => x.OwnerCommissionRateSnapshot).HasPrecision(5, 4).IsRequired();
         builder.Property(x => x.ProviderCommissionRateSnapshot).HasPrecision(5, 4).IsRequired();
         builder.Property(x => x.IdempotencyKey).IsRequired();
+        builder.Property(x => x.IsDisputeLocked).HasDefaultValue(false).IsRequired();
+        builder.Property(x => x.DisputeLockedAtUtc);
+        builder.Property(x => x.DisputeLockedByActorUserId);
+        builder.Property(x => x.DisputeLockReason).HasMaxLength(500);
         builder.Property(x => x.ConcurrencyVersion).IsConcurrencyToken();
     }
 }

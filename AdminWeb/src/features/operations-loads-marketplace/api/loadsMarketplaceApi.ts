@@ -5,6 +5,7 @@ import {
 } from '../../../shared/api/httpClient.ts';
 import { getActiveAdminToken } from '../../../shared/auth/sessionManager.ts';
 import type {
+  AdminMarketplaceDashboardSummaryDto,
   DisputeOutcomeType,
   HoldCategory,
   LoadDisputeDto,
@@ -175,6 +176,7 @@ function buildLoadsQuery(filters?: LoadsQueryFilters): string {
   if (filters?.loadSource && filters.loadSource !== 'All') params.set('loadSource', filters.loadSource);
   if (filters?.pricingMode && filters.pricingMode !== 'All') params.set('pricingMode', filters.pricingMode);
   if (filters?.holdCategory && filters.holdCategory !== 'All') params.set('holdCategory', filters.holdCategory);
+  if (filters?.creationBatchId?.trim()) params.set('creationBatchId', filters.creationBatchId.trim());
   if (filters?.restrictedOnly) params.set('restrictedOnly', 'true');
   if (filters?.requiresPermitOnly) params.set('requiresPermitOnly', 'true');
   if (filters?.page && filters.page > 0) params.set('page', String(filters.page));
@@ -185,6 +187,12 @@ function buildLoadsQuery(filters?: LoadsQueryFilters): string {
 
 /** Operations API client for Loads Control Tower, Holds, Cycles, Bids Moderation, Reversals & Disputes. */
 export const loadsMarketplaceApi = {
+  getDashboardSummary(signal?: AbortSignal): Promise<AdminMarketplaceDashboardSummaryDto> {
+    return requestMarketplaceJson<AdminMarketplaceDashboardSummaryDto>('/dashboard-summary', {
+      signal,
+    });
+  },
+
   async listLoadsPaged(
     filters?: LoadsQueryFilters,
     signal?: AbortSignal,

@@ -38,6 +38,19 @@
         "goToVerify": "Go to Identity Verification",
         "goToUpgrade": "Upgrade to Business Shipper",
         "goToDocuments": "Open My Profile & Documents"
+      },
+      "opsHub": {
+        "subtitle": "Live operational pulse across drafts, published loads, and bulk batches",
+        "newSingleLoad": "New Single Load",
+        "newBulkBatch": "Bulk Loads",
+        "drafts": "Drafts",
+        "published": "Published",
+        "fundedAndTransit": "Funded / In Transit",
+        "bulkBatches": "Bulk Batches",
+        "completed": "Completed",
+        "disputed": "Disputed",
+        "recentLoadsTitle": "Recent Loads",
+        "loadError": "Unable to load shipment summary right now."
       }
     },
     "LifecycleStepper": {

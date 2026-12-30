@@ -329,6 +329,10 @@ export function MarketplaceLoadsPage() {
     () => items.filter((item) => item.pricingMode === 'FixedPriceInstantBook').length,
     [items],
   );
+  const unmappedOnPageCount = useMemo(
+    () => items.filter((item) => item.originIsPrivateLocation || !item.originPublicAnchor).length,
+    [items],
+  );
   const activeFilterCount = useMemo(
     () => countActiveFilters(committedFilters),
     [committedFilters],
@@ -441,6 +445,15 @@ export function MarketplaceLoadsPage() {
               <span className="inline-flex items-center gap-1 rounded-full border border-success-border bg-success-soft px-2.5 py-0.5 text-success-strong tabular-nums">
                 {fixedPriceCount} {t('marketplace:search.mapFirst.fixedChip')}
               </span>
+              {unmappedOnPageCount > 0 && (
+                <span
+                  className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-notice-soft px-2.5 py-0.5 text-warning-strong tabular-nums"
+                  title={t('marketplace:search.mapFirst.unmappedOnPageHint')}
+                >
+                  <AppIcon name="pinLocked" size="xs" />
+                  {t('marketplace:search.mapFirst.unmappedOnPageBadge', { count: unmappedOnPageCount })}
+                </span>
+              )}
             </div>
           </div>
 

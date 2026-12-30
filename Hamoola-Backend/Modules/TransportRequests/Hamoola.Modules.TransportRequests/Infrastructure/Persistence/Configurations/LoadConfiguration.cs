@@ -31,6 +31,8 @@ internal sealed class LoadConfiguration : IEntityTypeConfiguration<Load>
         builder.Property(x => x.DeletionReason).HasColumnName("deletion_reason");
 
         builder.Property(x => x.ShipperReferenceNumber).HasColumnName("shipper_reference_number");
+        builder.Property(x => x.CreationBatchId).HasColumnName("creation_batch_id");
+        builder.Property(x => x.BatchSequenceNumber).HasColumnName("batch_sequence_number");
         builder.Property(x => x.ExternalClientId).HasColumnName("external_client_id");
         builder.Property(x => x.ExternalClientName).HasColumnName("external_client_name");
         builder.Property(x => x.ExternalClientReference).HasColumnName("external_client_reference");

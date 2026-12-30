@@ -149,6 +149,11 @@ export function SettingsGroupForm({
           unit: t('units.count'),
           min: 1,
         })}
+        {numCard('maxBulkLoadsPerBatch', {
+          unit: t('units.count'),
+          min: 1,
+          max: 200,
+        })}
       </div>
     );
   }
@@ -321,6 +326,10 @@ export function SettingsGroupForm({
         hint: t('units.zeroUntilAwardHint'),
       })}
       {numCard('maxPendingBidsPerIndependentDriver', {
+        unit: t('units.count'),
+        min: 1,
+      })}
+      {numCard('maxPendingBidsPerTransportPartner', {
         unit: t('units.count'),
         min: 1,
       })}

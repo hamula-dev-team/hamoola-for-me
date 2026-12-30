@@ -1,6 +1,7 @@
 using System.Data;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
 using Hamoola.Modules.Marketplace.Domain.Awarding;
+using Hamoola.Modules.Marketplace.Domain.Outbox;
 using Hamoola.Modules.Marketplace.Domain.Publishing;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,6 +23,7 @@ internal sealed class MarketplaceDbContext(
     public DbSet<LoadAward> LoadAwards => Set<LoadAward>();
     public DbSet<LoadReversalRequest> LoadReversalRequests => Set<LoadReversalRequest>();
     public DbSet<LoadDispute> LoadDisputes => Set<LoadDispute>();
+    public DbSet<MarketplaceOutboxMessage> OutboxMessages => Set<MarketplaceOutboxMessage>();
 
     public async Task<T> ExecuteWithAdvisoryLockAsync<T>(
         string lockKey,

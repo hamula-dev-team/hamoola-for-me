@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import { formatShortPersonName } from '../../../shared/utils/personName.ts';
 import { DashboardIdentityCommandHub } from '../components/DashboardIdentityCommandHub.tsx';
+import { DashboardOperationsCommandStrip } from '../components/DashboardOperationsCommandStrip.tsx';
 
 export function AdminDashboardPage() {
   const { t, i18n } = useTranslation('admin');
@@ -27,6 +28,8 @@ export function AdminDashboardPage() {
       </header>
 
       <DashboardIdentityCommandHub />
+
+      <DashboardOperationsCommandStrip />
     </div>
   );
 }

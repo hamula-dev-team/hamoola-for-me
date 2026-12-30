@@ -9,7 +9,9 @@ using Hamoola.BuildingBlocks.TransportRequests;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
 using Hamoola.Modules.Marketplace.Application.Features.Eligibility;
 using Hamoola.Modules.Marketplace.Application.Features.Loads.Search;
+using Hamoola.Modules.Marketplace.Application.Features.Outbox;
 using Hamoola.Modules.Marketplace.Domain.Awarding;
+using Hamoola.Modules.Marketplace.Domain.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -193,7 +195,31 @@ internal sealed class AwardingService(
             other.MarkRejectedByAnotherAward(actorUserId, nowUtc);
         }
 
+        var acceptSyncCommand = new AdminLoadStatusSyncCommand(
+            LoadId: cycle.LoadId,
+            TargetLoadStatus: "EscrowFunded",
+            ExpectedDraftVersion: null,
+            ActorUserId: actorUserId,
+            ActorRole: actor.ActorRole ?? HamoolaActorRoles.ShipperOwner,
+            ReasonCode: "BID_ACCEPTED_ESCROW_FUNDED",
+            ReasonNotes: $"Bid {bid.BidId} accepted and escrow {escrowRes.Value!.EscrowOperationId} funded.");
+
+        var acceptOutbox = MarketplaceOutboxMessage.CreatePending(
+            MarketplaceOutboxDispatcher.LoadStatusSyncEventType,
+            "LoadAward",
+            awardRes.Value!.AwardId,
+            JsonSerializer.Serialize(new LoadStatusSyncOutboxPayload(
+                acceptSyncCommand.LoadId,
+                acceptSyncCommand.TargetLoadStatus,
+                acceptSyncCommand.ActorUserId,
+                acceptSyncCommand.ActorRole,
+                acceptSyncCommand.ReasonCode,
+                acceptSyncCommand.ReasonNotes)),
+            nowUtc,
+            idempotencyKey: $"award-sync:{awardRes.Value!.AwardId:N}");
+
         db.LoadAwards.Add(awardRes.Value!);
+        db.OutboxMessages.Add(acceptOutbox);
 
         try
         {
@@ -209,18 +235,15 @@ internal sealed class AwardingService(
             return Result<LoadAwardDto>.Failure(new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
         }
 
-        await SyncAwardedLoadStatusWithRetryAsync(
+        if (await SyncAwardedLoadStatusWithRetryAsync(
             awardId: awardRes.Value!.AwardId,
             escrowOperationId: escrowRes.Value!.EscrowOperationId,
-            command: new AdminLoadStatusSyncCommand(
-                LoadId: cycle.LoadId,
-                TargetLoadStatus: "EscrowFunded",
-                ExpectedDraftVersion: null,
-                ActorUserId: actorUserId,
-                ActorRole: actor.ActorRole ?? HamoolaActorRoles.ShipperOwner,
-                ReasonCode: "BID_ACCEPTED_ESCROW_FUNDED",
-                ReasonNotes: $"Bid {bid.BidId} accepted and escrow {escrowRes.Value!.EscrowOperationId} funded."),
-            ct: ct);
+            command: acceptSyncCommand,
+            ct: ct))
+        {
+            acceptOutbox.MarkPublished(timeProvider.GetUtcNow());
+            await db.SaveChangesAsync(ct);
+        }
 
         return Result<LoadAwardDto>.Success(MapAward(awardRes.Value!));
     }
@@ -534,7 +557,31 @@ internal sealed class AwardingService(
             return Result<LoadAwardDto>.Failure(awardRes.Error!);
         }
 
+        var instantSyncCommand = new AdminLoadStatusSyncCommand(
+            LoadId: cycle.LoadId,
+            TargetLoadStatus: "EscrowFunded",
+            ExpectedDraftVersion: null,
+            ActorUserId: actorUserId,
+            ActorRole: actor.ActorRole ?? providerType,
+            ReasonCode: "INSTANT_BOOK_ESCROW_FUNDED",
+            ReasonNotes: $"InstantBook confirmed by {actorAccountId} with escrow {escrowRes.Value!.EscrowOperationId}.");
+
+        var instantOutbox = MarketplaceOutboxMessage.CreatePending(
+            MarketplaceOutboxDispatcher.LoadStatusSyncEventType,
+            "LoadAward",
+            awardRes.Value!.AwardId,
+            JsonSerializer.Serialize(new LoadStatusSyncOutboxPayload(
+                instantSyncCommand.LoadId,
+                instantSyncCommand.TargetLoadStatus,
+                instantSyncCommand.ActorUserId,
+                instantSyncCommand.ActorRole,
+                instantSyncCommand.ReasonCode,
+                instantSyncCommand.ReasonNotes)),
+            nowUtc,
+            idempotencyKey: $"award-sync:{awardRes.Value!.AwardId:N}");
+
         db.LoadAwards.Add(awardRes.Value!);
+        db.OutboxMessages.Add(instantOutbox);
 
         try
         {
@@ -550,18 +597,15 @@ internal sealed class AwardingService(
             return Result<LoadAwardDto>.Failure(new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
         }
 
-        await SyncAwardedLoadStatusWithRetryAsync(
+        if (await SyncAwardedLoadStatusWithRetryAsync(
             awardId: awardRes.Value!.AwardId,
             escrowOperationId: escrowRes.Value!.EscrowOperationId,
-            command: new AdminLoadStatusSyncCommand(
-                LoadId: cycle.LoadId,
-                TargetLoadStatus: "EscrowFunded",
-                ExpectedDraftVersion: null,
-                ActorUserId: actorUserId,
-                ActorRole: actor.ActorRole ?? providerType,
-                ReasonCode: "INSTANT_BOOK_ESCROW_FUNDED",
-                ReasonNotes: $"InstantBook confirmed by {actorAccountId} with escrow {escrowRes.Value!.EscrowOperationId}."),
-            ct: ct);
+            command: instantSyncCommand,
+            ct: ct))
+        {
+            instantOutbox.MarkPublished(timeProvider.GetUtcNow());
+            await db.SaveChangesAsync(ct);
+        }
 
         return Result<LoadAwardDto>.Success(MapAward(awardRes.Value!));
     }

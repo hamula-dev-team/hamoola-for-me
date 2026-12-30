@@ -396,6 +396,15 @@ export function CargoAttachmentGallery({
                       />
                     </div>
 
+                    {att.legalHoldActive && (
+                      <div className="flex items-start gap-1.5 rounded-[8px] border border-warning-border bg-notice-soft px-2.5 py-1.5 text-[11.5px] font-bold text-warning-strong">
+                        <AppIcon name="lock" size="xs" className="mt-0.5 shrink-0" />
+                        <span>
+                          {att.legalHoldReason || t('loadsMarketplace:badges.legalHoldActive')}
+                        </span>
+                      </div>
+                    )}
+
                     {att.quarantinedReason && (
                       <p className="rounded-[8px] bg-danger-soft px-2.5 py-1.5 text-[11.5px] font-semibold text-danger-strong">
                         {att.quarantinedReason}
@@ -481,6 +490,15 @@ export function CargoAttachmentGallery({
                     </button>
                   )}
                 </div>
+
+                {att.legalHoldActive && (
+                  <div className="flex items-start gap-1.5 rounded-[8px] border border-warning-border bg-notice-soft px-2.5 py-1.5 text-[12px] font-bold text-warning-strong">
+                    <AppIcon name="lock" size="xs" className="mt-0.5 shrink-0" />
+                    <span>
+                      {att.legalHoldReason || t('loadsMarketplace:badges.legalHoldActive')}
+                    </span>
+                  </div>
+                )}
 
                 {att.quarantinedReason && (
                   <p className="rounded-[8px] bg-danger-soft px-2.5 py-1.5 text-[12px] font-semibold text-danger-strong">

@@ -92,6 +92,23 @@
       "openSessions": "Sessions & OTP",
       "openTerms": "Terms",
       "openDeletionQueue": "Deletion Queue"
+    },
+    "opsStrip": {
+      "title": "Marketplace, Escrow & Operations Pulse",
+      "subtitle": "Live operational KPIs across published loads, pre-holds, disputes, and sync health",
+      "openLoadsTower": "Loads Control Tower",
+      "openPolicies": "Market Policies",
+      "openSettings": "System Settings",
+      "openDeposits": "Security Deposits",
+      "publishedLoads": "Published Loads",
+      "activePreHolds": "Active Pre-Holds",
+      "pendingBids": "Pending Bids",
+      "fundedAwards": "Funded Awards",
+      "activeHolds": "Active Holds",
+      "pendingReversals": "Pending Reversals",
+      "openDisputes": "Open Disputes",
+      "outboxHealth": "Sync Outbox Queue",
+      "loadError": "Unable to load live marketplace operational KPIs right now."
     }
   },
   "queue": {

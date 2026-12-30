@@ -16,6 +16,7 @@ import type {
   MarketplaceSortBy,
   OpenDisputeRequest,
   OperationalLocationRevealDto,
+  PartnerMarketplaceDashboardSummaryDto,
   ReviseBidRequest,
   SubmitBidRequest,
   SubmitReversalRequest,
@@ -326,6 +327,18 @@ export async function getAwardOperationalLocations(
 ): Promise<OperationalLocationRevealDto> {
   return await requestPartnerApi<OperationalLocationRevealDto>(
     `/api/v1/marketplace/awards/${encodeURIComponent(awardId)}/operational-locations`,
+    { method: 'GET', signal },
+    actor,
+  );
+}
+
+/** Bounded live KPI summary powering the PartnerWeb operational dashboard. */
+export async function getPartnerDashboardSummary(
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<PartnerMarketplaceDashboardSummaryDto> {
+  return await requestPartnerApi<PartnerMarketplaceDashboardSummaryDto>(
+    '/api/v1/marketplace/partner-dashboard-summary',
     { method: 'GET', signal },
     actor,
   );

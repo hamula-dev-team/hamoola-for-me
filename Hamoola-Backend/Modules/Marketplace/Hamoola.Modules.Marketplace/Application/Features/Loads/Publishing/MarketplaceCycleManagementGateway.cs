@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
@@ -16,7 +17,8 @@ internal sealed class MarketplaceCycleManagementGateway(
     IMarketplaceDbContext db,
     IAccountDisplayReader accountDisplay,
     TimeProvider timeProvider,
-    IGeographyReferenceReader? geoReader = null) : IMarketplaceCycleManagementGateway
+    IGeographyReferenceReader? geoReader = null,
+    IFinanceEscrowGateway? escrowGateway = null) : IMarketplaceCycleManagementGateway
 {
     private static readonly string[] AllowedRepublishFromStatuses =
         ["BiddingExpired", "BiddingClosed", "ClosedByAdmin"];
@@ -165,6 +167,14 @@ internal sealed class MarketplaceCycleManagementGateway(
                 new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
         }
 
+        if (cycle.PreHoldOperationId.HasValue && escrowGateway is not null)
+        {
+            await escrowGateway.ReleasePublishPreHoldAsync(new ReleasePublishPreHoldCommand(
+                cycle.PreHoldOperationId.Value,
+                actorUserId,
+                $"PublishPreHold released upon owner cycle close ({reasonNotes ?? "owner_closed"})."), ct);
+        }
+
         return Result<OwnerCycleStatusResult>.Success(new OwnerCycleStatusResult(
             cycle.PublishingCycleId,
             cycle.CycleNumber,
@@ -195,7 +205,7 @@ internal sealed class MarketplaceCycleManagementGateway(
             }
         }
 
-        if (command.PricingMode == "FixedPriceInstantBook" && command.RequirePreHoldOnInstantBookPublish)
+        if (command.PricingMode == "FixedPriceInstantBook" && command.RequirePreHoldOnInstantBookPublish && escrowGateway is null)
         {
             return Result<PublishLoadCycleResult>.Failure(
                 new DomainError("Marketplace.Publishing.PreHoldRequired", ErrorKind.Unprocessable));
@@ -240,7 +250,7 @@ internal sealed class MarketplaceCycleManagementGateway(
                 new DomainError("Marketplace.Publishing.MaxCyclesReached", ErrorKind.Unprocessable));
         }
 
-        var coordinator = new MarketplacePublishingCoordinator(db, timeProvider, geoReader);
+        var coordinator = new MarketplacePublishingCoordinator(db, timeProvider, geoReader, escrowGateway);
         return await coordinator.CreateAndPersistCycleAsync(command, latestCycle.CycleNumber + 1, ct);
     }
 
@@ -269,6 +279,14 @@ internal sealed class MarketplaceCycleManagementGateway(
         catch (DbUpdateConcurrencyException)
         {
             return Result.Failure(new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        if (cycle.PreHoldOperationId.HasValue && escrowGateway is not null)
+        {
+            await escrowGateway.ReleasePublishPreHoldAsync(new ReleasePublishPreHoldCommand(
+                cycle.PreHoldOperationId.Value,
+                actorUserId,
+                $"PublishPreHold released on aborted cycle ({reasonCode})."), ct);
         }
 
         return Result.Success();

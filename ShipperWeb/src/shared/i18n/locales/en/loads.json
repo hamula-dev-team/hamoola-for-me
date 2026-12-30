@@ -8,6 +8,76 @@
     "activeLoadsTitle": "Published Loads",
     "activeLoadsSubtitle": "Monitor loads live on the marketplace."
   },
+  "bulk": {
+    "pageTitle": "Create Bulk Loads (Batch)",
+    "pageSubtitle": "Create up to {{max}} independent load drafts atomically with flexible weight and schedule distribution.",
+    "backToDrafts": "Back to Drafts",
+    "steps": {
+      "s1": "Route & Cargo",
+      "s2": "Weight Split",
+      "s3": "Schedule & Pricing",
+      "s4": "Review & Create"
+    },
+    "fields": {
+      "batchLabel": "Batch Label (Optional)",
+      "batchLabelPlaceholder": "e.g. Sana'a → Taiz Cement Batch (100 t)",
+      "originCity": "Pickup City",
+      "destinationCity": "Dropoff City",
+      "cargoCategory": "Cargo Category",
+      "truckType": "Truck Type",
+      "handlingNotes": "Shared Handling Instructions (Optional)",
+      "handlingNotesPlaceholder": "e.g. Tarpaulin cover & chain lashing",
+      "totalWeightTons": "Total Planned Weight (tons)",
+      "maxWeightPerTripTons": "Max Weight Per Trip (tons)",
+      "tripCount": "Number of Trips (up to {{max}})",
+      "currency": "Freight Currency",
+      "indicativePricePerTrip": "Indicative Price Per Trip (Optional)",
+      "fixedPricePerTrip": "Fixed Price Per Trip",
+      "firstPickupDate": "First Pickup Date",
+      "schedulePattern": "Pickup Schedule Pattern"
+    },
+    "splitModes": {
+      "byTripWeight": "By Max Weight / Trip",
+      "byTripCount": "By Trip Count",
+      "manual": "Manual Custom Split"
+    },
+    "scheduleModes": {
+      "dailyStagger": "1 Trip Per Day (Staggered)",
+      "unified": "Same Pickup Day for All"
+    },
+    "pricingModes": {
+      "openBidding": "Open Bidding (Receive Quotes)",
+      "instantBook": "Fixed Price (Instant Book)"
+    },
+    "preHoldNotice": "Note: When publishing any Fixed-Price Instant Book load individually, its freight amount will be pre-held from your available balance (PublishPreHold) to guarantee instant award funding.",
+    "manualTripsHeading": "Manual Trip Weight Distribution ({{count}} trips)",
+    "remainderBadge": "Remainder: {{rem}} t",
+    "addTripBtn": "Add Trip",
+    "liveSplitSummary": "{{count}} independent draft loads totaling {{tons}} tons will be created.",
+    "summaryTrips": "Independent Trips",
+    "summaryTotalWeight": "Total Planned Weight",
+    "colWeight": "Weight",
+    "colPickupDate": "Pickup Date",
+    "submitBtn": "Create {{count}} Independent Drafts",
+    "creatingBtn": "Creating Batch...",
+    "createdToast": "Created {{count}} independent drafts successfully.",
+    "successTitle": "Created {{count}} Independent Drafts in Batch",
+    "independentNote": "Each load is fully independent for publishing, bidding, awarding, and execution.",
+    "viewAllDrafts": "Open Drafts List",
+    "createAnotherBatch": "Create Another Batch",
+    "openAndPublish": "Open / Publish",
+    "validation": {
+      "routeRequired": "Please select both pickup and dropoff cities.",
+      "sameOriginDestination": "Pickup and dropoff cities must be different.",
+      "cargoRequired": "Please select a cargo category.",
+      "minOneTrip": "Add at least one trip.",
+      "maxBatchExceeded": "Maximum allowed loads per batch is {{max}}.",
+      "tripWeightPositive": "Each trip weight must be greater than zero.",
+      "manualRemainderZero": "Sum of trip weights must match total weight (remainder: {{rem}} t).",
+      "pickupDateRequired": "Please choose the first pickup date.",
+      "fixedPriceRequired": "Enter a fixed price per trip for Instant Book."
+    }
+  },
   "kpi": {
     "officialDrafts": "Account Drafts",
     "readyToPublish": "Ready to Publish",
@@ -249,6 +319,7 @@
       "previewFailed": "Could not load attachment preview. Please try again.",
       "previewUnsupported": "Inline preview is not available for this file type; download to inspect.",
       "hiddenUntilEscrowBadge": "Hidden until freight escrow",
+      "legalHoldBadge": "Legal Hold (Protected)",
       "docFallbackLabel": "Supporting Document",
       "prevItem": "Previous attachment",
       "nextItem": "Next attachment",

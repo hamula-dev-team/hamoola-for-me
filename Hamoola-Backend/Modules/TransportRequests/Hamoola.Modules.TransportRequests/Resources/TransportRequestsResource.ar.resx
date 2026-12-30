@@ -213,4 +213,25 @@
   <data name="TransportRequests.Loads.CannotRepublishInCurrentStatus" xml:space="preserve">
     <value>لا يمكن إعادة نشر الحمولة في حالتها الحالية.</value>
   </data>
+  <data name="TransportRequests.Loads.AttachmentUnderLegalHold" xml:space="preserve">
+    <value>لا يمكن حذف هذا المرفق لأنه محمي بقفل قانوني لحفظ أدلة النزاع.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkIdempotencyRequired" xml:space="preserve">
+    <value>معرّف عدم التكرار مطلوب لإنشاء دفعة الحمولات المتعددة بأمان.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkIdempotencyPayloadMismatch" xml:space="preserve">
+    <value>تم استخدام هذا الطلب مسبقاً ببيانات مختلفة؛ يرجى بدء طلب إنشاء جديد.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkTripsRequired" xml:space="preserve">
+    <value>يجب تحديد نقلة واحدة على الأقل ضمن دفعة الحمولات المتعددة.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkBatchLimitExceeded" xml:space="preserve">
+    <value>تجاوز عدد النقلات السقف المسموح به للدفعة الواحدة حسب إعدادات النظام.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkAttachmentsTotalSizeExceeded" xml:space="preserve">
+    <value>يتجاوز إجمالي حجم المرفقات بعد النسخ الحد الأقصى المسموح به للدفعة الواحدة.</value>
+  </data>
+  <data name="TransportRequests.Loads.InvalidBulkTripWeight" xml:space="preserve">
+    <value>يجب إدخال وزن صحيح أكبر من الصفر لكل نقلة في الدفعة.</value>
+  </data>
 </root>

@@ -75,8 +75,9 @@ internal sealed class PublicGovernanceSyncService(IAdministrationDbContext db)
                 current.DefaultDriverSearchRadiusKm,
                 current.MaxDriverSearchRadiusKm,
                 current.RequirePreHoldOnInstantBookPublish,
-                current.AllowOpenBiddingWithZeroBalance)
-            : new PublicGovernanceLimitsDto(30, 120, 30, 60, 20, 15, 10, false, 30, 6, 5, 10, 25, 15, 1440, 60, 30, 10080, 10, 50, 300, false, true);
+                current.AllowOpenBiddingWithZeroBalance,
+                current.MaxBulkLoadsPerBatch)
+            : new PublicGovernanceLimitsDto(30, 120, 30, 60, 20, 15, 10, false, 30, 6, 5, 10, 25, 15, 1440, 60, 30, 10080, 10, 50, 300, false, true, 30);
 
         var actorRates = await db.ActorOperationPolicies
             .AsNoTracking()

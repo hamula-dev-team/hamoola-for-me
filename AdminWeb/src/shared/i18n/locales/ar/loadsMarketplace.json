@@ -190,7 +190,11 @@
     "crValid": "أهلية السجل التجاري: ساري",
     "crExpiredNotice": "السجل التجاري منتهي — يتطلب اعتماد التجديد لدى فريق التوثيق قبل الرفع",
     "withinFreeWindow": "ضمن مهلة الإلغاء المجاني",
-    "afterFreeWindow": "خارج المهلة المجانية (نسبة تعويض استرشادية {{rate}}%)"
+    "afterFreeWindow": "خارج المهلة المجانية (نسبة تعويض استرشادية {{rate}}%)",
+    "preHoldFunded": "حجز احترازي مموّل (PublishPreHold)",
+    "batchSequence": "دفعة متعددة #{{seq}}",
+    "batchFilterActive": "عرض الحمولات المرتبطة بالدفعة:",
+    "legalHoldActive": "قفل قانوني نشط — المرفق محمي من الحذف طوال فترة النزاع"
   },
   "actions": {
     "inspect": "فحص سريع",
@@ -199,6 +203,7 @@
     "expandRow": "توسيع تفاصيل الصف",
     "collapseRow": "طي تفاصيل الصف",
     "backToList": "العودة لسجل الحمولات",
+    "clearBatchFilter": "إظهار كل الحمولات",
     "placeOperationalHold": "وضع تجميد تشغيلي",
     "placeFinancialHold": "وضع تجميد مالي",
     "liftOperationalHold": "رفع التجميد التشغيلي",

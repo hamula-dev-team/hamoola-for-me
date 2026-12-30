@@ -1,6 +1,6 @@
 # Hamoola Session Progress & Handoff (`PROGRESS.md`)
 
-**Last Updated:** 2026-12-29
+**Last Updated:** 2026-12-30
 **Historical Archive:** [docs/PROGRESS_ARCHIVE.md](./docs/PROGRESS_ARCHIVE.md)
 **Integration Blueprint:** [docs/INTEGRATION_MERGE_BLUEPRINT.md](./docs/INTEGRATION_MERGE_BLUEPRINT.md)
 **Upstream Decision Register:** `Hamoula-Load-Lifecycle/01-كتاب-دورة-حياة-الحمولة/سجل-القرارات-الوظيفية-والمعمارية.md` (`docs/marketplace-architecture-alignment`)
@@ -10,9 +10,14 @@
 
 ## 1. Active Branches, Verified SHAs & Runtime Daemons
 * `hamoola-for-me`:
-  * Active branch: **`track/mustafa`** @ **`f5ed94b`** (+ **Wave C Batch 1 & 2** ready to push: `ShipperWeb` Portal+Flip `SearchableSelect` + `HS` label fix, `PartnerWeb` `MarketplaceMapView` CSS cascade `0px` fix + `Noto Sans Bold` + `OSM Raster` fallback, WCAG AA `#475569` contrast, Arabic plurals & unified Western numerals, `PartnerShell` `role="dialog"`, `AdminWeb` server-side pagination/filters on `/operations/loads-marketplace`, and `Duplicate Draft` with atomic transaction + physical attachment copy + orphan cleanup).
+  * Active branch: **`track/mustafa`** — **Wave 1 Vertical Slice COMPLETE & VERIFIED**:
+    * **P0-2 Financial & Reliability Closure:** Full double-entry `PublishPreHold` (`CreatePublishPreHoldAsync` / `ReleasePublishPreHoldAsync` / `PromotePreHoldToActiveAward`), transactional `Marketplace Outbox` (`marketplace.outbox_messages` + `MarketplaceOutboxDispatcher` background worker with exponential backoff & dead-letter), per-load `DisputeLocked` (`finance.escrow_operations.is_dispute_locked`, never freezing whole wallet), and `LegalHold` on `transport_requests.load_attachments` (blocks deletion while disputed).
+    * **PH01 Bulk Load Creation (`1..30` independent drafts):** `transport_requests.load_creation_batches` (`IdempotencyKey` + SHA-256 `PayloadHash` -> `409` on mismatch), `creation_batch_id` + `batch_sequence_number`, configurable `max_bulk_loads_per_batch` (default `30`), atomic `All-or-Nothing` creation + physical attachment copying + orphan cleanup, `ShipperWeb` 4-step `/loads/bulk-create` wizard, and `AdminWeb` batch filter (hidden from `PartnerWeb`).
+    * **Live Operational Dashboards across all 3 Portals:** `AdminWeb` `DashboardOperationsCommandStrip` (alongside Shehab's `DashboardIdentityCommandHub`), `ShipperWeb` live Operational Command Hub (`GET /api/v1/transport-requests/loads/dashboard-summary`), and `PartnerWeb` live Marketplace & Bids Pulse (`GET /api/v1/marketplace/partner-dashboard-summary`).
+    * **P0-1C Remaining Parity:** `AdminWeb` 3-state `MaxPendingBidsMode` (`InheritDefault` / `CustomLimit` / `Unlimited`) + `maxPendingBidsPerTransportPartner` (`50`) + `maxBulkLoadsPerBatch` (`30`); `PartnerWeb` `Pre-Hold Funded` trust badges, approximate straight-line distance wording, and transparent off-map private-location chip.
+    * **Admin Catalogs & Authentic Yemen Demo Assets:** Migration `18` (`outbox`, `legal_hold`, `bulk_batches`, `max_bulk_loads_per_batch`), Migration `19` (WCO HS-2022 `71` item types including `CHEMICALS`, UNECE Rec-21 `14` units, `14` doc types incl. `eCMR`/`ePOD`/`SDS`, `18` verified Yemeni hubs, `6` port/border gate access points), Finance EF migration `AddEscrowDisputeLock`, locally generated Hamoola Yemen logistics PDFs (`dev-generate-hamoola-logistics-pdfs.ps1`) + Wikimedia CC0 photos, and idempotent Wave 1 demo seeder (`dev-seed-wave1-rich-scenarios.sql`: `HML-BATCH-001..004`, `HML-PREHOLD-001` YER 280,000, `HML-DEMO-024` `LegalHold`).
   * `origin/dev`: **`af26702f8920d9587f4bc107c21f0ca67d5b3da0`**.
-  * `origin/track/shehab`: **`565177720216b894a58922a638bfa7f474f752c3`** (read-only verified `2026-12-29` — no new commits since `2026-12-23`; baseline SQL defines 8 schemas: `audit`, `documents`, `identity`, `profiles`, `rbac`, `settings`, `staff`, `verification`).
+  * `origin/track/shehab`: **`9cff7464`** (read-only verified `2026-12-30` — hardened `Identity`, `Profiles`, `Verification`, `Staff`, `DriverApp` notifications, `AdminWeb` Identity Hub; `transport_resources.*` still absent -> `PH06` full `C-Lite` queued for Wave 3 after Shehab sync).
 * `Hamoula-Load-Lifecycle`:
   * Active docs branch: **`docs/marketplace-architecture-alignment`** @ **`caabb569502a12af95b1bed2e942bc36cb2ba950`** (`docs/ph01-baseline-and-shipper-ui @ 0474ff05` preserved untouched).
 * Always-on dev daemons: `Hamoola.API (:5232)`, `AdminWeb (:5173)`, `ShipperWeb (:5174)`, `PartnerWeb (:5175)`.
@@ -86,4 +91,4 @@
 * **Canonical Arabic Roles:** `الشاحن العادي`, `الشاحن التجاري` (never «تاجر»), `شريك النقل`, `سائق مستقل`, `سائق أسطول`.
 * **Existing DI Interfaces (`Hamoola.BuildingBlocks`):** `ICurrentActorContext`, `IShipperVerificationGate`, `IAccountDisplayReader`, `IProviderEligibilityGate`, `INetworkMembershipReader` (fail-closed), `IFinanceEscrowGateway`, `ISecurityDepositEligibilityReader`.
 * **Canonical `account_type`:** `SHIPPER_INDIVIDUAL`, `SHIPPER_BUSINESS`, `TRANSPORT_PARTNER`, `DRIVER_INDEPENDENT`, `DRIVER_FLEET`.
-* **Exact Next Step:** Log in to `PartnerWeb` (`:5175`) to visually confirm rendered map tiles/pins in browser, then choose between **Wave C Batch 3 (`Bulk Load Creation` / `عدد النقلات 1..30`)**, **`PublishPreHold` (`P0`)**, or **`Notifications R1`** (after Shehab sync).
+* **Exact Next Step:** Coordinate Shehab sync prompt (`transport_resources.*` read contracts, `PartnerDispatcher` financial RBAC, per-portal cookie isolation, `Notifications` schema ownership), then begin **Wave 2 (`Execution PH06–PH09` + `ePOD`/`OTP` + Single-Payout Escrow Release + `InApp Notifications`)** or **PartnerWeb `vitest` baseline**.

@@ -52,7 +52,13 @@
     "lastActorOption": "Last active actor option",
     "globalDefault": "Global default",
     "loadsCap": "{{count}} loads",
-    "bidsCap": "{{count}} bids"
+    "bidsCap": "{{count}} bids",
+    "bidsUnlimited": "Unlimited bids"
+  },
+  "modes": {
+    "InheritDefault": "Global Default",
+    "CustomLimit": "Custom Limit",
+    "Unlimited": "Unlimited"
   },
   "capabilities": {
     "canCreateAndPublishLoads": "Create & Publish Loads",
@@ -91,6 +97,7 @@
     "ownerCommissionPercent": "Load Owner Commission (%)",
     "providerCommissionPercent": "Provider Commission (%)",
     "maxPublishedLoadsOverride": "Max Published Loads Override",
+    "maxPendingBidsMode": "Pending Bids Cap Policy",
     "maxPendingBidsOverride": "Max Pending Bids Override",
     "sortOrder": "Sort Order",
     "isActive": "Policy Active",
@@ -116,6 +123,7 @@
     "nameEnRequired": "Please enter the English display name.",
     "commissionRange": "Commission percentage must be a number between 0 and 100.",
     "overridePositive": "Quota override must be a positive integer (>= 1) or left blank.",
+    "overrideCustomRequired": "Enter a custom pending bids limit (1 or higher).",
     "lastActiveForIndividualLocked": "Cannot disable the last active option available to Individual Shippers.",
     "lastActiveForCommercialLocked": "Cannot disable the last active option available to Commercial Shippers.",
     "lastActiveForOutboundLocked": "Cannot disable the last active option available to Outbound Partners.",
