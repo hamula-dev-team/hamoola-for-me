@@ -74,11 +74,15 @@ export function CargoWeightStep({
             className="mb-1 block text-[13px] font-bold text-ink-secondary"
           >
             {t('editor.cargo.categoryLabel')}
+            <span className="ms-0.5 text-danger-strong" aria-hidden="true">
+              *
+            </span>
           </label>
           <SearchableSelect
             id={`${uid}-category`}
             name="primaryCargoCategoryId"
             data-validation-field="primaryCargoCategoryId"
+            aria-required="true"
             disabled={!isEditing}
             value={payload.primaryCargoCategoryId ?? ''}
             onValueChange={(selectedValue) => {
@@ -189,16 +193,26 @@ export function CargoWeightStep({
             className="mb-1 block text-[13px] font-bold text-ink-secondary"
           >
             {t('editor.cargo.weightValue')}
+            <span className="ms-0.5 text-danger-strong" aria-hidden="true">
+              *
+            </span>
           </label>
           <input
             id={`${uid}-weight`}
             name="estimatedTotalWeightKg"
             data-validation-field="estimatedTotalWeightKg"
+            aria-required="true"
             type="number"
             step="any"
             min="0"
-            dir="ltr"
+            dir={
+              lang === 'ar' &&
+              (payload.enteredWeightValue ?? payload.estimatedTotalWeightKg) === null
+                ? 'rtl'
+                : 'ltr'
+            }
             disabled={!isEditing}
+            placeholder={t('editor.cargo.weightPlaceholder')}
             value={payload.enteredWeightValue ?? payload.estimatedTotalWeightKg ?? ''}
             onChange={(e) => {
               const num = e.target.value === '' ? null : Number(e.target.value);
@@ -303,6 +317,7 @@ export function CargoWeightStep({
                 id={`${uid}-shipper-ref`}
                 type="text"
                 disabled={!isEditing}
+                placeholder={t('editor.cargo.shipperRefPlaceholder')}
                 value={payload.shipperReferenceNumber ?? ''}
                 onChange={(e) =>
                   onUpdatePayload((prev) => ({
