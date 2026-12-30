@@ -111,6 +111,63 @@ public sealed class TrustedDevice
         UpdatedAt = nowUtc;
     }
 
+    /// <summary>Refreshes hardware/OS metadata (e.g. upgrading a backfilled generic name) without altering login timestamp.</summary>
+    public bool RefreshMetadata(
+        string deviceName,
+        string? deviceModel,
+        string? osName,
+        string? lastSeenIp,
+        DateTimeOffset nowUtc)
+    {
+        var changed = false;
+        if (!string.IsNullOrWhiteSpace(deviceName))
+        {
+            var nextName = Truncate(deviceName.Trim(), 120)!;
+            if (!string.Equals(DeviceName, nextName, StringComparison.Ordinal))
+            {
+                DeviceName = nextName;
+                changed = true;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(deviceModel))
+        {
+            var nextModel = Truncate(deviceModel, 120);
+            if (!string.Equals(DeviceModel, nextModel, StringComparison.Ordinal))
+            {
+                DeviceModel = nextModel;
+                changed = true;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(osName))
+        {
+            var nextOs = Truncate(osName, 60);
+            if (!string.Equals(OsName, nextOs, StringComparison.Ordinal))
+            {
+                OsName = nextOs;
+                changed = true;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(lastSeenIp))
+        {
+            var nextIp = Truncate(lastSeenIp, 64);
+            if (!string.Equals(LastSeenIp, nextIp, StringComparison.Ordinal))
+            {
+                LastSeenIp = nextIp;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            UpdatedAt = nowUtc;
+        }
+
+        return changed;
+    }
+
     /// <summary>Promotes this device to primary and clears any secondary trust expiry.</summary>
     public void PromoteToPrimary(DateTimeOffset nowUtc)
     {

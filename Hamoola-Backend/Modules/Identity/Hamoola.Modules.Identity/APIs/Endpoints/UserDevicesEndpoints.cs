@@ -36,7 +36,17 @@ internal static class UserDevicesEndpoints
         {
             var userId = actorContext.ActorUserId ?? Guid.Empty;
             var clientMeta = RefreshTokenCookieHelper.ExtractClientMetadata(httpContext);
-            var result = await handler.ListAsync(userId, clientMeta.DeviceId, cancellationToken);
+            var chModel = httpContext.Request.Headers["Sec-CH-UA-Model"].FirstOrDefault();
+            var identityMeta = new Application.Abstractions.IdentityRefreshMetadata(
+                clientMeta.ClientPlatform,
+                clientMeta.DeviceId,
+                clientMeta.ClientIp,
+                clientMeta.UserAgent,
+                clientMeta.DeviceName,
+                clientMeta.DeviceModel,
+                clientMeta.OsName,
+                chModel);
+            var result = await handler.ListAsync(userId, clientMeta.DeviceId, cancellationToken, identityMeta);
             return result.ToHttpResult(IdentityErrors.AuthDevicesListSuccess, localizer, sharedLocalizer, httpContext);
         })
         .WithSummary("Lists the user's active trusted devices ordered by primary, current, and last login.");

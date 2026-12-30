@@ -34,12 +34,14 @@ public sealed class UserDevicesHandler(
     IIdentityRefreshTokenRepository refreshTokenRepository,
     IAuthPolicyProvider authPolicyProvider,
     IPasswordHashingService passwordHashingService,
+    IDeviceMetadataResolver deviceMetadataResolver,
     TimeProvider timeProvider)
 {
     public async Task<Result<IReadOnlyList<UserTrustedDeviceDto>>> ListAsync(
         Guid userId,
         string? currentDeviceId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IdentityRefreshMetadata? clientMetadata = null)
     {
         if (userId == Guid.Empty)
         {
@@ -62,6 +64,26 @@ public sealed class UserDevicesHandler(
         var devices = await trustedDeviceRepository.ListActiveByUserAsync(userId, now, cancellationToken);
         var activeSessionDeviceIds = await refreshTokenRepository.GetActiveTrustedDeviceIdsAsync(userId, now, cancellationToken);
         var trimmedCurrent = string.IsNullOrWhiteSpace(currentDeviceId) ? null : currentDeviceId.Trim();
+
+        if (clientMetadata is not null && trimmedCurrent is not null)
+        {
+            var currentDevice = devices.FirstOrDefault(
+                d => string.Equals(d.DeviceId, trimmedCurrent, StringComparison.Ordinal));
+            if (currentDevice is not null)
+            {
+                var resolved = deviceMetadataResolver.Resolve(clientMetadata);
+                var isGenericName = resolved.DeviceName is "Android Device" or "iOS Device" or "Web Browser";
+                if (!isGenericName && currentDevice.RefreshMetadata(
+                        resolved.DeviceName,
+                        resolved.DeviceModel,
+                        resolved.OsName,
+                        clientMetadata.ClientIp,
+                        now))
+                {
+                    await trustedDeviceRepository.UpdateAsync(currentDevice, cancellationToken);
+                }
+            }
+        }
 
         var items = devices
             .Select(d => new UserTrustedDeviceDto(
