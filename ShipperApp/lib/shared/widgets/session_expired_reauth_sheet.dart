@@ -301,17 +301,8 @@ class _SessionExpiredReauthSheetState extends State<SessionExpiredReauthSheet> {
   void _completeSuccess() {
     if (_hasPopped || !mounted) return;
     _hasPopped = true;
-    final l10n = context.l10n;
     setState(() => _canDismiss = true);
     Navigator.of(context).pop();
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: ShipperColors.success,
-          content: Text(l10n.screenReauthSheetSuccessMessage),
-        ),
-      );
   }
 
   void _handleSignOut() {
