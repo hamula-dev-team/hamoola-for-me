@@ -34,7 +34,7 @@ builder.Services.AddDataProtection()
     .SetApplicationName("Hamoola.API")
     .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysDirectory));
 
-builder.Services.AddMemoryCache(options => options.SizeLimit = 10_000);
+builder.Services.AddMemoryCache();
 builder.Services.AddSignalR(options => options.AddFilter<RealtimeSessionHubFilter>());
 builder.Services.AddSingleton<IRealtimeTokenSecurityCache, RealtimeTokenSecurityCache>();
 builder.Services.AddScoped<RealtimeTokenSecurityValidator>();

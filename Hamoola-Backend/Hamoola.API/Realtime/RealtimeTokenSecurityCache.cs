@@ -4,10 +4,13 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace Hamoola.API.Realtime;
 
-internal sealed class RealtimeTokenSecurityCache(IMemoryCache memoryCache) : IRealtimeTokenSecurityCache
+internal sealed class RealtimeTokenSecurityCache : IRealtimeTokenSecurityCache, IDisposable
 {
     private static readonly TimeSpan DefaultTtl = TimeSpan.FromSeconds(20);
+    private readonly MemoryCache memoryCache = new(new MemoryCacheOptions { SizeLimit = 10_000 });
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new(StringComparer.Ordinal);
+
+    public void Dispose() => memoryCache.Dispose();
 
     public ValueTask<UserTokenSecuritySnapshot?> GetOrCreateUserAsync(
         Guid userId,
