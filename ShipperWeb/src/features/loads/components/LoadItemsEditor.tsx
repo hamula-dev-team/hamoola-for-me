@@ -243,18 +243,19 @@ export function LoadItemsEditor({
                             cargoItemTypeId: val || null,
                           })
                         }
+                        items={[
+                          {
+                            value: '',
+                            label: t('editor.cargo.itemTypeOtherOption'),
+                          },
+                          ...availableItemTypes.map((it) => ({
+                            value: it.cargoItemTypeId,
+                            label: lang === 'en' ? it.nameEn : it.nameAr,
+                            keywords: it.hsCodePrefix ?? undefined,
+                          })),
+                        ]}
                         className="shipper-input px-3 text-[13.5px]"
-                      >
-                        <option value="">
-                          {t('editor.cargo.itemTypeOtherOption')}
-                        </option>
-                        {availableItemTypes.map((it) => (
-                          <option key={it.cargoItemTypeId} value={it.cargoItemTypeId}>
-                            {lang === 'en' ? it.nameEn : it.nameAr}
-                            {it.hsCodePrefix ? ` (HS ${it.hsCodePrefix})` : ''}
-                          </option>
-                        ))}
-                      </SearchableSelect>
+                      />
                       {advisoryNote && (
                         <div className="mt-2 flex items-start gap-2 rounded-[10px] border border-primary/20 bg-primary-soft/60 px-3 py-2 text-[12px] font-semibold text-primary-text">
                           <AppIcon name="info" size="xs" className="mt-0.5 shrink-0" />

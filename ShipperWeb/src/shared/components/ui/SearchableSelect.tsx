@@ -144,8 +144,12 @@ export function SearchableSelect({
       const list = listRef.current;
       if (!input || !list) return;
       const rect = input.getBoundingClientRect();
-      const below = window.innerHeight - rect.bottom - 8;
-      const above = rect.top - 8;
+      const stickyHeader = document.querySelector('header.sticky');
+      const topSafe = stickyHeader
+        ? Math.max(8, stickyHeader.getBoundingClientRect().bottom + 8)
+        : 8;
+      const below = Math.max(0, window.innerHeight - rect.bottom - 12);
+      const above = Math.max(0, rect.top - topSafe - 4);
       const desired = Math.min(280, Math.max(list.scrollHeight, 120));
       const flip =
         placement === 'above'
@@ -157,7 +161,7 @@ export function SearchableSelect({
         left: `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`,
         top: flip ? 'auto' : `${rect.bottom + 4}px`,
         bottom: flip ? `${window.innerHeight - rect.top + 4}px` : 'auto',
-        maxHeight: `${Math.max(80, Math.min(280, flip ? above : below))}px`,
+        maxHeight: `${Math.max(96, Math.min(280, flip ? above : below))}px`,
       });
     };
     position();
@@ -170,10 +174,13 @@ export function SearchableSelect({
   }, [open, disabled, query, placement, filtered.length]);
 
   useEffect(() => {
-    if (open && activeIndex >= 0) {
-      document.getElementById(`${listId}-${activeIndex}`)?.scrollIntoView?.({ block: 'nearest' });
+    if (!open || activeIndex < 0) return;
+    if (!value && !query && activeIndex <= 1 && listRef.current) {
+      listRef.current.scrollTop = 0;
+      return;
     }
-  }, [open, activeIndex, listId]);
+    document.getElementById(`${listId}-${activeIndex}`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, activeIndex, listId, query, value]);
 
   return (
     <div
@@ -285,7 +292,7 @@ export function SearchableSelect({
             ref={listRef}
             id={listId}
             role="listbox"
-            className="fixed z-[1000] overflow-auto rounded-[12px] border border-line-subtle bg-surface p-1 shadow-lg"
+            className="fixed z-[1000] overflow-auto scroll-py-1.5 overscroll-contain rounded-[12px] border border-line-subtle bg-surface p-1 shadow-lg"
           >
             {filtered.map((option, index) => (
               <li

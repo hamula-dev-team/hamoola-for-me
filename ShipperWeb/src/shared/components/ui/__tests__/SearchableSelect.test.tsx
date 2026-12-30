@@ -72,4 +72,29 @@ describe('SearchableSelect', () => {
     fireEvent.click(screen.getByRole('option', { name: 'الثورة' }));
     expect(onValueChange).not.toHaveBeenCalled();
   });
+
+  it('keeps silent keywords searchable without rendering codes in option labels', () => {
+    render(
+      <SearchableSelect
+        aria-label="نوع الصنف"
+        value=""
+        onValueChange={vi.fn()}
+        items={[
+          { value: '', label: 'صنف آخر / غير مدرج' },
+          { value: 'sugar', label: 'السكر والملح', keywords: '1701' },
+          { value: 'oil', label: 'الزيوت والسمن', keywords: '1515' },
+        ]}
+      />,
+    );
+    const input = screen.getByRole('combobox', { name: 'نوع الصنف' });
+    fireEvent.focus(input);
+    const listbox = screen.getByRole('listbox');
+    expect(listbox.className).toContain('scroll-py-1.5');
+    expect(listbox.className).toContain('overscroll-contain');
+    expect(screen.getByRole('option', { name: 'السكر والملح' })).toBeTruthy();
+    expect(listbox.textContent).not.toContain('HS');
+    fireEvent.change(input, { target: { value: '1701' } });
+    expect(screen.getByRole('option', { name: 'السكر والملح' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'الزيوت والسمن' })).toBeNull();
+  });
 });
