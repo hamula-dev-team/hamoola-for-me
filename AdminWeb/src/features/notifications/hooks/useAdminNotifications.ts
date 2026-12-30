@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { adminOperationsStream } from '../../../shared/realtime/adminOperationsStream.ts';
 import { adminNotificationsApi } from '../api/adminNotificationsApi.ts';
 import type { NotificationUnreadSummaryDto } from '../types/notifications.types.ts';
 
@@ -52,6 +53,9 @@ export function useAdminNotificationSummary() {
       }
     }, POLL_INTERVAL_MS);
 
+    const unsubSuggestions = adminOperationsStream.subscribe('cargo_suggestions', listener);
+    const unsubSafety = adminOperationsStream.subscribe('safety_reviews', listener);
+
     const onVisibility = () => {
       if (document.visibilityState === 'visible' && navigator.onLine) {
         void refreshSummary();
@@ -69,6 +73,8 @@ export function useAdminNotificationSummary() {
 
     return () => {
       listeners.delete(listener);
+      unsubSuggestions();
+      unsubSafety();
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('online', onOnline);
