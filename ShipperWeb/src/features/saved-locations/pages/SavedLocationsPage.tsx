@@ -79,6 +79,10 @@ export function SavedLocationsPage() {
     [catalogs],
   );
 
+  const regionById = useMemo(
+    () => new Map(regions.map((r) => [r.regionId, r])),
+    [regions],
+  );
   const cityById = useMemo(
     () => new Map(cities.map((c) => [c.cityId, c])),
     [cities],
@@ -90,17 +94,28 @@ export function SavedLocationsPage() {
 
   const resolvePublicAreaLabel = (item: SavedLocationDto): string => {
     const parts: string[] = [];
+    if (item.regionId) {
+      const r = regionById.get(item.regionId);
+      if (r) {
+        const parent = r.parentRegionId ? regionById.get(r.parentRegionId) : null;
+        if (parent) parts.push(lang === 'en' ? parent.nameEn : parent.nameAr);
+        parts.push(lang === 'en' ? r.nameEn : r.nameAr);
+      }
+    }
+    if (item.cityId) {
+      const c = cityById.get(item.cityId);
+      if (c) {
+        const cityName = lang === 'en' ? c.nameEn : c.nameAr;
+        if (!parts.includes(cityName)) parts.push(cityName);
+      }
+    } else if (item.customCityName) {
+      parts.push(item.customCityName);
+    }
     if (item.logisticsHubId) {
       const h = hubById.get(item.logisticsHubId);
       if (h) parts.push(lang === 'en' ? h.nameEn : h.nameAr);
     }
-    if (item.cityId) {
-      const c = cityById.get(item.cityId);
-      if (c) parts.push(lang === 'en' ? c.nameEn : c.nameAr);
-    } else if (item.customCityName) {
-      parts.push(item.customCityName);
-    }
-    return parts.join(' • ') || '—';
+    return parts.join(' · ') || '—';
   };
 
   const openCreate = () => {
@@ -132,6 +147,12 @@ export function SavedLocationsPage() {
         regionId: editor.regionId || null,
         cityId: editor.cityId || null,
         logisticsHubId: editor.logisticsHubId || null,
+        logisticsHubAccessPointId: editor.logisticsHubId
+          ? editor.logisticsHubAccessPointId
+          : null,
+        districtId: editor.districtId,
+        customCityName: editor.cityId ? null : editor.customCityName,
+        customDistrictName: editor.districtId ? null : editor.customDistrictName,
         latitude: editor.latitude,
         longitude: editor.longitude,
         coordinatePrecision: editor.latitude !== null ? 'ExactPin' : null,
@@ -469,8 +490,14 @@ export function SavedLocationsPage() {
                   </div>
 
                   {item.addressLine && (
-                    <p className="text-[12.5px] text-ink-secondary">
+                    <p className="line-clamp-1 text-[12.5px] text-ink-secondary">
                       {item.addressLine}
+                    </p>
+                  )}
+
+                  {item.locationLandmarkNotes && (
+                    <p className="line-clamp-1 text-[12px] text-ink-muted">
+                      {item.locationLandmarkNotes}
                     </p>
                   )}
 

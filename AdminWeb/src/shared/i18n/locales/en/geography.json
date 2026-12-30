@@ -79,12 +79,15 @@
     "needsReview": "Needs Review",
     "noActiveCities": "0 Active Cities",
     "cityLevel": "Suggested Cities",
-    "districtLevel": "Districts / Areas",
+    "districtLevel": "Sub-areas / Districts",
     "hubLevel": "Logistics Hubs",
     "pending": "Pending Review",
     "promotedStatus": "Promoted",
     "mergedStatus": "Merged",
     "archivedStatus": "Archived"
+  },
+  "liveUpdate": {
+    "pendingBanner": "New location suggestion updates arrived while you were reviewing."
   },
   "addButtons": {
     "countries": "Add Country",
@@ -134,7 +137,7 @@
     "radiusValue": "{{km}} km",
     "occurrencesValue": "{{count}} loads",
     "cityBadge": "City",
-    "districtBadge": "District / Sector",
+    "districtBadge": "Sub-area / District",
     "hubBadge": "Logistics Hub",
     "suggestionPending": "Pending",
     "suggestionPromoted": "Promoted",

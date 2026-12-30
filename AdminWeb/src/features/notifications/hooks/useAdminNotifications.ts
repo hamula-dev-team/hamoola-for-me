@@ -55,6 +55,7 @@ export function useAdminNotificationSummary() {
 
     const unsubSuggestions = adminOperationsStream.subscribe('cargo_suggestions', listener);
     const unsubSafety = adminOperationsStream.subscribe('safety_reviews', listener);
+    const unsubLocationSuggestions = adminOperationsStream.subscribe('location_suggestions', listener);
 
     const onVisibility = () => {
       if (document.visibilityState === 'visible' && navigator.onLine) {
@@ -75,6 +76,7 @@ export function useAdminNotificationSummary() {
       listeners.delete(listener);
       unsubSuggestions();
       unsubSafety();
+      unsubLocationSuggestions();
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('online', onOnline);

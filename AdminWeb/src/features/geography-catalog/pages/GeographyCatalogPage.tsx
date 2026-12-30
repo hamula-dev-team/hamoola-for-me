@@ -291,6 +291,26 @@ export function GeographyCatalogPage() {
           onInspectFirstNeedsReview={(cid) => geo.openCountryCitiesScope(cid, 'needsReview')}
         />
 
+        {geo.activeTab === 'promotions' && geo.hasPendingSuggestionsUpdate && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-primary-border bg-primary-soft px-4 py-2.5 text-[13px] font-semibold text-primary-text"
+          >
+            <span>
+              {t('geography:liveUpdate.pendingBanner', {
+                defaultValue: 'وصلت تحديثات جديدة على مقترحات المواقع أثناء مراجعتك الحالية.',
+              })}
+            </span>
+            <button
+              type="button"
+              onClick={geo.applyPendingSuggestionsUpdate}
+              className="inline-flex min-h-[34px] cursor-pointer items-center rounded-[9px] bg-primary px-3 text-[12px] font-bold text-on-accent hover:bg-primary-hover"
+            >
+              {t('common:actions.refresh', { defaultValue: 'تحديث الآن' })}
+            </button>
+          </div>
+        )}
+
         {geo.activeTab !== 'readiness' && (
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <FilterChips
@@ -458,6 +478,7 @@ export function GeographyCatalogPage() {
       <SuggestionResolutionModal
         mode={geo.resolutionModal?.mode ?? null}
         suggestion={geo.resolutionModal?.suggestion ?? null}
+        regionsById={geo.regionsById}
         onClose={() => geo.setResolutionModal(null)}
         onResolved={async (kind) => {
           geo.setResolutionModal(null);

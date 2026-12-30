@@ -12,6 +12,7 @@ import type {
   CustomLocationSuggestionDto,
   DistrictDto,
   LogisticsHubDto,
+  RegionDto,
 } from '../types/geography.types.ts';
 
 interface MergeCandidateOption {
@@ -24,6 +25,7 @@ interface MergeCandidateOption {
 export interface SuggestionResolutionModalProps {
   mode: 'merge' | 'archive' | null;
   suggestion: CustomLocationSuggestionDto | null;
+  regionsById?: ReadonlyMap<string, RegionDto>;
   onClose: () => void;
   onResolved: (kind: 'merge' | 'archive') => Promise<void>;
   mapError: (err: unknown) => string;
@@ -36,6 +38,7 @@ export interface SuggestionResolutionModalProps {
 export function SuggestionResolutionModal({
   mode,
   suggestion,
+  regionsById,
   onClose,
   onResolved,
   mapError,
@@ -46,6 +49,7 @@ export function SuggestionResolutionModal({
       key={`${mode}-${suggestion.suggestionId}-${suggestion.rowVersion ?? ''}`}
       mode={mode}
       suggestion={suggestion}
+      regionsById={regionsById}
       onClose={onClose}
       onResolved={onResolved}
       mapError={mapError}
@@ -56,12 +60,14 @@ export function SuggestionResolutionModal({
 function SuggestionResolutionBody({
   mode,
   suggestion,
+  regionsById,
   onClose,
   onResolved,
   mapError,
 }: {
   mode: 'merge' | 'archive';
   suggestion: CustomLocationSuggestionDto;
+  regionsById?: ReadonlyMap<string, RegionDto>;
   onClose: () => void;
   onResolved: (kind: 'merge' | 'archive') => Promise<void>;
   mapError: (err: unknown) => string;
@@ -86,10 +92,27 @@ function SuggestionResolutionBody({
 
     const load = async (): Promise<MergeCandidateOption[]> => {
       try {
+        const directRegion = regionsById?.get(suggestion.parentRegionId);
+        const parentL1Id =
+          directRegion && directRegion.adminLevel === 2 && directRegion.parentRegionId
+            ? directRegion.parentRegionId
+            : null;
+        const regionIdsToQuery = parentL1Id
+          ? [suggestion.parentRegionId, parentL1Id]
+          : [suggestion.parentRegionId];
+
         if (suggestion.targetLevel === 'City') {
-          const list = await geographyApi.listCities(suggestion.parentRegionId);
-          return list
-            .filter((c: CityDto) => !c.isOtherOption && c.isActive)
+          const lists = await Promise.all(
+            regionIdsToQuery.map((rid) => geographyApi.listCities(rid).catch(() => [])),
+          );
+          const seen = new Set<string>();
+          return lists
+            .flat()
+            .filter((c: CityDto) => {
+              if (c.isOtherOption || !c.isActive || seen.has(c.cityId)) return false;
+              seen.add(c.cityId);
+              return true;
+            })
             .map((c) => ({
               id: c.cityId,
               label: isEn ? c.nameEn : c.nameAr,
@@ -108,11 +131,17 @@ function SuggestionResolutionBody({
               lng: d.centerLongitude,
             }));
         }
-        const list = await geographyApi.listLogisticsHubs(
-          suggestion.parentRegionId,
+        const lists = await Promise.all(
+          regionIdsToQuery.map((rid) => geographyApi.listLogisticsHubs(rid).catch(() => [])),
         );
-        return list
-          .filter((h: LogisticsHubDto) => h.isActive)
+        const seen = new Set<string>();
+        return lists
+          .flat()
+          .filter((h: LogisticsHubDto) => {
+            if (!h.isActive || seen.has(h.hubId)) return false;
+            seen.add(h.hubId);
+            return true;
+          })
           .map((h) => ({
             id: h.hubId,
             label: isEn ? h.nameEn : h.nameAr,
@@ -137,6 +166,7 @@ function SuggestionResolutionBody({
   }, [
     isEn,
     mode,
+    regionsById,
     suggestion.parentCityId,
     suggestion.parentRegionId,
     suggestion.targetLevel,

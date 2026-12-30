@@ -47,10 +47,12 @@ export function useStopLocationResolver({
   const [resolvedInfo, setResolvedInfo] =
     useState<PublicSpatialResolveDto | null>(null);
   const [outsideWarning, setOutsideWarning] = useState(false);
+  const [explicitCountryLocked, setExplicitCountryLocked] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
   const stopRef = useRef(stop);
+  const autoLandmarkRef = useRef<string | null>(null);
 
   useEffect(() => {
     stopRef.current = stop;
@@ -90,6 +92,14 @@ export function useStopLocationResolver({
     [catalogs, effectiveCountryId],
   );
 
+  const activeCatalogIso2Codes = useMemo(
+    () =>
+      (catalogs?.geography.countries ?? [])
+        .map((c) => c.isoAlpha2)
+        .filter((iso) => Boolean(iso && iso.length === 2)),
+    [catalogs],
+  );
+
   const catalogMatches = useMemo((): {
     cities: CatalogCityMatch[];
     hubs: CatalogHubMatch[];
@@ -104,7 +114,7 @@ export function useStopLocationResolver({
     };
 
     const matchesCountry = (regionId: string) => {
-      if (!effectiveCountryId) return true;
+      if (!explicitCountryLocked || !effectiveCountryId) return true;
       const reg = regionById.get(regionId);
       return !reg || reg.countryId === effectiveCountryId;
     };
@@ -114,8 +124,12 @@ export function useStopLocationResolver({
       nameEn.toLowerCase().includes(q) ||
       norm.toLowerCase().includes(q);
 
-    const scorePriority = (regionId: string) =>
-      stop.regionId && regionId === stop.regionId ? 0 : 1;
+    const scorePriority = (regionId: string) => {
+      if (stop.regionId && regionId === stop.regionId) return 0;
+      const reg = regionById.get(regionId);
+      if (effectiveCountryId && reg?.countryId === effectiveCountryId) return 1;
+      return 2;
+    };
 
     const cities = catalogs.geography.cities
       .filter(
@@ -139,22 +153,56 @@ export function useStopLocationResolver({
       .map((hub) => ({ hub, regionName: getRegionName(hub.regionId) }));
 
     return { cities, hubs };
-  }, [catalogs, effectiveCountryId, lang, regionById, searchQuery, stop.regionId]);
+  }, [
+    catalogs,
+    effectiveCountryId,
+    explicitCountryLocked,
+    lang,
+    regionById,
+    searchQuery,
+    stop.regionId,
+  ]);
+
+  const markLandmarkManual = useCallback(() => {
+    autoLandmarkRef.current = null;
+  }, []);
 
   const handlePinPicked = useCallback(
-    async (lat: number, lng: number, suggestedLandmark?: string) => {
+    async (
+      lat: number,
+      lng: number,
+      suggestedLandmark?: string,
+      source: 'map' | 'external' = 'map',
+    ) => {
       if (readOnly) return;
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
+
+      const currentLandmark = stopRef.current.locationLandmarkNotes ?? null;
+      const isCurrentLandmarkAuto =
+        Boolean(currentLandmark) && currentLandmark === autoLandmarkRef.current;
+
+      // Never inject administrative region/district names as landmarks.
+      // Only update automatically when the value was blank or previously auto-suggested.
+      let nextLandmark = currentLandmark;
+      if (source === 'external' && suggestedLandmark?.trim()) {
+        if (!currentLandmark || isCurrentLandmarkAuto) {
+          const clean = suggestedLandmark.trim();
+          nextLandmark = clean;
+          autoLandmarkRef.current = clean;
+        }
+      } else if (isCurrentLandmarkAuto) {
+        nextLandmark = null;
+        autoLandmarkRef.current = null;
+      }
 
       const immediate: LocalDraftStopPayload = {
         ...stopRef.current,
         latitude: lat,
         longitude: lng,
         coordinatePrecision: 'ExactPin',
-        locationLandmarkNotes:
-          stopRef.current.locationLandmarkNotes ?? suggestedLandmark ?? null,
+        locationLandmarkNotes: nextLandmark,
       };
       onChange(immediate);
       setResolvingPin(true);
@@ -178,10 +226,14 @@ export function useStopLocationResolver({
 
         const resolvedRegionId =
           resolved.subRegion?.regionId ?? resolved.primaryRegion.regionId;
+        const autoCityId =
+          resolved.nearestCity && resolved.nearestCity.distanceKm <= 25
+            ? resolved.nearestCity.cityId
+            : null;
         onChange({
           ...immediate,
           regionId: resolvedRegionId,
-          cityId: null,
+          cityId: immediate.customCityName ? null : autoCityId,
         });
       } catch {
         // Keep manual region fallback available if spatial resolve fails transiently.
@@ -217,10 +269,14 @@ export function useStopLocationResolver({
 
     setSearchingExternal(true);
     try {
+      const countryScope =
+        explicitCountryLocked && selectedCountry?.isoAlpha2
+          ? selectedCountry.isoAlpha2
+          : activeCatalogIso2Codes;
       const rows = await searchExternalPlaces(
         trimmed,
         lang,
-        selectedCountry?.isoAlpha2,
+        countryScope,
         searchController.signal,
       );
       if (searchController.signal.aborted) return;
@@ -230,7 +286,14 @@ export function useStopLocationResolver({
         setSearchingExternal(false);
       }
     }
-  }, [handlePinPicked, lang, searchQuery, selectedCountry?.isoAlpha2]);
+  }, [
+    activeCatalogIso2Codes,
+    explicitCountryLocked,
+    handlePinPicked,
+    lang,
+    searchQuery,
+    selectedCountry?.isoAlpha2,
+  ]);
 
   const applyCatalogCity = useCallback(
     (cityId: string) => {
@@ -287,7 +350,10 @@ export function useStopLocationResolver({
     selectedRegion,
     effectiveCountryId,
     selectedCountry,
+    explicitCountryLocked,
+    setExplicitCountryLocked,
     catalogMatches,
+    markLandmarkManual,
     handlePinPicked,
     handleSearchSubmit,
     applyCatalogCity,

@@ -236,17 +236,25 @@ export function DraftStopEditorCard({
     }
   };
 
-  // Dynamic quick-pick chips from active verified catalog (zero hardcoded IDs).
+  // Dynamic quick-pick chips scoped when country is explicitly selected, otherwise balanced across active catalog.
   const quickPickItems = useMemo(() => {
     if (!catalogs) return [] as Array<{ key: string; kind: 'hub' | 'city'; id: string; label: string }>;
-    const hubs = catalogs.geography.logisticsHubs.slice(0, 3).map((hub) => ({
-      key: `hub:${hub.hubId}`,
-      kind: 'hub' as const,
-      id: hub.hubId,
-      label: lang === 'en' ? hub.nameEn : hub.nameAr,
-    }));
+    const inSelectedCountry = (regionId: string) => {
+      if (!resolver.explicitCountryLocked || !resolver.effectiveCountryId) return true;
+      const reg = catalogs.geography.regions.find((r) => r.regionId === regionId);
+      return !reg || reg.countryId === resolver.effectiveCountryId;
+    };
+    const hubs = catalogs.geography.logisticsHubs
+      .filter((h) => inSelectedCountry(h.regionId))
+      .slice(0, 3)
+      .map((hub) => ({
+        key: `hub:${hub.hubId}`,
+        kind: 'hub' as const,
+        id: hub.hubId,
+        label: lang === 'en' ? hub.nameEn : hub.nameAr,
+      }));
     const cities = catalogs.geography.cities
-      .filter((c) => !c.isOtherOption)
+      .filter((c) => !c.isOtherOption && inSelectedCountry(c.regionId))
       .slice(0, 4)
       .map((city) => ({
         key: `city:${city.cityId}`,
@@ -255,7 +263,7 @@ export function DraftStopEditorCard({
         label: lang === 'en' ? city.nameEn : city.nameAr,
       }));
     return [...hubs, ...cities];
-  }, [catalogs, lang]);
+  }, [catalogs, lang, resolver.effectiveCountryId, resolver.explicitCountryLocked]);
 
   // Dual Privacy Preview: solid ExactPin vs dashed public catalog ring.
   const publicAnchor = useMemo<PublicAnchorPreview | null>(() => {
@@ -333,6 +341,8 @@ export function DraftStopEditorCard({
               className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted"
             />
             <input
+              id={`${uid}-map-search`}
+              name={`stop-${index}-mapSearch`}
               type="search"
               value={resolver.searchQuery}
               onChange={(e) => resolver.setSearchQuery(e.target.value)}
@@ -409,6 +419,7 @@ export function DraftStopEditorCard({
                     ext.latitude,
                     ext.longitude,
                     ext.label.split(',')[0]?.trim(),
+                    'external',
                   );
                 }}
                 className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-start text-[12px] text-ink-secondary hover:bg-surface-subtle"
@@ -421,9 +432,9 @@ export function DraftStopEditorCard({
         )}
       </div>
 
-      {/* Dynamic Catalog Quick-Pick Chips (single-row scrollable to avoid covering map) */}
+      {/* Dynamic Catalog Quick-Pick Chips (wraps cleanly without clipping labels on medium screens) */}
       {!hasDropdownMatches && quickPickItems.length > 0 && (
-        <div className="mx-auto flex max-w-3xl flex-nowrap items-center justify-center gap-1.5 overflow-x-auto pb-0.5">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-1.5 pb-0.5">
           {quickPickItems.map((chip) => {
             const active =
               (chip.kind === 'hub' && stop.logisticsHubId === chip.id) ||
@@ -565,9 +576,9 @@ export function DraftStopEditorCard({
               <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
                 <span className="inline-block h-2.5 w-2.5 rounded-full bg-primary" aria-hidden="true" />
                 <span>{t('loads:editor.locations.exactPinPrivateLegend')}</span>
-                <span dir="ltr" className="ms-1 font-mono text-[11px] text-ink-muted tabular-nums">
-                  ({stop.latitude.toFixed(4)}, {stop.longitude.toFixed(4)})
-                </span>
+                <bdi dir="ltr" className="ms-1 font-mono text-[11px] text-ink-muted tabular-nums">
+                  {`(${stop.latitude.toFixed(4)}, ${stop.longitude.toFixed(4)})`}
+                </bdi>
               </span>
             ) : (
               <span className="font-medium text-ink-muted">
@@ -644,12 +655,13 @@ export function DraftStopEditorCard({
             type="text"
             disabled={readOnly}
             value={stop.locationLandmarkNotes ?? ''}
-            onChange={(e) =>
+            onChange={(e) => {
+              resolver.markLandmarkManual();
               onChange({
                 ...stop,
                 locationLandmarkNotes: e.target.value || null,
-              })
-            }
+              });
+            }}
             placeholder={t('loads:editor.locations.landmarkPlaceholder')}
             className="shipper-input px-3 text-[13.5px]"
           />
@@ -675,9 +687,11 @@ export function DraftStopEditorCard({
           </label>
           {savePromptOpen && (
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <input
-                type="text"
-                value={saveLabel}
+            <input
+              id={`${uid}-quick-save-label`}
+              name={`stop-${index}-quickSaveLabel`}
+              type="text"
+              value={saveLabel}
                 onChange={(e) => setSaveLabel(e.target.value)}
                 placeholder={t('savedLocations:picker.saveLabelPrompt')}
                 className="shipper-input min-w-[220px] flex-1 px-3 text-[12.5px]"
@@ -749,6 +763,9 @@ export function DraftStopEditorCard({
             onSelectCity={resolver.applyCatalogCity}
             onSelectHub={resolver.applyCatalogHub}
             onClearOutsideWarning={() => resolver.setOutsideWarning(false)}
+            onCountryExplicitChange={(hasCountry) =>
+              resolver.setExplicitCountryLocked(hasCountry)
+            }
           />
         </div>
       )}

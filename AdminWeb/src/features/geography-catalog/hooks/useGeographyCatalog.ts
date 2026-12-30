@@ -11,6 +11,7 @@ import {
   CatalogApiError,
   mapApiErrorMessage,
 } from '../../../shared/api/httpClient.ts';
+import { useAdminQueueLiveSync } from '../../../shared/hooks/useAdminQueueLiveSync.ts';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { geographyApi } from '../api/geographyApi.ts';
 import { queueCountryBoundaryReview } from '../services/countryBoundaryReviewService.ts';
@@ -424,6 +425,16 @@ export function useGeographyCatalog(enabled = true) {
     cacheCities(cityList);
     setLogisticsHubs(hubList);
   };
+
+  const {
+    hasPendingUpdate: hasPendingSuggestionsUpdate,
+    applyPendingUpdate: applyPendingSuggestionsUpdate,
+  } = useAdminQueueLiveSync({
+    topics: ['location_suggestions'],
+    onRefresh: reloadCurrentScope,
+    isEditing: drawerOpen || resolutionModal !== null || confirmToggleRow !== null,
+    enabled: enabled && activeTab === 'promotions',
+  });
 
   const navigateHierarchyTo = async (
     target: 'countries' | 'regionsL1' | 'regionsL2' | 'regionScope',
@@ -860,6 +871,8 @@ export function useGeographyCatalog(enabled = true) {
       ? (citiesById.get(promotingSuggestion.parentCityId) ?? null)
       : selectedCity,
     reloadCurrentScope,
+    hasPendingSuggestionsUpdate,
+    applyPendingSuggestionsUpdate,
     navigateHierarchyTo,
     handleOpenSubRegions,
     handleDrillDown,

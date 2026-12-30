@@ -1,4 +1,5 @@
 using Hamoola.BuildingBlocks.Geography;
+using Hamoola.BuildingBlocks.Notifications;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Administration.Application.Abstractions;
 using Hamoola.Modules.Administration.Application.Features.Geography.Shared;
@@ -14,7 +15,9 @@ namespace Hamoola.Modules.Administration.Application.Features.Geography.Suggesti
 /// </summary>
 internal sealed class CustomLocationSuggestionIngestionService(
     IAdministrationDbContext db,
-    ISpatialValidationQuery spatialQuery) : ICustomLocationSuggestionIngestion
+    ISpatialValidationQuery spatialQuery,
+    IAdminOperationsRealtimeNotifier? realtime = null,
+    INotificationPublisher? notifications = null) : ICustomLocationSuggestionIngestion
 {
     private const double GeoDedupRadiusMeters = 10_000.0;
 
@@ -48,6 +51,7 @@ internal sealed class CustomLocationSuggestionIngestionService(
         var lockKey = $"{payload.CountryId:N}|{payload.ParentRegionId:N}|{payload.ParentCityId?.ToString("N") ?? "none"}|{payload.TargetLevel}|{normalizedName}";
 
         CustomLocationSuggestionIngestionResult? outcome = null;
+        CustomLocationSuggestion? newlyCreatedSuggestion = null;
 
         await spatialQuery.ExecuteInTransactionAsync(lockKey, async innerCt =>
         {
@@ -75,7 +79,7 @@ internal sealed class CustomLocationSuggestionIngestionService(
 
             var hasCoords = payload.SampleLatitude.HasValue && payload.SampleLongitude.HasValue;
 
-            // 2. Check if already resolved (Promoted/Merged) in same scope to avoid re-opening resolved items
+            // 2. Check if already resolved (Promoted/Merged/Archived) in same scope to avoid re-opening resolved items
             var alreadyResolved = await db.CustomLocationSuggestions
                 .AsNoTracking()
                 .Where(s => s.CountryId == payload.CountryId
@@ -83,7 +87,7 @@ internal sealed class CustomLocationSuggestionIngestionService(
                          && s.ParentCityId == payload.ParentCityId
                          && s.TargetLevel == payload.TargetLevel
                          && s.NormalizedEnteredName == normalizedName
-                         && (s.Status == "Promoted" || s.Status == "Merged"))
+                         && (s.Status == "Promoted" || s.Status == "Merged" || s.Status == "Archived"))
                 .FirstOrDefaultAsync(innerCt);
 
             if (alreadyResolved is not null)
@@ -160,6 +164,7 @@ internal sealed class CustomLocationSuggestionIngestionService(
                     payload.SampleLongitude,
                     payload.OccurredAtUtc);
                 db.CustomLocationSuggestions.Add(targetSuggestion);
+                newlyCreatedSuggestion = targetSuggestion;
             }
 
             db.CustomLocationSuggestionSources.Add(CustomLocationSuggestionSource.Create(
@@ -176,6 +181,34 @@ internal sealed class CustomLocationSuggestionIngestionService(
                 AlreadyResolved: false,
                 OccurrenceCount: targetSuggestion.OccurrenceCount);
         }, ct);
+
+        if (newlyCreatedSuggestion is not null)
+        {
+            realtime?.Notify(AdminOperationsTopics.LocationSuggestions, "LOCATION_SUGGESTION_CREATED");
+            if (notifications is not null)
+            {
+                await notifications.PublishAsync(new NotificationPublishRequest(
+                    PortalScope: NotificationPortalScopes.AdminWeb,
+                    RecipientAccountId: null,
+                    RecipientStaffId: null,
+                    TargetStaffRole: NotificationStaffRoles.Admin,
+                    Category: NotificationCategories.System,
+                    Severity: NotificationSeverities.Info,
+                    EventCode: "LocationSuggestion.Submitted",
+                    TitleAr: "مقترح موقع جغرافي جديد",
+                    TitleEn: "New custom location suggestion",
+                    BodyAr: $"ورد مقترح موقع جديد «{newlyCreatedSuggestion.EnteredName}» بانتظار المراجعة الإدارية.",
+                    BodyEn: $"A new custom location suggestion \"{newlyCreatedSuggestion.EnteredName}\" is awaiting admin review.",
+                    ActionRoute: "/catalogs/geography/suggestions",
+                    EntityType: nameof(CustomLocationSuggestion),
+                    EntityId: newlyCreatedSuggestion.SuggestionId,
+                    DedupeKey: $"cls:{newlyCreatedSuggestion.SuggestionId}:submitted"), ct);
+            }
+        }
+        else if (outcome is { AlreadyResolved: false })
+        {
+            realtime?.Notify(AdminOperationsTopics.LocationSuggestions, "LOCATION_SUGGESTION_OCCURRED");
+        }
 
         return Result<CustomLocationSuggestionIngestionResult>.Success(outcome!);
     }

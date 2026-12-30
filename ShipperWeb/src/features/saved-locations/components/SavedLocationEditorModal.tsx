@@ -35,6 +35,10 @@ export interface SavedLocationEditorState {
   regionId: string;
   cityId: string;
   logisticsHubId: string;
+  logisticsHubAccessPointId: string | null;
+  districtId: string | null;
+  customCityName: string | null;
+  customDistrictName: string | null;
   latitude: number | null;
   longitude: number | null;
   addressLine: string;
@@ -61,6 +65,10 @@ export function createEmptySavedLocationEditor(): SavedLocationEditorState {
     regionId: '',
     cityId: '',
     logisticsHubId: '',
+    logisticsHubAccessPointId: null,
+    districtId: null,
+    customCityName: null,
+    customDistrictName: null,
     latitude: null,
     longitude: null,
     addressLine: '',
@@ -90,6 +98,10 @@ export function savedLocationEditorFromDto(
     regionId: item.regionId ?? '',
     cityId: item.cityId ?? '',
     logisticsHubId: item.logisticsHubId ?? '',
+    logisticsHubAccessPointId: item.logisticsHubAccessPointId ?? null,
+    districtId: item.districtId ?? null,
+    customCityName: item.customCityName ?? null,
+    customDistrictName: item.customDistrictName ?? null,
     latitude: item.latitude,
     longitude: item.longitude,
     addressLine: item.addressLine ?? '',

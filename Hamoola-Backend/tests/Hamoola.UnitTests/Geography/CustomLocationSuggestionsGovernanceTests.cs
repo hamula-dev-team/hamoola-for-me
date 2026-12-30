@@ -1,0 +1,182 @@
+using Hamoola.BuildingBlocks.Geography;
+using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Notifications;
+using Hamoola.Modules.Administration.Application.Abstractions;
+using Hamoola.Modules.Administration.Application.Features.Geography.Shared;
+using Hamoola.Modules.Administration.Application.Features.Geography.Suggestions;
+using Hamoola.Modules.Administration.Domain.Geography;
+using Hamoola.Modules.Administration.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Xunit;
+
+namespace Hamoola.UnitTests.Geography;
+
+public sealed class CustomLocationSuggestionsGovernanceTests
+{
+    private sealed class FakeActor(Guid userId, string role) : ICurrentActorContext
+    {
+        public bool IsAuthenticated => true;
+        public Guid? ActorUserId => userId;
+        public Guid? AccountId => userId;
+        public string? ActorRole => role;
+        public string? AccountType => null;
+        public string? VerificationStatus => "VERIFIED";
+    }
+
+    private sealed class FakeSpatialQuery : ISpatialValidationQuery
+    {
+        public Task<SpatialValidationResult> ValidateCoordinatesAsync(
+            Guid countryId, Guid regionId, decimal latitude, decimal longitude, string targetEntityKind, CancellationToken ct = default)
+            => Task.FromResult(new SpatialValidationResult(false, false, null, null, "Verified", null, null, null, null, null, null, null, null));
+
+        public Task<PublicSpatialResolveDto> ResolveCoordinatesAsync(decimal latitude, decimal longitude, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        public Task<Guid?> FindMatchingGeoSuggestionAsync(
+            Guid countryId, Guid parentRegionId, Guid? parentCityId, string targetLevel, string normalizedText,
+            decimal latitude, decimal longitude, double maxDistanceMeters, CancellationToken ct = default)
+            => Task.FromResult<Guid?>(null);
+
+        public Task ExecuteInTransactionAsync(string boundaryLockKey, Func<CancellationToken, Task> action, CancellationToken ct = default)
+            => action(ct);
+
+        public Task<string?> GetSimplifiedBoundaryGeoJsonAsync(string targetLevel, Guid targetId, CancellationToken ct = default)
+            => Task.FromResult<string?>(null);
+    }
+
+    private sealed class SpyNotifier : IAdminOperationsRealtimeNotifier
+    {
+        public List<(string Topic, string Reason)> Events { get; } = [];
+        public void Notify(string topic, string reason = "QUEUE_UPDATED") => Events.Add((topic, reason));
+    }
+
+    private sealed class SpyNotifications : INotificationPublisher
+    {
+        public List<NotificationPublishRequest> Sent { get; } = [];
+        public Task PublishAsync(NotificationPublishRequest request, CancellationToken ct = default)
+        {
+            Sent.Add(request);
+            return Task.CompletedTask;
+        }
+        public Task PublishBatchAsync(IReadOnlyCollection<NotificationPublishRequest> requests, CancellationToken ct = default)
+        {
+            Sent.AddRange(requests);
+            return Task.CompletedTask;
+        }
+    }
+
+    private static AdministrationDbContext CreateDb()
+    {
+        var config = new ConfigurationBuilder()
+            .AddUserSecrets("6c2d97f1-99f5-4f72-90bf-3ad42c1a8ad9")
+            .AddEnvironmentVariables()
+            .Build();
+        var conn = config["ConnectionStrings:DefaultConnection"]
+            ?? config["Database:ConnectionString"]
+            ?? Environment.GetEnvironmentVariable("HAMOOLA_TEST_CONNECTION")
+            ?? throw new InvalidOperationException("Database connection string missing.");
+
+        var options = new DbContextOptionsBuilder<AdministrationDbContext>()
+            .UseNpgsql(conn, n => n.UseNetTopologySuite())
+            .UseSnakeCaseNamingConvention()
+            .Options;
+        return new AdministrationDbContext(options);
+    }
+
+    [Fact]
+    public async Task Ingest_NewSuggestion_EmitsSseAndAdminBell_AndArchivePreventsReopening()
+    {
+        await using var db = CreateDb();
+        var sampleRegion = await (
+            from r in db.Regions.AsNoTracking()
+            join c in db.Countries.AsNoTracking() on r.CountryId equals c.CountryId
+            where r.IsActive && r.AdminLevel == 1 && c.IsoAlpha2 == "YE"
+            select new { r.RegionId, r.CountryId }).FirstAsync();
+
+        var uniqueName = $"TestVillage_{Guid.NewGuid():N}"[..24];
+        var sourceId1 = Guid.NewGuid();
+        var sourceId2 = Guid.NewGuid();
+        Guid? createdId = null;
+
+        try
+        {
+            var spyRealtime = new SpyNotifier();
+            var spyBell = new SpyNotifications();
+            var spatial = new FakeSpatialQuery();
+
+            var ingestion = new CustomLocationSuggestionIngestionService(db, spatial, spyRealtime, spyBell);
+            var firstRes = await ingestion.IngestAsync(new CustomLocationSuggestedEvent(
+                SourceLoadLocationId: sourceId1,
+                CountryId: sampleRegion.CountryId,
+                ParentRegionId: sampleRegion.RegionId,
+                ParentCityId: null,
+                TargetLevel: "City",
+                EnteredName: uniqueName,
+                SampleLatitude: null,
+                SampleLongitude: null,
+                OccurredAtUtc: DateTimeOffset.UtcNow));
+
+            Assert.True(firstRes.IsSuccess);
+            Assert.False(firstRes.Value!.AlreadyResolved);
+            createdId = firstRes.Value.SuggestionId;
+
+            Assert.Contains(spyRealtime.Events, e =>
+                e.Topic == AdminOperationsTopics.LocationSuggestions
+                && e.Reason == "LOCATION_SUGGESTION_CREATED");
+            Assert.Contains(spyBell.Sent, n =>
+                n.PortalScope == NotificationPortalScopes.AdminWeb
+                && n.TargetStaffRole == NotificationStaffRoles.Admin
+                && n.EventCode == "LocationSuggestion.Submitted");
+
+            var actor = new FakeActor(Guid.NewGuid(), "SuperAdmin");
+            var guard = new GeographyAccessGuard(actor);
+            var mutation = new CatalogMutationSupport(db, actor);
+            var adminSvc = new CustomLocationSuggestionsService(
+                db, guard, mutation, spatial, actor, TimeProvider.System, spyRealtime);
+
+            var current = await db.CustomLocationSuggestions.AsNoTracking()
+                .FirstAsync(s => s.SuggestionId == createdId.Value);
+
+            var archiveRes = await adminSvc.ArchiveAsync(
+                createdId.Value,
+                new ArchiveCustomSuggestionRequest("مكرر للاختبار", current.RowVersion.ToString()),
+                CancellationToken.None);
+
+            Assert.True(archiveRes.IsSuccess);
+            Assert.Contains(spyRealtime.Events, e =>
+                e.Topic == AdminOperationsTopics.LocationSuggestions
+                && e.Reason == "LOCATION_SUGGESTION_ARCHIVED");
+
+            spyRealtime.Events.Clear();
+            spyBell.Sent.Clear();
+
+            var secondRes = await ingestion.IngestAsync(new CustomLocationSuggestedEvent(
+                SourceLoadLocationId: sourceId2,
+                CountryId: sampleRegion.CountryId,
+                ParentRegionId: sampleRegion.RegionId,
+                ParentCityId: null,
+                TargetLevel: "City",
+                EnteredName: uniqueName,
+                SampleLatitude: null,
+                SampleLongitude: null,
+                OccurredAtUtc: DateTimeOffset.UtcNow));
+
+            Assert.True(secondRes.IsSuccess);
+            Assert.True(secondRes.Value!.AlreadyResolved);
+            Assert.Equal(createdId.Value, secondRes.Value.SuggestionId);
+            Assert.Empty(spyRealtime.Events);
+            Assert.Empty(spyBell.Sent);
+        }
+        finally
+        {
+            if (createdId.HasValue)
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM administration.custom_location_suggestion_sources WHERE suggestion_id = {0}", createdId.Value);
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM administration.custom_location_suggestions WHERE suggestion_id = {0}", createdId.Value);
+            }
+        }
+    }
+}

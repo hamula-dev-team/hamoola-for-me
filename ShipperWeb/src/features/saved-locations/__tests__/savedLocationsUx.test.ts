@@ -78,11 +78,11 @@ describe('savedLocations UX, archive API & copy parity', () => {
       isDefaultDropoff: false,
       regionId: 'r-1',
       cityId: 'c-1',
-      logisticsHubId: null,
-      logisticsHubAccessPointId: null,
-      districtId: null,
-      customCityName: null,
-      customDistrictName: null,
+      logisticsHubId: 'hub-1',
+      logisticsHubAccessPointId: 'ap-9',
+      districtId: 'dist-3',
+      customCityName: 'قرية مخصصة',
+      customDistrictName: 'حي مخصص',
       latitude: 12.785,
       longitude: 45.018,
       coordinatePrecision: 'ExactPin',
@@ -110,5 +110,9 @@ describe('savedLocations UX, archive API & copy parity', () => {
     expect(mapped.expectedVersion).toBe(2);
     expect(mapped.isFavorite).toBe(true);
     expect(mapped.gateTags).toEqual(['truck_gate']);
+    expect(mapped.logisticsHubAccessPointId).toBe('ap-9');
+    expect(mapped.districtId).toBe('dist-3');
+    expect(mapped.customCityName).toBe('قرية مخصصة');
+    expect(mapped.customDistrictName).toBe('حي مخصص');
   });
 });

@@ -17,7 +17,8 @@ internal sealed class CustomLocationSuggestionsService(
     CatalogMutationSupport mutationSupport,
     ISpatialValidationQuery spatialQuery,
     ICurrentActorContext actorContext,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IAdminOperationsRealtimeNotifier? realtime = null)
 {
     public async Task<Result<IReadOnlyList<CustomLocationSuggestionDto>>> ListAsync(
         string? status,
@@ -254,6 +255,7 @@ internal sealed class CustomLocationSuggestionsService(
         try
         {
             await db.SaveChangesAsync(ct);
+            realtime?.Notify(AdminOperationsTopics.LocationSuggestions, "LOCATION_SUGGESTION_PROMOTED");
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -379,6 +381,7 @@ internal sealed class CustomLocationSuggestionsService(
         try
         {
             await db.SaveChangesAsync(ct);
+            realtime?.Notify(AdminOperationsTopics.LocationSuggestions, "LOCATION_SUGGESTION_MERGED");
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -442,6 +445,7 @@ internal sealed class CustomLocationSuggestionsService(
         try
         {
             await db.SaveChangesAsync(ct);
+            realtime?.Notify(AdminOperationsTopics.LocationSuggestions, "LOCATION_SUGGESTION_ARCHIVED");
         }
         catch (DbUpdateConcurrencyException)
         {

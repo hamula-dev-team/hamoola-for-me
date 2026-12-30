@@ -381,7 +381,7 @@ export async function resolveGeographyPin(
 export async function searchExternalPlaces(
   query: string,
   lang: 'ar' | 'en',
-  countryIso2?: string,
+  countryIso2OrList?: string | readonly string[],
   signal?: AbortSignal,
 ): Promise<ExternalMapCandidate[]> {
   const trimmed = query.trim();
@@ -393,8 +393,15 @@ export async function searchExternalPlaces(
     limit: '5',
     'accept-language': lang,
   });
-  if (countryIso2) {
-    params.set('countrycodes', countryIso2.toLowerCase());
+  const isoCodes = Array.isArray(countryIso2OrList)
+    ? countryIso2OrList
+        .map((c) => c.trim().toLowerCase())
+        .filter((c) => c.length === 2)
+    : typeof countryIso2OrList === 'string' && countryIso2OrList.trim().length > 0
+      ? [countryIso2OrList.trim().toLowerCase()]
+      : [];
+  if (isoCodes.length > 0) {
+    params.set('countrycodes', Array.from(new Set(isoCodes)).join(','));
   }
 
   try {

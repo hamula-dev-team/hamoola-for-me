@@ -19,6 +19,7 @@ public static class AdminOperationsTopics
 {
     public const string CargoSuggestions = "cargo_suggestions";
     public const string SafetyReviews = "safety_reviews";
+    public const string LocationSuggestions = "location_suggestions";
 }
 
 /// <summary>

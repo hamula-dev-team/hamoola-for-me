@@ -79,12 +79,15 @@
     "needsReview": "يحتاج مراجعة",
     "noActiveCities": "بدون مدن نشطة",
     "cityLevel": "مدن مقترحة",
-    "districtLevel": "أحياء أو مديريات",
+    "districtLevel": "أحياء ومناطق فرعية",
     "hubLevel": "مرافق لوجستية",
     "pending": "بانتظار المراجعة",
     "promotedStatus": "تمت الترقية",
     "mergedStatus": "تم الدمج",
     "archivedStatus": "مؤرشفة"
+  },
+  "liveUpdate": {
+    "pendingBanner": "وصلت تحديثات جديدة على مقترحات المواقع أثناء مراجعتك الحالية."
   },
   "addButtons": {
     "countries": "إضافة دولة",
@@ -134,7 +137,7 @@
     "radiusValue": "{{km}} كم",
     "occurrencesValue": "{{count}} شحنة",
     "cityBadge": "مدينة",
-    "districtBadge": "حي أو عزلة",
+    "districtBadge": "حي أو منطقة فرعية",
     "hubBadge": "مرفق لوجستي",
     "suggestionPending": "قيد المراجعة",
     "suggestionPromoted": "تمت الترقية",

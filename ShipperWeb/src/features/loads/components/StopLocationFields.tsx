@@ -31,6 +31,7 @@ export interface StopLocationFieldsProps {
   onSelectCity: (cityId: string) => void;
   onSelectHub: (hubId: string) => void;
   onClearOutsideWarning: () => void;
+  onCountryExplicitChange?: (hasCountry: boolean) => void;
 }
 
 export function StopLocationFields({
@@ -56,6 +57,7 @@ export function StopLocationFields({
   onSelectCity,
   onSelectHub,
   onClearOutsideWarning,
+  onCountryExplicitChange,
 }: StopLocationFieldsProps) {
   const { t } = useTranslation(['loads']);
 
@@ -79,6 +81,7 @@ export function StopLocationFields({
             disabled={readOnly}
             value={effectiveCountryId}
             onValueChange={(selectedValue) => {
+              onCountryExplicitChange?.(Boolean(selectedValue));
               const firstL1 = catalogs?.geography.regions.find(
                 (r) => r.countryId === selectedValue && r.adminLevel === 1,
               );

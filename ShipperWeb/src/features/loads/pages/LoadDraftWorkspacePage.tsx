@@ -426,7 +426,7 @@ export function LoadDraftWorkspacePage() {
           }}
         >
         {ws.activeStep === 0 && (
-          <div className="space-y-4">
+          <div className="space-y-4 pb-24">
             {savedQuickNotice && (
               <div
                 role="status"
@@ -692,7 +692,7 @@ export function LoadDraftWorkspacePage() {
         </div>
 
         {/* Sticky Footer Action Bar (matching PartnerWeb clean ergonomic flow) */}
-        <footer className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-line bg-surface/95 px-4 py-3 shadow-md backdrop-blur-sm">
+        <footer className="sticky bottom-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-line bg-surface px-4 py-3 shadow-md">
           <div className="flex items-center gap-2">
             {ws.activeStep > 0 && (
               <button
