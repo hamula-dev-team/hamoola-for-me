@@ -75,8 +75,21 @@ internal static class PublicCargoCatalogEndpoints
                 await svc.SubmitAsync(request, ct),
                 http, loc, shared))
             .WithName("SubmitCargoItemSuggestion")
-            .WithSummary("Submits a zero-PII cargo item suggestion for admin review without modifying the active load draft.")
+            .WithSummary("Submits a cargo item suggestion (or appeal for a rejected suggestion) without modifying the active load draft.")
             .Produces<ApiResponse<CargoItemSuggestionCheckResult>>(StatusCodes.Status200OK);
+
+        suggestions.MapGet("/mine", async (
+            CargoItemSuggestionsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await svc.ListMineAsync(ct),
+                http, loc, shared))
+            .WithName("ListMyCargoItemSuggestions")
+            .WithSummary("Lists cargo item suggestions submitted or followed by the authenticated shipper account.")
+            .Produces<ApiResponse<IReadOnlyList<MyCargoItemSuggestionDto>>>(StatusCodes.Status200OK);
 
         return endpoints;
     }

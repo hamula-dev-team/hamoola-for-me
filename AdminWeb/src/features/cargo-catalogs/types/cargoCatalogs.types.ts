@@ -27,6 +27,7 @@ export interface CargoCategoryDto {
   sortOrder: number;
   isActive: boolean;
   rowVersion?: string;
+  aliases?: string[] | null;
 }
 
 export interface CargoItemTypeDto {
@@ -45,6 +46,7 @@ export interface CargoItemTypeDto {
   sortOrder: number;
   isActive: boolean;
   rowVersion?: string;
+  aliases?: string[] | null;
 }
 
 export interface CargoItemTypeFormInput {
@@ -83,6 +85,10 @@ export interface CargoItemSuggestionDto {
   firstSeenAtUtc: string;
   lastSeenAtUtc: string;
   rowVersion?: string;
+  lastRejectedAtUtc?: string | null;
+  appealCount?: number;
+  appealJustification?: string | null;
+  safetyReviewId?: string | null;
 }
 
 export type CargoSuggestionReviewAction =
@@ -105,6 +111,7 @@ export interface MeasurementUnitDto {
   sortOrder: number;
   isActive: boolean;
   rowVersion?: string;
+  aliases?: string[] | null;
 }
 
 export interface PackagingUnitDto {
@@ -118,6 +125,7 @@ export interface PackagingUnitDto {
   sortOrder: number;
   isActive: boolean;
   rowVersion?: string;
+  aliases?: string[] | null;
 }
 
 export interface DocumentTypeDto {
@@ -130,6 +138,7 @@ export interface DocumentTypeDto {
   sortOrder: number;
   isActive: boolean;
   rowVersion?: string;
+  aliases?: string[] | null;
 }
 
 export type DocumentTriggerKind =
@@ -162,6 +171,7 @@ export interface DocumentRequirementRuleDto {
   sortOrder: number;
   isActive: boolean;
   rowVersion?: string;
+  aliases?: string[] | null;
 }
 
 export interface DocumentRequirementRuleFormInput {

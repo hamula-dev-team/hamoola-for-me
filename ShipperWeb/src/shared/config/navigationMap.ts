@@ -128,6 +128,14 @@ export const SHIPPER_NAVIGATION_GROUPS: ShipperNavGroup[] = [
         profiles: ['Individual', 'Commercial'],
         implemented: true,
       },
+      {
+        id: 'cargo-suggestions',
+        path: '/cargo-suggestions',
+        labelKey: 'nav.items.cargoSuggestions',
+        icon: 'packageBox',
+        profiles: ['Individual', 'Commercial'],
+        implemented: true,
+      },
     ],
   },
 ];

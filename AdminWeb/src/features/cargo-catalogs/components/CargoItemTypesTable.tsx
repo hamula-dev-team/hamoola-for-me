@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import {
   type CargoCategoryDto,
@@ -51,24 +52,26 @@ export function CargoItemTypesTable({
     <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
       {/* Mobile Category Selector */}
       <div className="lg:hidden">
-        <select
+        <SearchableSelect
           aria-label={t('catalogs:fields.parentCategory')}
           value={selectedCategoryId}
-          onChange={(e) => onSelectCategory(e.target.value)}
+          onValueChange={onSelectCategory}
+          items={[
+            {
+              value: 'all',
+              label: `${t('catalogs:filters.all')} (${allItems.length})`,
+            },
+            ...selectableCategories.map((c) => {
+              const cnt = countFor(c.cargoCategoryId);
+              return {
+                value: c.cargoCategoryId,
+                label: `${isEn ? c.nameEn : c.nameAr} (${cnt.active}/${cnt.total})`,
+                keywords: c.code,
+              };
+            }),
+          ]}
           className="admin-input w-full px-3 text-[13.5px]"
-        >
-          <option value="all">
-            {t('catalogs:filters.all')} ({allItems.length})
-          </option>
-          {selectableCategories.map((c) => {
-            const cnt = countFor(c.cargoCategoryId);
-            return (
-              <option key={c.cargoCategoryId} value={c.cargoCategoryId}>
-                {isEn ? c.nameEn : c.nameAr} ({cnt.active}/{cnt.total})
-              </option>
-            );
-          })}
-        </select>
+        />
       </div>
 
       {/* Desktop Master Category Rail */}
@@ -234,20 +237,30 @@ export function CargoItemTypesTable({
                       <td>
                         <div className="flex flex-wrap gap-1">
                           {item.isRestrictedOrHazardous && (
-                            <StatusBadge
-                              label={t('catalogs:badges.hazardous')}
-                              tone="warning"
-                            />
+                            <span title={t('catalogs:badges.hazardousTip')}>
+                              <StatusBadge
+                                label={t('catalogs:badges.hazardous')}
+                                tone="warning"
+                                showDot
+                              />
+                            </span>
                           )}
                           {item.requiresSpecialHandlingNotice && (
-                            <StatusBadge
-                              label={t('catalogs:badges.specialHandling')}
-                              tone="info"
-                            />
+                            <span title={t('catalogs:badges.specialHandlingTip')}>
+                              <StatusBadge
+                                label={t('catalogs:badges.specialHandling')}
+                                tone="info"
+                              />
+                            </span>
                           )}
                           {!item.isRestrictedOrHazardous &&
                             !item.requiresSpecialHandlingNotice && (
-                              <span className="text-ink-faint">—</span>
+                              <span
+                                title={t('catalogs:badges.noRestrictionsTip')}
+                                className="cursor-help text-ink-faint"
+                              >
+                                —
+                              </span>
                             )}
                         </div>
                       </td>

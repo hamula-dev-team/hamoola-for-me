@@ -102,12 +102,32 @@ internal sealed class PublicCargoCatalogSyncService(
                 itemQuery = itemQuery.Where(x => x.Category.VisibleToTransportPartner);
             }
 
-            itemTypes = await itemQuery
+            var rawItems = await itemQuery
                 .OrderBy(x => x.Category.SortOrder)
                 .ThenBy(x => x.Item.SortOrder)
                 .ThenBy(x => x.Item.NameAr)
-                .Select(x => CargoItemTypesService.ToDto(x.Item))
+                .Select(x => x.Item)
                 .ToListAsync(ct);
+
+            var itemIds = rawItems.Select(i => i.CargoItemTypeId).ToList();
+            var aliasesByItem = itemIds.Count == 0
+                ? new Dictionary<Guid, List<string>>()
+                : await db.CargoItemAliases
+                    .AsNoTracking()
+                    .Where(a => a.RevertedAtUtc == null && itemIds.Contains(a.CargoItemTypeId))
+                    .GroupBy(a => a.CargoItemTypeId)
+                    .ToDictionaryAsync(
+                        g => g.Key,
+                        g => g.Select(a => a.AliasAr).ToList(),
+                        ct);
+
+            itemTypes = rawItems.Select(i =>
+            {
+                var dto = CargoItemTypesService.ToDto(i);
+                return aliasesByItem.TryGetValue(i.CargoItemTypeId, out var aliases) && aliases.Count > 0
+                    ? dto with { Aliases = aliases }
+                    : dto;
+            }).ToList();
         }
 
         IReadOnlyList<MeasurementUnitDto>? units = null;

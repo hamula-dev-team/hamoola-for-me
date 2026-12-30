@@ -30,6 +30,10 @@ internal interface IAdministrationDbContext
     DbSet<CargoCategory> CargoCategories { get; }
     DbSet<CargoItemType> CargoItemTypes { get; }
     DbSet<CargoItemSuggestion> CargoItemSuggestions { get; }
+    DbSet<CargoItemSuggestionFollower> CargoItemSuggestionFollowers { get; }
+    DbSet<CargoItemAlias> CargoItemAliases { get; }
+    DbSet<SafetyReviewItem> SafetyReviewItems { get; }
+    DbSet<SafetyReviewEvent> SafetyReviewEvents { get; }
     DbSet<MeasurementUnit> MeasurementUnits { get; }
     DbSet<PackagingUnit> PackagingUnits { get; }
     DbSet<DocumentType> DocumentTypes { get; }

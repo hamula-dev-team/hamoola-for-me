@@ -195,6 +195,7 @@ export interface CargoItemTypeItem {
   requiresSpecialHandlingNotice: boolean;
   sortOrder: number;
   isActive: boolean;
+  aliases?: string[] | null;
 }
 
 export interface CargoItemSuggestionCheckResult {
@@ -203,6 +204,32 @@ export interface CargoItemSuggestionCheckResult {
   proposedName: string | null;
   status: string | null;
   occurrenceCount: number | null;
+  matchKind?: 'ExistingItem' | 'ActiveSuggestion' | 'RejectedSuggestion' | 'AppealSubmitted' | 'Created' | null;
+  matchedItemTypeId?: string | null;
+  matchedItemNameAr?: string | null;
+  matchedItemNameEn?: string | null;
+  adminResolutionNote?: string | null;
+  lastRejectedAtUtc?: string | null;
+  cooldownActive?: boolean;
+  cooldownDaysRemaining?: number;
+  followedByCaller?: boolean;
+}
+
+export interface MyCargoItemSuggestionDto {
+  suggestionId: string;
+  cargoCategoryId: string;
+  proposedName: string;
+  shortDescription?: string | null;
+  status: 'Pending' | 'NeedsClarification' | 'Approved' | 'MatchedExisting' | 'Rejected' | 'ReferredToSafety';
+  matchedItemTypeId?: string | null;
+  matchedItemNameAr?: string | null;
+  matchedItemNameEn?: string | null;
+  adminResolutionNote?: string | null;
+  isFollower: boolean;
+  appealCount: number;
+  firstSeenAtUtc: string;
+  lastSeenAtUtc: string;
+  lastRejectedAtUtc?: string | null;
 }
 
 export type DocumentTriggerKind =

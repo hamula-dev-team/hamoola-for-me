@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import type {
   CargoCategoryDto,
   CargoItemTypeDto,
@@ -115,7 +116,9 @@ export function CargoItemTypeDrawer({
           >
             {submitting
               ? t('common:actions.saving')
-              : t('common:actions.save')}
+              : editingItem
+                ? t('common:actions.save')
+                : t('catalogs:fields.createSubmitLabel')}
           </button>
         </>
       }
@@ -239,18 +242,18 @@ function CargoItemTypeFormBody({
             >
               {t('catalogs:fields.parentCategory')}
             </label>
-            <select
+            <SearchableSelect
               id="item-type-category"
+              aria-label={t('catalogs:fields.parentCategory')}
               value={form.cargoCategoryId}
-              onChange={(e) => update('cargoCategoryId', e.target.value)}
-              className="admin-input px-3 text-[13.5px]"
-            >
-              {selectableCategories.map((c) => (
-                <option key={c.cargoCategoryId} value={c.cargoCategoryId}>
-                  {isEn ? c.nameEn : c.nameAr} ({c.code})
-                </option>
-              ))}
-            </select>
+              onValueChange={(val) => update('cargoCategoryId', val)}
+              items={selectableCategories.map((c) => ({
+                value: c.cargoCategoryId,
+                label: isEn ? c.nameEn : c.nameAr,
+                keywords: c.code,
+              }))}
+              className="admin-input w-full px-3 text-[13.5px]"
+            />
           </div>
           <div>
             <label
@@ -318,6 +321,9 @@ function CargoItemTypeFormBody({
               placeholder="2523"
               className="admin-input px-3 font-mono text-[13.5px]"
             />
+            <p className="mt-1 text-[11px] font-medium text-ink-muted">
+              {t('catalogs:fields.hsCodeHint')}
+            </p>
           </div>
           <div>
             <label

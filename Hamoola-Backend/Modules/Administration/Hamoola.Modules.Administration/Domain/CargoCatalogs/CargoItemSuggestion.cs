@@ -1,6 +1,10 @@
 namespace Hamoola.Modules.Administration.Domain.CargoCatalogs;
 
-/// <summary>Zero-PII shipper-submitted cargo item type suggestion awaiting admin moderation.</summary>
+/// <summary>
+/// Shipper-submitted cargo item suggestion with privacy-safe AdminWeb moderation.
+/// Account ID is stored solely for "My Suggestions" tracking and in-app notifications;
+/// AdminWeb moderation never exposes submitter PII (name, phone, email).
+/// </summary>
 public sealed class CargoItemSuggestion
 {
     public const string StatusPending = "Pending";
@@ -18,12 +22,16 @@ public sealed class CargoItemSuggestion
     public string NormalizedName { get; private set; } = string.Empty;
     public string? ShortDescription { get; private set; }
     public string SubmittedAccountType { get; private set; } = "SHIPPER_INDIVIDUAL";
+    public Guid? SubmittedByAccountId { get; private set; }
     public int OccurrenceCount { get; private set; }
     public string Status { get; private set; } = StatusPending;
     public Guid? MatchedItemTypeId { get; private set; }
     public string? AdminResolutionNote { get; private set; }
     public Guid? ReviewedByStaffId { get; private set; }
     public DateTimeOffset? ReviewedAtUtc { get; private set; }
+    public DateTimeOffset? LastRejectedAtUtc { get; private set; }
+    public int AppealCount { get; private set; }
+    public string? AppealJustification { get; private set; }
     public DateTimeOffset FirstSeenAtUtc { get; private set; }
     public DateTimeOffset LastSeenAtUtc { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
@@ -36,7 +44,8 @@ public sealed class CargoItemSuggestion
         string normalizedName,
         string? shortDescription,
         string submittedAccountType,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        Guid? submittedByAccountId = null)
     {
         return new CargoItemSuggestion
         {
@@ -46,8 +55,10 @@ public sealed class CargoItemSuggestion
             NormalizedName = normalizedName,
             ShortDescription = string.IsNullOrWhiteSpace(shortDescription) ? null : shortDescription.Trim(),
             SubmittedAccountType = submittedAccountType,
+            SubmittedByAccountId = submittedByAccountId,
             OccurrenceCount = 1,
             Status = StatusPending,
+            AppealCount = 0,
             FirstSeenAtUtc = nowUtc,
             LastSeenAtUtc = nowUtc,
             CreatedAtUtc = nowUtc,
@@ -66,6 +77,16 @@ public sealed class CargoItemSuggestion
         }
     }
 
+    public void ReopenForAppeal(string justification, DateTimeOffset nowUtc)
+    {
+        Status = StatusPending;
+        AppealCount += 1;
+        AppealJustification = justification.Trim();
+        OccurrenceCount += 1;
+        LastSeenAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+    }
+
     public void Resolve(
         string nextStatus,
         Guid? matchedItemTypeId,
@@ -78,6 +99,10 @@ public sealed class CargoItemSuggestion
         AdminResolutionNote = string.IsNullOrWhiteSpace(adminNote) ? null : adminNote.Trim();
         ReviewedByStaffId = staffId;
         ReviewedAtUtc = nowUtc;
+        if (string.Equals(nextStatus, StatusRejected, StringComparison.Ordinal))
+        {
+            LastRejectedAtUtc = nowUtc;
+        }
         UpdatedAtUtc = nowUtc;
     }
 }

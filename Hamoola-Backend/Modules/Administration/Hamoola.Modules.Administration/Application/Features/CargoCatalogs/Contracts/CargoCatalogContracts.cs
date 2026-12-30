@@ -55,7 +55,8 @@ public sealed record CargoItemTypeDto(
     bool RequiresSpecialHandlingNotice,
     int SortOrder,
     bool IsActive,
-    string RowVersion);
+    string RowVersion,
+    IReadOnlyList<string>? Aliases = null);
 
 /// <summary>Request payload for creating or updating a CargoItemType.</summary>
 public sealed record CargoItemTypeUpsertRequest(
@@ -86,13 +87,36 @@ public sealed record CargoItemSuggestionDto(
     string? AdminResolutionNote,
     DateTimeOffset FirstSeenAtUtc,
     DateTimeOffset LastSeenAtUtc,
-    string RowVersion);
+    string RowVersion,
+    DateTimeOffset? LastRejectedAtUtc = null,
+    int AppealCount = 0,
+    string? AppealJustification = null,
+    Guid? SafetyReviewId = null);
 
-/// <summary>Shipper request payload to submit a new cargo item suggestion.</summary>
+/// <summary>Shipper-facing "My Suggestions" item returned strictly to owner/follower accounts.</summary>
+public sealed record MyCargoItemSuggestionDto(
+    Guid SuggestionId,
+    Guid CargoCategoryId,
+    string ProposedName,
+    string? ShortDescription,
+    string Status,
+    Guid? MatchedItemTypeId,
+    string? MatchedItemNameAr,
+    string? MatchedItemNameEn,
+    string? AdminResolutionNote,
+    bool IsFollower,
+    int AppealCount,
+    DateTimeOffset FirstSeenAtUtc,
+    DateTimeOffset LastSeenAtUtc,
+    DateTimeOffset? LastRejectedAtUtc);
+
+/// <summary>Shipper request payload to submit a new cargo item suggestion or appeal a rejected one.</summary>
 public sealed record SubmitCargoItemSuggestionRequest(
     Guid CargoCategoryId,
     string ProposedName,
-    string? ShortDescription);
+    string? ShortDescription,
+    bool IsAppeal = false,
+    string? AppealJustification = null);
 
 /// <summary>Result returned to the shipper when checking duplicates or submitting a suggestion.</summary>
 public sealed record CargoItemSuggestionCheckResult(
@@ -100,7 +124,16 @@ public sealed record CargoItemSuggestionCheckResult(
     Guid? SuggestionId,
     string? ProposedName,
     string? Status,
-    int? OccurrenceCount);
+    int? OccurrenceCount,
+    string? MatchKind = null,
+    Guid? MatchedItemTypeId = null,
+    string? MatchedItemNameAr = null,
+    string? MatchedItemNameEn = null,
+    string? AdminResolutionNote = null,
+    DateTimeOffset? LastRejectedAtUtc = null,
+    bool CooldownActive = false,
+    int CooldownDaysRemaining = 0,
+    bool FollowedByCaller = false);
 
 /// <summary>Admin decision request for moderating a CargoItemSuggestion.</summary>
 public sealed record ReviewCargoItemSuggestionRequest(
@@ -108,6 +141,52 @@ public sealed record ReviewCargoItemSuggestionRequest(
     string? AdminNote,
     Guid? MatchedItemTypeId,
     CargoItemTypeUpsertRequest? NewItemType,
+    string? RowVersion);
+
+/// <summary>Safety &amp; Dangerous Goods (DG) review queue item DTO.</summary>
+public sealed record SafetyReviewItemDto(
+    Guid ReviewId,
+    string TargetType,
+    Guid TargetId,
+    Guid? CargoCategoryId,
+    string TitleAr,
+    string Status,
+    string Priority,
+    DateTimeOffset? SlaDueAtUtc,
+    bool IsOverdue,
+    string? UnNumber,
+    string? HazardClass,
+    string? PackingGroup,
+    string? SdsDocumentRef,
+    string? DecisionNote,
+    Guid? AssignedStaffId,
+    Guid? ResolvedByStaffId,
+    DateTimeOffset? ResolvedAtUtc,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset UpdatedAtUtc,
+    string RowVersion);
+
+/// <summary>Append-only audit event attached to a Safety &amp; DG review item.</summary>
+public sealed record SafetyReviewEventDto(
+    Guid EventId,
+    string EventType,
+    Guid? ActorStaffId,
+    string? Note,
+    DateTimeOffset CreatedAtUtc);
+
+/// <summary>Detail payload for a single Safety &amp; DG review item including its timeline.</summary>
+public sealed record SafetyReviewDetailDto(
+    SafetyReviewItemDto Item,
+    IReadOnlyList<SafetyReviewEventDto> Events);
+
+/// <summary>Admin request to resolve or update a Safety &amp; DG review ticket.</summary>
+public sealed record ResolveSafetyReviewRequest(
+    string Decision,
+    string? DecisionNote,
+    string? UnNumber,
+    string? HazardClass,
+    string? PackingGroup,
+    string? SdsDocumentRef,
     string? RowVersion);
 
 /// <summary>Measurement unit representation including conversion factor relative to KG or CBM.</summary>

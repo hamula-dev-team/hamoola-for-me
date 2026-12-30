@@ -171,6 +171,8 @@ export function submitCargoItemSuggestion(payload: {
   cargoCategoryId: string;
   proposedName: string;
   shortDescription?: string | null;
+  isAppeal?: boolean;
+  appealJustification?: string | null;
 }): Promise<CargoItemSuggestionCheckResult> {
   return requestShipperApi<CargoItemSuggestionCheckResult>(
     '/api/v1/catalogs/cargo-item-suggestions',
@@ -179,6 +181,14 @@ export function submitCargoItemSuggestion(payload: {
       body: JSON.stringify(payload),
     },
   );
+}
+
+export function listMyCargoItemSuggestions(
+  signal?: AbortSignal,
+): Promise<import('../types/loads.types.ts').MyCargoItemSuggestionDto[]> {
+  return requestShipperApi<
+    import('../types/loads.types.ts').MyCargoItemSuggestionDto[]
+  >('/api/v1/catalogs/cargo-item-suggestions/mine', { signal });
 }
 
 async function syncVehiclesCatalog(): Promise<CachedVehiclesCatalog> {

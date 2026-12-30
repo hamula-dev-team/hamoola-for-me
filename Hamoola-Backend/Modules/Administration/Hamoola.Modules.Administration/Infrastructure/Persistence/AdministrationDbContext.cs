@@ -39,6 +39,10 @@ internal sealed class AdministrationDbContext(
     public DbSet<CargoCategory> CargoCategories => Set<CargoCategory>();
     public DbSet<CargoItemType> CargoItemTypes => Set<CargoItemType>();
     public DbSet<CargoItemSuggestion> CargoItemSuggestions => Set<CargoItemSuggestion>();
+    public DbSet<CargoItemSuggestionFollower> CargoItemSuggestionFollowers => Set<CargoItemSuggestionFollower>();
+    public DbSet<CargoItemAlias> CargoItemAliases => Set<CargoItemAlias>();
+    public DbSet<SafetyReviewItem> SafetyReviewItems => Set<SafetyReviewItem>();
+    public DbSet<SafetyReviewEvent> SafetyReviewEvents => Set<SafetyReviewEvent>();
     public DbSet<MeasurementUnit> MeasurementUnits => Set<MeasurementUnit>();
     public DbSet<PackagingUnit> PackagingUnits => Set<PackagingUnit>();
     public DbSet<DocumentType> DocumentTypes => Set<DocumentType>();

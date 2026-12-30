@@ -4,6 +4,7 @@ import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { vehiclesApi } from '../../vehicles-handling/api/vehiclesApi.ts';
 import type {
@@ -368,47 +369,47 @@ export function DocumentRequirementRulesPanel({
               <label htmlFor="doc-rule-trigger" className="block text-[12.5px] font-bold text-ink">
                 {t('catalogs:docRules.colTrigger')}
               </label>
-              <select
+              <SearchableSelect
                 id="doc-rule-trigger"
+                aria-label={t('catalogs:docRules.colTrigger')}
                 value={form.triggerKind}
-                onChange={(e) =>
+                onValueChange={(val) =>
                   setForm((prev) => ({
                     ...prev,
-                    triggerKind: e.target.value as DocumentTriggerKind,
+                    triggerKind: val as DocumentTriggerKind,
                     triggerRefId: '',
                   }))
                 }
+                items={TRIGGER_KINDS.map((tk) => ({
+                  value: tk,
+                  label: t(`catalogs:docRules.triggers.${tk}`),
+                  keywords: tk,
+                }))}
                 className="admin-input h-10 w-full px-3 text-[13px]"
-              >
-                {TRIGGER_KINDS.map((tk) => (
-                  <option key={tk} value={tk}>
-                    {t(`catalogs:docRules.triggers.${tk}`)}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div className="space-y-1">
               <label htmlFor="doc-rule-stage" className="block text-[12.5px] font-bold text-ink">
                 {t('catalogs:docRules.colStage')}
               </label>
-              <select
+              <SearchableSelect
                 id="doc-rule-stage"
+                aria-label={t('catalogs:docRules.colStage')}
                 value={form.requirementStage}
-                onChange={(e) =>
+                onValueChange={(val) =>
                   setForm((prev) => ({
                     ...prev,
-                    requirementStage: e.target.value as DocumentRequirementStage,
+                    requirementStage: val as DocumentRequirementStage,
                   }))
                 }
+                items={STAGES.map((st) => ({
+                  value: st,
+                  label: t(`catalogs:docRules.stages.${st}`),
+                  keywords: st,
+                }))}
                 className="admin-input h-10 w-full px-3 text-[13px]"
-              >
-                {STAGES.map((st) => (
-                  <option key={st} value={st}>
-                    {t(`catalogs:docRules.stages.${st}`)}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             {needsRef && (
@@ -416,32 +417,33 @@ export function DocumentRequirementRulesPanel({
                 <label htmlFor="doc-rule-ref" className="block text-[12.5px] font-bold text-ink">
                   {t('catalogs:docRules.refLabel')}
                 </label>
-                <select
+                <SearchableSelect
                   id="doc-rule-ref"
+                  aria-label={t('catalogs:docRules.refLabel')}
+                  emptyPrompt={t('catalogs:docRules.selectRef')}
                   value={form.triggerRefId}
-                  onChange={(e) => setForm((prev) => ({ ...prev, triggerRefId: e.target.value }))}
+                  onValueChange={(val) => setForm((prev) => ({ ...prev, triggerRefId: val }))}
+                  items={
+                    form.triggerKind === 'CargoCategory'
+                      ? categories.map((c) => ({
+                          value: c.cargoCategoryId,
+                          label: isEn ? c.nameEn : c.nameAr,
+                          keywords: c.code,
+                        }))
+                      : form.triggerKind === 'BodyType'
+                        ? bodyTypes.map((b) => ({
+                            value: b.bodyTypeId,
+                            label: isEn ? b.nameEn : b.nameAr,
+                            keywords: b.code,
+                          }))
+                        : trailerTypes.map((tr) => ({
+                            value: tr.trailerTypeId,
+                            label: isEn ? tr.nameEn : tr.nameAr,
+                            keywords: tr.code,
+                          }))
+                  }
                   className="admin-input h-10 w-full px-3 text-[13px]"
-                >
-                  <option value="">{t('catalogs:docRules.selectRef')}</option>
-                  {form.triggerKind === 'CargoCategory' &&
-                    categories.map((c) => (
-                      <option key={c.cargoCategoryId} value={c.cargoCategoryId}>
-                        {isEn ? c.nameEn : c.nameAr}
-                      </option>
-                    ))}
-                  {form.triggerKind === 'BodyType' &&
-                    bodyTypes.map((b) => (
-                      <option key={b.bodyTypeId} value={b.bodyTypeId}>
-                        {isEn ? b.nameEn : b.nameAr}
-                      </option>
-                    ))}
-                  {form.triggerKind === 'TrailerType' &&
-                    trailerTypes.map((tr) => (
-                      <option key={tr.trailerTypeId} value={tr.trailerTypeId}>
-                        {isEn ? tr.nameEn : tr.nameAr}
-                      </option>
-                    ))}
-                </select>
+                />
               </div>
             )}
 
@@ -449,21 +451,21 @@ export function DocumentRequirementRulesPanel({
               <label htmlFor="doc-rule-doc" className="block text-[12.5px] font-bold text-ink">
                 {t('catalogs:docRules.colDocument')}
               </label>
-              <select
+              <SearchableSelect
                 id="doc-rule-doc"
+                aria-label={t('catalogs:docRules.colDocument')}
+                emptyPrompt={t('catalogs:docRules.selectDocument')}
                 value={form.documentTypeId}
-                onChange={(e) => setForm((prev) => ({ ...prev, documentTypeId: e.target.value }))}
-                className="admin-input h-10 w-full px-3 text-[13px]"
-              >
-                <option value="">{t('catalogs:docRules.selectDocument')}</option>
-                {documentTypes
+                onValueChange={(val) => setForm((prev) => ({ ...prev, documentTypeId: val }))}
+                items={documentTypes
                   .filter((d) => d.isActive)
-                  .map((d) => (
-                    <option key={d.documentTypeId} value={d.documentTypeId}>
-                      {isEn ? d.nameEn : d.nameAr}
-                    </option>
-                  ))}
-              </select>
+                  .map((d) => ({
+                    value: d.documentTypeId,
+                    label: isEn ? d.nameEn : d.nameAr,
+                    keywords: d.code,
+                  }))}
+                className="admin-input h-10 w-full px-3 text-[13px]"
+              />
             </div>
 
             <div className="space-y-1">

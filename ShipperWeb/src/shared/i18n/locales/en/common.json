@@ -34,6 +34,7 @@
       "bulkCreate": "Bulk Loads (Batch)",
       "activeLoads": "Published Loads",
       "savedLocations": "Saved Locations",
+      "cargoSuggestions": "My Item Suggestions",
       "wallet": "Wallet & Escrow",
       "financialAccounts": "Financial Accounts",
       "dashboard": "Account Dashboard",

@@ -390,4 +390,16 @@
   <data name="Administration.Governance.InvalidSettingsRange" xml:space="preserve">
     <value>One or more SystemSettings values violate platform min/max constraints.</value>
   </data>
+  <data name="Administration.CargoCatalogs.AppealJustificationRequired" xml:space="preserve">
+    <value>A clear justification of at least 5 characters is required to request re-review of a rejected suggestion.</value>
+  </data>
+  <data name="Administration.SafetyReview.NotFound" xml:space="preserve">
+    <value>The requested safety review ticket was not found.</value>
+  </data>
+  <data name="Administration.SafetyReview.InvalidDecision" xml:space="preserve">
+    <value>Invalid safety review decision.</value>
+  </data>
+  <data name="Administration.SafetyReview.NoteRequired" xml:space="preserve">
+    <value>A clear reason of at least 5 characters is required when rejecting a safety review ticket.</value>
+  </data>
 </root>

@@ -91,6 +91,7 @@ public static class AdministrationModuleExtensions
         services.AddScoped<CargoCatalogEligibilityService>();
         services.AddScoped<CargoItemTypesService>();
         services.AddScoped<CargoItemSuggestionsService>();
+        services.AddScoped<SafetyReviewService>();
         services.AddScoped<MeasurementUnitsService>();
         services.AddScoped<PackagingUnitsService>();
         services.AddScoped<DocumentTypesService>();

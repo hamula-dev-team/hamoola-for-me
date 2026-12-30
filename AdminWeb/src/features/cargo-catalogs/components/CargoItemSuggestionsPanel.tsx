@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
@@ -144,10 +145,16 @@ export function CargoItemSuggestionsPanel({
                     <span>{accountLabel(s.submittedAccountType)}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-[11.5px] font-extrabold text-primary-text tabular-nums">
                     ×{s.occurrenceCount}
                   </span>
+                  {(s.appealCount ?? 0) > 0 && (
+                    <StatusBadge
+                      label={t('catalogs:suggestions.appealedBadge', { count: s.appealCount })}
+                      tone="info"
+                    />
+                  )}
                   <StatusBadge
                     label={t(`catalogs:suggestions.status.${s.status}`)}
                     tone={STATUS_TONE[s.status]}
@@ -161,6 +168,15 @@ export function CargoItemSuggestionsPanel({
                 </p>
               )}
 
+              {s.appealJustification && (
+                <p className="rounded-[10px] border border-info/30 bg-info-soft px-3 py-2 text-[12px] font-semibold text-ink">
+                  <span className="font-bold">
+                    {t('catalogs:suggestions.appealJustificationLabel')}:{' '}
+                  </span>
+                  {s.appealJustification}
+                </p>
+              )}
+
               {s.adminResolutionNote && (
                 <p className="rounded-[10px] border border-line-subtle bg-surface-subtle px-3 py-2 text-[12px] font-semibold text-ink-secondary">
                   <span className="font-bold text-ink">
@@ -168,6 +184,18 @@ export function CargoItemSuggestionsPanel({
                   </span>
                   {s.adminResolutionNote}
                 </p>
+              )}
+
+              {s.safetyReviewId && (
+                <div>
+                  <Link
+                    to={`/operations/safety-review?reviewId=${encodeURIComponent(s.safetyReviewId)}`}
+                    className="inline-flex items-center gap-1.5 rounded-[8px] border border-warning/40 bg-warning-soft px-2.5 py-1 text-[11.5px] font-bold text-warning hover:opacity-90"
+                  >
+                    <AppIcon name="shield" size="xs" />
+                    <span>{t('catalogs:suggestions.openSafetyTicket')}</span>
+                  </Link>
+                </div>
               )}
 
               <div className="flex flex-wrap items-center gap-3 text-[11.5px] font-semibold text-ink-faint">
@@ -189,43 +217,55 @@ export function CargoItemSuggestionsPanel({
             {!isClosed && (
               <div className="space-y-2 border-t border-line-subtle pt-3">
                 {isMatching ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="min-w-[200px] flex-1">
-                      <SearchableSelect
-                        aria-label={t('catalogs:suggestions.selectExistingPlaceholder')}
-                        emptyPrompt={t('catalogs:suggestions.selectExistingPlaceholder')}
-                        value={selectedMatchItemId}
-                        onValueChange={setSelectedMatchItemId}
-                        items={categoryItems.map((it) => ({
-                          value: it.cargoItemTypeId,
-                          label: isEn ? it.nameEn : it.nameAr,
-                          keywords: `${it.code} ${it.hsCodePrefix ?? ''}`.trim(),
-                        }))}
-                        className="admin-input w-full px-3 text-[12.5px]"
-                      />
+                  <div className="space-y-2">
+                    <p className="text-[11.5px] font-medium text-ink-muted">
+                      {t('catalogs:suggestions.matchHint')}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="min-w-[200px] flex-1">
+                        <SearchableSelect
+                          aria-label={t('catalogs:suggestions.selectExistingPlaceholder')}
+                          emptyPrompt={t('catalogs:suggestions.selectExistingPlaceholder')}
+                          value={selectedMatchItemId}
+                          onValueChange={setSelectedMatchItemId}
+                          items={categoryItems.map((it) => ({
+                            value: it.cargoItemTypeId,
+                            label: isEn ? it.nameEn : it.nameAr,
+                            keywords: `${it.code} ${it.hsCodePrefix ?? ''}`.trim(),
+                          }))}
+                          className="admin-input w-full px-3 text-[12.5px]"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!selectedMatchItemId || busyId === s.suggestionId}
+                        onClick={() =>
+                          void runAction(s, 'MatchExisting', {
+                            matchedItemTypeId: selectedMatchItemId,
+                          })
+                        }
+                        className="cursor-pointer rounded-[10px] bg-primary px-3 py-1.5 text-[12px] font-bold text-white disabled:opacity-50"
+                      >
+                        {t('catalogs:suggestions.confirmMatch')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMatchingId(null)}
+                        className="cursor-pointer rounded-[10px] border border-line px-2.5 py-1.5 text-[12px] font-bold text-ink-secondary"
+                      >
+                        {t('common:actions.cancel')}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      disabled={!selectedMatchItemId || busyId === s.suggestionId}
-                      onClick={() =>
-                        void runAction(s, 'MatchExisting', {
-                          matchedItemTypeId: selectedMatchItemId,
-                        })
-                      }
-                      className="cursor-pointer rounded-[10px] bg-primary px-3 py-1.5 text-[12px] font-bold text-white disabled:opacity-50"
-                    >
-                      {t('catalogs:suggestions.confirmMatch')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMatchingId(null)}
-                      className="cursor-pointer rounded-[10px] border border-line px-2.5 py-1.5 text-[12px] font-bold text-ink-secondary"
-                    >
-                      {t('common:actions.cancel')}
-                    </button>
                   </div>
                 ) : activeDecision ? (
                   <div className="space-y-2">
+                    <p className="text-[11.5px] font-medium text-ink-muted">
+                      {activeDecision.action === 'Reject'
+                        ? t('catalogs:suggestions.rejectHint')
+                        : activeDecision.action === 'ReferToSafety'
+                          ? t('catalogs:suggestions.referSafetyHint')
+                          : t('catalogs:suggestions.clarifyHint')}
+                    </p>
                     <input
                       type="text"
                       value={adminNote}

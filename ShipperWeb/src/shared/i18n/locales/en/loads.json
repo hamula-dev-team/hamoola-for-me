@@ -292,9 +292,20 @@
         "descPlaceholder": "Briefly clarify what the material is...",
         "nameRequired": "Please enter the proposed item name.",
         "submitFailed": "Could not submit suggestion right now. Please try again.",
-        "duplicateHint": "A matching suggestion already exists: \"{{name}}\" (×{{count}}). Your submission will increment it instead of duplicating.",
-        "duplicateRecorded": "Recorded your interest on the existing suggestion \"{{name}}\" (×{{count}}).",
+        "duplicateHint": "A matching active suggestion already exists: \"{{name}}\" (×{{count}}). Submitting will follow it for status notifications.",
+        "duplicateRecorded": "You are now following \"{{name}}\" (×{{count}}) and will receive decision notifications.",
         "submittedSuccess": "Your suggestion has been sent for admin review. Your current draft was not changed.",
+        "existingItemHint": "This item already exists in the official catalog as \"{{name}}\" — select it directly from the dropdown.",
+        "rejectedHint": "This suggestion was previously rejected — Reason: {{reason}}",
+        "noReasonProvided": "No reason provided.",
+        "requestAppealBtn": "Request re-review with new justification",
+        "appealLabel": "Re-review Justification",
+        "appealPlaceholder": "Explain what changed or why this item should be added (min 5 chars)...",
+        "appealRequired": "Please enter a clear justification of at least 5 characters.",
+        "appealSubmittedSuccess": "Your appeal was submitted to admin review. You will be notified of the decision.",
+        "submitAppealBtn": "Submit Appeal",
+        "followBtn": "Follow Suggestion",
+        "viewMySuggestions": "View My Suggestions",
         "done": "Done",
         "cancel": "Cancel",
         "submit": "Submit Suggestion",
@@ -595,5 +606,25 @@
     "closed": "Completed / Cancelled",
     "resetBtn": "Reset Filters",
     "pageSummary": "Page {{page}} — {{total}} total loads"
+  },
+  "mySuggestions": {
+    "title": "My Item Suggestions",
+    "subtitle": "Track cargo item types you proposed or follow along with admin decisions.",
+    "refresh": "Refresh",
+    "loadError": "Could not load your suggestions right now.",
+    "emptyTitle": "No Suggestions Yet",
+    "emptyDescription": "When you propose a missing cargo item while creating a load, it will appear here.",
+    "followingBadge": "Following suggestion",
+    "matchedOfficial": "Approved / merged official item: \"{{name}}\"",
+    "adminNote": "Admin note",
+    "appealCount": "Appeals: {{count}}",
+    "status": {
+      "Pending": "Pending Review",
+      "NeedsClarification": "Needs Your Clarification",
+      "ReferredToSafety": "Safety Review",
+      "Approved": "Approved",
+      "MatchedExisting": "Merged with Existing",
+      "Rejected": "Rejected"
+    }
   }
 }

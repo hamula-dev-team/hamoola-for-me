@@ -390,4 +390,16 @@
   <data name="Administration.Governance.InvalidSettingsRange" xml:space="preserve">
     <value>تتجاوز قيمة أو أكثر من قيم الإعدادات الحدود النظامية المسموحة.</value>
   </data>
+  <data name="Administration.CargoCatalogs.AppealJustificationRequired" xml:space="preserve">
+    <value>يجب كتابة مبرر واضح لا يقل عن 5 أحرف لطلب إعادة مراجعة اقتراح مرفوض.</value>
+  </data>
+  <data name="Administration.SafetyReview.NotFound" xml:space="preserve">
+    <value>تذكرة مراجعة السلامة المطلوبة غير موجودة.</value>
+  </data>
+  <data name="Administration.SafetyReview.InvalidDecision" xml:space="preserve">
+    <value>قرار مراجعة السلامة غير صالح.</value>
+  </data>
+  <data name="Administration.SafetyReview.NoteRequired" xml:space="preserve">
+    <value>يجب كتابة سبب واضح لا يقل عن 5 أحرف عند رفض تذكرة مراجعة السلامة.</value>
+  </data>
 </root>

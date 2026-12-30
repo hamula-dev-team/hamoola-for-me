@@ -465,6 +465,50 @@ internal static class CargoCatalogEndpoints
             .Produces<ApiResponse<CargoItemSuggestionDto>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<CargoItemSuggestionDto>>(StatusCodes.Status409Conflict);
 
+        // Safety & DG Review Queue
+        var safety = adminGroup.MapGroup("/safety-reviews")
+            .WithTags("Administration - Safety & DG Review");
+
+        safety.MapGet("/", async (
+            string? status,
+            string? priority,
+            string? targetType,
+            SafetyReviewService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ListAsync(status, priority, targetType, ct), http, loc, shared))
+            .WithName("ListSafetyReviews")
+            .WithSummary("Lists Safety & Dangerous Goods review queue tickets.")
+            .Produces<ApiResponse<IReadOnlyList<SafetyReviewItemDto>>>(StatusCodes.Status200OK);
+
+        safety.MapGet("/{id:guid}", async (
+            Guid id,
+            SafetyReviewService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.GetDetailAsync(id, ct), http, loc, shared))
+            .WithName("GetSafetyReviewDetail")
+            .WithSummary("Retrieves a single Safety & DG review ticket and its append-only audit timeline.")
+            .Produces<ApiResponse<SafetyReviewDetailDto>>(StatusCodes.Status200OK);
+
+        safety.MapPost("/{id:guid}/resolve", async (
+            Guid id,
+            ResolveSafetyReviewRequest request,
+            SafetyReviewService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ResolveAsync(id, request, ct), http, loc, shared))
+            .WithName("ResolveSafetyReview")
+            .WithSummary("Updates DG checklist and resolves a Safety review ticket (Approve, Reject, NeedsInfo).")
+            .Produces<ApiResponse<SafetyReviewDetailDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<SafetyReviewDetailDto>>(StatusCodes.Status409Conflict);
+
         return adminGroup;
     }
 }

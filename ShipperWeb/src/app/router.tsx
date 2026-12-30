@@ -65,6 +65,10 @@ const SavedLocationsPage = lazy(async () => {
   const m = await import('../features/saved-locations/index.ts');
   return { default: m.SavedLocationsPage };
 });
+const MyCargoSuggestionsPage = lazy(async () => {
+  const m = await import('../features/cargo-suggestions/index.ts');
+  return { default: m.MyCargoSuggestionsPage };
+});
 const ActiveLoadsPage = lazy(async () => {
   const m = await import('../features/loads/index.ts');
   return { default: m.ActiveLoadsPage };
@@ -323,6 +327,14 @@ export function AppRouter() {
             element={
               <RequireAuth>
                 <SavedLocationsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/cargo-suggestions"
+            element={
+              <RequireAuth>
+                <MyCargoSuggestionsPage />
               </RequireAuth>
             }
           />

@@ -107,6 +107,10 @@ const CargoCatalogsPage = lazyFeaturePage(
   () => import('../features/cargo-catalogs/index.ts'),
   'CargoCatalogsPage',
 );
+const SafetyReviewQueuePage = lazyFeaturePage(
+  () => import('../features/safety-review/index.ts'),
+  'SafetyReviewQueuePage',
+);
 const VehiclesCatalogPage = lazyFeaturePage(
   () => import('../features/vehicles-handling/index.ts'),
   'VehiclesCatalogPage',
@@ -517,6 +521,14 @@ export function AppRouter() {
             element={
               <ProtectedModule withShell={false}>
                 <CargoCatalogsPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/operations/safety-review"
+            element={
+              <ProtectedModule withShell={false}>
+                <SafetyReviewQueuePage />
               </ProtectedModule>
             }
           />

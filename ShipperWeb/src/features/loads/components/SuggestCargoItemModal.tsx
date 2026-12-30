@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import {
   checkCargoItemSuggestionDuplicate,
@@ -15,8 +16,10 @@ export interface SuggestCargoItemModalProps {
 }
 
 /**
- * Lightweight modal letting a shipper suggest a missing general cargo item type
- * without mutating the active load draft or exposing code/technical fields.
+ * Smart cargo item suggestion modal supporting 3-tier deduplication:
+ * 1) Official item / merged alias match
+ * 2) Active suggestion match (+1 follow for notifications)
+ * 3) Previously rejected soft block with reason + explicit appeal justification
  */
 export function SuggestCargoItemModal({
   open,
@@ -24,11 +27,14 @@ export function SuggestCargoItemModal({
   categoryLabel,
   onClose,
 }: SuggestCargoItemModalProps) {
-  const { t } = useTranslation('loads');
+  const { t, i18n } = useTranslation('loads');
+  const isEn = i18n.language.toLowerCase().startsWith('en');
   const [proposedName, setProposedName] = useState('');
   const [shortDescription, setShortDescription] = useState('');
   const [dupResult, setDupResult] =
     useState<CargoItemSuggestionCheckResult | null>(null);
+  const [showAppeal, setShowAppeal] = useState(false);
+  const [appealJustification, setAppealJustification] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submittedState, setSubmittedState] =
     useState<CargoItemSuggestionCheckResult | null>(null);
@@ -37,9 +43,7 @@ export function SuggestCargoItemModal({
   useEffect(() => {
     if (!open || !cargoCategoryId) return;
     const trimmed = proposedName.trim();
-    if (trimmed.length < 2) {
-      return;
-    }
+    if (trimmed.length < 2) return;
 
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
@@ -48,9 +52,12 @@ export function SuggestCargoItemModal({
         trimmed,
         controller.signal,
       )
-        .then((res) => setDupResult(res))
+        .then((res) => {
+          setDupResult(res);
+          if (res.matchKind !== 'RejectedSuggestion') setShowAppeal(false);
+        })
         .catch(() => {
-          // Non-fatal preview check; backend also enforces duplicate prevention on submit.
+          // Backend also enforces duplicate prevention on submit.
         });
     }, 350);
 
@@ -62,10 +69,15 @@ export function SuggestCargoItemModal({
 
   if (!open) return null;
 
+  const isExistingOfficial = dupResult?.matchKind === 'ExistingItem';
+  const isRejectedDup = dupResult?.matchKind === 'RejectedSuggestion';
+
   const handleClose = () => {
     setProposedName('');
     setShortDescription('');
     setDupResult(null);
+    setShowAppeal(false);
+    setAppealJustification('');
     setSubmittedState(null);
     setError(null);
     onClose();
@@ -78,6 +90,16 @@ export function SuggestCargoItemModal({
       setError(t('editor.cargo.suggestion.nameRequired'));
       return;
     }
+    if (isExistingOfficial) return;
+    if (isRejectedDup && !showAppeal) {
+      setShowAppeal(true);
+      return;
+    }
+    if (isRejectedDup && showAppeal && appealJustification.trim().length < 5) {
+      setError(t('editor.cargo.suggestion.appealRequired'));
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
     try {
@@ -85,7 +107,15 @@ export function SuggestCargoItemModal({
         cargoCategoryId,
         proposedName: trimmed,
         shortDescription: shortDescription.trim() || null,
+        isAppeal: isRejectedDup && showAppeal,
+        appealJustification:
+          isRejectedDup && showAppeal ? appealJustification.trim() : null,
       });
+      if (res.matchKind === 'RejectedSuggestion' && !showAppeal) {
+        setDupResult(res);
+        setShowAppeal(true);
+        return;
+      }
       setSubmittedState(res);
     } catch {
       setError(t('editor.cargo.suggestion.submitFailed'));
@@ -128,20 +158,31 @@ export function SuggestCargoItemModal({
         {submittedState ? (
           <div className="space-y-4">
             <div className="rounded-[12px] border border-primary/25 bg-primary-soft p-3.5 text-[13px] font-bold text-primary-text">
-              {submittedState.duplicateFound
-                ? t('editor.cargo.suggestion.duplicateRecorded', {
-                    name: submittedState.proposedName ?? proposedName,
-                    count: submittedState.occurrenceCount ?? 1,
-                  })
-                : t('editor.cargo.suggestion.submittedSuccess')}
+              {submittedState.matchKind === 'AppealSubmitted'
+                ? t('editor.cargo.suggestion.appealSubmittedSuccess')
+                : submittedState.duplicateFound
+                  ? t('editor.cargo.suggestion.duplicateRecorded', {
+                      name: submittedState.proposedName ?? proposedName,
+                      count: submittedState.occurrenceCount ?? 1,
+                    })
+                  : t('editor.cargo.suggestion.submittedSuccess')}
             </div>
-            <button
-              type="button"
-              onClick={handleClose}
-              className="w-full min-h-[42px] cursor-pointer rounded-[12px] bg-primary text-[13.5px] font-extrabold text-white hover:bg-primary-hover"
-            >
-              {t('editor.cargo.suggestion.done')}
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Link
+                to="/cargo-suggestions"
+                onClick={handleClose}
+                className="text-[12.5px] font-bold text-primary hover:underline"
+              >
+                {t('editor.cargo.suggestion.viewMySuggestions')}
+              </Link>
+              <button
+                type="button"
+                onClick={handleClose}
+                className="min-h-[40px] cursor-pointer rounded-[12px] bg-primary px-5 text-[13.5px] font-extrabold text-white hover:bg-primary-hover"
+              >
+                {t('editor.cargo.suggestion.done')}
+              </button>
+            </div>
           </div>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
@@ -170,7 +211,10 @@ export function SuggestCargoItemModal({
                 onChange={(e) => {
                   const val = e.target.value;
                   setProposedName(val);
-                  if (val.trim().length < 2) setDupResult(null);
+                  if (val.trim().length < 2) {
+                    setDupResult(null);
+                    setShowAppeal(false);
+                  }
                   setError(null);
                 }}
                 placeholder={t('editor.cargo.suggestion.namePlaceholder')}
@@ -178,7 +222,17 @@ export function SuggestCargoItemModal({
               />
             </div>
 
-            {dupResult?.duplicateFound && (
+            {dupResult?.duplicateFound && isExistingOfficial && (
+              <div className="rounded-[10px] border border-success/30 bg-success-soft px-3 py-2.5 text-[12px] font-bold text-success-strong">
+                {t('editor.cargo.suggestion.existingItemHint', {
+                  name: isEn
+                    ? (dupResult.matchedItemNameEn ?? dupResult.proposedName ?? proposedName)
+                    : (dupResult.matchedItemNameAr ?? dupResult.proposedName ?? proposedName),
+                })}
+              </div>
+            )}
+
+            {dupResult?.duplicateFound && dupResult.matchKind === 'ActiveSuggestion' && (
               <div className="rounded-[10px] border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] font-bold text-warning">
                 {t('editor.cargo.suggestion.duplicateHint', {
                   name: dupResult.proposedName ?? proposedName,
@@ -187,22 +241,62 @@ export function SuggestCargoItemModal({
               </div>
             )}
 
-            <div>
-              <label
-                htmlFor="suggest-item-desc"
-                className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
-              >
-                {t('editor.cargo.suggestion.descLabel')}
-              </label>
-              <textarea
-                id="suggest-item-desc"
-                rows={2}
-                value={shortDescription}
-                onChange={(e) => setShortDescription(e.target.value)}
-                placeholder={t('editor.cargo.suggestion.descPlaceholder')}
-                className="shipper-input h-auto py-2 px-3 text-[13px]"
-              />
-            </div>
+            {dupResult?.duplicateFound && isRejectedDup && (
+              <div className="space-y-2 rounded-[10px] border border-danger/30 bg-danger-soft px-3 py-2.5 text-[12px]">
+                <p className="font-bold text-danger-strong">
+                  {t('editor.cargo.suggestion.rejectedHint', {
+                    reason:
+                      dupResult.adminResolutionNote ||
+                      t('editor.cargo.suggestion.noReasonProvided'),
+                  })}
+                </p>
+                {!showAppeal && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAppeal(true)}
+                    className="cursor-pointer text-[12px] font-extrabold text-primary underline"
+                  >
+                    {t('editor.cargo.suggestion.requestAppealBtn')}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {isRejectedDup && showAppeal ? (
+              <div>
+                <label
+                  htmlFor="suggest-appeal-note"
+                  className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
+                >
+                  {t('editor.cargo.suggestion.appealLabel')}
+                </label>
+                <textarea
+                  id="suggest-appeal-note"
+                  rows={2}
+                  value={appealJustification}
+                  onChange={(e) => setAppealJustification(e.target.value)}
+                  placeholder={t('editor.cargo.suggestion.appealPlaceholder')}
+                  className="shipper-input h-auto px-3 py-2 text-[13px]"
+                />
+              </div>
+            ) : (
+              <div>
+                <label
+                  htmlFor="suggest-item-desc"
+                  className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
+                >
+                  {t('editor.cargo.suggestion.descLabel')}
+                </label>
+                <textarea
+                  id="suggest-item-desc"
+                  rows={2}
+                  value={shortDescription}
+                  onChange={(e) => setShortDescription(e.target.value)}
+                  placeholder={t('editor.cargo.suggestion.descPlaceholder')}
+                  className="shipper-input h-auto px-3 py-2 text-[13px]"
+                />
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
@@ -214,12 +308,16 @@ export function SuggestCargoItemModal({
               </button>
               <button
                 type="submit"
-                disabled={submitting}
-                className="min-h-[40px] cursor-pointer rounded-[12px] bg-primary px-4 text-[13px] font-extrabold text-white hover:bg-primary-hover disabled:opacity-60"
+                disabled={submitting || isExistingOfficial}
+                className="min-h-[40px] cursor-pointer rounded-[12px] bg-primary px-4 text-[13px] font-extrabold text-white hover:bg-primary-hover disabled:opacity-50"
               >
                 {submitting
                   ? t('editor.cargo.suggestion.submitting')
-                  : t('editor.cargo.suggestion.submit')}
+                  : isRejectedDup && showAppeal
+                    ? t('editor.cargo.suggestion.submitAppealBtn')
+                    : dupResult?.matchKind === 'ActiveSuggestion'
+                      ? t('editor.cargo.suggestion.followBtn')
+                      : t('editor.cargo.suggestion.submit')}
               </button>
             </div>
           </form>

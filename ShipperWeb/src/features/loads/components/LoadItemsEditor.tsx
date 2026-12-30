@@ -251,7 +251,9 @@ export function LoadItemsEditor({
                           ...availableItemTypes.map((it) => ({
                             value: it.cargoItemTypeId,
                             label: lang === 'en' ? it.nameEn : it.nameAr,
-                            keywords: it.hsCodePrefix ?? undefined,
+                            keywords: [it.hsCodePrefix, ...(it.aliases ?? [])]
+                              .filter(Boolean)
+                              .join(' ') || undefined,
                           })),
                         ]}
                         className="shipper-input px-3 text-[13.5px]"

@@ -132,6 +132,14 @@ export const ADMIN_NAVIGATION_GROUPS: AdminNavGroup[] = [
         roles: ['SuperAdmin', 'Admin', 'FinanceAdmin'],
         implemented: true,
       },
+      {
+        id: 'safety-review',
+        path: '/operations/safety-review',
+        labelKey: 'nav.items.safetyReview',
+        icon: 'shield',
+        roles: ['SuperAdmin', 'Admin'],
+        implemented: true,
+      },
     ],
   },
   {

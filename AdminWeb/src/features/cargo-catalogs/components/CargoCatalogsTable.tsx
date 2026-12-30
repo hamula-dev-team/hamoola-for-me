@@ -418,13 +418,18 @@ export function CargoCatalogsTable({
                       </td>
                       <td>
                         {(row as CargoCategoryDto).isRestrictedOrHazardous ? (
-                          <StatusBadge
-                            label={t('catalogs:badges.hazardous')}
-                            tone="warning"
-                            showDot
-                          />
+                          <span title={t('catalogs:badges.hazardousTip')}>
+                            <StatusBadge
+                              label={t('catalogs:badges.hazardous')}
+                              tone="warning"
+                              showDot
+                            />
+                          </span>
                         ) : (
-                          <span className="text-ink-faint">
+                          <span
+                            title={t('catalogs:badges.noRestrictionsTip')}
+                            className="cursor-help text-ink-faint"
+                          >
                             {t('catalogs:badges.noValue')}
                           </span>
                         )}
