@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:shipper_app/core/config/app_api_config.dart';
 import 'package:shipper_app/core/database/app_database.dart';
+import 'package:shipper_app/core/device/device_info_service.dart';
 import 'package:shipper_app/core/l10n/locale_controller.dart';
 import 'package:shipper_app/core/network/auth_http_client.dart';
 import 'package:shipper_app/core/network/connectivity_service.dart';
@@ -26,15 +27,20 @@ Future<void> main() async {
   PaintingBinding.instance.imageCache.maximumSizeBytes = 40 << 20;
   final appDatabase = AppDatabase();
   final localeController = LocaleController();
-  final authRepository = HttpAuthRepository();
+  final deviceInfoService = DeviceInfoService();
+  final authRepository = HttpAuthRepository(
+    deviceInfoService: deviceInfoService,
+  );
   final sessionController = ShipperSessionController(
     database: appDatabase,
+    deviceInfoService: deviceInfoService,
     languageCodeProvider: () => localeController.locale.languageCode,
     enforceAuthRedirect: true,
   );
   final connectivityService = ConnectivityService();
 
   await Future.wait<void>([
+    deviceInfoService.resolve(),
     CountryCodeOption.loadCachedOrDefault(),
     sessionController.restoreSession(awaitRemoteSync: false),
   ]);
@@ -46,6 +52,7 @@ Future<void> main() async {
       sessionController: sessionController,
       authRepository: authRepository,
       database: appDatabase,
+      deviceInfoService: deviceInfoService,
       connectivityService: connectivityService,
       ownsControllers: true,
     ),
@@ -62,6 +69,7 @@ class ShipperApp extends StatefulWidget {
     this.sessionController,
     this.authRepository,
     this.database,
+    this.deviceInfoService,
     this.connectivityService,
     this.verificationRepository,
     this.photoCaptureService,
@@ -74,6 +82,7 @@ class ShipperApp extends StatefulWidget {
   final ShipperSessionController? sessionController;
   final AuthRepository? authRepository;
   final AppDatabase? database;
+  final DeviceInfoService? deviceInfoService;
   final ConnectivityService? connectivityService;
   final VerificationRepository? verificationRepository;
   final IdentityPhotoCaptureService? photoCaptureService;
@@ -90,6 +99,7 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
   late final LocaleController _localeController;
   late final ShipperSessionController _sessionController;
   late final AuthRepository _authRepository;
+  late final DeviceInfoService _deviceInfoService;
   late final ConnectivityService _connectivityService;
   late final AuthHttpClient _authHttpClient;
   late final GoRouter _router;
@@ -110,13 +120,16 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
     _ownsSession = widget.sessionController == null;
     _ownsConnectivity = widget.connectivityService == null;
 
+    _deviceInfoService = widget.deviceInfoService ?? DeviceInfoService();
     _localeController = widget.localeController ??
         LocaleController(initialLocale: widget.initialLocale);
     _ownsAuthRepository = widget.authRepository == null;
-    _authRepository = widget.authRepository ?? HttpAuthRepository();
+    _authRepository = widget.authRepository ??
+        HttpAuthRepository(deviceInfoService: _deviceInfoService);
     _sessionController = widget.sessionController ??
         ShipperSessionController(
           database: widget.database,
+          deviceInfoService: _deviceInfoService,
           languageCodeProvider: () => _localeController.locale.languageCode,
         );
     _connectivityService =
@@ -125,6 +138,7 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
     _authHttpClient = AuthHttpClient(
       tokenDelegate: _sessionController,
       languageCodeProvider: () => _localeController.locale.languageCode,
+      deviceInfoService: _deviceInfoService,
     );
     final authRepo = _authRepository;
     if (authRepo is HttpAuthRepository) {
@@ -297,7 +311,9 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
 
   Future<void> _refreshAndSyncOnResume() async {
     await _sessionController.refreshIfExpiringOnResume();
-    await _sessionController.syncCurrentUserProfile();
+    if (!_sessionController.hasActiveWork) {
+      await _sessionController.syncCurrentUserProfile();
+    }
   }
 
   void _onSessionStateChanged() {

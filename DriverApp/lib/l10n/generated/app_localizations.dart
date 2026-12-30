@@ -1502,10 +1502,10 @@ abstract class AppLocalizations {
   /// **'Change Password'**
   String get screenAccountChangePassword;
 
-  /// Active sessions menu item.
+  /// Manage devices menu item.
   ///
   /// In en, this message translates to:
-  /// **'Active Sessions & Devices'**
+  /// **'Manage Devices'**
   String get screenAccountSessionsMenu;
 
   /// Biometric login toggle.
@@ -1664,13 +1664,13 @@ abstract class AppLocalizations {
   /// **'Password updated successfully.'**
   String get screenChangePasswordSuccess;
 
-  /// Active sessions screen title.
+  /// Manage devices screen title.
   ///
   /// In en, this message translates to:
-  /// **'Active Sessions & Devices'**
+  /// **'Manage Devices'**
   String get screenSessionsTitle;
 
-  /// Badge for current session.
+  /// Badge for current device.
   ///
   /// In en, this message translates to:
   /// **'Current Device'**
@@ -1682,28 +1682,46 @@ abstract class AppLocalizations {
   /// **'Primary Device'**
   String get screenSessionsPrimaryBadge;
 
-  /// End session button.
+  /// Badge for device with an active session.
   ///
   /// In en, this message translates to:
-  /// **'End Session'**
+  /// **'Active'**
+  String get screenSessionsActiveBadge;
+
+  /// Remove trusted device button.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Device'**
   String get screenSessionsRevokeBtn;
 
-  /// Session ended message.
+  /// Remove trusted device dialog title.
   ///
   /// In en, this message translates to:
-  /// **'Session ended successfully.'**
+  /// **'Remove Device'**
+  String get screenDevicesRemoveTitle;
+
+  /// Remove trusted device dialog subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your current password to confirm removing this device and ending all of its sessions.'**
+  String get screenDevicesRemoveSubtitle;
+
+  /// Device removed message.
+  ///
+  /// In en, this message translates to:
+  /// **'Device removed successfully.'**
   String get screenSessionsRevokeSuccess;
 
-  /// Revoke all secondary sessions button.
+  /// Sign out of all other devices button.
   ///
   /// In en, this message translates to:
-  /// **'End All Other Sessions'**
+  /// **'Sign Out of All Other Devices'**
   String get screenSessionsRevokeOthersBtn;
 
-  /// All secondary sessions ended message.
+  /// Signed out of other devices message.
   ///
   /// In en, this message translates to:
-  /// **'All other secondary sessions ended.'**
+  /// **'Signed out of all other devices while keeping them trusted.'**
   String get screenSessionsRevokeOthersSuccess;
 
   /// Set current device as primary button.
@@ -1721,7 +1739,7 @@ abstract class AppLocalizations {
   /// Set primary device dialog subtitle.
   ///
   /// In en, this message translates to:
-  /// **'Enter your current password to confirm setting this device as your protected primary device.'**
+  /// **'Enter your current password to confirm setting this device as your primary device.'**
   String get screenSessionsSetPrimarySubtitle;
 
   /// Primary device updated message.
@@ -1730,10 +1748,40 @@ abstract class AppLocalizations {
   /// **'This device is now set as your primary device.'**
   String get screenSessionsSetPrimarySuccess;
 
-  /// Empty sessions message.
+  /// Last login timestamp label on device card.
   ///
   /// In en, this message translates to:
-  /// **'No other active sessions found.'**
+  /// **'Last login: {date}'**
+  String screenDevicesLastLoginLabel(String date);
+
+  /// Android platform label.
+  ///
+  /// In en, this message translates to:
+  /// **'Android'**
+  String get screenDevicesPlatformAndroid;
+
+  /// iOS platform label.
+  ///
+  /// In en, this message translates to:
+  /// **'iPhone'**
+  String get screenDevicesPlatformIos;
+
+  /// Web platform label.
+  ///
+  /// In en, this message translates to:
+  /// **'Web'**
+  String get screenDevicesPlatformWeb;
+
+  /// Fallback platform label.
+  ///
+  /// In en, this message translates to:
+  /// **'Other Device'**
+  String get screenDevicesPlatformUnknown;
+
+  /// Empty trusted devices message.
+  ///
+  /// In en, this message translates to:
+  /// **'No trusted devices found.'**
   String get screenSessionsEmpty;
 
   /// Submit button on driver profile document screen.

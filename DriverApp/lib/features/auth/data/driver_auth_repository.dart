@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:driver_app/core/config/app_api_config.dart';
+import 'package:driver_app/core/device/device_info_service.dart';
 import 'package:driver_app/core/network/auth_http_client.dart';
 import 'package:driver_app/features/auth/domain/country_code_option.dart';
 import 'package:http/http.dart' as http;
@@ -56,34 +57,52 @@ class DriverVerifyOtpResult {
   final int passwordMinLength;
 }
 
-class DriverSessionItem {
-  const DriverSessionItem({
-    required this.tokenFamilyId,
+/// Trusted device record returned by `GET /api/v1/identity/devices`.
+class DriverTrustedDevice {
+  const DriverTrustedDevice({
+    required this.deviceRecordId,
     required this.deviceName,
-    required this.platform,
-    required this.isCurrent,
-    this.isPrimaryDevice = false,
-    this.lastActiveAt,
+    required this.deviceModel,
+    required this.osName,
+    required this.clientPlatform,
+    required this.isPrimary,
+    required this.isCurrentDevice,
+    required this.hasActiveSession,
+    this.firstTrustedAt,
+    this.lastLoginAt,
+    this.trustExpiresAt,
   });
 
-  final String tokenFamilyId;
+  final String deviceRecordId;
   final String deviceName;
-  final String platform;
-  final bool isCurrent;
-  final bool isPrimaryDevice;
-  final DateTime? lastActiveAt;
+  final String deviceModel;
+  final String osName;
+  final String clientPlatform;
+  final bool isPrimary;
+  final bool isCurrentDevice;
+  final bool hasActiveSession;
+  final DateTime? firstTrustedAt;
+  final DateTime? lastLoginAt;
+  final DateTime? trustExpiresAt;
 
-  factory DriverSessionItem.fromJson(Map<String, dynamic> json) {
-    return DriverSessionItem(
-      tokenFamilyId: (json['tokenFamilyId'] ?? '').toString(),
-      deviceName: (json['deviceName'] ?? json['deviceId'] ?? '').toString(),
-      platform: (json['clientPlatform'] ?? json['platform'] ?? '').toString(),
-      isCurrent: json['isCurrentSession'] as bool? ??
-          json['isCurrent'] as bool? ??
-          false,
-      isPrimaryDevice: json['isPrimaryDevice'] as bool? ?? false,
-      lastActiveAt: json['lastActiveAt'] != null
-          ? DateTime.tryParse(json['lastActiveAt'].toString())
+  factory DriverTrustedDevice.fromJson(Map<String, dynamic> json) {
+    return DriverTrustedDevice(
+      deviceRecordId: (json['deviceRecordId'] ?? '').toString(),
+      deviceName: (json['deviceName'] ?? '').toString(),
+      deviceModel: (json['deviceModel'] ?? '').toString(),
+      osName: (json['osName'] ?? '').toString(),
+      clientPlatform: (json['clientPlatform'] ?? '').toString(),
+      isPrimary: json['isPrimary'] as bool? ?? false,
+      isCurrentDevice: json['isCurrentDevice'] as bool? ?? false,
+      hasActiveSession: json['hasActiveSession'] as bool? ?? false,
+      firstTrustedAt: json['firstTrustedAt'] != null
+          ? DateTime.tryParse(json['firstTrustedAt'].toString())
+          : null,
+      lastLoginAt: json['lastLoginAt'] != null
+          ? DateTime.tryParse(json['lastLoginAt'].toString())
+          : null,
+      trustExpiresAt: json['trustExpiresAt'] != null
+          ? DateTime.tryParse(json['trustExpiresAt'].toString())
           : null,
     );
   }
@@ -135,11 +154,14 @@ class DriverActiveTerms {
 class DriverAuthRepository {
   DriverAuthRepository({
     http.Client? client,
+    DeviceInfoService? deviceInfoService,
     Duration requestTimeout = const Duration(seconds: 15),
   })  : _client = client ?? http.Client(),
+        _deviceInfoService = deviceInfoService ?? DeviceInfoService.instance,
         _timeout = requestTimeout;
 
   final http.Client _client;
+  final DeviceInfoService _deviceInfoService;
   final Duration _timeout;
 
   Map<String, String> _headers(String languageCode, String? deviceId) {
@@ -148,7 +170,7 @@ class DriverAuthRepository {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       'Accept-Language': lang,
-      'X-Client-Platform': AppApiConfig.clientPlatformHeaderValue,
+      ..._deviceInfoService.currentMetadataSync.toHeaders(),
       if (deviceId != null && deviceId.trim().isNotEmpty)
         'X-Device-Id': deviceId.trim(),
     };
@@ -623,21 +645,18 @@ class DriverAuthRepository {
     });
   }
 
-  Future<DriverAuthResult<List<DriverSessionItem>>> listSessions({
+  Future<DriverAuthResult<List<DriverTrustedDevice>>> listTrustedDevices({
     required String accessToken,
     required String languageCode,
-    String? refreshToken,
     String? deviceId,
   }) {
     return _safe(() async {
       final res = await _client
           .get(
-            AppApiConfig.sessionsUri(),
+            AppApiConfig.devicesUri(),
             headers: <String, String>{
               ..._headers(languageCode, deviceId),
               'Authorization': 'Bearer $accessToken',
-              if (refreshToken != null && refreshToken.trim().isNotEmpty)
-                'X-Refresh-Token': refreshToken.trim(),
             },
           )
           .timeout(_timeout);
@@ -649,82 +668,21 @@ class DriverAuthRepository {
         return DriverAuthOk(
           rawList
               .whereType<Map<String, dynamic>>()
-              .map(DriverSessionItem.fromJson)
+              .map(DriverTrustedDevice.fromJson)
               .toList(growable: false),
         );
       }
       return _failureFromResponse(
         res,
-        fallbackMessage: 'Failed to load sessions',
+        fallbackMessage: 'Failed to load trusted devices',
         languageCode: languageCode,
       );
     });
   }
 
-  Future<DriverAuthResult<void>> revokeSession({
+  Future<DriverAuthResult<void>> promotePrimaryDevice({
     required String accessToken,
-    required String tokenFamilyId,
-    required String languageCode,
-    String? deviceId,
-  }) {
-    return _safe(() async {
-      final res = await _client
-          .delete(
-            AppApiConfig.sessionRevokeUri(tokenFamilyId),
-            headers: <String, String>{
-              ..._headers(languageCode, deviceId),
-              'Authorization': 'Bearer $accessToken',
-            },
-          )
-          .timeout(_timeout);
-      final decoded = _tryJson(res.body);
-      if (res.statusCode >= 200 &&
-          res.statusCode < 300 &&
-          decoded?['success'] != false) {
-        return const DriverAuthOk(null);
-      }
-      return _failureFromResponse(
-        res,
-        fallbackMessage: 'Failed to revoke session',
-        languageCode: languageCode,
-      );
-    });
-  }
-
-  Future<DriverAuthResult<void>> revokeOtherSessions({
-    required String accessToken,
-    required String languageCode,
-    String? refreshToken,
-    String? deviceId,
-  }) {
-    return _safe(() async {
-      final res = await _client
-          .delete(
-            AppApiConfig.sessionsRevokeOthersUri(),
-            headers: <String, String>{
-              ..._headers(languageCode, deviceId),
-              'Authorization': 'Bearer $accessToken',
-              if (refreshToken != null && refreshToken.trim().isNotEmpty)
-                'X-Refresh-Token': refreshToken.trim(),
-            },
-          )
-          .timeout(_timeout);
-      final decoded = _tryJson(res.body);
-      if (res.statusCode >= 200 &&
-          res.statusCode < 300 &&
-          decoded?['success'] != false) {
-        return const DriverAuthOk(null);
-      }
-      return _failureFromResponse(
-        res,
-        fallbackMessage: 'Failed to revoke other sessions',
-        languageCode: languageCode,
-      );
-    });
-  }
-
-  Future<DriverAuthResult<void>> setPrimaryDevice({
-    required String accessToken,
+    required String deviceRecordId,
     required String currentPassword,
     required String languageCode,
     String? deviceId,
@@ -732,7 +690,7 @@ class DriverAuthRepository {
     return _safe(() async {
       final res = await _client
           .post(
-            AppApiConfig.sessionsSetPrimaryUri(),
+            AppApiConfig.devicePromotePrimaryUri(deviceRecordId),
             headers: <String, String>{
               ..._headers(languageCode, deviceId),
               'Authorization': 'Bearer $accessToken',
@@ -750,7 +708,70 @@ class DriverAuthRepository {
       }
       return _failureFromResponse(
         res,
-        fallbackMessage: 'Failed to set primary device',
+        fallbackMessage: 'Failed to promote primary device',
+        languageCode: languageCode,
+      );
+    });
+  }
+
+  Future<DriverAuthResult<void>> removeTrustedDevice({
+    required String accessToken,
+    required String deviceRecordId,
+    required String currentPassword,
+    required String languageCode,
+    String? deviceId,
+  }) {
+    return _safe(() async {
+      final res = await _client
+          .delete(
+            AppApiConfig.deviceRemoveUri(deviceRecordId),
+            headers: <String, String>{
+              ..._headers(languageCode, deviceId),
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode(<String, dynamic>{
+              'currentPassword': currentPassword,
+            }),
+          )
+          .timeout(_timeout);
+      final decoded = _tryJson(res.body);
+      if (res.statusCode >= 200 &&
+          res.statusCode < 300 &&
+          decoded?['success'] != false) {
+        return const DriverAuthOk(null);
+      }
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Failed to remove trusted device',
+        languageCode: languageCode,
+      );
+    });
+  }
+
+  Future<DriverAuthResult<void>> logoutOtherDevices({
+    required String accessToken,
+    required String languageCode,
+    String? deviceId,
+  }) {
+    return _safe(() async {
+      final res = await _client
+          .post(
+            AppApiConfig.devicesLogoutOthersUri(),
+            headers: <String, String>{
+              ..._headers(languageCode, deviceId),
+              'Authorization': 'Bearer $accessToken',
+            },
+          )
+          .timeout(_timeout);
+      final decoded = _tryJson(res.body);
+      if (res.statusCode >= 200 &&
+          res.statusCode < 300 &&
+          decoded?['success'] != false) {
+        return const DriverAuthOk(null);
+      }
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Failed to sign out of other devices',
         languageCode: languageCode,
       );
     });
@@ -905,6 +926,7 @@ class DriverAuthRepository {
     Future<DriverAuthResult<T>> Function() fn,
   ) async {
     try {
+      await _deviceInfoService.getMetadata();
       return await fn();
     } on TransientNetworkException {
       return const DriverAuthFailure('Network unreachable', isNetworkError: true);

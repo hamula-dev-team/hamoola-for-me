@@ -12,4 +12,5 @@ export {
 export type {
   AdminIdentityUserDetail,
   AdminIdentityUserListItem,
+  AdminTrustedDeviceItem,
 } from './types/identityAdmin.types.ts';

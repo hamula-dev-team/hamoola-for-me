@@ -780,7 +780,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenAccountChangePassword => 'Change Password';
 
   @override
-  String get screenAccountSessionsMenu => 'Active Sessions & Devices';
+  String get screenAccountSessionsMenu => 'Manage Devices';
 
   @override
   String get screenAccountBiometricLogin => 'Use Biometrics to Sign In';
@@ -865,7 +865,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenChangePasswordSuccess => 'Password updated successfully.';
 
   @override
-  String get screenSessionsTitle => 'Active Sessions & Devices';
+  String get screenSessionsTitle => 'Manage Devices';
 
   @override
   String get screenSessionsCurrentBadge => 'Current Device';
@@ -874,17 +874,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenSessionsPrimaryBadge => 'Primary Device';
 
   @override
-  String get screenSessionsRevokeBtn => 'End Session';
+  String get screenSessionsActiveBadge => 'Active';
 
   @override
-  String get screenSessionsRevokeSuccess => 'Session ended successfully.';
+  String get screenSessionsRevokeBtn => 'Remove Device';
 
   @override
-  String get screenSessionsRevokeOthersBtn => 'End All Other Sessions';
+  String get screenDevicesRemoveTitle => 'Remove Device';
+
+  @override
+  String get screenDevicesRemoveSubtitle =>
+      'Enter your current password to confirm removing this device and ending all of its sessions.';
+
+  @override
+  String get screenSessionsRevokeSuccess => 'Device removed successfully.';
+
+  @override
+  String get screenSessionsRevokeOthersBtn => 'Sign Out of All Other Devices';
 
   @override
   String get screenSessionsRevokeOthersSuccess =>
-      'All other secondary sessions ended.';
+      'Signed out of all other devices while keeping them trusted.';
 
   @override
   String get screenSessionsSetPrimaryBtn => 'Set as Primary Device';
@@ -894,14 +904,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get screenSessionsSetPrimarySubtitle =>
-      'Enter your current password to confirm setting this device as your protected primary device.';
+      'Enter your current password to confirm setting this device as your primary device.';
 
   @override
   String get screenSessionsSetPrimarySuccess =>
       'This device is now set as your primary device.';
 
   @override
-  String get screenSessionsEmpty => 'No other active sessions found.';
+  String screenDevicesLastLoginLabel(String date) {
+    return 'Last login: $date';
+  }
+
+  @override
+  String get screenDevicesPlatformAndroid => 'Android';
+
+  @override
+  String get screenDevicesPlatformIos => 'iPhone';
+
+  @override
+  String get screenDevicesPlatformWeb => 'Web';
+
+  @override
+  String get screenDevicesPlatformUnknown => 'Other Device';
+
+  @override
+  String get screenSessionsEmpty => 'No trusted devices found.';
 
   @override
   String get screenProfileDocSubmitBtn => 'Submit';

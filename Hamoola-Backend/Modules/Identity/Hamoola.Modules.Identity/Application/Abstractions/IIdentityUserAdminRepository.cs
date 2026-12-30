@@ -47,6 +47,22 @@ public sealed record AdminPortalAccountItemDto(
     DateTimeOffset CreatedAt,
     string RowVersion);
 
+public sealed record AdminTrustedDeviceItemDto(
+    Guid DeviceRecordId,
+    string DeviceName,
+    string? DeviceModel,
+    string? OsName,
+    string ClientPlatform,
+    bool IsPrimary,
+    string TrustSource,
+    DateTimeOffset? TrustExpiresAt,
+    DateTimeOffset FirstTrustedAt,
+    DateTimeOffset LastLoginAt,
+    string? LastSeenIp,
+    DateTimeOffset? RevokedAt,
+    string? RevokeReason,
+    bool HasActiveSession);
+
 public sealed record AdminIdentityUserDetailDto(
     Guid UserId,
     string CustomerCode,
@@ -60,10 +76,11 @@ public sealed record AdminIdentityUserDetailDto(
     short FailedLoginAttempts,
     DateTimeOffset? LockedUntil,
     DateTimeOffset? LastLoginAt,
-    string? PrimaryDeviceId,
+    string? PrimaryDeviceName,
     DateTimeOffset CreatedAt,
     string RowVersion,
-    IReadOnlyList<AdminPortalAccountItemDto> PortalAccounts);
+    IReadOnlyList<AdminPortalAccountItemDto> PortalAccounts,
+    IReadOnlyList<AdminTrustedDeviceItemDto> TrustedDevices);
 
 /// <summary>ISP-segregated repository for AdminWeb identity user directory, profile, and account actions.</summary>
 public interface IIdentityUserAdminRepository

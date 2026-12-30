@@ -381,7 +381,7 @@ class _AccountTabViewState extends State<AccountTabView> {
                       _AccountMenuRow(
                         icon: AppIconName.shieldCheck,
                         title: l10n.screenAccountSessionsMenu,
-                        onTap: () => context.push('/sessions'),
+                        onTap: () => context.push('/devices'),
                       ),
                       const _RowDivider(),
                       _AccountMenuRow(

@@ -8,7 +8,7 @@ import 'package:driver_app/core/session/driver_session_controller.dart';
 import 'package:driver_app/core/session/secure_token_storage.dart';
 import 'package:driver_app/core/theme/driver_theme.dart';
 import 'package:driver_app/features/auth/data/driver_auth_repository.dart';
-import 'package:driver_app/features/auth/presentation/screens/sessions_screen.dart';
+import 'package:driver_app/features/auth/presentation/screens/manage_devices_screen.dart';
 import 'package:driver_app/features/verification/data/driver_photo_capture_service.dart';
 import 'package:driver_app/features/verification/data/driver_verification_repository.dart';
 import 'package:driver_app/features/verification/domain/driver_verification_models.dart';
@@ -151,46 +151,80 @@ class _FakeImagePicker extends ImagePicker {
 
 class _FakeAuthRepository extends DriverAuthRepository {
   int listCalls = 0;
-  int revokeCalls = 0;
-  DriverAuthResult<List<DriverSessionItem>>? listResult;
-  DriverAuthResult<void>? revokeResult;
+  int removeCalls = 0;
+  int promoteCalls = 0;
+  int logoutOthersCalls = 0;
+  DriverAuthResult<List<DriverTrustedDevice>>? listResult;
+  DriverAuthResult<void>? removeResult;
+  DriverAuthResult<void>? promoteResult;
+  DriverAuthResult<void>? logoutOthersResult;
 
   @override
-  Future<DriverAuthResult<List<DriverSessionItem>>> listSessions({
+  Future<DriverAuthResult<List<DriverTrustedDevice>>> listTrustedDevices({
     required String accessToken,
     required String languageCode,
-    String? refreshToken,
     String? deviceId,
   }) async {
     listCalls++;
     return listResult ??
-        const DriverAuthOk<List<DriverSessionItem>>(<DriverSessionItem>[
-          DriverSessionItem(
-            tokenFamilyId: 'fam-1',
+        DriverAuthOk<List<DriverTrustedDevice>>(<DriverTrustedDevice>[
+          DriverTrustedDevice(
+            deviceRecordId: 'dev-1',
             deviceName: 'Pixel 8',
-            platform: 'Android',
-            isCurrent: true,
-            isPrimaryDevice: true,
+            deviceModel: 'Pixel 8',
+            osName: 'Android 14',
+            clientPlatform: 'MOBILE_ANDROID',
+            isPrimary: true,
+            isCurrentDevice: true,
+            hasActiveSession: true,
+            lastLoginAt: DateTime.utc(2026, 12, 1, 10, 30),
           ),
-          DriverSessionItem(
-            tokenFamilyId: 'fam-2',
+          DriverTrustedDevice(
+            deviceRecordId: 'dev-2',
             deviceName: 'Galaxy S24',
-            platform: 'Android',
-            isCurrent: false,
-            isPrimaryDevice: false,
+            deviceModel: 'SM-S921B',
+            osName: 'Android 14',
+            clientPlatform: 'MOBILE_ANDROID',
+            isPrimary: false,
+            isCurrentDevice: false,
+            hasActiveSession: false,
+            lastLoginAt: DateTime.utc(2026, 11, 20, 8, 0),
           ),
         ]);
   }
 
   @override
-  Future<DriverAuthResult<void>> revokeSession({
+  Future<DriverAuthResult<void>> removeTrustedDevice({
     required String accessToken,
-    required String tokenFamilyId,
+    required String deviceRecordId,
+    required String currentPassword,
     required String languageCode,
     String? deviceId,
   }) async {
-    revokeCalls++;
-    return revokeResult ?? const DriverAuthOk<void>(null);
+    removeCalls++;
+    return removeResult ?? const DriverAuthOk<void>(null);
+  }
+
+  @override
+  Future<DriverAuthResult<void>> promotePrimaryDevice({
+    required String accessToken,
+    required String deviceRecordId,
+    required String currentPassword,
+    required String languageCode,
+    String? deviceId,
+  }) async {
+    promoteCalls++;
+    return promoteResult ?? const DriverAuthOk<void>(null);
+  }
+
+  @override
+  Future<DriverAuthResult<void>> logoutOtherDevices({
+    required String accessToken,
+    required String languageCode,
+    String? deviceId,
+  }) async {
+    logoutOthersCalls++;
+    return logoutOthersResult ?? const DriverAuthOk<void>(null);
   }
 }
 
@@ -539,7 +573,7 @@ void main() {
     expect(failSubmitRepo.submitCalls, 1);
   });
 
-  testWidgets('MOB-COM-05: Rule 17 in SessionsScreen (initial GET vs revoke) with 0 network calls on Retry tap',
+  testWidgets('MOB-COM-05: Rule 17 in ManageDevicesScreen (initial GET vs revoke) with 0 network calls on Retry tap',
       (WidgetTester tester) async {
     final localeController = LocaleController(initialLocale: const Locale('ar'));
     final sessionController = DriverSessionController(
@@ -557,7 +591,7 @@ void main() {
 
     // 1. Initial load failure
     final failLoadAuthRepo = _FakeAuthRepository()
-      ..listResult = const DriverAuthFailure<List<DriverSessionItem>>(
+      ..listResult = const DriverAuthFailure<List<DriverTrustedDevice>>(
         'network error',
         isNetworkError: true,
       );
@@ -566,8 +600,8 @@ void main() {
     await tester.pumpWidget(
       _wrapApp(
         localeController: localeController,
-        home: SessionsScreen(
-          key: const ValueKey('fail-revoke'),
+        home: ManageDevicesScreen(
+          key: const ValueKey('fail-load'),
           localeController: localeController,
           sessionController: sessionController,
           authRepository: failLoadAuthRepo,
@@ -583,9 +617,9 @@ void main() {
     expect(find.text('تعذر جلب البيانات'), findsNothing);
     expect(failLoadAuthRepo.listCalls, 1);
 
-    // 2. Revoke failure
-    final failRevokeAuthRepo = _FakeAuthRepository()
-      ..revokeResult = const DriverAuthFailure<void>(
+    // 2. Remove device failure (requires password confirmation dialog)
+    final failRemoveAuthRepo = _FakeAuthRepository()
+      ..removeResult = const DriverAuthFailure<void>(
         'offline',
         isNetworkError: true,
       );
@@ -594,25 +628,30 @@ void main() {
     await tester.pumpWidget(
       _wrapApp(
         localeController: localeController,
-        home: SessionsScreen(
-          key: const ValueKey('fail-revoke'),
+        home: ManageDevicesScreen(
+          key: const ValueKey('fail-remove'),
           localeController: localeController,
           sessionController: sessionController,
-          authRepository: failRevokeAuthRepo,
+          authRepository: failRemoveAuthRepo,
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('إنهاء الجلسة'));
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إزالة الجهاز'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Secret123!');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'إزالة الجهاز'));
     await tester.pumpAndSettle();
 
-    expect(failRevokeAuthRepo.revokeCalls, 1);
+    expect(failRemoveAuthRepo.removeCalls, 1);
     expect(find.text('انت غير متصل بالانترنت'), findsOneWidget);
     await tester.tap(find.text('حاول مرة أخرى'));
     await tester.pumpAndSettle();
     expect(find.text('انت غير متصل بالانترنت'), findsNothing);
-    expect(failRevokeAuthRepo.revokeCalls, 1);
+    expect(failRemoveAuthRepo.removeCalls, 1);
   });
 
   test('MOB-COM-03: Camera lmkd recovery restores SharedPreferences draft/slot/step and retrieveLostData()',
@@ -687,7 +726,7 @@ void main() {
     expect(controller.photoFor(DriverPhotoSlot.idFront)!.bytes, recoveredDoc.bytes);
   });
 
-  testWidgets('MOB-COM-04: 320px narrow viewport zero overflow on VerifyDriverScreen and SessionsScreen',
+  testWidgets('MOB-COM-04: 320px narrow viewport zero overflow on VerifyDriverScreen and ManageDevicesScreen',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(320, 720);
     tester.view.devicePixelRatio = 1.0;
@@ -725,12 +764,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    // SessionsScreen at 320px in Dark Mode
+    // ManageDevicesScreen at 320px in Dark Mode
     await tester.pumpWidget(
       _wrapApp(
         localeController: localeController,
         themeMode: ThemeMode.dark,
-        home: SessionsScreen(
+        home: ManageDevicesScreen(
           localeController: localeController,
           sessionController: sessionController,
           authRepository: _FakeAuthRepository(),

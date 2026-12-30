@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import 'package:shipper_app/core/config/app_api_config.dart';
+import 'package:shipper_app/core/device/device_info_service.dart';
 import 'package:shipper_app/core/network/auth_http_client.dart';
 import 'package:shipper_app/core/utils/command.dart';
 import 'package:shipper_app/features/auth/domain/country_code_option.dart';
@@ -145,40 +146,53 @@ class VerifyOtpResult {
   }
 }
 
-/// Active session item returned by GET /api/v1/identity/auth/sessions.
-class UserSessionItem {
-  const UserSessionItem({
-    required this.tokenFamilyId,
+/// Trusted device item returned by GET /api/v1/identity/devices.
+class UserTrustedDevice {
+  const UserTrustedDevice({
+    required this.deviceRecordId,
+    required this.deviceName,
+    this.deviceModel,
+    this.osName,
     required this.clientPlatform,
-    required this.deviceId,
-    required this.clientIp,
-    required this.createdAt,
-    required this.expiresAt,
-    required this.isPrimaryDevice,
-    required this.isCurrentSession,
+    required this.isPrimary,
+    required this.isCurrentDevice,
+    required this.hasActiveSession,
+    required this.firstTrustedAt,
+    this.lastLoginAt,
+    this.trustExpiresAt,
   });
 
-  final String tokenFamilyId;
+  final String deviceRecordId;
+  final String deviceName;
+  final String? deviceModel;
+  final String? osName;
   final String clientPlatform;
-  final String? deviceId;
-  final String? clientIp;
-  final DateTime createdAt;
-  final DateTime expiresAt;
-  final bool isPrimaryDevice;
-  final bool isCurrentSession;
+  final bool isPrimary;
+  final bool isCurrentDevice;
+  final bool hasActiveSession;
+  final DateTime firstTrustedAt;
+  final DateTime? lastLoginAt;
+  final DateTime? trustExpiresAt;
 
-  factory UserSessionItem.fromJson(Map<String, dynamic> json) {
-    return UserSessionItem(
-      tokenFamilyId: (json['tokenFamilyId'] ?? '').toString(),
+  factory UserTrustedDevice.fromJson(Map<String, dynamic> json) {
+    final lastLoginRaw = json['lastLoginAt']?.toString();
+    final trustExpiresRaw = json['trustExpiresAt']?.toString();
+    return UserTrustedDevice(
+      deviceRecordId: (json['deviceRecordId'] ?? '').toString(),
+      deviceName: (json['deviceName'] ?? '').toString(),
+      deviceModel: json['deviceModel']?.toString(),
+      osName: json['osName']?.toString(),
       clientPlatform: (json['clientPlatform'] ?? '').toString(),
-      deviceId: json['deviceId'] as String?,
-      clientIp: json['clientIp'] as String?,
-      createdAt:
-          DateTime.tryParse((json['createdAt'] ?? '').toString()) ?? DateTime.now(),
-      expiresAt:
-          DateTime.tryParse((json['expiresAt'] ?? '').toString()) ?? DateTime.now(),
-      isPrimaryDevice: json['isPrimaryDevice'] == true,
-      isCurrentSession: json['isCurrentSession'] == true,
+      isPrimary: json['isPrimary'] == true,
+      isCurrentDevice: json['isCurrentDevice'] == true,
+      hasActiveSession: json['hasActiveSession'] == true,
+      firstTrustedAt:
+          DateTime.tryParse((json['firstTrustedAt'] ?? '').toString()) ??
+              DateTime.now().toUtc(),
+      lastLoginAt:
+          lastLoginRaw != null ? DateTime.tryParse(lastLoginRaw) : null,
+      trustExpiresAt:
+          trustExpiresRaw != null ? DateTime.tryParse(trustExpiresRaw) : null,
     );
   }
 }
@@ -266,22 +280,23 @@ abstract interface class AuthRepository {
     String? deviceId,
   });
 
-  Future<ApiResult<List<UserSessionItem>>> listSessions({
+  Future<ApiResult<List<UserTrustedDevice>>> listDevices({
     required String languageCode,
   });
 
-  Future<ApiResult<void>> revokeSession({
-    required String tokenFamilyId,
-    required String languageCode,
-  });
-
-  Future<ApiResult<void>> revokeAllOtherSessions({
-    required String languageCode,
-  });
-
-  Future<ApiResult<void>> setPrimaryDevice({
+  Future<ApiResult<void>> promotePrimaryDevice({
+    required String deviceRecordId,
     required String currentPassword,
-    required String? deviceId,
+    required String languageCode,
+  });
+
+  Future<ApiResult<void>> removeDevice({
+    required String deviceRecordId,
+    required String currentPassword,
+    required String languageCode,
+  });
+
+  Future<ApiResult<void>> logoutOtherDevices({
     required String languageCode,
   });
 
@@ -311,12 +326,14 @@ class HttpAuthRepository implements AuthRepository {
   HttpAuthRepository({
     http.Client? client,
     http.Client? authenticatedClient,
+    DeviceInfoService? deviceInfoService,
     AuthTokenSnapshot? Function()? tokenProvider,
     Duration timeout = const Duration(seconds: 15),
   }) : this._withFields(
           client: client ?? http.Client(),
           ownsClient: client == null,
           authenticatedClient: authenticatedClient,
+          deviceInfoService: deviceInfoService,
           tokenProvider: tokenProvider,
           timeout: timeout,
         );
@@ -325,6 +342,7 @@ class HttpAuthRepository implements AuthRepository {
     required this._client,
     required this._ownsClient,
     this._authenticatedClient,
+    this._deviceInfoService,
     this._tokenProvider,
     required this._timeout,
   });
@@ -332,6 +350,7 @@ class HttpAuthRepository implements AuthRepository {
   final http.Client _client;
   final bool _ownsClient;
   http.Client? _authenticatedClient;
+  final DeviceInfoService? _deviceInfoService;
   AuthTokenSnapshot? Function()? _tokenProvider;
   String? Function()? _deviceIdProvider;
   final Duration _timeout;
@@ -633,70 +652,70 @@ class HttpAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<ApiResult<List<UserSessionItem>>> listSessions({
+  Future<ApiResult<List<UserTrustedDevice>>> listDevices({
     required String languageCode,
   }) {
-    return _sendJson<List<UserSessionItem>>(
+    return _sendJson<List<UserTrustedDevice>>(
       method: 'GET',
-      uri: AppApiConfig.sessionsUri(),
+      uri: AppApiConfig.devicesUri(),
       languageCode: languageCode,
       authenticated: true,
-      includeRefreshTokenHeader: true,
       parser: (_, rawBody) {
         final decoded = jsonDecode(rawBody) as Map<String, dynamic>;
         final list = decoded['data'] as List<dynamic>? ?? const <dynamic>[];
         return list
             .whereType<Map<String, dynamic>>()
-            .map(UserSessionItem.fromJson)
+            .map(UserTrustedDevice.fromJson)
             .toList(growable: false);
       },
     );
   }
 
   @override
-  Future<ApiResult<void>> revokeSession({
-    required String tokenFamilyId,
-    required String languageCode,
-  }) {
-    return _sendJson<void>(
-      method: 'DELETE',
-      uri: AppApiConfig.revokeSessionUri(tokenFamilyId),
-      languageCode: languageCode,
-      authenticated: true,
-      parser: (_, _) {},
-    );
-  }
-
-  @override
-  Future<ApiResult<void>> revokeAllOtherSessions({
-    required String languageCode,
-  }) {
-    return _sendJson<void>(
-      method: 'DELETE',
-      uri: AppApiConfig.sessionsRevokeOthersUri(),
-      languageCode: languageCode,
-      authenticated: true,
-      includeRefreshTokenHeader: true,
-      parser: (_, _) {},
-    );
-  }
-
-  @override
-  Future<ApiResult<void>> setPrimaryDevice({
+  Future<ApiResult<void>> promotePrimaryDevice({
+    required String deviceRecordId,
     required String currentPassword,
-    required String? deviceId,
     required String languageCode,
   }) {
     return _sendJson<void>(
       method: 'POST',
-      uri: AppApiConfig.primaryDeviceUri(),
+      uri: AppApiConfig.promotePrimaryDeviceUri(deviceRecordId),
       languageCode: languageCode,
       authenticated: true,
-      deviceId: deviceId,
       body: <String, dynamic>{
         'currentPassword': currentPassword,
-        'deviceId': deviceId,
       },
+      parser: (_, _) {},
+    );
+  }
+
+  @override
+  Future<ApiResult<void>> removeDevice({
+    required String deviceRecordId,
+    required String currentPassword,
+    required String languageCode,
+  }) {
+    return _sendJson<void>(
+      method: 'DELETE',
+      uri: AppApiConfig.removeDeviceUri(deviceRecordId),
+      languageCode: languageCode,
+      authenticated: true,
+      body: <String, dynamic>{
+        'currentPassword': currentPassword,
+      },
+      parser: (_, _) {},
+    );
+  }
+
+  @override
+  Future<ApiResult<void>> logoutOtherDevices({
+    required String languageCode,
+  }) {
+    return _sendJson<void>(
+      method: 'POST',
+      uri: AppApiConfig.logoutOtherDevicesUri(),
+      languageCode: languageCode,
+      authenticated: true,
       parser: (_, _) {},
     );
   }
@@ -770,15 +789,25 @@ class HttpAuthRepository implements AuthRepository {
     bool authenticated = false,
     bool includeRefreshTokenHeader = false,
   }) async {
+    final deviceInfo = _deviceInfoService;
+    if (deviceInfo != null && !deviceInfo.isResolved) {
+      await deviceInfo.resolve();
+    }
     final lang = languageCode.trim().toLowerCase() == 'en' ? 'en' : 'ar';
     final tokens = _tokenProvider?.call();
     final activeClient = authenticated ? (_authenticatedClient ?? _client) : _client;
+    final resolvedDeviceId = (deviceId != null && deviceId.trim().isNotEmpty)
+        ? deviceId.trim()
+        : _deviceIdProvider?.call()?.trim();
     final headers = <String, String>{
       'Accept': 'application/json',
       'Accept-Language': lang,
-      'X-Client-Platform': AppApiConfig.clientPlatformHeaderValue,
-      if (deviceId != null && deviceId.trim().isNotEmpty)
-        'X-Device-Id': deviceId.trim(),
+      if (deviceInfo != null)
+        ...deviceInfo.current.toHeaders()
+      else
+        'X-Client-Platform': AppApiConfig.clientPlatformHeaderValue,
+      if (resolvedDeviceId != null && resolvedDeviceId.isNotEmpty)
+        'X-Device-Id': resolvedDeviceId,
       if (authenticated &&
           _authenticatedClient == null &&
           tokens != null &&
@@ -795,7 +824,11 @@ class HttpAuthRepository implements AuthRepository {
     try {
       final future = switch (method) {
         'GET' => activeClient.get(uri, headers: headers),
-        'DELETE' => activeClient.delete(uri, headers: headers),
+        'DELETE' => activeClient.delete(
+            uri,
+            headers: headers,
+            body: body == null ? null : jsonEncode(body),
+          ),
         _ => activeClient.post(
             uri,
             headers: headers,

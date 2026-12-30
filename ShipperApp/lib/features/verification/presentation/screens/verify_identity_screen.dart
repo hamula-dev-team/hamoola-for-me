@@ -50,7 +50,7 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
   late final VerifyIdentityController _controller;
   late final IdentityPhotoCaptureService _photoCaptureService;
   List<NationalityCatalogItem> _nationalities = const <NationalityCatalogItem>[];
-  VerifyIdentityField? _processingPhotoField;
+  bool _isPickingPhoto = false;
   bool _isSubmitting = false;
   late bool _isInitializing = widget.verificationRepository != null &&
       (widget.loadRemoteOnInit ||
@@ -90,6 +90,16 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
               ? repo.fetchMyPersonalIdVerification(languageCode: lang)
               : Future<ApiResult<PersonalIdVerificationState>?>.value(null);
 
+      unawaited(
+        _controller
+            .recoverPendingPhotoIfNeeded(_photoCaptureService)
+            .then((recovered) {
+          if (recovered && mounted && _isInitializing) {
+            setState(() => _isInitializing = false);
+          }
+        }),
+      );
+
       final natResult = await natFuture;
       final meResult = await meFuture;
       if (!mounted) return;
@@ -127,10 +137,6 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
             message: resolveAuthFailureMessage(context.l10n, failure),
           );
         }
-      }
-
-      if (mounted) {
-        await _controller.recoverPendingPhotoIfNeeded(_photoCaptureService);
       }
     } finally {
       if (mounted) {
@@ -263,7 +269,7 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
   }
 
   Future<void> _pickIdentityPhoto(VerifyIdentityField field) async {
-    if (_controller.isLocked || _processingPhotoField != null) return;
+    if (_controller.isLocked || _isPickingPhoto) return;
     final slot = VerifyIdentityController.slotForField(field);
     if (slot == null) return;
 
@@ -271,11 +277,9 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
     final source = await showIdentityPhotoSourceSheet(context: context);
     if (source == null || !mounted) return;
 
-    setState(() => _processingPhotoField = field);
+    _isPickingPhoto = true;
     try {
-      if (source == PhotoCaptureSource.camera) {
-        await _controller.savePendingCameraContext(slot);
-      }
+      await _controller.savePendingCameraContext(slot);
       final photo = await _photoCaptureService.capturePhoto(
         slot: slot,
         source: source,
@@ -289,10 +293,8 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
         message: context.l10n.screenVerifyPhotoPickError,
       );
     } finally {
-      await _controller.clearPendingCameraContext();
-      if (mounted) {
-        setState(() => _processingPhotoField = null);
-      }
+      unawaited(_controller.clearPendingCameraContext());
+      _isPickingPhoto = false;
     }
   }
 
@@ -628,15 +630,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                                       key: _fieldKeys[
                                           VerifyIdentityField.frontPhoto],
                                       title: l10n.screenVerifyPhotoFrontTitle,
-                                      subtitle: _processingPhotoField ==
-                                              VerifyIdentityField.frontPhoto
-                                          ? l10n
-                                              .screenVerifyPhotoProcessingLabel
-                                          : (_controller.hasPhotoFor(
-                                                  IdentityPhotoSlot.front)
-                                              ? l10n
-                                                  .screenVerifyPhotoAttachedLabel
-                                              : l10n.screenVerifyPhotoFrontHint),
+                                      subtitle: _controller.hasPhotoFor(
+                                              IdentityPhotoSlot.front)
+                                          ? l10n.screenVerifyPhotoAttachedLabel
+                                          : l10n.screenVerifyPhotoFrontHint,
                                       attached: _controller.hasPhotoFor(
                                         IdentityPhotoSlot.front,
                                       ),
@@ -648,8 +645,7 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                                         IdentityPhotoSlot.front,
                                       ),
                                       repository: widget.verificationRepository,
-                                      isLoading: _processingPhotoField ==
-                                          VerifyIdentityField.frontPhoto,
+                                      bytesCache: _controller.serverDocCache,
                                       errorText: _resolveErrorMessage(
                                         VerifyIdentityField.frontPhoto,
                                       ),
@@ -664,15 +660,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                                       key: _fieldKeys[
                                           VerifyIdentityField.backPhoto],
                                       title: l10n.screenVerifyPhotoBackTitle,
-                                      subtitle: _processingPhotoField ==
-                                              VerifyIdentityField.backPhoto
-                                          ? l10n
-                                              .screenVerifyPhotoProcessingLabel
-                                          : (_controller.hasPhotoFor(
-                                                  IdentityPhotoSlot.back)
-                                              ? l10n
-                                                  .screenVerifyPhotoAttachedLabel
-                                              : l10n.screenVerifyPhotoBackHint),
+                                      subtitle: _controller.hasPhotoFor(
+                                              IdentityPhotoSlot.back)
+                                          ? l10n.screenVerifyPhotoAttachedLabel
+                                          : l10n.screenVerifyPhotoBackHint,
                                       attached: _controller.hasPhotoFor(
                                         IdentityPhotoSlot.back,
                                       ),
@@ -684,8 +675,7 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                                         IdentityPhotoSlot.back,
                                       ),
                                       repository: widget.verificationRepository,
-                                      isLoading: _processingPhotoField ==
-                                          VerifyIdentityField.backPhoto,
+                                      bytesCache: _controller.serverDocCache,
                                       errorText: _resolveErrorMessage(
                                         VerifyIdentityField.backPhoto,
                                       ),
@@ -700,16 +690,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                                       key: _fieldKeys[
                                           VerifyIdentityField.selfiePhoto],
                                       title: l10n.screenVerifyPhotoSelfieTitle,
-                                      subtitle: _processingPhotoField ==
-                                              VerifyIdentityField.selfiePhoto
-                                          ? l10n
-                                              .screenVerifyPhotoProcessingLabel
-                                          : (_controller.hasPhotoFor(
-                                                  IdentityPhotoSlot.selfie)
-                                              ? l10n
-                                                  .screenVerifyPhotoAttachedLabel
-                                              : l10n
-                                                  .screenVerifyPhotoSelfieHint),
+                                      subtitle: _controller.hasPhotoFor(
+                                              IdentityPhotoSlot.selfie)
+                                          ? l10n.screenVerifyPhotoAttachedLabel
+                                          : l10n.screenVerifyPhotoSelfieHint,
                                       attached: _controller.hasPhotoFor(
                                         IdentityPhotoSlot.selfie,
                                       ),
@@ -721,8 +705,7 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                                         IdentityPhotoSlot.selfie,
                                       ),
                                       repository: widget.verificationRepository,
-                                      isLoading: _processingPhotoField ==
-                                          VerifyIdentityField.selfiePhoto,
+                                      bytesCache: _controller.serverDocCache,
                                       errorText: _resolveErrorMessage(
                                         VerifyIdentityField.selfiePhoto,
                                       ),

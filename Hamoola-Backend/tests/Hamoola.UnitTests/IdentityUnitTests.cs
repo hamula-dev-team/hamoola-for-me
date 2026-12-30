@@ -232,11 +232,13 @@ public sealed class IdentityUnitTests
 
         var handler = new SetPasswordHandler(
             new FakeAuthRepository(),
+            new FakeTrustedDeviceRepository(),
             new FakeIdentityRefreshTokenRepository(),
             new FakeAuthPolicyProvider(),
             setupService,
             new AspNetPasswordHashingService(),
             new JwtAccessTokenIssuer(jwtIssuer),
+            new DeviceMetadataResolver(),
             TimeProvider.System);
 
         var result = await handler.HandleAsync(
@@ -269,6 +271,7 @@ public sealed class IdentityUnitTests
 
         var handler = new ForgotPasswordResetHandler(
             new FakeAuthRepository(),
+            new FakeTrustedDeviceRepository(),
             new FakeIdentityRefreshTokenRepository(),
             new FakeAuthPolicyProvider(),
             setupService,
@@ -610,11 +613,12 @@ public sealed class IdentityUnitTests
             CancellationToken cancellationToken)
             => Task.FromResult<(User?, UserPortalAccount?)>((null, null));
 
-        public Task SetPrimaryDeviceIfUnsetAsync(
+        public Task<Result> VerifyCurrentPasswordAsync(
             Guid userId,
-            string deviceId,
+            Func<User, bool> verifyCurrentPassword,
+            string invalidPasswordErrorCode,
             CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => Task.FromResult(Result.Success());
 
         public Task<Result> ChangePasswordAsync(
             Guid userId,
@@ -623,14 +627,45 @@ public sealed class IdentityUnitTests
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
             => Task.FromResult(Result.Success());
+    }
 
-        public Task<Result> AssignPrimaryDeviceAsync(
-            Guid userId,
-            string deviceId,
-            Func<User, bool> verifyCurrentPassword,
-            DateTimeOffset nowUtc,
-            CancellationToken cancellationToken)
+    private sealed class FakeTrustedDeviceRepository : ITrustedDeviceRepository
+    {
+        public Task<TrustedDevice?> GetActiveByUserAndDeviceIdAsync(Guid userId, string deviceId, CancellationToken cancellationToken)
+            => Task.FromResult<TrustedDevice?>(null);
+
+        public Task<TrustedDevice?> GetActiveByIdAsync(Guid userId, Guid deviceRecordId, CancellationToken cancellationToken)
+            => Task.FromResult<TrustedDevice?>(null);
+
+        public Task<IReadOnlyList<TrustedDevice>> ListActiveByUserAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<TrustedDevice>>(Array.Empty<TrustedDevice>());
+
+        public Task<int> CountActiveByUserAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(0);
+
+        public Task<TrustedDevice?> GetActivePrimaryByUserAsync(Guid userId, CancellationToken cancellationToken)
+            => Task.FromResult<TrustedDevice?>(null);
+
+        public Task<TrustedDevice> AddAsync(TrustedDevice device, CancellationToken cancellationToken)
+            => Task.FromResult(device);
+
+        public Task UpdateAsync(TrustedDevice device, CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public Task<Result> PromoteToPrimaryAsync(Guid userId, Guid deviceRecordId, DateTimeOffset? demotedSecondaryTrustExpiresAt, DateTimeOffset nowUtc, CancellationToken cancellationToken)
             => Task.FromResult(Result.Success());
+
+        public Task<Result> RevokeDeviceAsync(Guid userId, Guid deviceRecordId, bool allowRevokePrimary, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task RevokeSecondaryDevicesAsync(Guid userId, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public Task<Result> ResetPrimaryDeviceAsync(Guid userId, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<Result<int>> RevokeAllDevicesAsync(Guid userId, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success(0));
     }
 
     private sealed class FakeIdentityRefreshTokenRepository : IIdentityRefreshTokenRepository
@@ -642,7 +677,9 @@ public sealed class IdentityUnitTests
             DateTimeOffset expiresAt,
             DateTimeOffset absoluteExpiresAt,
             DateTimeOffset nowUtc,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Guid? trustedDeviceId = null,
+            string? deviceName = null)
             => Task.FromResult(new IssuedIdentityRefreshToken("unused", expiresAt));
 
         public Task<IdentityRefreshRotationResult> RotateAsync(
@@ -675,8 +712,9 @@ public sealed class IdentityUnitTests
             DateTimeOffset absoluteExpiresAt,
             DateTimeOffset nowUtc,
             int maxActiveSessions,
-            string? primaryDeviceId,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Guid? trustedDeviceId = null,
+            string? deviceName = null)
             => Task.FromResult(new IssuedIdentityRefreshToken("unused", expiresAt));
 
         public Task<IReadOnlyList<ActiveUserSessionSnapshot>> ListActiveSessionsAsync(
@@ -693,7 +731,6 @@ public sealed class IdentityUnitTests
         public Task<RevokeSecondarySessionStatus> RevokeSecondarySessionByFamilyAsync(
             Guid userId,
             Guid tokenFamilyId,
-            string? primaryDeviceId,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
@@ -702,11 +739,32 @@ public sealed class IdentityUnitTests
         public Task RevokeAllSecondarySessionsAsync(
             Guid userId,
             Guid? exceptFamilyId,
-            string? primaryDeviceId,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
             => Task.CompletedTask;
+
+        public Task RevokeByTrustedDeviceAsync(
+            Guid trustedDeviceId,
+            string reason,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public Task RevokeOtherDevicesSessionsAsync(
+            Guid userId,
+            Guid? currentTrustedDeviceId,
+            string? currentDeviceId,
+            string reason,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public Task<HashSet<Guid>> GetActiveTrustedDeviceIdsAsync(
+            Guid userId,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult(new HashSet<Guid>());
     }
 
     [Fact]

@@ -6,7 +6,11 @@ public sealed record IdentityRefreshMetadata(
     string ClientPlatform,
     string? DeviceId,
     string? ClientIp,
-    string? UserAgent);
+    string? UserAgent,
+    string? DeviceName = null,
+    string? DeviceModel = null,
+    string? OsName = null,
+    string? SecChUaModel = null);
 
 public sealed record IssuedIdentityRefreshToken(
     string RawToken,
@@ -52,7 +56,9 @@ public interface IIdentityRefreshTokenRepository
         DateTimeOffset expiresAt,
         DateTimeOffset absoluteExpiresAt,
         DateTimeOffset nowUtc,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Guid? trustedDeviceId = null,
+        string? deviceName = null);
 
     Task<IssuedIdentityRefreshToken> CreateWithCapAsync(
         Guid userId,
@@ -62,8 +68,9 @@ public interface IIdentityRefreshTokenRepository
         DateTimeOffset absoluteExpiresAt,
         DateTimeOffset nowUtc,
         int maxActiveSessions,
-        string? primaryDeviceId,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Guid? trustedDeviceId = null,
+        string? deviceName = null);
 
     Task<IdentityRefreshRotationResult> RotateAsync(
         string tokenHash,
@@ -96,7 +103,6 @@ public interface IIdentityRefreshTokenRepository
     Task<RevokeSecondarySessionStatus> RevokeSecondarySessionByFamilyAsync(
         Guid userId,
         Guid tokenFamilyId,
-        string? primaryDeviceId,
         string reason,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);
@@ -104,8 +110,26 @@ public interface IIdentityRefreshTokenRepository
     Task RevokeAllSecondarySessionsAsync(
         Guid userId,
         Guid? exceptFamilyId,
-        string? primaryDeviceId,
         string reason,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
+    Task RevokeByTrustedDeviceAsync(
+        Guid trustedDeviceId,
+        string reason,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
+    Task RevokeOtherDevicesSessionsAsync(
+        Guid userId,
+        Guid? currentTrustedDeviceId,
+        string? currentDeviceId,
+        string reason,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
+    Task<HashSet<Guid>> GetActiveTrustedDeviceIdsAsync(
+        Guid userId,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);
 }

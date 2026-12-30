@@ -144,6 +144,7 @@ class ProtectedDocumentThumbnail extends StatefulWidget {
     this.localBytes,
     this.serverDoc,
     this.repository,
+    this.bytesCache,
     this.size = 44,
     this.fallbackIcon = AppIconName.camera,
     this.fallbackColor,
@@ -152,6 +153,7 @@ class ProtectedDocumentThumbnail extends StatefulWidget {
   final Uint8List? localBytes;
   final VerificationDocumentSummary? serverDoc;
   final VerificationRepository? repository;
+  final Map<String, Uint8List>? bytesCache;
   final double size;
   final AppIconName fallbackIcon;
   final Color? fallbackColor;
@@ -196,17 +198,28 @@ class _ProtectedDocumentThumbnailState
       return;
     }
     final docKey = doc.streamPath;
+    final cached = widget.bytesCache?[docKey];
+    if (cached != null) {
+      _loadedDocKey = docKey;
+      _remoteBytes = cached;
+      _loading = false;
+      return;
+    }
     if (_loadedDocKey == docKey && _remoteBytes != null) return;
     _loadedDocKey = docKey;
     setState(() => _loading = true);
     final result = await repo.fetchDocumentBytes(attachmentIdOrUrl: docKey);
     if (!mounted || _loadedDocKey != docKey) return;
+    final fetched = switch (result) {
+      Ok<Uint8List>(:final value) => value,
+      Failure<Uint8List>() => null,
+    };
+    if (fetched != null) {
+      widget.bytesCache?[docKey] = fetched;
+    }
     setState(() {
       _loading = false;
-      _remoteBytes = switch (result) {
-        Ok<Uint8List>(:final value) => value,
-        Failure<Uint8List>() => null,
-      };
+      _remoteBytes = fetched;
     });
   }
 
@@ -216,7 +229,9 @@ class _ProtectedDocumentThumbnailState
         Theme.of(context).extension<HamoulaSemanticTheme>() ??
         HamoulaSemanticTheme.light;
     final resolvedFallbackColor = widget.fallbackColor ?? sem.primary;
-    final bytes = widget.localBytes ?? _remoteBytes;
+    final docKey = widget.serverDoc?.streamPath;
+    final cachedBytes = docKey == null ? null : widget.bytesCache?[docKey];
+    final bytes = widget.localBytes ?? cachedBytes ?? _remoteBytes;
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Container(
@@ -269,6 +284,7 @@ class VerifyPhotoUploadTile extends StatelessWidget {
     this.localBytes,
     this.serverDoc,
     this.repository,
+    this.bytesCache,
   });
 
   final String title;
@@ -280,6 +296,7 @@ class VerifyPhotoUploadTile extends StatelessWidget {
   final Uint8List? localBytes;
   final VerificationDocumentSummary? serverDoc;
   final VerificationRepository? repository;
+  final Map<String, Uint8List>? bytesCache;
 
   @override
   Widget build(BuildContext context) {
@@ -314,32 +331,37 @@ class VerifyPhotoUploadTile extends StatelessWidget {
             ),
             child: Row(
               children: [
-                if (isLoading)
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: sem.infoBg,
-                      borderRadius: BorderRadius.circular(12),
+                Stack(
+                  alignment: AlignmentDirectional.center,
+                  children: [
+                    ProtectedDocumentThumbnail(
+                      localBytes: localBytes,
+                      serverDoc: serverDoc,
+                      repository: repository,
+                      bytesCache: bytesCache,
+                      fallbackIcon:
+                          hasAnyPhoto ? AppIconName.check : AppIconName.camera,
                     ),
-                    alignment: AlignmentDirectional.center,
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: sem.primary,
+                    if (isLoading)
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: sem.infoBg.withValues(alpha: 0.85),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        alignment: AlignmentDirectional.center,
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: sem.primary,
+                          ),
+                        ),
                       ),
-                    ),
-                  )
-                else
-                  ProtectedDocumentThumbnail(
-                    localBytes: localBytes,
-                    serverDoc: serverDoc,
-                    repository: repository,
-                    fallbackIcon:
-                        hasAnyPhoto ? AppIconName.check : AppIconName.camera,
-                  ),
+                  ],
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

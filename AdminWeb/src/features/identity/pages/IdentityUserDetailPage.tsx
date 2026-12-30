@@ -62,6 +62,9 @@ type ConfirmModalKind =
   | { kind: 'restorePortal'; accountId: string }
   | { kind: 'revokeSession'; tokenFamilyId: string }
   | { kind: 'revokeAllSessions' }
+  | { kind: 'revokeTrustedDevice'; deviceRecordId: string }
+  | { kind: 'resetPrimaryDevice' }
+  | { kind: 'revokeAllTrustedDevices' }
   | { kind: 'resetOtpRateLimit' };
 
 export function IdentityUserDetailPage() {
@@ -246,6 +249,24 @@ export function IdentityUserDetailPage() {
           payload.reason,
         );
         break;
+      case 'revokeTrustedDevice':
+        res = await identityAdminApi.revokeUserTrustedDevice(
+          locale,
+          detail.userId,
+          confirmModal.deviceRecordId,
+          { reason: payload.reason },
+        );
+        break;
+      case 'resetPrimaryDevice':
+        res = await identityAdminApi.resetUserPrimaryDevice(locale, detail.userId, {
+          reason: payload.reason,
+        });
+        break;
+      case 'revokeAllTrustedDevices':
+        res = await identityAdminApi.revokeAllUserTrustedDevices(locale, detail.userId, {
+          reason: payload.reason,
+        });
+        break;
       case 'resetOtpRateLimit':
         res = await identityAdminApi.resetOtpRateLimit(
           locale,
@@ -350,7 +371,9 @@ export function IdentityUserDetailPage() {
   const modalDanger =
     confirmModal?.kind === 'ban' ||
     confirmModal?.kind === 'revokePortal' ||
-    confirmModal?.kind === 'revokeAllSessions';
+    confirmModal?.kind === 'revokeAllSessions' ||
+    confirmModal?.kind === 'revokeTrustedDevice' ||
+    confirmModal?.kind === 'revokeAllTrustedDevices';
   const modalReasonOptional = false;
 
   return (
@@ -588,10 +611,10 @@ export function IdentityUserDetailPage() {
                     {t('identity:screens.IdentityUserDetailScreen.fields.primaryDevice')}
                   </div>
                   <div
-                    dir={detail.primaryDeviceId ? 'ltr' : undefined}
+                    dir={detail.primaryDeviceName ? 'ltr' : undefined}
                     className="mt-1 truncate text-[13px] font-semibold text-[#14213D] dark:text-[#F1F5F9]"
                   >
-                    {detail.primaryDeviceId ?? t('identity:screens.IdentityUserDetailScreen.fields.notProvided')}
+                    {detail.primaryDeviceName ?? t('identity:screens.IdentityUserDetailScreen.fields.notProvided')}
                   </div>
                 </div>
 
@@ -760,6 +783,213 @@ export function IdentityUserDetailPage() {
 
       {effectiveTab === 'sessions' && canViewSessionsTab && (
         <div className="space-y-5">
+          {/* Trusted Devices Card */}
+          {canSessions && (
+            <section className="overflow-hidden rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] dark:border-[#334155] dark:bg-[#1E293B]">
+              <div className="h-[3px] w-full bg-[#14B8A6]" />
+              <div className="p-5">
+                <div className="mb-4 flex flex-col gap-3 border-b border-[#E2E8F0] pb-3 dark:border-[#334155] sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-[15.5px] font-bold text-[#14213D] dark:text-[#F1F5F9]">
+                      {t('identity:screens.IdentityUserDetailScreen.trustedDevicesCardTitle')}
+                    </h2>
+                    <span
+                      dir="ltr"
+                      className="rounded-full bg-[#EAEEF4] px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums text-[#00468C] dark:bg-[#334155] dark:text-[#B3CDEC]"
+                    >
+                      {detail.trustedDevices.length}
+                    </span>
+                  </div>
+                  {!isDeleted && !isBanned && (
+                    <div className="flex flex-wrap gap-2">
+                      {detail.trustedDevices.some((d) => d.isPrimary && d.revokedAt === null) && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmModal({ kind: 'resetPrimaryDevice' })}
+                          className="h-[36px] cursor-pointer rounded-[6px] border border-amber-300 bg-amber-50 px-3.5 text-[12.5px] font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
+                        >
+                          {t('identity:screens.IdentityUserDetailScreen.resetPrimaryDeviceBtn')}
+                        </button>
+                      )}
+                      {detail.trustedDevices.some((d) => d.revokedAt === null) && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmModal({ kind: 'revokeAllTrustedDevices' })}
+                          className="h-[36px] cursor-pointer rounded-[6px] bg-rose-600 px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-rose-700"
+                        >
+                          {t('identity:screens.IdentityUserDetailScreen.revokeAllDevicesBtn')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {detail.trustedDevices.length === 0 ? (
+                  <p className="text-[13.5px] text-[#64748B] dark:text-[#94A3B8]">
+                    {t('identity:screens.IdentityUserDetailScreen.trustedDevicesEmpty')}
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                    {detail.trustedDevices.map((d) => {
+                      const isDeviceRevoked = d.revokedAt !== null;
+                      const modelAndOs = [d.deviceModel, d.osName].filter(Boolean).join(' • ');
+                      return (
+                        <div
+                          key={d.deviceRecordId}
+                          className="flex flex-col justify-between gap-3 rounded-[6px] border border-[#E2E8F0] bg-[#F6F8FB] p-4 dark:border-[#334155] dark:bg-[#0F172A]"
+                        >
+                          <div className="space-y-3">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div
+                                  dir="ltr"
+                                  className="truncate text-[13.5px] font-bold text-[#14213D] dark:text-[#F1F5F9]"
+                                >
+                                  {d.deviceName}
+                                </div>
+                                <div className="mt-0.5 text-[12px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                                  {t(`identity:statuses.clientPlatform.${d.clientPlatform}`, {
+                                    defaultValue: d.clientPlatform,
+                                  })}
+                                  {modelAndOs ? (
+                                    <span dir="ltr" className="ms-1.5 text-[#475569] dark:text-[#CBD5E1]">
+                                      • {modelAndOs}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                    d.isPrimary
+                                      ? 'bg-[#14B8A6] text-white'
+                                      : 'bg-[#E2E8F0] text-[#334155] dark:bg-[#334155] dark:text-[#CBD5E1]'
+                                  }`}
+                                >
+                                  {d.isPrimary
+                                    ? t('identity:screens.IdentityUserDetailScreen.primaryDeviceBadge')
+                                    : t('identity:screens.IdentityUserDetailScreen.secondaryDeviceBadge')}
+                                </span>
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                    isDeviceRevoked
+                                      ? 'bg-[#FFE4E6] text-[#BE123C] dark:bg-rose-500/15 dark:text-rose-300'
+                                      : d.hasActiveSession
+                                        ? 'bg-[#DCFCE7] text-[#15803D] dark:bg-emerald-500/15 dark:text-emerald-300'
+                                        : 'bg-[#E0F2FE] text-[#0369A1] dark:bg-sky-500/15 dark:text-sky-300'
+                                  }`}
+                                >
+                                  {isDeviceRevoked
+                                    ? t('identity:screens.IdentityUserDetailScreen.deviceRevokedBadge')
+                                    : d.hasActiveSession
+                                      ? t('identity:screens.IdentityUserDetailScreen.deviceActiveSessionBadge')
+                                      : t('identity:screens.IdentityUserDetailScreen.deviceTrustedBadge')}
+                                </span>
+                              </div>
+                            </div>
+
+                            <dl className="divide-y divide-[#E2E8F0] rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] dark:divide-[#334155] dark:border-[#334155] dark:bg-[#1E293B]">
+                              <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
+                                <dt className="shrink-0 font-medium text-[#64748B] dark:text-[#94A3B8]">
+                                  {t('identity:screens.IdentityUserDetailScreen.deviceFields.trustSource')}
+                                </dt>
+                                <dd className="min-w-0 text-end font-semibold text-[#14213D] dark:text-[#F1F5F9]">
+                                  {t(`identity:statuses.trustSource.${d.trustSource}`, {
+                                    defaultValue: d.trustSource,
+                                  })}
+                                </dd>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
+                                <dt className="shrink-0 font-medium text-[#64748B] dark:text-[#94A3B8]">
+                                  {t('identity:screens.IdentityUserDetailScreen.deviceFields.trustExpiresAt')}
+                                </dt>
+                                <dd className="min-w-0 text-end font-semibold text-[#14213D] dark:text-[#F1F5F9]">
+                                  {d.trustExpiresAt ? (
+                                    <span dir="ltr" className="inline-block tabular-nums">
+                                      {formatLocalDateTime(d.trustExpiresAt)}
+                                    </span>
+                                  ) : (
+                                    t('identity:screens.IdentityUserDetailScreen.devicePermanentTrust')
+                                  )}
+                                </dd>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
+                                <dt className="shrink-0 font-medium text-[#64748B] dark:text-[#94A3B8]">
+                                  {t('identity:screens.IdentityUserDetailScreen.deviceFields.lastLoginAt')}
+                                </dt>
+                                <dd className="min-w-0 text-end font-semibold text-[#14213D] dark:text-[#F1F5F9]">
+                                  <span dir="ltr" className="inline-block tabular-nums">
+                                    {formatLocalDateTime(d.lastLoginAt)}
+                                  </span>
+                                </dd>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
+                                <dt className="shrink-0 font-medium text-[#64748B] dark:text-[#94A3B8]">
+                                  {t('identity:screens.IdentityUserDetailScreen.deviceFields.lastSeenIp')}
+                                </dt>
+                                <dd className="min-w-0 text-end font-semibold text-[#14213D] dark:text-[#F1F5F9]">
+                                  <span dir="ltr" className="inline-block font-mono text-[11.5px] tabular-nums">
+                                    {d.lastSeenIp ?? '—'}
+                                  </span>
+                                </dd>
+                              </div>
+
+                              {d.revokedAt && (
+                                <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
+                                  <dt className="shrink-0 font-medium text-[#64748B] dark:text-[#94A3B8]">
+                                    {t('identity:screens.IdentityUserDetailScreen.deviceFields.revokedAt')}
+                                  </dt>
+                                  <dd className="min-w-0 text-end font-semibold text-[#BE123C] dark:text-rose-300">
+                                    <span dir="ltr" className="inline-block tabular-nums">
+                                      {formatLocalDateTime(d.revokedAt)}
+                                    </span>
+                                  </dd>
+                                </div>
+                              )}
+
+                              {d.revokeReason && (
+                                <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
+                                  <dt className="shrink-0 font-medium text-[#64748B] dark:text-[#94A3B8]">
+                                    {t('identity:screens.IdentityUserDetailScreen.deviceFields.revokeReason')}
+                                  </dt>
+                                  <dd className="min-w-0 text-end font-semibold text-[#BE123C] dark:text-rose-300">
+                                    {t(`identity:statuses.deviceRevokeReason.${d.revokeReason}`, {
+                                      defaultValue: d.revokeReason,
+                                    })}
+                                  </dd>
+                                </div>
+                              )}
+                            </dl>
+                          </div>
+
+                          {!isDeleted && !isBanned && !isDeviceRevoked && !d.isPrimary && (
+                            <div className="flex justify-end border-t border-[#E2E8F0] pt-2.5 dark:border-[#334155]">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setConfirmModal({
+                                    kind: 'revokeTrustedDevice',
+                                    deviceRecordId: d.deviceRecordId,
+                                  })
+                                }
+                                className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-rose-300 bg-rose-50 px-3 text-[12px] font-semibold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
+                              >
+                                {t('identity:screens.IdentityUserDetailScreen.revokeDeviceTrustBtn')}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
           {/* Sessions Card */}
           {canSessions && (
           <section className="overflow-hidden rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] dark:border-[#334155] dark:bg-[#1E293B]">
@@ -882,18 +1112,36 @@ export function IdentityUserDetailPage() {
                           <dl className="divide-y divide-[#E2E8F0] rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] dark:divide-[#334155] dark:border-[#334155] dark:bg-[#1E293B]">
                             <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
                               <dt className="shrink-0 font-medium text-[#64748B] dark:text-[#94A3B8]">
-                                {t('identity:screens.IdentityUserDetailScreen.sessionDeviceId')}
+                                {t('identity:screens.IdentityUserDetailScreen.sessionDeviceName')}
                               </dt>
                               <dd className="min-w-0 text-end font-semibold text-[#14213D] dark:text-[#F1F5F9]">
                                 <span
-                                  dir="ltr"
-                                  title={s.deviceId ?? undefined}
-                                  className="block max-w-[200px] truncate font-mono text-[11.5px] tabular-nums"
+                                  dir={s.deviceName ? 'ltr' : undefined}
+                                  title={s.deviceName ?? undefined}
+                                  className="block max-w-[220px] truncate"
                                 >
-                                  {s.deviceId ?? '—'}
+                                  {s.deviceName ??
+                                    t('identity:screens.IdentityUserDetailScreen.fields.notProvided')}
                                 </span>
                               </dd>
                             </div>
+
+                            {s.deviceId && (
+                              <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
+                                <dt className="shrink-0 font-medium text-[#64748B] dark:text-[#94A3B8]">
+                                  {t('identity:screens.IdentityUserDetailScreen.sessionDeviceId')}
+                                </dt>
+                                <dd className="min-w-0 text-end font-semibold text-[#14213D] dark:text-[#F1F5F9]">
+                                  <span
+                                    dir="ltr"
+                                    title={s.deviceId}
+                                    className="block max-w-[200px] truncate font-mono text-[11.5px] tabular-nums"
+                                  >
+                                    {s.deviceId}
+                                  </span>
+                                </dd>
+                              </div>
+                            )}
 
                             <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
                               <dt className="shrink-0 font-medium text-[#64748B] dark:text-[#94A3B8]">

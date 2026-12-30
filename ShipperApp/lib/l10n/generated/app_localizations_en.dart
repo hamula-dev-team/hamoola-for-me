@@ -1730,7 +1730,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'A sign-in from a new device was detected. Enter the verification code sent to your phone.';
 
   @override
-  String get screenAccountSessionsMenu => 'Active Sessions & Devices';
+  String get screenAccountSessionsMenu => 'Manage Devices';
 
   @override
   String get screenAccountDeleteMenu => 'Delete Account';
@@ -1824,39 +1824,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenChangePasswordSuccess => 'Your password has been updated.';
 
   @override
-  String get screenSessionsTitle => 'Active Sessions & Devices';
+  String get screenSessionsTitle => 'Manage Devices';
 
   @override
   String get screenSessionsSubtitle =>
-      'Your primary device is protected and cannot be revoked directly; you may promote this device to primary.';
+      'Your primary device is protected and cannot be removed directly; you may set this device as primary or remove other devices.';
 
   @override
-  String get screenSessionsEmpty => 'No active sessions found.';
+  String get screenSessionsEmpty => 'No trusted devices found.';
 
   @override
   String get screenSessionsPrimaryBadge => 'Primary Device';
 
   @override
-  String get screenSessionsSecondaryBadge => 'Secondary Device';
+  String get screenSessionsCurrentDeviceBadge => 'Current Device';
 
   @override
-  String get screenSessionsCurrentBadge => 'Current Session';
+  String get screenSessionsActiveBadge => 'Active';
 
   @override
-  String get screenSessionsRevokeBtn => 'Revoke Session';
+  String get screenSessionsLastLoginLabel => 'Last login';
 
   @override
-  String get screenSessionsRevokeOthersBtn => 'Revoke All Secondary Sessions';
+  String get screenSessionsPlatformAndroid => 'Android';
 
   @override
-  String get screenSessionsPromoteBtn => 'Set This Device as Primary';
+  String get screenSessionsPlatformIos => 'iPhone';
+
+  @override
+  String get screenSessionsPlatformWeb => 'Web';
+
+  @override
+  String get screenSessionsPlatformOther => 'Device';
+
+  @override
+  String get screenSessionsRemoveBtn => 'Remove Device';
+
+  @override
+  String get screenSessionsRemoveTitle => 'Remove Device';
+
+  @override
+  String get screenSessionsRemoveSubtitle =>
+      'Enter your current password to confirm removing this device from trusted devices.';
+
+  @override
+  String get screenSessionsLogoutOthersBtn => 'Log out from all other devices';
+
+  @override
+  String get screenSessionsPromoteBtn => 'Set as Primary Device';
 
   @override
   String get screenSessionsPromoteTitle => 'Set Primary Device';
 
   @override
   String get screenSessionsPromoteSubtitle =>
-      'Enter your current password to promote this device as your primary device.';
+      'Enter your current password to confirm setting this device as your primary device.';
 
   @override
   String get screenSessionsCancelBtn => 'Cancel';
@@ -1865,11 +1887,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenSessionsConfirmBtn => 'Confirm';
 
   @override
-  String get screenSessionsRevokedSuccess => 'Session revoked successfully.';
+  String get screenSessionsRemovedSuccess => 'Device removed successfully.';
 
   @override
-  String get screenSessionsRevokeOthersSuccess =>
-      'All secondary sessions revoked successfully.';
+  String get screenSessionsLogoutOthersSuccess =>
+      'Logged out from all other devices successfully.';
 
   @override
   String get screenSessionsPromotedSuccess =>

@@ -16,11 +16,13 @@ public sealed record LoginCommand(
 public sealed class LoginHandler(
     IRegistrationRepository registrationRepository,
     IAuthRepository authRepository,
+    ITrustedDeviceRepository trustedDeviceRepository,
     IIdentityRefreshTokenRepository refreshTokenRepository,
     IPhoneNumberValidator phoneValidator,
     IAuthPolicyProvider policyProvider,
     IPasswordHashingService passwordHashingService,
     IAccessTokenIssuer accessTokenIssuer,
+    IDeviceMetadataResolver deviceMetadataResolver,
     OtpChallengeDispatcher otpDispatcher,
     TimeProvider timeProvider)
 {
@@ -57,54 +59,93 @@ public sealed class LoginHandler(
         var loginResult = await authRepository.ExecuteLoginTransactionAsync(
             phone.CountryCode,
             phone.PhoneNumber,
-            (user, account) => EvaluateLogin(user, account, portalCode, command.Password, meta.DeviceId, policy, now),
+            (user, account) => EvaluateLogin(user, account, portalCode, command.Password, policy, now),
             cancellationToken);
 
         if (loginResult.IsFailure)
         {
-            if (string.Equals(loginResult.Error.Code, IdentityErrors.AuthLoginDeviceOtpRequired, StringComparison.Ordinal))
-            {
-                var targetUser = await registrationRepository.FindUserByPhoneAsync(phone.CountryCode, phone.PhoneNumber, cancellationToken);
-                if (targetUser is not null)
-                {
-                    var otpResult = await otpDispatcher.IssueAndSendAsync(
-                        targetUser.Id,
-                        portalCode,
-                        phone.CountryCode,
-                        phone.PhoneNumber,
-                        OtpPurpose.DeviceVerification,
-                        targetUser.PreferredLanguage,
-                        (otp, ct) => registrationRepository.SaveOtpChallengeAsync(otp, ct),
-                        cancellationToken);
-                    if (otpResult.IsFailure)
-                    {
-                        return Result.Failure<AuthSessionResponse>(otpResult.Error);
-                    }
-                }
-            }
-
             return loginResult;
         }
 
-        if (!string.IsNullOrWhiteSpace(meta.DeviceId))
+        var userId = loginResult.Value.User.UserId;
+        var (latestUser, _) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
+        var userRole = latestUser?.PrimaryRole ?? UserRole.Shipper;
+        var resolved = deviceMetadataResolver.Resolve(meta);
+        Guid? trustedDeviceId = null;
+
+        if (policy.DeviceTrustEnabled && !string.IsNullOrWhiteSpace(meta.DeviceId))
         {
-            await authRepository.SetPrimaryDeviceIfUnsetAsync(loginResult.Value.User.UserId, meta.DeviceId, cancellationToken);
+            var trustedDevice = await trustedDeviceRepository.GetActiveByUserAndDeviceIdAsync(
+                userId,
+                meta.DeviceId,
+                cancellationToken);
+
+            if (trustedDevice is not null && trustedDevice.IsExpired(now))
+            {
+                await trustedDeviceRepository.RevokeDeviceAsync(
+                    userId,
+                    trustedDevice.Id,
+                    allowRevokePrimary: true,
+                    "TRUST_EXPIRED",
+                    now,
+                    cancellationToken);
+                trustedDevice = null;
+            }
+
+            if (trustedDevice is not null)
+            {
+                trustedDevice.RecordLogin(
+                    resolved.DeviceName,
+                    resolved.DeviceModel,
+                    resolved.OsName,
+                    meta.ClientIp,
+                    now);
+                await trustedDeviceRepository.UpdateAsync(trustedDevice, cancellationToken);
+                trustedDeviceId = trustedDevice.Id;
+            }
+            else
+            {
+                var activeCount = await trustedDeviceRepository.CountActiveByUserAsync(userId, now, cancellationToken);
+                var maxDevices = policy.ResolveMaxTrustedDevices(userRole);
+                if (activeCount >= maxDevices)
+                {
+                    return Result.Failure<AuthSessionResponse>(
+                        DomainError.Forbidden(IdentityErrors.AuthLoginDeviceLimitReached));
+                }
+
+                var otpResult = await otpDispatcher.IssueAndSendAsync(
+                    userId,
+                    portalCode,
+                    phone.CountryCode,
+                    phone.PhoneNumber,
+                    OtpPurpose.DeviceVerification,
+                    latestUser?.PreferredLanguage ?? "ar",
+                    (otp, ct) => registrationRepository.SaveOtpChallengeAsync(otp, ct),
+                    cancellationToken);
+                if (otpResult.IsFailure)
+                {
+                    return Result.Failure<AuthSessionResponse>(otpResult.Error);
+                }
+
+                return Result.Failure<AuthSessionResponse>(
+                    DomainError.Forbidden(IdentityErrors.AuthLoginDeviceOtpRequired));
+            }
         }
 
-        var (latestUser, _) = await authRepository.FindUserAndAccountReadOnlyAsync(loginResult.Value.User.UserId, cancellationToken);
-        var maxSessions = policy.ResolveMaxActiveSessions(latestUser?.PrimaryRole ?? UserRole.Shipper);
+        var maxSessions = policy.ResolveMaxActiveSessions(userRole);
         var slidingExpiresAt = now.AddDays(policy.RefreshTokenDays);
         var absoluteExpiresAt = now.AddDays(Math.Clamp(policy.RefreshTokenDays * 2, policy.RefreshTokenDays, 90));
         var refresh = await refreshTokenRepository.CreateWithCapAsync(
-            loginResult.Value.User.UserId,
+            userId,
             loginResult.Value.User.PortalAccountId,
             meta,
             slidingExpiresAt,
             absoluteExpiresAt,
             now,
             maxSessions,
-            latestUser?.PrimaryDeviceId ?? meta.DeviceId,
-            cancellationToken);
+            cancellationToken,
+            trustedDeviceId,
+            resolved.DeviceName);
 
         return Result.Success(loginResult.Value with
         {
@@ -118,7 +159,6 @@ public sealed class LoginHandler(
         UserPortalAccount? account,
         string portalCode,
         string password,
-        string? deviceId,
         AuthPolicy policy,
         DateTimeOffset now)
     {
@@ -179,14 +219,6 @@ public sealed class LoginHandler(
         if (needsRehash)
         {
             user.SetPasswordHash(passwordHashingService.HashPassword(user, password));
-        }
-
-        if (!string.IsNullOrWhiteSpace(user.PrimaryDeviceId) &&
-            !string.Equals(user.PrimaryDeviceId, deviceId, StringComparison.Ordinal))
-        {
-            return new LoginEvaluationOutcome<AuthSessionResponse>(
-                Result.Failure<AuthSessionResponse>(DomainError.Forbidden(IdentityErrors.AuthLoginDeviceOtpRequired)),
-                PersistChanges: needsRehash);
         }
 
         user.RecordSuccessfulLogin(now);

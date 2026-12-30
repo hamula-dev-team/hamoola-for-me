@@ -15,7 +15,9 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
         DateTimeOffset expiresAt,
         DateTimeOffset absoluteExpiresAt,
         DateTimeOffset nowUtc,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? trustedDeviceId = null,
+        string? deviceName = null)
     {
         var rawToken = RefreshTokenCrypto.GenerateOpaqueToken();
         var hash = RefreshTokenCrypto.HashToken(rawToken);
@@ -29,7 +31,9 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
             absoluteExpiresAt,
             nowUtc,
             metadata.ClientIp,
-            metadata.UserAgent);
+            metadata.UserAgent,
+            trustedDeviceId: trustedDeviceId,
+            deviceName: deviceName ?? metadata.DeviceName);
 
         dbContext.Set<IdentityRefreshToken>().Add(entity);
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -125,7 +129,9 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
                 nowUtc,
                 metadata.ClientIp,
                 metadata.UserAgent,
-                token.TokenFamilyId);
+                token.TokenFamilyId,
+                token.TrustedDeviceId,
+                metadata.DeviceName ?? token.DeviceName);
 
             token.MarkRotated(replacement.Id, nowUtc);
             dbContext.Set<IdentityRefreshToken>().Add(replacement);
@@ -194,8 +200,9 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
         DateTimeOffset absoluteExpiresAt,
         DateTimeOffset nowUtc,
         int maxActiveSessions,
-        string? primaryDeviceId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? trustedDeviceId = null,
+        string? deviceName = null)
     {
         await using var ownedTx = dbContext.Database.CurrentTransaction is null
             ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
@@ -210,10 +217,18 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
                 expiresAt,
                 absoluteExpiresAt,
                 nowUtc,
-                cancellationToken);
+                cancellationToken,
+                trustedDeviceId,
+                deviceName);
 
             if (maxActiveSessions > 0)
             {
+                var primaryDeviceIds = await dbContext.TrustedDevices
+                    .AsNoTracking()
+                    .Where(x => x.UserId == userId && x.IsPrimary && x.RevokedAt == null)
+                    .Select(x => x.Id)
+                    .ToListAsync(cancellationToken);
+
                 var activeTokens = await dbContext.Set<IdentityRefreshToken>()
                     .AsNoTracking()
                     .Where(x => x.UserId == userId && x.RevokedAt == null && x.ExpiresAt > nowUtc)
@@ -224,8 +239,7 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
                 if (excess > 0)
                 {
                     var secondaryToRevoke = activeTokens
-                        .Where(x => string.IsNullOrWhiteSpace(primaryDeviceId) ||
-                                    !string.Equals(x.DeviceId, primaryDeviceId, StringComparison.Ordinal))
+                        .Where(x => !x.TrustedDeviceId.HasValue || !primaryDeviceIds.Contains(x.TrustedDeviceId.Value))
                         .Take(excess)
                         .Select(x => x.TokenFamilyId)
                         .Distinct()
@@ -291,7 +305,6 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
     public async Task<RevokeSecondarySessionStatus> RevokeSecondarySessionByFamilyAsync(
         Guid userId,
         Guid tokenFamilyId,
-        string? primaryDeviceId,
         string reason,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken)
@@ -302,7 +315,7 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
                         x.TokenFamilyId == tokenFamilyId &&
                         x.RevokedAt == null &&
                         x.ExpiresAt > nowUtc)
-            .Select(x => new { x.DeviceId })
+            .Select(x => new { x.TrustedDeviceId })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (active is null)
@@ -310,10 +323,16 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
             return RevokeSecondarySessionStatus.NotFound;
         }
 
-        if (!string.IsNullOrWhiteSpace(primaryDeviceId) &&
-            string.Equals(active.DeviceId, primaryDeviceId, StringComparison.Ordinal))
+        if (active.TrustedDeviceId.HasValue)
         {
-            return RevokeSecondarySessionStatus.IsPrimaryProtected;
+            var isPrimary = await dbContext.TrustedDevices
+                .AsNoTracking()
+                .AnyAsync(x => x.Id == active.TrustedDeviceId.Value && x.IsPrimary && x.RevokedAt == null, cancellationToken);
+
+            if (isPrimary)
+            {
+                return RevokeSecondarySessionStatus.IsPrimaryProtected;
+            }
         }
 
         await RevokeFamilySqlAsync(tokenFamilyId, reason, nowUtc, cancellationToken);
@@ -323,11 +342,16 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
     public async Task RevokeAllSecondarySessionsAsync(
         Guid userId,
         Guid? exceptFamilyId,
-        string? primaryDeviceId,
         string reason,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken)
     {
+        var primaryDeviceIds = await dbContext.TrustedDevices
+            .AsNoTracking()
+            .Where(x => x.UserId == userId && x.IsPrimary && x.RevokedAt == null)
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+
         var query = dbContext.Set<IdentityRefreshToken>()
             .Where(x => x.UserId == userId && x.RevokedAt == null);
 
@@ -336,9 +360,9 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
             query = query.Where(x => x.TokenFamilyId != exceptFamilyId.Value);
         }
 
-        if (!string.IsNullOrWhiteSpace(primaryDeviceId))
+        if (primaryDeviceIds.Count > 0)
         {
-            query = query.Where(x => x.DeviceId == null || x.DeviceId != primaryDeviceId);
+            query = query.Where(x => !x.TrustedDeviceId.HasValue || !primaryDeviceIds.Contains(x.TrustedDeviceId.Value));
         }
 
         await query.ExecuteUpdateAsync(
@@ -348,6 +372,73 @@ internal sealed class IdentityRefreshTokenRepository(IdentityDbContext dbContext
             cancellationToken);
 
         DetachTrackedTokens();
+    }
+
+    public async Task RevokeByTrustedDeviceAsync(
+        Guid trustedDeviceId,
+        string reason,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
+    {
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE identity.refresh_tokens
+            SET revoked_at = {nowUtc},
+                revoke_reason = {reason}
+            WHERE trusted_device_id = {trustedDeviceId}
+              AND revoked_at IS NULL
+            """,
+            cancellationToken);
+
+        DetachTrackedTokens();
+    }
+
+    public async Task RevokeOtherDevicesSessionsAsync(
+        Guid userId,
+        Guid? currentTrustedDeviceId,
+        string? currentDeviceId,
+        string reason,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
+    {
+        var query = dbContext.Set<IdentityRefreshToken>()
+            .Where(x => x.UserId == userId && x.RevokedAt == null);
+
+        if (currentTrustedDeviceId.HasValue)
+        {
+            query = query.Where(x => x.TrustedDeviceId != currentTrustedDeviceId.Value);
+        }
+        else if (!string.IsNullOrWhiteSpace(currentDeviceId))
+        {
+            var trimmedDeviceId = currentDeviceId.Trim();
+            query = query.Where(x => x.DeviceId != trimmedDeviceId);
+        }
+
+        await query.ExecuteUpdateAsync(
+            setters => setters
+                .SetProperty(x => x.RevokedAt, nowUtc)
+                .SetProperty(x => x.RevokeReason, reason),
+            cancellationToken);
+
+        DetachTrackedTokens();
+    }
+
+    public async Task<HashSet<Guid>> GetActiveTrustedDeviceIdsAsync(
+        Guid userId,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
+    {
+        var ids = await dbContext.Set<IdentityRefreshToken>()
+            .AsNoTracking()
+            .Where(x => x.UserId == userId &&
+                        x.TrustedDeviceId.HasValue &&
+                        x.RevokedAt == null &&
+                        x.ExpiresAt > nowUtc)
+            .Select(x => x.TrustedDeviceId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return ids.ToHashSet();
     }
 
     private async Task<int> RevokeFamilySqlAsync(

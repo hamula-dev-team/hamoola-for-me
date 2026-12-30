@@ -30,7 +30,6 @@ public sealed class User
     public DateTimeOffset? LockedUntil { get; private set; }
     public DateTimeOffset? LastLoginAt { get; private set; }
     public DateTimeOffset? OtpRateLimitResetAt { get; private set; }
-    public string? PrimaryDeviceId { get; private set; }
     public uint RowVersion { get; private set; }
 
     public bool HasPassword => !string.IsNullOrWhiteSpace(PasswordHash);
@@ -83,19 +82,6 @@ public sealed class User
     public void MarkPhoneVerified(DateTimeOffset now)
     {
         IsPhoneVerified = true;
-    }
-
-    public void AssignPrimaryDeviceIfUnset(string? deviceId)
-    {
-        if (string.IsNullOrWhiteSpace(PrimaryDeviceId) && !string.IsNullOrWhiteSpace(deviceId))
-        {
-            PrimaryDeviceId = deviceId.Trim();
-        }
-    }
-
-    public void AssignPrimaryDevice(string deviceId)
-    {
-        PrimaryDeviceId = deviceId.Trim();
     }
 
     public void MarkPendingDeletion()
@@ -176,7 +162,6 @@ public sealed class User
         PasswordHash = null;
         Email = null;
         EmailVerifiedAt = null;
-        PrimaryDeviceId = null;
         LockedUntil = null;
         FailedLoginAttempts = 0;
         FirstName = "DELETED";

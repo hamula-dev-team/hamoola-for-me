@@ -73,7 +73,6 @@ public sealed class ChangePasswordHandler(
         await refreshTokenRepository.RevokeAllSecondarySessionsAsync(
             command.UserId,
             currentFamilyId,
-            primaryDeviceId: null,
             "PASSWORD_CHANGED",
             now,
             cancellationToken);

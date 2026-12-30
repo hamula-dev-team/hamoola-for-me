@@ -141,10 +141,9 @@ class DeviceIdentityPhotoCaptureService implements IdentityPhotoCaptureService {
   }
 
   Future<Uint8List?> _sanitizePickedFile(XFile picked) async {
-
     final tempFile = File(picked.path);
     final compressedPath =
-        '${Directory.systemTemp.path}/hamoola_ship_${DateTime.now().microsecondsSinceEpoch}.jpg';
+        '${Directory.systemTemp.path}${Platform.pathSeparator}hamoola_shipper_cmp_${DateTime.now().microsecondsSinceEpoch}.jpg';
     File? compressedFile;
     try {
       final compressedXFile = await FlutterImageCompress.compressAndGetFile(
@@ -175,7 +174,7 @@ class DeviceIdentityPhotoCaptureService implements IdentityPhotoCaptureService {
     } on UnimplementedError catch (error) {
       throw PhotoCaptureException(error.message ?? 'compress_unavailable');
     } finally {
-      for (final f in [tempFile, ?compressedFile]) {
+      for (final f in <File>[tempFile, ?compressedFile]) {
         try {
           if (await f.exists()) await f.delete();
         } on FileSystemException {

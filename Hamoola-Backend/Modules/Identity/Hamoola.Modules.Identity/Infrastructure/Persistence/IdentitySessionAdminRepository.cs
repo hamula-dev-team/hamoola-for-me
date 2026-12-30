@@ -19,10 +19,10 @@ internal sealed class IdentitySessionAdminRepository(
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken)
     {
-        var primaryDeviceId = await dbContext.Set<User>()
+        var primaryTrustedDevice = await dbContext.TrustedDevices
             .AsNoTracking()
-            .Where(x => x.Id == userId)
-            .Select(x => x.PrimaryDeviceId)
+            .Where(x => x.UserId == userId && x.IsPrimary && x.RevokedAt == null)
+            .Select(x => new { x.Id, x.DeviceId })
             .FirstOrDefaultAsync(cancellationToken);
 
         var query = dbContext.Set<IdentityRefreshToken>()
@@ -43,6 +43,8 @@ internal sealed class IdentitySessionAdminRepository(
         var rows = await (
             from rt in query
             join pa in dbContext.Set<UserPortalAccount>().AsNoTracking() on rt.PortalAccountId equals pa.Id
+            join td in dbContext.TrustedDevices.AsNoTracking() on rt.TrustedDeviceId equals td.Id into tdJoin
+            from td in tdJoin.DefaultIfEmpty()
             orderby rt.CreatedAt descending
             select new AdminUserSessionItemDto(
                 rt.TokenFamilyId,
@@ -54,8 +56,11 @@ internal sealed class IdentitySessionAdminRepository(
                 rt.ExpiresAt,
                 rt.RevokedAt,
                 rt.RevokeReason,
-                primaryDeviceId != null && rt.DeviceId == primaryDeviceId,
-                rt.UserAgent))
+                primaryTrustedDevice != null &&
+                ((rt.TrustedDeviceId.HasValue && rt.TrustedDeviceId.Value == primaryTrustedDevice.Id) ||
+                 (rt.DeviceId != null && rt.DeviceId == primaryTrustedDevice.DeviceId)),
+                rt.UserAgent,
+                rt.DeviceName ?? (td != null ? td.DeviceName : null)))
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);

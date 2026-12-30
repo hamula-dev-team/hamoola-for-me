@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:driver_app/core/config/app_api_config.dart';
+import 'package:driver_app/core/device/device_info_service.dart';
 import 'package:driver_app/core/network/auth_http_client.dart';
 import 'package:driver_app/core/session/secure_token_storage.dart';
 import 'package:driver_app/features/verification/domain/driver_verification_models.dart';
@@ -66,27 +67,35 @@ abstract interface class IdentityAuthTransport {
 class HttpIdentityAuthTransport implements IdentityAuthTransport {
   HttpIdentityAuthTransport({
     http.Client? client,
+    DeviceInfoService? deviceInfoService,
     Duration timeout = const Duration(seconds: 15),
   }) : this._withFields(
           client: client ?? http.Client(),
+          deviceInfoService: deviceInfoService ?? DeviceInfoService.instance,
           timeout: timeout,
         );
 
   HttpIdentityAuthTransport._withFields({
     required this._client,
+    required this._deviceInfoService,
     required this._timeout,
   });
 
   final http.Client _client;
+  final DeviceInfoService _deviceInfoService;
   final Duration _timeout;
 
-  Map<String, String> _headers(String languageCode, String? deviceId) {
+  Future<Map<String, String>> _headers(
+    String languageCode,
+    String? deviceId,
+  ) async {
     final normalizedLang = languageCode.trim().toLowerCase() == 'en' ? 'en' : 'ar';
+    final deviceMetadata = await _deviceInfoService.getMetadata();
     return <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       'Accept-Language': normalizedLang,
-      'X-Client-Platform': AppApiConfig.clientPlatformHeaderValue,
+      ...deviceMetadata.toHeaders(),
       if (deviceId != null && deviceId.isNotEmpty) 'X-Device-Id': deviceId,
     };
   }
@@ -99,10 +108,11 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
   }) async {
     late http.Response response;
     try {
+      final headers = await _headers(languageCode, deviceId);
       response = await _client
           .post(
             AppApiConfig.refreshUri(),
-            headers: _headers(languageCode, deviceId),
+            headers: headers,
             body: jsonEncode(<String, dynamic>{'refreshToken': refreshToken}),
           )
           .timeout(_timeout);
@@ -155,10 +165,11 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
   }) async {
     late http.Response response;
     try {
+      final headers = await _headers(languageCode, deviceId);
       response = await _client
           .post(
             AppApiConfig.loginUri(),
-            headers: _headers(languageCode, deviceId),
+            headers: headers,
             body: jsonEncode(<String, dynamic>{
               'portalCode': portalCode,
               'countryCode': countryCode,
@@ -197,10 +208,11 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
     String? deviceId,
   }) async {
     try {
+      final headers = await _headers(languageCode, deviceId);
       await _client
           .post(
             AppApiConfig.logoutUri(),
-            headers: _headers(languageCode, deviceId),
+            headers: headers,
             body: jsonEncode(<String, dynamic>{'refreshToken': refreshToken}),
           )
           .timeout(const Duration(seconds: 6));

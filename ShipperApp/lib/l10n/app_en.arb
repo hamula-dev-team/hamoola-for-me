@@ -2269,9 +2269,9 @@
   "@screenOtpDeviceSubtitle": {
     "description": "Subtitle on OtpVerificationScreen when verifying a new device login challenge."
   },
-  "screenAccountSessionsMenu": "Active Sessions & Devices",
+  "screenAccountSessionsMenu": "Manage Devices",
   "@screenAccountSessionsMenu": {
-    "description": "Menu row label on AccountTabView opening SessionsScreen."
+    "description": "Menu row label on AccountTabView opening Manage Devices screen."
   },
   "screenAccountDeleteMenu": "Delete Account",
   "@screenAccountDeleteMenu": {
@@ -2386,65 +2386,93 @@
   "@screenChangePasswordSuccess": {
     "description": "Success message after changing password on ChangePasswordScreen."
   },
-  "screenSessionsTitle": "Active Sessions & Devices",
+  "screenSessionsTitle": "Manage Devices",
   "@screenSessionsTitle": {
-    "description": "Title on SessionsScreen."
+    "description": "Title on Manage Devices screen."
   },
-  "screenSessionsSubtitle": "Your primary device is protected and cannot be revoked directly; you may promote this device to primary.",
+  "screenSessionsSubtitle": "Your primary device is protected and cannot be removed directly; you may set this device as primary or remove other devices.",
   "@screenSessionsSubtitle": {
-    "description": "Subtitle on SessionsScreen."
+    "description": "Subtitle on Manage Devices screen."
   },
-  "screenSessionsEmpty": "No active sessions found.",
+  "screenSessionsEmpty": "No trusted devices found.",
   "@screenSessionsEmpty": {
-    "description": "Empty state on SessionsScreen."
+    "description": "Empty state on Manage Devices screen."
   },
   "screenSessionsPrimaryBadge": "Primary Device",
   "@screenSessionsPrimaryBadge": {
-    "description": "Badge on SessionsScreen for the primary device."
+    "description": "Badge on Manage Devices screen for the primary device."
   },
-  "screenSessionsSecondaryBadge": "Secondary Device",
-  "@screenSessionsSecondaryBadge": {
-    "description": "Badge on SessionsScreen for a secondary device."
+  "screenSessionsCurrentDeviceBadge": "Current Device",
+  "@screenSessionsCurrentDeviceBadge": {
+    "description": "Badge on Manage Devices screen for the current device."
   },
-  "screenSessionsCurrentBadge": "Current Session",
-  "@screenSessionsCurrentBadge": {
-    "description": "Badge on SessionsScreen for the active device session."
+  "screenSessionsActiveBadge": "Active",
+  "@screenSessionsActiveBadge": {
+    "description": "Badge on Manage Devices screen when the device has an active session."
   },
-  "screenSessionsRevokeBtn": "Revoke Session",
-  "@screenSessionsRevokeBtn": {
-    "description": "Action button on SessionsScreen to revoke a secondary session."
+  "screenSessionsLastLoginLabel": "Last login",
+  "@screenSessionsLastLoginLabel": {
+    "description": "Label for the last login timestamp on a trusted device card."
   },
-  "screenSessionsRevokeOthersBtn": "Revoke All Secondary Sessions",
-  "@screenSessionsRevokeOthersBtn": {
-    "description": "Action button on SessionsScreen to revoke all secondary sessions."
+  "screenSessionsPlatformAndroid": "Android",
+  "@screenSessionsPlatformAndroid": {
+    "description": "Localized Android platform label on Manage Devices screen."
   },
-  "screenSessionsPromoteBtn": "Set This Device as Primary",
+  "screenSessionsPlatformIos": "iPhone",
+  "@screenSessionsPlatformIos": {
+    "description": "Localized iOS platform label on Manage Devices screen."
+  },
+  "screenSessionsPlatformWeb": "Web",
+  "@screenSessionsPlatformWeb": {
+    "description": "Localized Web platform label on Manage Devices screen."
+  },
+  "screenSessionsPlatformOther": "Device",
+  "@screenSessionsPlatformOther": {
+    "description": "Localized fallback platform label on Manage Devices screen."
+  },
+  "screenSessionsRemoveBtn": "Remove Device",
+  "@screenSessionsRemoveBtn": {
+    "description": "Action button on Manage Devices screen to remove a non-primary device."
+  },
+  "screenSessionsRemoveTitle": "Remove Device",
+  "@screenSessionsRemoveTitle": {
+    "description": "Dialog title on Manage Devices screen for removing a trusted device."
+  },
+  "screenSessionsRemoveSubtitle": "Enter your current password to confirm removing this device from trusted devices.",
+  "@screenSessionsRemoveSubtitle": {
+    "description": "Dialog subtitle on Manage Devices screen for removing a trusted device."
+  },
+  "screenSessionsLogoutOthersBtn": "Log out from all other devices",
+  "@screenSessionsLogoutOthersBtn": {
+    "description": "Action button on Manage Devices screen to log out from all other devices."
+  },
+  "screenSessionsPromoteBtn": "Set as Primary Device",
   "@screenSessionsPromoteBtn": {
-    "description": "Action button on SessionsScreen to promote the current device to primary."
+    "description": "Action button on Manage Devices screen to promote the current device to primary."
   },
   "screenSessionsPromoteTitle": "Set Primary Device",
   "@screenSessionsPromoteTitle": {
-    "description": "Dialog title on SessionsScreen for primary device promotion."
+    "description": "Dialog title on Manage Devices screen for primary device promotion."
   },
-  "screenSessionsPromoteSubtitle": "Enter your current password to promote this device as your primary device.",
+  "screenSessionsPromoteSubtitle": "Enter your current password to confirm setting this device as your primary device.",
   "@screenSessionsPromoteSubtitle": {
-    "description": "Dialog subtitle on SessionsScreen for primary device promotion."
+    "description": "Dialog subtitle on Manage Devices screen for primary device promotion."
   },
   "screenSessionsCancelBtn": "Cancel",
   "@screenSessionsCancelBtn": {
-    "description": "Cancel button in SessionsScreen dialog."
+    "description": "Cancel button in Manage Devices dialog."
   },
   "screenSessionsConfirmBtn": "Confirm",
   "@screenSessionsConfirmBtn": {
-    "description": "Confirm button in SessionsScreen dialog."
+    "description": "Confirm button in Manage Devices dialog."
   },
-  "screenSessionsRevokedSuccess": "Session revoked successfully.",
-  "@screenSessionsRevokedSuccess": {
-    "description": "Success message after revoking a single secondary session."
+  "screenSessionsRemovedSuccess": "Device removed successfully.",
+  "@screenSessionsRemovedSuccess": {
+    "description": "Success message after removing a trusted device."
   },
-  "screenSessionsRevokeOthersSuccess": "All secondary sessions revoked successfully.",
-  "@screenSessionsRevokeOthersSuccess": {
-    "description": "Success message after revoking all secondary sessions."
+  "screenSessionsLogoutOthersSuccess": "Logged out from all other devices successfully.",
+  "@screenSessionsLogoutOthersSuccess": {
+    "description": "Success message after logging out from all other devices."
   },
   "screenSessionsPromotedSuccess": "This device has been set as your primary device.",
   "@screenSessionsPromotedSuccess": {

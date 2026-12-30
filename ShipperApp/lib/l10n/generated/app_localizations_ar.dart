@@ -1710,7 +1710,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'تم رصد دخول من جهاز جديد. أدخل رمز التحقق المرسل إلى رقمك للمتابعة.';
 
   @override
-  String get screenAccountSessionsMenu => 'الجلسات والأجهزة النشطة';
+  String get screenAccountSessionsMenu => 'إدارة الأجهزة';
 
   @override
   String get screenAccountDeleteMenu => 'حذف الحساب';
@@ -1803,39 +1803,62 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenChangePasswordSuccess => 'تم تحديث كلمة المرور بنجاح.';
 
   @override
-  String get screenSessionsTitle => 'الجلسات والأجهزة النشطة';
+  String get screenSessionsTitle => 'إدارة الأجهزة';
 
   @override
   String get screenSessionsSubtitle =>
-      'الجهاز الرئيسي محمي ولا يمكن حذفه مباشرة؛ يمكنك ترقية هذا الجهاز ليصبح الجهاز الرئيسي.';
+      'الجهاز الرئيسي محمي ولا يمكن إزالته مباشرة؛ يمكنك تعيين هذا الجهاز كجهاز رئيسي أو إزالة الأجهزة الأخرى.';
 
   @override
-  String get screenSessionsEmpty => 'لا توجد جلسات نشطة حالياً.';
+  String get screenSessionsEmpty => 'لا توجد أجهزة موثوقة حالياً.';
 
   @override
   String get screenSessionsPrimaryBadge => 'الجهاز الرئيسي';
 
   @override
-  String get screenSessionsSecondaryBadge => 'جهاز ثانوي';
+  String get screenSessionsCurrentDeviceBadge => 'الجهاز الحالي';
 
   @override
-  String get screenSessionsCurrentBadge => 'الجلسة الحالية';
+  String get screenSessionsActiveBadge => 'نشط';
 
   @override
-  String get screenSessionsRevokeBtn => 'إنهاء الجلسة';
+  String get screenSessionsLastLoginLabel => 'آخر تسجيل دخول';
 
   @override
-  String get screenSessionsRevokeOthersBtn => 'إنهاء جميع الجلسات الثانوية';
+  String get screenSessionsPlatformAndroid => 'أندرويد';
 
   @override
-  String get screenSessionsPromoteBtn => 'تعيين هذا الجهاز كجهاز رئيسي';
+  String get screenSessionsPlatformIos => 'آيفون';
+
+  @override
+  String get screenSessionsPlatformWeb => 'الويب';
+
+  @override
+  String get screenSessionsPlatformOther => 'جهاز';
+
+  @override
+  String get screenSessionsRemoveBtn => 'إزالة الجهاز';
+
+  @override
+  String get screenSessionsRemoveTitle => 'إزالة الجهاز';
+
+  @override
+  String get screenSessionsRemoveSubtitle =>
+      'أدخل كلمة المرور الحالية لتأكيد إزالة هذا الجهاز من الأجهزة الموثوقة.';
+
+  @override
+  String get screenSessionsLogoutOthersBtn =>
+      'تسجيل الخروج من جميع الأجهزة الأخرى';
+
+  @override
+  String get screenSessionsPromoteBtn => 'تعيين كجهاز رئيسي';
 
   @override
   String get screenSessionsPromoteTitle => 'تعيين الجهاز الرئيسي';
 
   @override
   String get screenSessionsPromoteSubtitle =>
-      'أدخل كلمة المرور الحالية لتأكيد تعيين هذا الهاتف كجهازك الرئيسي.';
+      'أدخل كلمة المرور الحالية لتأكيد تعيين هذا الجهاز كجهازك الرئيسي.';
 
   @override
   String get screenSessionsCancelBtn => 'إلغاء';
@@ -1844,11 +1867,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenSessionsConfirmBtn => 'تأكيد';
 
   @override
-  String get screenSessionsRevokedSuccess => 'تم إنهاء الجلسة بنجاح.';
+  String get screenSessionsRemovedSuccess => 'تمت إزالة الجهاز بنجاح.';
 
   @override
-  String get screenSessionsRevokeOthersSuccess =>
-      'تم إنهاء جميع الجلسات الثانوية بنجاح.';
+  String get screenSessionsLogoutOthersSuccess =>
+      'تم تسجيل الخروج من جميع الأجهزة الأخرى بنجاح.';
 
   @override
   String get screenSessionsPromotedSuccess =>

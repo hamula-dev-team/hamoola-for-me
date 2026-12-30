@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:driver_app/core/config/app_api_config.dart';
+import 'package:driver_app/core/device/device_info_service.dart';
 import 'package:driver_app/core/l10n/locale_controller.dart';
 import 'package:driver_app/core/network/auth_http_client.dart';
 import 'package:driver_app/core/network/connectivity_service.dart';
@@ -29,6 +30,7 @@ Future<void> main() async {
 
   await Future.wait<void>([
     CountryCodeOption.loadCachedOrDefault(),
+    DeviceInfoService.instance.getMetadata(),
     sessionController.restoreSession(),
   ]);
   unawaited(connectivityService.start());

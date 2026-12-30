@@ -558,14 +558,14 @@ public sealed class IdentityWave6IntegrationTests
                 Assert.True(foundInHistory);
             }
 
-            // Verify user detail now shows DELETED and anonymized phone + masked PrimaryDeviceId
+            // Verify user detail now shows DELETED and anonymized phone + masked PrimaryDeviceName
             var deletedDetailResp = await client.GetAsync($"/api/v1/admin/identity/users/{createdUserId}", ct);
             Assert.Equal(HttpStatusCode.OK, deletedDetailResp.StatusCode);
             using var deletedDetailJson = JsonDocument.Parse(await deletedDetailResp.Content.ReadAsStringAsync(ct));
             var deletedData = deletedDetailJson.RootElement.GetProperty("data");
             Assert.Equal("DELETED", deletedData.GetProperty("globalStatus").GetString());
             Assert.Equal("********", deletedData.GetProperty("phoneNumber").GetString());
-            Assert.Equal(JsonValueKind.Null, deletedData.GetProperty("primaryDeviceId").ValueKind);
+            Assert.Equal(JsonValueKind.Null, deletedData.GetProperty("primaryDeviceName").ValueKind);
 
             // Verify OTP logs for DELETED user mask CountryCode and PhoneNumber
             var deletedOtpResp = await client.GetAsync($"/api/v1/admin/identity/users/{createdUserId}/otp-logs?page=1&pageSize=20", ct);

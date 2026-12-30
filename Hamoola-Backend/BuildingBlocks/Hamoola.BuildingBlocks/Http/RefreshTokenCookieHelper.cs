@@ -17,9 +17,12 @@ public static class RefreshTokenCookieHelper
         bool IsMobile,
         string? DeviceId,
         string? ClientIp,
-        string? UserAgent);
+        string? UserAgent,
+        string? DeviceName = null,
+        string? DeviceModel = null,
+        string? OsName = null);
 
-    /// <summary>Extracts normalized client platform, device id, IP, and User-Agent from HTTP headers.</summary>
+    /// <summary>Extracts normalized client platform, device id, IP, User-Agent, and device headers from HTTP requests.</summary>
     public static RefreshClientMetadata ExtractClientMetadata(HttpContext httpContext)
     {
         var platformHeader = httpContext.Request.Headers[RefreshTokenCrypto.ClientPlatformHeader].FirstOrDefault();
@@ -34,17 +37,35 @@ public static class RefreshTokenCookieHelper
         }
 
         var userAgent = httpContext.Request.Headers.UserAgent.FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(userAgent) && userAgent.Length > 256)
+        if (!string.IsNullOrWhiteSpace(userAgent) && userAgent.Length > 512)
         {
-            userAgent = userAgent[..256];
+            userAgent = userAgent[..512];
         }
+
+        var deviceName = NormalizeHeaderValue(httpContext.Request.Headers[RefreshTokenCrypto.DeviceNameHeader].FirstOrDefault(), 120);
+        var deviceModel = NormalizeHeaderValue(httpContext.Request.Headers[RefreshTokenCrypto.DeviceModelHeader].FirstOrDefault(), 120);
+        var osName = NormalizeHeaderValue(httpContext.Request.Headers[RefreshTokenCrypto.DeviceOsHeader].FirstOrDefault(), 60);
 
         return new RefreshClientMetadata(
             clientPlatform,
             RefreshTokenCrypto.IsMobileClient(clientPlatform),
             deviceId,
             ip,
-            userAgent);
+            userAgent,
+            deviceName,
+            deviceModel,
+            osName);
+    }
+
+    private static string? NormalizeHeaderValue(string? rawValue, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            return null;
+        }
+
+        var trimmed = rawValue.Trim();
+        return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];
     }
 
     /// <summary>Resolves incoming refresh token from optional JSON body (mobile) or HttpOnly cookie (web).</summary>

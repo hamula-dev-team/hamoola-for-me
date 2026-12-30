@@ -14,7 +14,7 @@ import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/core/utils/command.dart';
 import 'package:shipper_app/features/auth/data/auth_repository.dart';
-import 'package:shipper_app/features/auth/presentation/screens/sessions_screen.dart';
+import 'package:shipper_app/features/auth/presentation/screens/manage_devices_screen.dart';
 import 'package:shipper_app/features/home/presentation/widgets/account_tab_view.dart';
 import 'package:shipper_app/features/home/presentation/widgets/account_verification_banner.dart';
 import 'package:shipper_app/features/home/presentation/widgets/home_tab_view.dart';
@@ -243,38 +243,39 @@ class _FakeLostImagePicker extends ImagePicker {
 }
 
 class _MatrixAuthRepo implements AuthRepository {
-  int listSessionsCalls = 0;
-  int revokeSessionCalls = 0;
-  ApiResult<List<UserSessionItem>>? listSessionsResult;
-  ApiResult<void>? revokeSessionResult;
+  int listDevicesCalls = 0;
+  int removeDeviceCalls = 0;
+  ApiResult<List<UserTrustedDevice>>? listDevicesResult;
+  ApiResult<void>? removeDeviceResult;
 
   @override
-  Future<ApiResult<List<UserSessionItem>>> listSessions({
+  Future<ApiResult<List<UserTrustedDevice>>> listDevices({
     required String languageCode,
   }) async {
-    listSessionsCalls++;
-    return listSessionsResult ?? const Ok(<UserSessionItem>[]);
+    listDevicesCalls++;
+    return listDevicesResult ?? const Ok(<UserTrustedDevice>[]);
   }
 
   @override
-  Future<ApiResult<void>> revokeSession({
-    required String tokenFamilyId,
-    required String languageCode,
-  }) async {
-    revokeSessionCalls++;
-    return revokeSessionResult ?? const Ok<void>(null);
-  }
-
-  @override
-  Future<ApiResult<void>> revokeAllOtherSessions({
+  Future<ApiResult<void>> promotePrimaryDevice({
+    required String deviceRecordId,
+    required String currentPassword,
     required String languageCode,
   }) async =>
       const Ok<void>(null);
 
   @override
-  Future<ApiResult<void>> setPrimaryDevice({
+  Future<ApiResult<void>> removeDevice({
+    required String deviceRecordId,
     required String currentPassword,
-    required String? deviceId,
+    required String languageCode,
+  }) async {
+    removeDeviceCalls++;
+    return removeDeviceResult ?? const Ok<void>(null);
+  }
+
+  @override
+  Future<ApiResult<void>> logoutOtherDevices({
     required String languageCode,
   }) async =>
       const Ok<void>(null);
@@ -1224,16 +1225,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(syncCalls, beforeProfileSyncCalls);
 
-      // D) SessionsScreen: GET failure ("تعذر جلب البيانات") and write revoke failure ("انت غير متصل بالانترنت").
+      // D) ManageDevicesScreen (Manage Devices): GET failure ("تعذر جلب البيانات") and write remove failure ("انت غير متصل بالانترنت").
       final sessionsFailRepo = _MatrixAuthRepo()
-        ..listSessionsResult = const Failure<List<UserSessionItem>>(
+        ..listDevicesResult = const Failure<List<UserTrustedDevice>>(
           'No internet',
           isNetworkError: true,
         );
 
       await tester.pumpWidget(
         _wrapApp(
-          SessionsScreen(
+          ManageDevicesScreen(
             localeController: locale,
             sessionController: activeSession,
             authRepository: sessionsFailRepo,
@@ -1243,42 +1244,46 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('تعذر جلب البيانات'), findsOneWidget);
-      final beforeListCalls = sessionsFailRepo.listSessionsCalls;
+      final beforeListCalls = sessionsFailRepo.listDevicesCalls;
       await tester.tap(find.text('حاول مرة أخرى'));
       await tester.pumpAndSettle();
-      expect(sessionsFailRepo.listSessionsCalls, beforeListCalls);
+      expect(sessionsFailRepo.listDevicesCalls, beforeListCalls);
 
       final sessionsWriteFailRepo = _MatrixAuthRepo()
-        ..listSessionsResult = Ok([
-          UserSessionItem(
-            tokenFamilyId: 'fam-1',
-            clientPlatform: 'MOBILE_SHIPPER',
-            deviceId: 'dev-1',
-            clientIp: '127.0.0.1',
-            createdAt: DateTime.utc(2026, 1, 1),
-            expiresAt: DateTime.utc(2026, 2, 1),
-            isPrimaryDevice: true,
-            isCurrentSession: true,
+        ..listDevicesResult = Ok([
+          UserTrustedDevice(
+            deviceRecordId: 'dev-rec-1',
+            deviceName: 'Samsung Galaxy S23',
+            deviceModel: 'SM-S911B',
+            osName: 'Android 14',
+            clientPlatform: 'MOBILE_ANDROID',
+            isPrimary: true,
+            isCurrentDevice: true,
+            hasActiveSession: true,
+            firstTrustedAt: DateTime.utc(2026, 1, 1),
+            lastLoginAt: DateTime.utc(2026, 2, 1),
           ),
-          UserSessionItem(
-            tokenFamilyId: 'fam-2',
-            clientPlatform: 'MOBILE_SHIPPER',
-            deviceId: 'dev-2',
-            clientIp: '127.0.0.2',
-            createdAt: DateTime.utc(2026, 1, 2),
-            expiresAt: DateTime.utc(2026, 2, 2),
-            isPrimaryDevice: false,
-            isCurrentSession: false,
+          UserTrustedDevice(
+            deviceRecordId: 'dev-rec-2',
+            deviceName: 'LG Stylo 6',
+            deviceModel: 'LM-Q730',
+            osName: 'Android 11',
+            clientPlatform: 'MOBILE_ANDROID',
+            isPrimary: false,
+            isCurrentDevice: false,
+            hasActiveSession: false,
+            firstTrustedAt: DateTime.utc(2026, 1, 2),
+            lastLoginAt: DateTime.utc(2026, 2, 2),
           ),
         ])
-        ..revokeSessionResult = const Failure<void>(
+        ..removeDeviceResult = const Failure<void>(
           'Offline',
           isNetworkError: true,
         );
 
       await tester.pumpWidget(
         _wrapApp(
-          SessionsScreen(
+          ManageDevicesScreen(
             key: UniqueKey(),
             localeController: locale,
             sessionController: activeSession,
@@ -1288,14 +1293,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('إنهاء الجلسة'));
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('إزالة الجهاز'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Pass1234');
+      await tester.tap(find.text('تأكيد'));
       await tester.pumpAndSettle();
 
       expect(find.text('انت غير متصل بالانترنت'), findsOneWidget);
-      final beforeRevokeCalls = sessionsWriteFailRepo.revokeSessionCalls;
+      final beforeRemoveCalls = sessionsWriteFailRepo.removeDeviceCalls;
       await tester.tap(find.text('حاول مرة أخرى'));
       await tester.pumpAndSettle();
-      expect(sessionsWriteFailRepo.revokeSessionCalls, beforeRevokeCalls);
+      expect(sessionsWriteFailRepo.removeDeviceCalls, beforeRemoveCalls);
     },
   );
 
@@ -1469,7 +1479,7 @@ void main() {
           loadRemoteOnInit: true,
         ),
         ProfileDocumentsScreen(sessionController: session),
-        SessionsScreen(
+        ManageDevicesScreen(
           localeController: locale,
           sessionController: session,
           authRepository: authRepo,

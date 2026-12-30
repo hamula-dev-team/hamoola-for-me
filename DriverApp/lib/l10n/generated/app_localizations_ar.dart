@@ -775,7 +775,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenAccountChangePassword => 'تغيير كلمة المرور';
 
   @override
-  String get screenAccountSessionsMenu => 'الجلسات والأجهزة النشطة';
+  String get screenAccountSessionsMenu => 'إدارة الأجهزة';
 
   @override
   String get screenAccountBiometricLogin => 'استخدام البصمة لتسجيل الدخول';
@@ -858,43 +858,71 @@ class AppLocalizationsAr extends AppLocalizations {
   String get screenChangePasswordSuccess => 'تم تغيير كلمة المرور بنجاح.';
 
   @override
-  String get screenSessionsTitle => 'الجلسات والأجهزة النشطة';
+  String get screenSessionsTitle => 'إدارة الأجهزة';
 
   @override
   String get screenSessionsCurrentBadge => 'الجهاز الحالي';
 
   @override
-  String get screenSessionsPrimaryBadge => 'الجهاز الأساسي';
+  String get screenSessionsPrimaryBadge => 'الجهاز الرئيسي';
 
   @override
-  String get screenSessionsRevokeBtn => 'إنهاء الجلسة';
+  String get screenSessionsActiveBadge => 'نشط';
 
   @override
-  String get screenSessionsRevokeSuccess => 'تم إنهاء الجلسة بنجاح.';
+  String get screenSessionsRevokeBtn => 'إزالة الجهاز';
 
   @override
-  String get screenSessionsRevokeOthersBtn => 'إنهاء جميع الجلسات الأخرى';
+  String get screenDevicesRemoveTitle => 'إزالة الجهاز';
+
+  @override
+  String get screenDevicesRemoveSubtitle =>
+      'أدخل كلمة المرور الحالية لتأكيد إزالة هذا الجهاز وإنهاء جميع جلساته.';
+
+  @override
+  String get screenSessionsRevokeSuccess => 'تمت إزالة الجهاز بنجاح.';
+
+  @override
+  String get screenSessionsRevokeOthersBtn =>
+      'تسجيل الخروج من جميع الأجهزة الأخرى';
 
   @override
   String get screenSessionsRevokeOthersSuccess =>
-      'تم إنهاء جميع الجلسات الثانوية الأخرى بنجاح.';
+      'تم تسجيل الخروج من جميع الأجهزة الأخرى مع بقائها معتمدة.';
 
   @override
-  String get screenSessionsSetPrimaryBtn => 'تعيين كجهاز أساسي';
+  String get screenSessionsSetPrimaryBtn => 'تعيين كجهاز رئيسي';
 
   @override
-  String get screenSessionsSetPrimaryTitle => 'تعيين الجهاز الأساسي';
+  String get screenSessionsSetPrimaryTitle => 'تعيين كجهاز رئيسي';
 
   @override
   String get screenSessionsSetPrimarySubtitle =>
-      'أدخل كلمة المرور الحالية لتأكيد تعيين هذا الجهاز كجهاز أساسي محمي.';
+      'أدخل كلمة المرور الحالية لتأكيد تعيين هذا الجهاز كجهاز رئيسي.';
 
   @override
   String get screenSessionsSetPrimarySuccess =>
-      'تم تعيين هذا الجهاز كجهاز أساسي بنجاح.';
+      'تم تعيين هذا الجهاز كجهاز رئيسي بنجاح.';
 
   @override
-  String get screenSessionsEmpty => 'لا توجد جلسات نشطة أخرى.';
+  String screenDevicesLastLoginLabel(String date) {
+    return 'آخر تسجيل دخول: $date';
+  }
+
+  @override
+  String get screenDevicesPlatformAndroid => 'أندرويد';
+
+  @override
+  String get screenDevicesPlatformIos => 'آيفون';
+
+  @override
+  String get screenDevicesPlatformWeb => 'الويب';
+
+  @override
+  String get screenDevicesPlatformUnknown => 'جهاز آخر';
+
+  @override
+  String get screenSessionsEmpty => 'لا توجد أجهزة معتمدة.';
 
   @override
   String get screenProfileDocSubmitBtn => 'إرسال';

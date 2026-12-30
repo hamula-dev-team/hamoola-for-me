@@ -73,6 +73,20 @@
       "USER_SESSION_REVOKED": "Revoked by User",
       "EXPIRED": "Expired",
       "ROTATED": "Token Rotated"
+    },
+    "trustSource": {
+      "OTP_LOGIN": "OTP Login",
+      "REGISTRATION": "Account Registration",
+      "DEVICE_VERIFICATION": "Device Verification",
+      "BIOMETRIC": "Biometric Verification",
+      "ADMIN": "Admin Approval"
+    },
+    "deviceRevokeReason": {
+      "ADMIN_REVOKED": "Revoked by Admin",
+      "ADMIN_REVOKED_ALL": "All Devices Revoked by Admin",
+      "ADMIN_RESET_PRIMARY": "Primary Device Reset by Admin",
+      "USER_REVOKED": "Revoked by User",
+      "EXPIRED": "Trust Expired"
     }
   },
   "validation": {
@@ -141,7 +155,7 @@
       "deletedAccount": "Deleted Account",
       "tabs": {
         "overview": "Overview & User Portals",
-        "sessionsAndOtp": "Active Sessions & OTP",
+        "sessionsAndOtp": "Devices, Sessions & OTP",
         "termsAcceptances": "Terms Acceptances"
       },
       "pendingDeletionBannerTitle": "Account deletion request under admin review — operations locked and data preserved",
@@ -193,6 +207,7 @@
       "sessionExpiredBadge": "Expired",
       "revokeSessionBtn": "Revoke Session",
       "revokeAllSessionsBtn": "Revoke All Active Sessions",
+      "sessionDeviceName": "Device Name",
       "sessionDeviceId": "Device ID",
       "sessionClientIp": "IP Address",
       "sessionStartedAt": "Started At",
@@ -201,6 +216,26 @@
       "sessionRevokeReasonLabel": "Revoke Reason",
       "sessionUserAgent": "App / Browser",
       "sessionsEmpty": "No sessions recorded for this filter.",
+      "trustedDevicesCardTitle": "Trusted Devices",
+      "trustedDevicesEmpty": "No trusted devices recorded for this user.",
+      "revokeDeviceTrustBtn": "Revoke Trust",
+      "resetPrimaryDeviceBtn": "Reset Primary Device",
+      "revokeAllDevicesBtn": "Revoke All Devices",
+      "deviceActiveSessionBadge": "Active Session",
+      "deviceTrustedBadge": "Trusted",
+      "deviceRevokedBadge": "Revoked",
+      "devicePermanentTrust": "Permanent",
+      "deviceFields": {
+        "platform": "Platform",
+        "modelAndOs": "Model & OS",
+        "trustSource": "Trust Source",
+        "trustExpiresAt": "Trust Expires",
+        "firstTrustedAt": "First Trusted",
+        "lastLoginAt": "Last Login",
+        "lastSeenIp": "Last Seen IP",
+        "revokedAt": "Revoked At",
+        "revokeReason": "Revoke Reason"
+      },
       "otpCardTitle": "OTP Diagnostic Logs",
       "otpPurposeAll": "All Purposes",
       "resetOtpRateLimitBtn": "Reset Hourly OTP Limit",
@@ -330,6 +365,9 @@
         "restorePortal": "Confirm Portal Restoration (SUPER_ADMIN)",
         "revokeSession": "Revoke User Session",
         "revokeAllSessions": "Revoke All Active Sessions",
+        "revokeTrustedDevice": "Revoke Device Trust",
+        "resetPrimaryDevice": "Reset Primary Device",
+        "revokeAllTrustedDevices": "Revoke All Trusted Devices",
         "resetOtpRateLimit": "Reset Hourly OTP Rate Limit"
       },
       "changePhone": {

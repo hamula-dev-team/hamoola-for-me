@@ -194,6 +194,50 @@ internal sealed class IdentityUserAdminRepository(IdentityDbContext dbContext) :
             .ToListAsync(cancellationToken);
 
         var isDeleted = user.GlobalStatus == UserGlobalStatus.Deleted;
+        var now = DateTimeOffset.UtcNow;
+
+        var trustedDeviceItems = new List<AdminTrustedDeviceItemDto>();
+        string? primaryDeviceName = null;
+
+        if (!isDeleted)
+        {
+            var devices = await dbContext.TrustedDevices
+                .AsNoTracking()
+                .Where(x => x.UserId == userId)
+                .OrderByDescending(x => x.RevokedAt == null)
+                .ThenByDescending(x => x.IsPrimary)
+                .ThenByDescending(x => x.LastLoginAt)
+                .ToListAsync(cancellationToken);
+
+            var activeSessionDeviceIds = (await dbContext.Set<IdentityRefreshToken>()
+                .AsNoTracking()
+                .Where(x => x.UserId == userId && x.TrustedDeviceId.HasValue && x.RevokedAt == null && x.ExpiresAt > now)
+                .Select(x => x.TrustedDeviceId!.Value)
+                .Distinct()
+                .ToListAsync(cancellationToken))
+                .ToHashSet();
+
+            primaryDeviceName = devices
+                .FirstOrDefault(x => x.IsPrimary && x.RevokedAt == null && (!x.TrustExpiresAt.HasValue || x.TrustExpiresAt > now))
+                ?.DeviceName;
+
+            trustedDeviceItems = devices.Select(d => new AdminTrustedDeviceItemDto(
+                d.Id,
+                d.DeviceName,
+                d.DeviceModel,
+                d.OsName,
+                d.ClientPlatform,
+                d.IsPrimary,
+                d.TrustSource,
+                d.TrustExpiresAt,
+                d.FirstTrustedAt,
+                d.LastLoginAt,
+                d.LastSeenIp,
+                d.RevokedAt,
+                d.RevokeReason,
+                activeSessionDeviceIds.Contains(d.Id))).ToList();
+        }
+
         var accountItems = accounts.Select(a => new AdminPortalAccountItemDto(
             a.Id,
             a.PortalCode,
@@ -217,10 +261,11 @@ internal sealed class IdentityUserAdminRepository(IdentityDbContext dbContext) :
             user.FailedLoginAttempts,
             user.LockedUntil,
             user.LastLoginAt,
-            isDeleted ? null : user.PrimaryDeviceId,
+            primaryDeviceName,
             user.CreatedAt,
             RowVersionToken.Format(user.RowVersion),
-            accountItems);
+            accountItems,
+            trustedDeviceItems);
     }
 
     public Task<Result> LockUserAsync(Guid userId, uint expectedRowVersion, DateTimeOffset? lockedUntil, DateTimeOffset nowUtc, CancellationToken cancellationToken)

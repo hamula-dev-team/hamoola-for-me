@@ -39,15 +39,15 @@ abstract final class AppApiConfig {
   static Uri loginUri() => Uri.parse('$baseUrl/api/v1/identity/auth/login');
   static Uri verifyDeviceOtpUri() =>
       Uri.parse('$baseUrl/api/v1/identity/auth/verify-device-otp');
-  static Uri sessionsUri() =>
-      Uri.parse('$baseUrl/api/v1/identity/auth/sessions');
-  static Uri revokeSessionUri(String tokenFamilyId) => Uri.parse(
-        '$baseUrl/api/v1/identity/auth/sessions/${Uri.encodeComponent(tokenFamilyId)}',
+  static Uri devicesUri() => Uri.parse('$baseUrl/api/v1/identity/devices');
+  static Uri promotePrimaryDeviceUri(String deviceRecordId) => Uri.parse(
+        '$baseUrl/api/v1/identity/devices/${Uri.encodeComponent(deviceRecordId)}/promote-primary',
       );
-  static Uri sessionsRevokeOthersUri() =>
-      Uri.parse('$baseUrl/api/v1/identity/auth/sessions/others');
-  static Uri primaryDeviceUri() =>
-      Uri.parse('$baseUrl/api/v1/identity/auth/sessions/set-primary');
+  static Uri removeDeviceUri(String deviceRecordId) => Uri.parse(
+        '$baseUrl/api/v1/identity/devices/${Uri.encodeComponent(deviceRecordId)}',
+      );
+  static Uri logoutOtherDevicesUri() =>
+      Uri.parse('$baseUrl/api/v1/identity/devices/logout-others');
   static Uri changePasswordUri() =>
       Uri.parse('$baseUrl/api/v1/identity/auth/change-password');
   static Uri requestDeletionUri() =>

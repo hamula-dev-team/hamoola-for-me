@@ -73,6 +73,20 @@
       "USER_SESSION_REVOKED": "إلغاء الجلسة من المستخدم",
       "EXPIRED": "انتهاء الصلاحية",
       "ROTATED": "تدوير رمز التحديث"
+    },
+    "trustSource": {
+      "OTP_LOGIN": "تسجيل دخول برمز التحقق",
+      "REGISTRATION": "تسجيل الحساب",
+      "DEVICE_VERIFICATION": "توثيق الجهاز",
+      "BIOMETRIC": "التحقق الحيوي",
+      "ADMIN": "اعتماد إداري"
+    },
+    "deviceRevokeReason": {
+      "ADMIN_REVOKED": "إلغاء من الإدارة",
+      "ADMIN_REVOKED_ALL": "إلغاء جميع الأجهزة من الإدارة",
+      "ADMIN_RESET_PRIMARY": "إعادة تعيين الجهاز الرئيسي من الإدارة",
+      "USER_REVOKED": "إلغاء من المستخدم",
+      "EXPIRED": "انتهاء مدة الاعتماد"
     }
   },
   "validation": {
@@ -141,7 +155,7 @@
       "deletedAccount": "حساب محذوف",
       "tabs": {
         "overview": "نظرة عامة وبوابات المستخدم",
-        "sessionsAndOtp": "الجلسات النشطة ورموز التحقق",
+        "sessionsAndOtp": "الأجهزة والجلسات ورموز التحقق",
         "termsAcceptances": "موافقات الشروط"
       },
       "pendingDeletionBannerTitle": "طلب حذف الحساب قيد مراجعة الإدارة — التشغيل مغلق والبيانات محفوظة",
@@ -193,6 +207,7 @@
       "sessionExpiredBadge": "منتهية",
       "revokeSessionBtn": "إنهاء الجلسة",
       "revokeAllSessionsBtn": "إنهاء جميع الجلسات النشطة",
+      "sessionDeviceName": "اسم الجهاز",
       "sessionDeviceId": "معرّف الجهاز",
       "sessionClientIp": "عنوان الشبكة (IP)",
       "sessionStartedAt": "بدأت في",
@@ -201,6 +216,26 @@
       "sessionRevokeReasonLabel": "سبب الإلغاء",
       "sessionUserAgent": "التطبيق / المتصفح",
       "sessionsEmpty": "لا توجد جلسات مسجلة ضمن هذا الفلتر.",
+      "trustedDevicesCardTitle": "الأجهزة المعتمدة",
+      "trustedDevicesEmpty": "لا توجد أجهزة معتمدة مسجلة لهذا المستخدم.",
+      "revokeDeviceTrustBtn": "إلغاء الاعتماد",
+      "resetPrimaryDeviceBtn": "إعادة تعيين الجهاز الرئيسي",
+      "revokeAllDevicesBtn": "إلغاء جميع الأجهزة",
+      "deviceActiveSessionBadge": "جلسة نشطة",
+      "deviceTrustedBadge": "معتمد",
+      "deviceRevokedBadge": "ملغى",
+      "devicePermanentTrust": "دائم",
+      "deviceFields": {
+        "platform": "المنصة",
+        "modelAndOs": "الطراز والنظام",
+        "trustSource": "مصدر الاعتماد",
+        "trustExpiresAt": "انتهاء الاعتماد",
+        "firstTrustedAt": "أول اعتماد في",
+        "lastLoginAt": "آخر دخول",
+        "lastSeenIp": "آخر عنوان IP",
+        "revokedAt": "أُلغي في",
+        "revokeReason": "سبب الإلغاء"
+      },
       "otpCardTitle": "سجل تشخيص رموز التحقق (OTP)",
       "otpPurposeAll": "جميع الأغراض",
       "resetOtpRateLimitBtn": "تصفير حد الإرسال الساعي",
@@ -330,6 +365,9 @@
         "restorePortal": "تأكيد استعادة البوابة (SUPER_ADMIN)",
         "revokeSession": "إنهاء جلسة المستخدم",
         "revokeAllSessions": "إنهاء جميع الجلسات النشطة",
+        "revokeTrustedDevice": "إلغاء اعتماد الجهاز",
+        "resetPrimaryDevice": "إعادة تعيين الجهاز الرئيسي",
+        "revokeAllTrustedDevices": "إلغاء جميع الأجهزة المعتمدة",
         "resetOtpRateLimit": "تصفير حد إرسال OTP الساعي"
       },
       "changePhone": {

@@ -50,7 +50,6 @@ public sealed class RequestAccountDeletionHandler(
                 await refreshTokenRepository.RevokeAllSecondarySessionsAsync(
                     command.UserId,
                     currentFamilyId,
-                    primaryDeviceId: null,
                     "PENDING_DELETION",
                     now,
                     cancellationToken);

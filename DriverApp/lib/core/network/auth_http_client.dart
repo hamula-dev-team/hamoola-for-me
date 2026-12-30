@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
-import 'package:driver_app/core/config/app_api_config.dart';
+import 'package:driver_app/core/device/device_info_service.dart';
 import 'package:driver_app/features/verification/domain/driver_verification_models.dart';
 import 'package:driver_app/l10n/generated/app_localizations.dart';
 
@@ -67,12 +67,14 @@ class AuthHttpClient extends http.BaseClient {
   AuthHttpClient({
     required SessionTokenDelegate tokenDelegate,
     required String Function() languageCodeProvider,
+    DeviceInfoService? deviceInfoService,
     http.Client? innerClient,
     Duration requestTimeout = const Duration(seconds: 20),
     DateTime Function()? nowUtc,
-  })  : this._withFields(
+  }) : this._withFields(
           tokenDelegate: tokenDelegate,
           languageCodeProvider: languageCodeProvider,
+          deviceInfoService: deviceInfoService ?? DeviceInfoService.instance,
           innerClient: innerClient ?? http.Client(),
           requestTimeout: requestTimeout,
           nowUtc: nowUtc ?? (() => DateTime.now().toUtc()),
@@ -81,6 +83,7 @@ class AuthHttpClient extends http.BaseClient {
   AuthHttpClient._withFields({
     required this._tokenDelegate,
     required this._languageCodeProvider,
+    required this._deviceInfoService,
     required this._innerClient,
     required this._requestTimeout,
     required this._nowUtc,
@@ -90,6 +93,7 @@ class AuthHttpClient extends http.BaseClient {
 
   final SessionTokenDelegate _tokenDelegate;
   final String Function() _languageCodeProvider;
+  final DeviceInfoService _deviceInfoService;
   final http.Client _innerClient;
   final Duration _requestTimeout;
   final DateTime Function() _nowUtc;
@@ -124,11 +128,16 @@ class AuthHttpClient extends http.BaseClient {
   }) async {
     await _ensureFreshTokenIfExpiring();
 
+    final deviceMetadata = await _deviceInfoService.getMetadata();
     final attemptAbort = Completer<void>();
     final attemptRequest = await buildRequest(abortTrigger: attemptAbort.future);
     final sentTokens = _tokenDelegate.currentTokens;
     final sentGeneration = _tokenDelegate.tokenSessionGeneration;
-    _attachStandardHeaders(attemptRequest, sentTokens?.accessToken);
+    _attachStandardHeaders(
+      attemptRequest,
+      sentTokens?.accessToken,
+      deviceMetadata,
+    );
 
     final response =
         await _sendSafely(attemptRequest, abortCompleter: attemptAbort);
@@ -160,7 +169,7 @@ class AuthHttpClient extends http.BaseClient {
 
       final retryAbort = Completer<void>();
       final retryRequest = await buildRequest(abortTrigger: retryAbort.future);
-      _attachStandardHeaders(retryRequest, refreshedToken);
+      _attachStandardHeaders(retryRequest, refreshedToken, deviceMetadata);
       return await _sendSafely(retryRequest, abortCompleter: retryAbort);
     } on SecurityBlockException {
       return response;
@@ -217,11 +226,14 @@ class AuthHttpClient extends http.BaseClient {
     }
   }
 
-  void _attachStandardHeaders(http.BaseRequest request, String? accessToken) {
+  void _attachStandardHeaders(
+    http.BaseRequest request,
+    String? accessToken,
+    DeviceMetadata deviceMetadata,
+  ) {
     final lang = _languageCodeProvider().trim().toLowerCase();
     request.headers['Accept-Language'] = lang == 'en' ? 'en' : 'ar';
-    request.headers['X-Client-Platform'] =
-        AppApiConfig.clientPlatformHeaderValue;
+    request.headers.addAll(deviceMetadata.toHeaders());
     final deviceId = _tokenDelegate.deviceId;
     if (deviceId != null && deviceId.isNotEmpty) {
       request.headers['X-Device-Id'] = deviceId;

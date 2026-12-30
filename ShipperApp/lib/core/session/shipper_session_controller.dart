@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:shipper_app/core/config/app_api_config.dart';
 import 'package:shipper_app/core/database/app_database.dart';
+import 'package:shipper_app/core/device/device_info_service.dart';
 import 'package:shipper_app/core/network/auth_http_client.dart';
 import 'package:shipper_app/core/session/secure_token_storage.dart';
 import 'package:shipper_app/features/verification/domain/verification_models.dart';
@@ -70,27 +71,42 @@ abstract interface class IdentityAuthTransport {
 class HttpIdentityAuthTransport implements IdentityAuthTransport {
   HttpIdentityAuthTransport({
     http.Client? client,
+    DeviceInfoService? deviceInfoService,
     Duration timeout = const Duration(seconds: 15),
   }) : this._withFields(
           client: client ?? http.Client(),
+          deviceInfoService: deviceInfoService,
           timeout: timeout,
         );
 
   HttpIdentityAuthTransport._withFields({
     required this._client,
+    required this._deviceInfoService,
     required this._timeout,
   });
 
   final http.Client _client;
+  final DeviceInfoService? _deviceInfoService;
   final Duration _timeout;
 
-  Map<String, String> _headers(String languageCode, String? deviceId) {
-    final normalizedLang = languageCode.trim().toLowerCase() == 'en' ? 'en' : 'ar';
+  Future<Map<String, String>> _headers(
+    String languageCode,
+    String? deviceId,
+  ) async {
+    final deviceInfo = _deviceInfoService;
+    if (deviceInfo != null && !deviceInfo.isResolved) {
+      await deviceInfo.resolve();
+    }
+    final normalizedLang =
+        languageCode.trim().toLowerCase() == 'en' ? 'en' : 'ar';
     return <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       'Accept-Language': normalizedLang,
-      'X-Client-Platform': AppApiConfig.clientPlatformHeaderValue,
+      if (deviceInfo != null)
+        ...deviceInfo.current.toHeaders()
+      else
+        'X-Client-Platform': AppApiConfig.clientPlatformHeaderValue,
       if (deviceId != null && deviceId.isNotEmpty) 'X-Device-Id': deviceId,
     };
   }
@@ -106,7 +122,7 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
       response = await _client
           .post(
             AppApiConfig.refreshUri(),
-            headers: _headers(languageCode, deviceId),
+            headers: await _headers(languageCode, deviceId),
             body: jsonEncode(<String, dynamic>{'refreshToken': refreshToken}),
           )
           .timeout(_timeout);
@@ -164,7 +180,7 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
       response = await _client
           .post(
             AppApiConfig.loginUri(),
-            headers: _headers(languageCode, deviceId),
+            headers: await _headers(languageCode, deviceId),
             body: jsonEncode(<String, dynamic>{
               'portalCode': portalCode,
               'countryCode': countryCode,
@@ -214,7 +230,7 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
       await _client
           .post(
             AppApiConfig.logoutUri(),
-            headers: _headers(languageCode, deviceId),
+            headers: await _headers(languageCode, deviceId),
             body: jsonEncode(<String, dynamic>{'refreshToken': refreshToken}),
           )
           .timeout(const Duration(seconds: 6));
@@ -234,6 +250,7 @@ class ShipperSessionController extends ChangeNotifier
     SecureTokenStorage? tokenStorage,
     IdentityAuthTransport? transport,
     AppDatabase? database,
+    DeviceInfoService? deviceInfoService,
     IdentityProfileSynchronizer? profileSynchronizer,
     String Function()? languageCodeProvider,
     DateTime Function()? nowUtc,
@@ -241,7 +258,8 @@ class ShipperSessionController extends ChangeNotifier
     SessionAuthStatus initialAuthStatus = SessionAuthStatus.unauthenticated,
   }) : this._withFields(
           tokenStorage: tokenStorage ?? SecureTokenStorage(),
-          transport: transport ?? HttpIdentityAuthTransport(),
+          transport: transport ??
+              HttpIdentityAuthTransport(deviceInfoService: deviceInfoService),
           database: database,
           profileSynchronizer: profileSynchronizer,
           languageCodeProvider: languageCodeProvider ?? (() => 'ar'),

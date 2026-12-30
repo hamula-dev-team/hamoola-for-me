@@ -36,6 +36,8 @@ internal sealed class IdentityRefreshTokenConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
         builder.Property(x => x.ClientPlatform).HasMaxLength(24).HasDefaultValue("WEB").IsRequired();
         builder.Property(x => x.DeviceId).HasMaxLength(128);
+        builder.Property(x => x.TrustedDeviceId);
+        builder.Property(x => x.DeviceName).HasMaxLength(120);
         builder.Property(x => x.ExpiresAt).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(x => x.AbsoluteExpiresAt).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").IsRequired();
@@ -43,7 +45,7 @@ internal sealed class IdentityRefreshTokenConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.ReplacedByTokenId);
         builder.Property(x => x.RevokeReason).HasMaxLength(64);
         builder.Property(x => x.ClientIp).HasMaxLength(64);
-        builder.Property(x => x.UserAgent).HasMaxLength(256);
+        builder.Property(x => x.UserAgent).HasMaxLength(512);
 
         builder.HasIndex(x => x.TokenHash)
             .IsUnique()
@@ -53,6 +55,8 @@ internal sealed class IdentityRefreshTokenConfiguration : IEntityTypeConfigurati
             .HasDatabaseName("idx_identity_refresh_tokens_active_user");
         builder.HasIndex(x => x.TokenFamilyId)
             .HasDatabaseName("idx_identity_refresh_tokens_family");
+        builder.HasIndex(x => new { x.TrustedDeviceId, x.RevokedAt, x.ExpiresAt })
+            .HasDatabaseName("idx_identity_refresh_tokens_trusted_device");
 
         builder.HasOne<User>()
             .WithMany()
@@ -65,5 +69,11 @@ internal sealed class IdentityRefreshTokenConfiguration : IEntityTypeConfigurati
             .HasForeignKey(x => x.PortalAccountId)
             .HasConstraintName("fk_identity_refresh_tokens_account")
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne<TrustedDevice>()
+            .WithMany()
+            .HasForeignKey(x => x.TrustedDeviceId)
+            .HasConstraintName("fk_identity_refresh_tokens_trusted_device")
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

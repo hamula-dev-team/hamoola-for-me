@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'package:shipper_app/core/config/app_api_config.dart';
+import 'package:shipper_app/core/device/device_info_service.dart';
 
 /// Exception indicating the server explicitly rejected the refresh/access credentials (401).
 class RevokeTokenException implements Exception {
@@ -83,12 +84,14 @@ class AuthHttpClient extends http.BaseClient {
   AuthHttpClient({
     required SessionTokenDelegate tokenDelegate,
     required String Function() languageCodeProvider,
+    DeviceInfoService? deviceInfoService,
     http.Client? innerClient,
     Duration requestTimeout = const Duration(seconds: 20),
     DateTime Function()? nowUtc,
   })  : this._withFields(
           tokenDelegate: tokenDelegate,
           languageCodeProvider: languageCodeProvider,
+          deviceInfoService: deviceInfoService,
           innerClient: innerClient ?? http.Client(),
           requestTimeout: requestTimeout,
           nowUtc: nowUtc ?? (() => DateTime.now().toUtc()),
@@ -97,6 +100,7 @@ class AuthHttpClient extends http.BaseClient {
   AuthHttpClient._withFields({
     required this._tokenDelegate,
     required this._languageCodeProvider,
+    required this._deviceInfoService,
     required this._innerClient,
     required this._requestTimeout,
     required this._nowUtc,
@@ -106,6 +110,7 @@ class AuthHttpClient extends http.BaseClient {
 
   final SessionTokenDelegate _tokenDelegate;
   final String Function() _languageCodeProvider;
+  final DeviceInfoService? _deviceInfoService;
   final http.Client _innerClient;
   final Duration _requestTimeout;
   final DateTime Function() _nowUtc;
@@ -130,6 +135,10 @@ class AuthHttpClient extends http.BaseClient {
   Future<http.StreamedResponse> _sendWithRetry({
     required Future<http.BaseRequest> Function() buildRequest,
   }) async {
+    final deviceInfo = _deviceInfoService;
+    if (deviceInfo != null && !deviceInfo.isResolved) {
+      await deviceInfo.resolve();
+    }
     await _ensureFreshTokenIfExpiring();
 
     final attemptRequest = await buildRequest();
@@ -213,8 +222,13 @@ class AuthHttpClient extends http.BaseClient {
   void _attachStandardHeaders(http.BaseRequest request, String? accessToken) {
     final lang = _languageCodeProvider().trim().toLowerCase();
     request.headers['Accept-Language'] = lang == 'en' ? 'en' : 'ar';
-    request.headers['X-Client-Platform'] =
-        AppApiConfig.clientPlatformHeaderValue;
+    final deviceHeaders = _deviceInfoService?.current.toHeaders();
+    if (deviceHeaders != null) {
+      request.headers.addAll(deviceHeaders);
+    } else {
+      request.headers['X-Client-Platform'] =
+          AppApiConfig.clientPlatformHeaderValue;
+    }
     final deviceId = _tokenDelegate.deviceId;
     if (deviceId != null && deviceId.isNotEmpty) {
       request.headers['X-Device-Id'] = deviceId;

@@ -63,6 +63,7 @@ public static class IdentityErrors
     public const string AuthLoginAccountSuspended = "Identity.Auth.Login.AccountSuspended";
     public const string AuthLoginAccountRevoked = "Identity.Auth.Login.AccountRevoked";
     public const string AuthLoginDeviceOtpRequired = "Identity.Auth.Login.DeviceOtpRequired";
+    public const string AuthLoginDeviceLimitReached = "Identity.Auth.Login.DeviceLimitReached";
 
     public const string AuthMeSuccess = "Identity.Auth.Me.Success";
     public const string AuthMeUnauthorized = "Identity.Auth.Me.Unauthorized";
@@ -102,6 +103,15 @@ public static class IdentityErrors
     public const string AuthSessionSetPrimaryInvalidCurrentPassword = "Identity.Auth.Sessions.SetPrimary.InvalidCurrentPassword";
     public const string AuthSessionSetPrimaryDeviceMissing = "Identity.Auth.Sessions.SetPrimary.DeviceMissing";
 
+    public const string AuthDevicesListSuccess = "Identity.Auth.Devices.List.Success";
+    public const string AuthDevicesPromotePrimarySuccess = "Identity.Auth.Devices.PromotePrimary.Success";
+    public const string AuthDevicesPromotePrimaryInvalidPassword = "Identity.Auth.Devices.PromotePrimary.InvalidCurrentPassword";
+    public const string AuthDevicesRemoveSuccess = "Identity.Auth.Devices.Remove.Success";
+    public const string AuthDevicesRemoveInvalidPassword = "Identity.Auth.Devices.Remove.InvalidCurrentPassword";
+    public const string AuthDevicesCannotRemovePrimary = "Identity.Auth.Devices.CannotRemovePrimary";
+    public const string AuthDevicesNotFound = "Identity.Auth.Devices.NotFound";
+    public const string AuthDevicesLogoutOthersSuccess = "Identity.Auth.Devices.LogoutOthers.Success";
+
     public const string AccountDeletionRequestSuccess = "Identity.Account.Deletion.Request.Success";
     public const string AccountDeletionRequestInvalidInput = "Identity.Account.Deletion.Request.InvalidInput";
     public const string AccountDeletionRequestInvalidCurrentPassword = "Identity.Account.Deletion.Request.InvalidCurrentPassword";
@@ -137,6 +147,11 @@ public static class IdentityErrors
     public const string AdminSessionsListSuccess = "Identity.Admin.Sessions.List.Success";
     public const string AdminSessionsRevokeSuccess = "Identity.Admin.Sessions.Revoke.Success";
     public const string AdminSessionsRevokeAllSuccess = "Identity.Admin.Sessions.RevokeAll.Success";
+    public const string AdminDevicesRevokeSuccess = "Identity.Admin.Devices.Revoke.Success";
+    public const string AdminDevicesCannotRevokePrimary = "Identity.Admin.Devices.CannotRevokePrimary";
+    public const string AdminDevicesNotFound = "Identity.Admin.Devices.NotFound";
+    public const string AdminDevicesResetPrimarySuccess = "Identity.Admin.Devices.ResetPrimary.Success";
+    public const string AdminDevicesRevokeAllSuccess = "Identity.Admin.Devices.RevokeAll.Success";
     public const string AdminOtpLogsSuccess = "Identity.Admin.Otp.Logs.Success";
     public const string AdminOtpResetRateLimitSuccess = "Identity.Admin.Otp.ResetRateLimit.Success";
     public const string AdminTermsAcceptancesSuccess = "Identity.Admin.TermsAcceptances.List.Success";

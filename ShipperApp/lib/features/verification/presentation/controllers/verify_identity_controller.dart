@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -90,11 +93,17 @@ class VerifyIdentityController extends ChangeNotifier {
   DateTime? _birthDate;
   final Map<IdentityPhotoSlot, CapturedIdentityPhoto> _capturedPhotos =
       <IdentityPhotoSlot, CapturedIdentityPhoto>{};
+  final Map<IdentityPhotoSlot, String> _photoTempPaths =
+      <IdentityPhotoSlot, String>{};
+  final Map<String, Uint8List> serverDocCache = <String, Uint8List>{};
   PersonalIdVerificationState? _remoteState;
+  bool _hasRecoveredDraft = false;
 
   VerifyIdentityField? _activeErrorField;
   bool _isPhotoError = false;
   ValidationErrorKey? _activeErrorKey;
+
+  bool get hasRecoveredDraft => _hasRecoveredDraft;
 
   String? get nationalityCode => _nationalityCode;
   DateTime? get issueDate => _issueDate;
@@ -193,6 +202,42 @@ class VerifyIdentityController extends ChangeNotifier {
       'hamoola_shipper_pending_id_photo_slot';
   static const String pendingDraftPrefKey =
       'hamoola_shipper_pending_id_draft';
+  static const String pendingPhotoPathsPrefKey =
+      'hamoola_shipper_pending_id_photo_paths';
+
+  String _tempFilePathForSlot(IdentityPhotoSlot slot) =>
+      '${Directory.systemTemp.path}${Platform.pathSeparator}'
+      'hamoola_shipper_id_${slot.name}.jpg';
+
+  Future<String?> _ensureTempFile(
+    IdentityPhotoSlot slot,
+    Uint8List bytes,
+  ) async {
+    try {
+      final path = _tempFilePathForSlot(slot);
+      File(path).writeAsBytesSync(bytes);
+      _photoTempPaths[slot] = path;
+      return path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _deleteAllTempFiles() async {
+    final paths = Set<String>.from(_photoTempPaths.values);
+    _photoTempPaths.clear();
+    for (final slot in IdentityPhotoSlot.values) {
+      paths.add(_tempFilePathForSlot(slot));
+    }
+    for (final path in paths) {
+      try {
+        final file = File(path);
+        if (await file.exists()) await file.delete();
+      } on FileSystemException {
+        // Ignore OS temp cleanup errors.
+      }
+    }
+  }
 
   Future<void> savePendingCameraContext(IdentityPhotoSlot slot) async {
     try {
@@ -214,6 +259,23 @@ class VerifyIdentityController extends ChangeNotifier {
           'birthDate': _birthDate?.toIso8601String(),
         }),
       );
+      if (_capturedPhotos.isNotEmpty) {
+        final photoPaths = <String, String>{};
+        for (final entry in _capturedPhotos.entries) {
+          final existing = _photoTempPaths[entry.key];
+          final path =
+              existing ?? await _ensureTempFile(entry.key, entry.value.bytes);
+          if (path != null) {
+            photoPaths[entry.key.name] = path;
+          }
+        }
+        if (photoPaths.isNotEmpty) {
+          await prefs.setString(
+            pendingPhotoPathsPrefKey,
+            jsonEncode(photoPaths),
+          );
+        }
+      }
     } catch (_) {
       // Best-effort draft persistence for low-RAM camera recovery.
     }
@@ -224,18 +286,19 @@ class VerifyIdentityController extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(pendingSlotPrefKey);
       await prefs.remove(pendingDraftPrefKey);
+      await prefs.remove(pendingPhotoPathsPrefKey);
     } catch (_) {
       // Ignore cleanup errors.
     }
   }
 
-  Future<void> recoverPendingPhotoIfNeeded(
+  Future<bool> recoverPendingPhotoIfNeeded(
     IdentityPhotoCaptureService captureService,
   ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final slotName = prefs.getString(pendingSlotPrefKey);
-      if (slotName == null || slotName.isEmpty) return;
+      if (slotName == null || slotName.isEmpty) return false;
 
       final draftJson = prefs.getString(pendingDraftPrefKey);
       if (draftJson != null && draftJson.isNotEmpty) {
@@ -262,6 +325,37 @@ class VerifyIdentityController extends ChangeNotifier {
         }
       }
 
+      final pathsJson = prefs.getString(pendingPhotoPathsPrefKey);
+      if (pathsJson != null && pathsJson.isNotEmpty) {
+        final decoded = jsonDecode(pathsJson);
+        if (decoded is Map) {
+          for (final entry in decoded.entries) {
+            IdentityPhotoSlot? slotMatch;
+            for (final s in IdentityPhotoSlot.values) {
+              if (s.name == entry.key.toString()) {
+                slotMatch = s;
+                break;
+              }
+            }
+            if (slotMatch == null) continue;
+            final filePath = entry.value.toString();
+            if (filePath.isEmpty) continue;
+            final file = File(filePath);
+            if (!await file.exists()) continue;
+            final bytes = await file.readAsBytes();
+            if (bytes.isNotEmpty) {
+              _photoTempPaths[slotMatch] = filePath;
+              _capturedPhotos[slotMatch] = CapturedIdentityPhoto(
+                slot: slotMatch,
+                bytes: bytes,
+                mimeType: 'image/jpeg',
+                fileName: '${slotMatch.formFieldName}.jpg',
+              );
+            }
+          }
+        }
+      }
+
       IdentityPhotoSlot? matchedSlot;
       for (final s in IdentityPhotoSlot.values) {
         if (s.name == slotName) {
@@ -272,16 +366,21 @@ class VerifyIdentityController extends ChangeNotifier {
 
       await prefs.remove(pendingSlotPrefKey);
       await prefs.remove(pendingDraftPrefKey);
+      await prefs.remove(pendingPhotoPathsPrefKey);
 
       if (matchedSlot != null) {
         final recovered = await captureService.recoverLostPhoto(matchedSlot);
         if (recovered != null) {
           _capturedPhotos[matchedSlot] = recovered;
+          await _ensureTempFile(matchedSlot, recovered.bytes);
         }
       }
+      _hasRecoveredDraft = true;
       notifyListeners();
+      return true;
     } catch (_) {
       // Best-effort recovery; never crash screen startup.
+      return false;
     }
   }
 
@@ -292,6 +391,7 @@ class VerifyIdentityController extends ChangeNotifier {
     final slot = slotForField(field);
     if (slot == null) return;
     _capturedPhotos[slot] = photo;
+    unawaited(_ensureTempFile(slot, photo.bytes));
     clearErrorIfField(field);
     notifyListeners();
   }
@@ -299,6 +399,9 @@ class VerifyIdentityController extends ChangeNotifier {
   void markSubmitted(PersonalIdVerificationState state) {
     _remoteState = state;
     _capturedPhotos.clear();
+    _hasRecoveredDraft = false;
+    unawaited(_deleteAllTempFiles());
+    unawaited(clearPendingCameraContext());
     notifyListeners();
   }
 
@@ -306,33 +409,48 @@ class VerifyIdentityController extends ChangeNotifier {
     _remoteState = state;
     final draft = state.draft;
     if (draft != null) {
-      if ((draft.firstName ?? '').trim().isNotEmpty) {
+      if ((draft.firstName ?? '').trim().isNotEmpty &&
+          (!_hasRecoveredDraft || firstNameController.text.trim().isEmpty)) {
         firstNameController.text = draft.firstName!.trim();
       }
-      if ((draft.secondName ?? '').trim().isNotEmpty) {
+      if ((draft.secondName ?? '').trim().isNotEmpty &&
+          (!_hasRecoveredDraft || secondNameController.text.trim().isEmpty)) {
         secondNameController.text = draft.secondName!.trim();
       }
-      if ((draft.thirdName ?? '').trim().isNotEmpty) {
+      if ((draft.thirdName ?? '').trim().isNotEmpty &&
+          (!_hasRecoveredDraft || thirdNameController.text.trim().isEmpty)) {
         thirdNameController.text = draft.thirdName!.trim();
       }
-      if ((draft.lastName ?? '').trim().isNotEmpty) {
+      if ((draft.lastName ?? '').trim().isNotEmpty &&
+          (!_hasRecoveredDraft || lastNameController.text.trim().isEmpty)) {
         lastNameController.text = draft.lastName!.trim();
       }
-      if ((draft.nationalityCode ?? '').trim().isNotEmpty) {
+      if ((draft.nationalityCode ?? '').trim().isNotEmpty &&
+          (!_hasRecoveredDraft || (_nationalityCode ?? '').isEmpty)) {
         _nationalityCode = draft.nationalityCode!.trim().toUpperCase();
       }
-      if ((draft.idNumber ?? '').trim().isNotEmpty) {
+      if ((draft.idNumber ?? '').trim().isNotEmpty &&
+          (!_hasRecoveredDraft || idNumberController.text.trim().isEmpty)) {
         idNumberController.text = draft.idNumber!.trim();
       }
-      if ((draft.idIssuingAuthority ?? '').trim().isNotEmpty) {
+      if ((draft.idIssuingAuthority ?? '').trim().isNotEmpty &&
+          (!_hasRecoveredDraft ||
+              issuingAuthorityController.text.trim().isEmpty)) {
         issuingAuthorityController.text = draft.idIssuingAuthority!.trim();
       }
-      if ((draft.placeOfBirth ?? '').trim().isNotEmpty) {
+      if ((draft.placeOfBirth ?? '').trim().isNotEmpty &&
+          (!_hasRecoveredDraft ||
+              placeOfBirthController.text.trim().isEmpty)) {
         placeOfBirthController.text = draft.placeOfBirth!.trim();
       }
-      _issueDate = draft.idIssueDate ?? _issueDate;
-      _expiryDate = draft.idExpiryDate ?? _expiryDate;
-      _birthDate = draft.dateOfBirth ?? _birthDate;
+      _issueDate ??= draft.idIssueDate;
+      _expiryDate ??= draft.idExpiryDate;
+      _birthDate ??= draft.dateOfBirth;
+      if (!_hasRecoveredDraft) {
+        _issueDate = draft.idIssueDate ?? _issueDate;
+        _expiryDate = draft.idExpiryDate ?? _expiryDate;
+        _birthDate = draft.dateOfBirth ?? _birthDate;
+      }
     }
     notifyListeners();
   }

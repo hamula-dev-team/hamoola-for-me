@@ -9,17 +9,20 @@ namespace Hamoola.Modules.Identity.Application.Features.Admin;
 public sealed class AdminSessionAndSupportHandler
 {
     private readonly IIdentitySessionAdminRepository _sessionAdminRepo;
+    private readonly ITrustedDeviceRepository? _trustedDeviceRepo;
     private readonly IStaffAuditWriter _auditWriter;
     private readonly TimeProvider _timeProvider;
 
     public AdminSessionAndSupportHandler(
         IIdentitySessionAdminRepository sessionAdminRepo,
         IStaffAuditWriter auditWriter,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        ITrustedDeviceRepository? trustedDeviceRepo = null)
     {
         _sessionAdminRepo = sessionAdminRepo;
         _auditWriter = auditWriter;
         _timeProvider = timeProvider;
+        _trustedDeviceRepo = trustedDeviceRepo;
     }
 
     public async Task<Result<AdminPagedResult<AdminUserSessionItemDto>>> ListUserSessionsAsync(
@@ -119,6 +122,87 @@ public sealed class AdminSessionAndSupportHandler
         var (safePage, safeSize) = NormalizePaging(page, pageSize);
         var result = await _sessionAdminRepo.ListTermsAcceptancesAsync(userId, safePage, safeSize, ct);
         return Result<AdminPagedResult<AdminUserTermsAcceptanceItemDto>>.Success(result);
+    }
+
+    public async Task<Result> RevokeDeviceAsync(
+        Guid staffId,
+        Guid userId,
+        Guid deviceRecordId,
+        string? reason,
+        CancellationToken ct)
+    {
+        if (!TryValidateReason(reason, out var auditReason, out var error))
+            return Result.Failure(error);
+
+        if (_trustedDeviceRepo is null)
+            return Result.Failure(DomainError.Unexpected(IdentityErrors.AdminDevicesNotFound));
+
+        var result = await _trustedDeviceRepo.RevokeDeviceAsync(
+            userId,
+            deviceRecordId,
+            allowRevokePrimary: false,
+            "ADMIN_REVOKED",
+            _timeProvider.GetUtcNow(),
+            ct);
+        if (result.IsFailure)
+            return result;
+
+        await _auditWriter.WriteAsync(
+            new StaffAuditEntry(staffId, "IDENTITY_DEVICE_REVOKED", "identity", "trusted_devices", deviceRecordId, "identity.sessions.manage", auditReason),
+            ct);
+        return Result.Success();
+    }
+
+    public async Task<Result> ResetPrimaryDeviceAsync(
+        Guid staffId,
+        Guid userId,
+        string? reason,
+        CancellationToken ct)
+    {
+        if (!TryValidateReason(reason, out var auditReason, out var error))
+            return Result.Failure(error);
+
+        if (_trustedDeviceRepo is null)
+            return Result.Failure(DomainError.Unexpected(IdentityErrors.AdminUsersNotFound));
+
+        var result = await _trustedDeviceRepo.ResetPrimaryDeviceAsync(
+            userId,
+            "ADMIN_RESET",
+            _timeProvider.GetUtcNow(),
+            ct);
+        if (result.IsFailure)
+            return result;
+
+        await _auditWriter.WriteAsync(
+            new StaffAuditEntry(staffId, "IDENTITY_DEVICE_PRIMARY_RESET", "identity", "trusted_devices", userId, "identity.sessions.manage", auditReason),
+            ct);
+        return Result.Success();
+    }
+
+    public async Task<Result> RevokeAllDevicesAsync(
+        Guid staffId,
+        Guid userId,
+        string? reason,
+        CancellationToken ct)
+    {
+        if (!TryValidateReason(reason, out var auditReason, out var error))
+            return Result.Failure(error);
+
+        if (_trustedDeviceRepo is null)
+            return Result.Failure(DomainError.Unexpected(IdentityErrors.AdminUsersNotFound));
+
+        var result = await _trustedDeviceRepo.RevokeAllDevicesAsync(
+            userId,
+            "ADMIN_REVOKED_ALL",
+            _timeProvider.GetUtcNow(),
+            ct);
+        if (result.IsFailure)
+            return Result.Failure(result.Error);
+
+        await _auditWriter.WriteAsync(
+            new StaffAuditEntry(staffId, "IDENTITY_DEVICES_REVOKED_ALL", "identity", "trusted_devices", userId, "identity.sessions.manage", auditReason),
+            ct);
+        return Result.Success();
     }
 
     private static bool TryValidateReason(string? reason, out string trimmedReason, out DomainError error)

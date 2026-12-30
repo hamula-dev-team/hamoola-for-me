@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:go_router/go_router.dart';
@@ -46,7 +47,7 @@ class _UpgradeBusinessScreenState extends State<UpgradeBusinessScreen> {
   final Map<UpgradeBusinessField, GlobalKey> _fieldKeys = {
     for (final field in UpgradeBusinessField.values) field: GlobalKey(),
   };
-  CompanyPhotoSlot? _processingPhotoSlot;
+  bool _isPickingPhoto = false;
 
   @override
   void initState() {
@@ -67,6 +68,7 @@ class _UpgradeBusinessScreenState extends State<UpgradeBusinessScreen> {
     );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      unawaited(_controller.recoverPendingPhotoIfNeeded());
       if (widget.loadRemoteOnInit) {
         await _controller.loadInitial(
           languageCode: widget.localeController.locale.languageCode,
@@ -83,9 +85,6 @@ class _UpgradeBusinessScreenState extends State<UpgradeBusinessScreen> {
             );
           }
         }
-      }
-      if (mounted) {
-        await _controller.recoverPendingPhotoIfNeeded();
       }
     });
   }
@@ -160,10 +159,10 @@ class _UpgradeBusinessScreenState extends State<UpgradeBusinessScreen> {
   }
 
   Future<void> _pickPhoto(CompanyPhotoSlot slot) async {
-    if (_controller.isLocked || _processingPhotoSlot != null) return;
+    if (_controller.isLocked || _isPickingPhoto) return;
     final source = await showIdentityPhotoSourceSheet(context: context);
     if (source == null || !mounted) return;
-    setState(() => _processingPhotoSlot = slot);
+    _isPickingPhoto = true;
     try {
       await _controller.attachPhoto(slot: slot, source: source);
     } on PhotoCaptureException {
@@ -173,9 +172,7 @@ class _UpgradeBusinessScreenState extends State<UpgradeBusinessScreen> {
         message: context.l10n.screenVerifyPhotoPickError,
       );
     } finally {
-      if (mounted) {
-        setState(() => _processingPhotoSlot = null);
-      }
+      _isPickingPhoto = false;
     }
   }
 
@@ -252,7 +249,7 @@ class _UpgradeBusinessScreenState extends State<UpgradeBusinessScreen> {
           backgroundColor: sem.canvas,
           appBar: AppBar(title: Text(l10n.screenUpgradeBusinessTitle)),
           body: SafeArea(
-            child: _controller.isLoading
+            child: (_controller.isLoading && !_controller.hasRecoveredDraft)
                 ? const Center(child: CircularProgressIndicator())
                 : !personalIdVerified
                     ? Padding(
@@ -354,8 +351,22 @@ class _UpgradeBusinessScreenState extends State<UpgradeBusinessScreen> {
                                   errorText: _fieldError(
                                     UpgradeBusinessField.crExpiryDate,
                                   ),
-                                  suffixIcon:
-                                      const AppIcon(AppIconName.calendar),
+                                  suffixIcon: Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: 12,
+                                    ),
+                                    child: UnconstrainedBox(
+                                      child: AppIcon(
+                                        AppIconName.calendar,
+                                        size: AppIconSize.md,
+                                        color: sem.primary,
+                                      ),
+                                    ),
+                                  ),
+                                  suffixIconConstraints: const BoxConstraints(
+                                    minWidth: 40,
+                                    minHeight: 40,
+                                  ),
                                 ),
                                 child: Text(expiryText),
                               ),
@@ -397,7 +408,7 @@ class _UpgradeBusinessScreenState extends State<UpgradeBusinessScreen> {
                                       _controller.photoFor(entry.$1)?.bytes,
                                   serverDoc: _controller.serverDocFor(entry.$1),
                                   repository: _repository,
-                                  isLoading: _processingPhotoSlot == entry.$1,
+                                  bytesCache: _controller.serverDocCache,
                                   errorText: _fieldError(entry.$3),
                                   onTap: _controller.isLocked
                                       ? null
@@ -465,7 +476,7 @@ class _DocRowTile extends StatelessWidget {
     this.localBytes,
     this.serverDoc,
     this.repository,
-    this.isLoading = false,
+    this.bytesCache,
     required this.errorText,
     required this.onTap,
   });
@@ -476,7 +487,7 @@ class _DocRowTile extends StatelessWidget {
   final Uint8List? localBytes;
   final VerificationDocumentSummary? serverDoc;
   final VerificationRepository? repository;
-  final bool isLoading;
+  final Map<String, Uint8List>? bytesCache;
   final String? errorText;
   final VoidCallback? onTap;
 
@@ -498,27 +509,19 @@ class _DocRowTile extends StatelessWidget {
               color: errorText != null ? errorColor : sem.borderDefault,
             ),
           ),
-          leading: isLoading
-              ? SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: sem.primary,
-                  ),
-                )
-              : ProtectedDocumentThumbnail(
-                  localBytes: localBytes,
-                  serverDoc: serverDoc,
-                  repository: repository,
-                  size: 40,
-                  fallbackIcon:
-                      attached ? AppIconName.checkCircle : AppIconName.camera,
-                  fallbackColor: attached ? sem.success : sem.primary,
-                ),
+          leading: ProtectedDocumentThumbnail(
+            localBytes: localBytes,
+            serverDoc: serverDoc,
+            repository: repository,
+            bytesCache: bytesCache,
+            size: 40,
+            fallbackIcon:
+                attached ? AppIconName.checkCircle : AppIconName.camera,
+            fallbackColor: attached ? sem.success : sem.primary,
+          ),
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: const AppIcon(AppIconName.paperclip),
-          onTap: isLoading ? null : onTap,
+          onTap: onTap,
         ),
         if (errorText != null)
           Padding(

@@ -61,6 +61,23 @@ export interface AdminPortalAccountItem {
   rowVersion: string;
 }
 
+export interface AdminTrustedDeviceItem {
+  deviceRecordId: string;
+  deviceName: string;
+  deviceModel: string | null;
+  osName: string | null;
+  clientPlatform: string;
+  isPrimary: boolean;
+  trustSource: string;
+  trustExpiresAt: string | null;
+  firstTrustedAt: string;
+  lastLoginAt: string;
+  lastSeenIp: string | null;
+  revokedAt: string | null;
+  revokeReason: string | null;
+  hasActiveSession: boolean;
+}
+
 export interface AdminIdentityUserDetail {
   userId: string;
   customerCode: string;
@@ -74,7 +91,8 @@ export interface AdminIdentityUserDetail {
   failedLoginAttempts: number;
   lockedUntil: string | null;
   lastLoginAt: string | null;
-  primaryDeviceId: string | null;
+  primaryDeviceName: string | null;
+  trustedDevices: AdminTrustedDeviceItem[];
   createdAt: string;
   rowVersion: string;
   portalAccounts: AdminPortalAccountItem[];
@@ -83,7 +101,8 @@ export interface AdminIdentityUserDetail {
 export interface AdminUserSessionItem {
   tokenFamilyId: string;
   clientPlatform: string;
-  deviceId: string | null;
+  deviceId?: string | null;
+  deviceName: string | null;
   portalCode: string;
   clientIp: string | null;
   createdAt: string;

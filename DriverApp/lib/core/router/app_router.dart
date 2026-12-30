@@ -10,12 +10,12 @@ import 'package:driver_app/features/auth/domain/set_password_args.dart';
 import 'package:driver_app/features/auth/presentation/screens/account_deletion_screen.dart';
 import 'package:driver_app/features/auth/presentation/screens/change_password_screen.dart';
 import 'package:driver_app/features/auth/presentation/screens/login_screen.dart';
+import 'package:driver_app/features/auth/presentation/screens/manage_devices_screen.dart';
 import 'package:driver_app/features/auth/presentation/screens/otp_verification_screen.dart';
 import 'package:driver_app/features/auth/presentation/screens/password_reset_screen.dart';
 import 'package:driver_app/features/auth/presentation/screens/pending_deletion_screen.dart';
 import 'package:driver_app/features/auth/presentation/screens/register_screen.dart';
 import 'package:driver_app/features/auth/presentation/screens/security_block_screen.dart';
-import 'package:driver_app/features/auth/presentation/screens/sessions_screen.dart';
 import 'package:driver_app/features/auth/presentation/screens/set_password_screen.dart';
 import 'package:driver_app/features/home/presentation/screens/home_shell_screen.dart';
 import 'package:driver_app/features/home/presentation/screens/notifications_screen.dart';
@@ -266,8 +266,8 @@ GoRouter createAppRouter(
         ),
       ),
       GoRoute(
-        path: '/sessions',
-        builder: (context, state) => SessionsScreen(
+        path: '/devices',
+        builder: (context, state) => ManageDevicesScreen(
           localeController: localeController,
           sessionController: sessionController,
           authRepository: authRepository ??
@@ -275,6 +275,10 @@ GoRouter createAppRouter(
                   ? DriverAuthRepository(client: httpClient)
                   : null),
         ),
+      ),
+      GoRoute(
+        path: '/sessions',
+        redirect: (context, state) => '/devices',
       ),
       GoRoute(
         path: '/account-deletion',

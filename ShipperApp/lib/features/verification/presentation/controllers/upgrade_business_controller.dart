@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,9 +60,12 @@ class UpgradeBusinessController extends ChangeNotifier {
   DateTime? _crExpiryDate;
   CompanyVerificationState? _remoteState;
   final Map<CompanyPhotoSlot, CapturedCompanyDocument> _photos = {};
+  final Map<CompanyPhotoSlot, String> _photoTempPaths = {};
+  final Map<String, Uint8List> serverDocCache = <String, Uint8List>{};
 
   bool _isLoading = false;
   bool _isSubmitting = false;
+  bool _hasRecoveredDraft = false;
   Failure<CompanyVerificationState>? _loadFailure;
   UpgradeBusinessField? _activeErrorField;
   UpgradeBusinessErrorKey? _activeErrorKey;
@@ -68,6 +74,7 @@ class UpgradeBusinessController extends ChangeNotifier {
   CompanyVerificationState? get remoteState => _remoteState;
   bool get isLoading => _isLoading;
   bool get isSubmitting => _isSubmitting;
+  bool get hasRecoveredDraft => _hasRecoveredDraft;
   Failure<CompanyVerificationState>? get loadFailure => _loadFailure;
   String? get loadError => _loadFailure?.message;
   UpgradeBusinessField? get activeErrorField => _activeErrorField;
@@ -118,10 +125,17 @@ class UpgradeBusinessController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> loadInitial({required String languageCode}) async {
-    _isLoading = true;
-    _loadFailure = null;
-    notifyListeners();
+  Future<void> loadInitial({
+    required String languageCode,
+    bool showLoading = true,
+  }) async {
+    if (showLoading && !_hasRecoveredDraft) {
+      _isLoading = true;
+      _loadFailure = null;
+      notifyListeners();
+    } else {
+      _loadFailure = null;
+    }
 
     final result = await repository.fetchMyCompanyVerification(
       languageCode: languageCode,
@@ -133,9 +147,15 @@ class UpgradeBusinessController extends ChangeNotifier {
         _remoteState = value;
         final draft = value.draft;
         if (draft != null) {
-          enterpriseController.text = draft.enterpriseName ?? '';
-          crNumberController.text = draft.commercialRegistrationNumber ?? '';
-          _crExpiryDate = draft.crExpiryDate;
+          if (!_hasRecoveredDraft || enterpriseController.text.trim().isEmpty) {
+            enterpriseController.text = draft.enterpriseName ?? '';
+          }
+          if (!_hasRecoveredDraft || crNumberController.text.trim().isEmpty) {
+            crNumberController.text = draft.commercialRegistrationNumber ?? '';
+          }
+          if (!_hasRecoveredDraft || _crExpiryDate == null) {
+            _crExpiryDate = draft.crExpiryDate;
+          }
         }
       case final Failure<CompanyVerificationState> failure:
         _loadFailure = failure;
@@ -147,6 +167,52 @@ class UpgradeBusinessController extends ChangeNotifier {
       'hamoola_shipper_pending_company_photo_slot';
   static const String pendingDraftPrefKey =
       'hamoola_shipper_pending_company_draft';
+  static const String pendingPhotoPathsPrefKey =
+      'hamoola_shipper_pending_company_photo_paths';
+
+  String _tempFilePathForSlot(CompanyPhotoSlot slot) =>
+      '${Directory.systemTemp.path}${Platform.pathSeparator}'
+      'hamoola_shipper_co_${slot.name}.jpg';
+
+  Future<String?> _ensureTempFile(
+    CompanyPhotoSlot slot,
+    Uint8List bytes,
+  ) async {
+    try {
+      final path = _tempFilePathForSlot(slot);
+      File(path).writeAsBytesSync(bytes);
+      _photoTempPaths[slot] = path;
+      return path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _deleteTempFileForSlot(CompanyPhotoSlot slot) async {
+    final path = _photoTempPaths.remove(slot) ?? _tempFilePathForSlot(slot);
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } on FileSystemException {
+      // Ignore OS temp cleanup errors.
+    }
+  }
+
+  Future<void> _deleteAllTempFiles() async {
+    final paths = Set<String>.from(_photoTempPaths.values);
+    _photoTempPaths.clear();
+    for (final slot in CompanyPhotoSlot.values) {
+      paths.add(_tempFilePathForSlot(slot));
+    }
+    for (final path in paths) {
+      try {
+        final file = File(path);
+        if (await file.exists()) await file.delete();
+      } on FileSystemException {
+        // Ignore OS temp cleanup errors.
+      }
+    }
+  }
 
   Future<void> savePendingCameraContext(CompanyPhotoSlot slot) async {
     try {
@@ -160,6 +226,23 @@ class UpgradeBusinessController extends ChangeNotifier {
           'crExpiryDate': _crExpiryDate?.toIso8601String(),
         }),
       );
+      if (_photos.isNotEmpty) {
+        final photoPaths = <String, String>{};
+        for (final entry in _photos.entries) {
+          final existing = _photoTempPaths[entry.key];
+          final path =
+              existing ?? await _ensureTempFile(entry.key, entry.value.bytes);
+          if (path != null) {
+            photoPaths[entry.key.name] = path;
+          }
+        }
+        if (photoPaths.isNotEmpty) {
+          await prefs.setString(
+            pendingPhotoPathsPrefKey,
+            jsonEncode(photoPaths),
+          );
+        }
+      }
     } catch (_) {
       // Best-effort draft persistence for low-RAM camera recovery.
     }
@@ -170,16 +253,17 @@ class UpgradeBusinessController extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(pendingSlotPrefKey);
       await prefs.remove(pendingDraftPrefKey);
+      await prefs.remove(pendingPhotoPathsPrefKey);
     } catch (_) {
       // Ignore cleanup errors.
     }
   }
 
-  Future<void> recoverPendingPhotoIfNeeded() async {
+  Future<bool> recoverPendingPhotoIfNeeded() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final slotName = prefs.getString(pendingSlotPrefKey);
-      if (slotName == null || slotName.isEmpty) return;
+      if (slotName == null || slotName.isEmpty) return false;
 
       final draftJson = prefs.getString(pendingDraftPrefKey);
       if (draftJson != null && draftJson.isNotEmpty) {
@@ -193,6 +277,37 @@ class UpgradeBusinessController extends ChangeNotifier {
         }
       }
 
+      final pathsJson = prefs.getString(pendingPhotoPathsPrefKey);
+      if (pathsJson != null && pathsJson.isNotEmpty) {
+        final decoded = jsonDecode(pathsJson);
+        if (decoded is Map) {
+          for (final entry in decoded.entries) {
+            CompanyPhotoSlot? slotMatch;
+            for (final s in CompanyPhotoSlot.values) {
+              if (s.name == entry.key.toString()) {
+                slotMatch = s;
+                break;
+              }
+            }
+            if (slotMatch == null) continue;
+            final filePath = entry.value.toString();
+            if (filePath.isEmpty) continue;
+            final file = File(filePath);
+            if (!await file.exists()) continue;
+            final bytes = await file.readAsBytes();
+            if (bytes.isNotEmpty) {
+              _photoTempPaths[slotMatch] = filePath;
+              _photos[slotMatch] = CapturedCompanyDocument(
+                slot: slotMatch,
+                bytes: bytes,
+                mimeType: 'image/jpeg',
+                fileName: '${slotMatch.formFieldName}.jpg',
+              );
+            }
+          }
+        }
+      }
+
       CompanyPhotoSlot? matchedSlot;
       for (final s in CompanyPhotoSlot.values) {
         if (s.name == slotName) {
@@ -203,17 +318,22 @@ class UpgradeBusinessController extends ChangeNotifier {
 
       await prefs.remove(pendingSlotPrefKey);
       await prefs.remove(pendingDraftPrefKey);
+      await prefs.remove(pendingPhotoPathsPrefKey);
 
       if (matchedSlot != null) {
         final recovered =
             await photoCaptureService.recoverLostCompanyPhoto(matchedSlot);
         if (recovered != null) {
           _photos[matchedSlot] = recovered;
+          await _ensureTempFile(matchedSlot, recovered.bytes);
         }
       }
+      _hasRecoveredDraft = true;
       notifyListeners();
+      return true;
     } catch (_) {
       // Best-effort recovery; never crash screen startup.
+      return false;
     }
   }
 
@@ -222,9 +342,7 @@ class UpgradeBusinessController extends ChangeNotifier {
     required PhotoCaptureSource source,
   }) async {
     if (isLocked || _isSubmitting) return;
-    if (source == PhotoCaptureSource.camera) {
-      await savePendingCameraContext(slot);
-    }
+    await savePendingCameraContext(slot);
     try {
       final captured = await photoCaptureService.captureCompanyPhoto(
         slot: slot,
@@ -232,6 +350,7 @@ class UpgradeBusinessController extends ChangeNotifier {
       );
       if (captured == null) return;
       _photos[slot] = captured;
+      await _ensureTempFile(slot, captured.bytes);
       final mappedField = switch (slot) {
         CompanyPhotoSlot.crFront => UpgradeBusinessField.crFront,
         CompanyPhotoSlot.crBack => UpgradeBusinessField.crBack,
@@ -240,12 +359,13 @@ class UpgradeBusinessController extends ChangeNotifier {
       clearErrorIfField(mappedField);
       notifyListeners();
     } finally {
-      await clearPendingCameraContext();
+      unawaited(clearPendingCameraContext());
     }
   }
 
   void removePhoto(CompanyPhotoSlot slot) {
     if (_photos.remove(slot) != null) {
+      unawaited(_deleteTempFileForSlot(slot));
       notifyListeners();
     }
   }
@@ -326,6 +446,9 @@ class UpgradeBusinessController extends ChangeNotifier {
     if (result case Ok<CompanyVerificationState>(:final value)) {
       _remoteState = value;
       _photos.clear();
+      _hasRecoveredDraft = false;
+      unawaited(_deleteAllTempFiles());
+      unawaited(clearPendingCameraContext());
     }
     notifyListeners();
     return result;

@@ -520,7 +520,8 @@ void main() {
       final loginBtn = find.widgetWithText(ElevatedButton, 'تسجيل الدخول');
       await tester.ensureVisible(loginBtn);
       await tester.tap(loginBtn);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(session.sessionExpiredRedirect, isFalse);
       expect(find.byType(VerifyIdentityScreen), findsOneWidget);
@@ -859,28 +860,29 @@ class _RedirectMockAuthRepository implements AuthRepository {
       const Failure<IdentityAuthEnvelope>('');
 
   @override
-  Future<ApiResult<List<UserSessionItem>>> listSessions({
+  Future<ApiResult<List<UserTrustedDevice>>> listDevices({
     required String languageCode,
   }) async =>
-      const Ok<List<UserSessionItem>>(<UserSessionItem>[]);
+      const Ok<List<UserTrustedDevice>>(<UserTrustedDevice>[]);
 
   @override
-  Future<ApiResult<void>> revokeSession({
-    required String tokenFamilyId,
-    required String languageCode,
-  }) async =>
-      const Ok<void>(null);
-
-  @override
-  Future<ApiResult<void>> revokeAllOtherSessions({
-    required String languageCode,
-  }) async =>
-      const Ok<void>(null);
-
-  @override
-  Future<ApiResult<void>> setPrimaryDevice({
+  Future<ApiResult<void>> promotePrimaryDevice({
+    required String deviceRecordId,
     required String currentPassword,
-    required String? deviceId,
+    required String languageCode,
+  }) async =>
+      const Ok<void>(null);
+
+  @override
+  Future<ApiResult<void>> removeDevice({
+    required String deviceRecordId,
+    required String currentPassword,
+    required String languageCode,
+  }) async =>
+      const Ok<void>(null);
+
+  @override
+  Future<ApiResult<void>> logoutOtherDevices({
     required String languageCode,
   }) async =>
       const Ok<void>(null);

@@ -13,7 +13,8 @@ public sealed record AdminUserSessionItemDto(
     DateTimeOffset? RevokedAt,
     string? RevokeReason,
     bool IsPrimaryDevice,
-    string? UserAgent = null);
+    string? UserAgent = null,
+    string? DeviceName = null);
 
 public sealed record AdminOtpLogItemDto(
     Guid OtpId,

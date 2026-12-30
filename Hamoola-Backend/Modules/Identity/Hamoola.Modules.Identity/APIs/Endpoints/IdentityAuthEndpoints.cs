@@ -122,7 +122,7 @@ internal static class IdentityAuthEndpoints
                 request.SetupToken,
                 request.Password,
                 request.ConfirmPassword,
-                ToIdentityMeta(clientMeta));
+                ToIdentityMeta(clientMeta, httpContext));
 
             var result = await handler.HandleAsync(command, cancellationToken);
             var clientResult = result.IsSuccess
@@ -148,7 +148,7 @@ internal static class IdentityAuthEndpoints
                 request.CountryCode,
                 request.PhoneNumber,
                 request.Password,
-                ToIdentityMeta(clientMeta));
+                ToIdentityMeta(clientMeta, httpContext));
 
             var result = await handler.HandleAsync(command, cancellationToken);
             var clientResult = result.IsSuccess
@@ -175,7 +175,7 @@ internal static class IdentityAuthEndpoints
                 cancellationToken);
 
             var result = await handler.HandleAsync(
-                new RefreshTokenCommand(incomingToken, ToIdentityMeta(clientMeta)),
+                new RefreshTokenCommand(incomingToken, ToIdentityMeta(clientMeta, httpContext)),
                 cancellationToken);
 
             if (result.IsFailure && !clientMeta.IsMobile)
@@ -296,7 +296,7 @@ internal static class IdentityAuthEndpoints
                     request.CountryCode,
                     request.PhoneNumber,
                     request.Code,
-                    ToIdentityMeta(clientMeta)),
+                    ToIdentityMeta(clientMeta, httpContext)),
                 cancellationToken);
 
             var clientResult = result.IsSuccess
@@ -411,8 +411,21 @@ internal static class IdentityAuthEndpoints
         .RequireAuthorization(HamoolaAuthConstants.PolicyExternalUser);
     }
 
-    private static IdentityRefreshMetadata ToIdentityMeta(RefreshTokenCookieHelper.RefreshClientMetadata meta) =>
-        new(meta.ClientPlatform, meta.DeviceId, meta.ClientIp, meta.UserAgent);
+    private static IdentityRefreshMetadata ToIdentityMeta(
+        RefreshTokenCookieHelper.RefreshClientMetadata meta,
+        HttpContext httpContext)
+    {
+        var secChUaModel = httpContext.Request.Headers["Sec-CH-UA-Model"].FirstOrDefault();
+        return new IdentityRefreshMetadata(
+            meta.ClientPlatform,
+            meta.DeviceId,
+            meta.ClientIp,
+            meta.UserAgent,
+            meta.DeviceName,
+            meta.DeviceModel,
+            meta.OsName,
+            secChUaModel);
+    }
 
     private static AuthSessionResponse ApplyTransportToken(
         AuthSessionResponse response,

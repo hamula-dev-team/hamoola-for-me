@@ -3116,10 +3116,10 @@ abstract class AppLocalizations {
   /// **'A sign-in from a new device was detected. Enter the verification code sent to your phone.'**
   String get screenOtpDeviceSubtitle;
 
-  /// Menu row label on AccountTabView opening SessionsScreen.
+  /// Menu row label on AccountTabView opening Manage Devices screen.
   ///
   /// In en, this message translates to:
-  /// **'Active Sessions & Devices'**
+  /// **'Manage Devices'**
   String get screenAccountSessionsMenu;
 
   /// Menu row label on AccountTabView opening AccountDeletionScreen.
@@ -3284,95 +3284,137 @@ abstract class AppLocalizations {
   /// **'Your password has been updated.'**
   String get screenChangePasswordSuccess;
 
-  /// Title on SessionsScreen.
+  /// Title on Manage Devices screen.
   ///
   /// In en, this message translates to:
-  /// **'Active Sessions & Devices'**
+  /// **'Manage Devices'**
   String get screenSessionsTitle;
 
-  /// Subtitle on SessionsScreen.
+  /// Subtitle on Manage Devices screen.
   ///
   /// In en, this message translates to:
-  /// **'Your primary device is protected and cannot be revoked directly; you may promote this device to primary.'**
+  /// **'Your primary device is protected and cannot be removed directly; you may set this device as primary or remove other devices.'**
   String get screenSessionsSubtitle;
 
-  /// Empty state on SessionsScreen.
+  /// Empty state on Manage Devices screen.
   ///
   /// In en, this message translates to:
-  /// **'No active sessions found.'**
+  /// **'No trusted devices found.'**
   String get screenSessionsEmpty;
 
-  /// Badge on SessionsScreen for the primary device.
+  /// Badge on Manage Devices screen for the primary device.
   ///
   /// In en, this message translates to:
   /// **'Primary Device'**
   String get screenSessionsPrimaryBadge;
 
-  /// Badge on SessionsScreen for a secondary device.
+  /// Badge on Manage Devices screen for the current device.
   ///
   /// In en, this message translates to:
-  /// **'Secondary Device'**
-  String get screenSessionsSecondaryBadge;
+  /// **'Current Device'**
+  String get screenSessionsCurrentDeviceBadge;
 
-  /// Badge on SessionsScreen for the active device session.
+  /// Badge on Manage Devices screen when the device has an active session.
   ///
   /// In en, this message translates to:
-  /// **'Current Session'**
-  String get screenSessionsCurrentBadge;
+  /// **'Active'**
+  String get screenSessionsActiveBadge;
 
-  /// Action button on SessionsScreen to revoke a secondary session.
+  /// Label for the last login timestamp on a trusted device card.
   ///
   /// In en, this message translates to:
-  /// **'Revoke Session'**
-  String get screenSessionsRevokeBtn;
+  /// **'Last login'**
+  String get screenSessionsLastLoginLabel;
 
-  /// Action button on SessionsScreen to revoke all secondary sessions.
+  /// Localized Android platform label on Manage Devices screen.
   ///
   /// In en, this message translates to:
-  /// **'Revoke All Secondary Sessions'**
-  String get screenSessionsRevokeOthersBtn;
+  /// **'Android'**
+  String get screenSessionsPlatformAndroid;
 
-  /// Action button on SessionsScreen to promote the current device to primary.
+  /// Localized iOS platform label on Manage Devices screen.
   ///
   /// In en, this message translates to:
-  /// **'Set This Device as Primary'**
+  /// **'iPhone'**
+  String get screenSessionsPlatformIos;
+
+  /// Localized Web platform label on Manage Devices screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Web'**
+  String get screenSessionsPlatformWeb;
+
+  /// Localized fallback platform label on Manage Devices screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get screenSessionsPlatformOther;
+
+  /// Action button on Manage Devices screen to remove a non-primary device.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Device'**
+  String get screenSessionsRemoveBtn;
+
+  /// Dialog title on Manage Devices screen for removing a trusted device.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Device'**
+  String get screenSessionsRemoveTitle;
+
+  /// Dialog subtitle on Manage Devices screen for removing a trusted device.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your current password to confirm removing this device from trusted devices.'**
+  String get screenSessionsRemoveSubtitle;
+
+  /// Action button on Manage Devices screen to log out from all other devices.
+  ///
+  /// In en, this message translates to:
+  /// **'Log out from all other devices'**
+  String get screenSessionsLogoutOthersBtn;
+
+  /// Action button on Manage Devices screen to promote the current device to primary.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as Primary Device'**
   String get screenSessionsPromoteBtn;
 
-  /// Dialog title on SessionsScreen for primary device promotion.
+  /// Dialog title on Manage Devices screen for primary device promotion.
   ///
   /// In en, this message translates to:
   /// **'Set Primary Device'**
   String get screenSessionsPromoteTitle;
 
-  /// Dialog subtitle on SessionsScreen for primary device promotion.
+  /// Dialog subtitle on Manage Devices screen for primary device promotion.
   ///
   /// In en, this message translates to:
-  /// **'Enter your current password to promote this device as your primary device.'**
+  /// **'Enter your current password to confirm setting this device as your primary device.'**
   String get screenSessionsPromoteSubtitle;
 
-  /// Cancel button in SessionsScreen dialog.
+  /// Cancel button in Manage Devices dialog.
   ///
   /// In en, this message translates to:
   /// **'Cancel'**
   String get screenSessionsCancelBtn;
 
-  /// Confirm button in SessionsScreen dialog.
+  /// Confirm button in Manage Devices dialog.
   ///
   /// In en, this message translates to:
   /// **'Confirm'**
   String get screenSessionsConfirmBtn;
 
-  /// Success message after revoking a single secondary session.
+  /// Success message after removing a trusted device.
   ///
   /// In en, this message translates to:
-  /// **'Session revoked successfully.'**
-  String get screenSessionsRevokedSuccess;
+  /// **'Device removed successfully.'**
+  String get screenSessionsRemovedSuccess;
 
-  /// Success message after revoking all secondary sessions.
+  /// Success message after logging out from all other devices.
   ///
   /// In en, this message translates to:
-  /// **'All secondary sessions revoked successfully.'**
-  String get screenSessionsRevokeOthersSuccess;
+  /// **'Logged out from all other devices successfully.'**
+  String get screenSessionsLogoutOthersSuccess;
 
   /// Success message after promoting the current device to primary.
   ///

@@ -501,4 +501,46 @@
   <data name="Identity.Admin.Users.InvalidStateTransition" xml:space="preserve">
     <value>This action is not allowed for the user's current status.</value>
   </data>
+  <data name="Identity.Auth.Login.DeviceLimitReached" xml:space="preserve">
+    <value>This account is already registered on another device.</value>
+  </data>
+  <data name="Identity.Auth.Devices.List.Success" xml:space="preserve">
+    <value>Trusted devices loaded successfully.</value>
+  </data>
+  <data name="Identity.Auth.Devices.PromotePrimary.Success" xml:space="preserve">
+    <value>Primary device updated successfully.</value>
+  </data>
+  <data name="Identity.Auth.Devices.PromotePrimary.InvalidCurrentPassword" xml:space="preserve">
+    <value>The current password is incorrect.</value>
+  </data>
+  <data name="Identity.Auth.Devices.Remove.Success" xml:space="preserve">
+    <value>Device removed and its active sessions terminated.</value>
+  </data>
+  <data name="Identity.Auth.Devices.Remove.InvalidCurrentPassword" xml:space="preserve">
+    <value>The current password is incorrect.</value>
+  </data>
+  <data name="Identity.Auth.Devices.CannotRemovePrimary" xml:space="preserve">
+    <value>The primary device cannot be removed before promoting another device as primary.</value>
+  </data>
+  <data name="Identity.Auth.Devices.NotFound" xml:space="preserve">
+    <value>The requested trusted device was not found.</value>
+  </data>
+  <data name="Identity.Auth.Devices.LogoutOthers.Success" xml:space="preserve">
+    <value>Signed out from all other devices successfully.</value>
+  </data>
+  <data name="Identity.Admin.Devices.Revoke.Success" xml:space="preserve">
+    <value>Device trust revoked and its active sessions terminated.</value>
+  </data>
+  <data name="Identity.Admin.Devices.CannotRevokePrimary" xml:space="preserve">
+    <value>Cannot revoke the primary device directly; reset the primary device or revoke all devices instead.</value>
+  </data>
+  <data name="Identity.Admin.Devices.NotFound" xml:space="preserve">
+    <value>The requested trusted device was not found.</value>
+  </data>
+  <data name="Identity.Admin.Devices.ResetPrimary.Success" xml:space="preserve">
+    <value>Primary device reset successfully; the next verified device will become primary.</value>
+  </data>
+  <data name="Identity.Admin.Devices.RevokeAll.Success" xml:space="preserve">
+    <value>All trusted devices and active sessions have been revoked.</value>
+  </data>
 </root>
