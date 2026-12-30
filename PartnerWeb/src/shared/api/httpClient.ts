@@ -5,29 +5,17 @@ import {
 } from '../connectivity/connectivityState.ts';
 import {
   getActivePartnerToken,
+  handlePartnerSecurityBlock,
   handleTerminalPartnerUnauthorized,
   isAccessTokenExpiringSoon,
   tryRefreshPartnerSession,
 } from '../session/sessionManager.ts';
+import {
+  getOrCreatePartnerDeviceId,
+  getPartnerDeviceHeaders,
+} from './deviceMetadata.ts';
 
-const DEVICE_ID_STORAGE_KEY = 'hamoola_partnerweb_device_id';
-
-export function getOrCreatePartnerDeviceId(): string {
-  try {
-    const existing = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY);
-    if (existing && existing.trim()) {
-      return existing.trim();
-    }
-    const generated =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `web-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, generated);
-    return generated;
-  } catch {
-    return 'web-browser';
-  }
-}
+export { getOrCreatePartnerDeviceId, getPartnerDeviceHeaders };
 
 export interface ApiResponseEnvelope<T> {
   success: boolean;
@@ -44,164 +32,6 @@ export interface PartnerApiResult<T> {
   message?: string;
   fallbackKey?: string;
 }
-
-function isFormDataBody(body: unknown): body is FormData {
-  return typeof FormData !== 'undefined' && body instanceof FormData;
-}
-
-function cloneMultipartBody(formData: FormData): FormData {
-  const cloned = new FormData();
-  formData.forEach((value, key) => {
-    cloned.append(key, value);
-  });
-  return cloned;
-}
-
-function mapHttpFallbackKey(status: number): string {
-  switch (status) {
-    case 401:
-      return 'errors.http.unauthorized';
-    case 403:
-      return 'errors.http.forbidden';
-    case 404:
-      return 'errors.http.notFound';
-    case 409:
-      return 'errors.http.conflict';
-    default:
-      return status >= 500 ? 'errors.http.serverError' : 'errors.unknown';
-  }
-}
-
-async function resolveOutboundToken(
-  explicitToken: string | null | undefined,
-  language: string,
-  skipAuthRetry: boolean,
-): Promise<string | null> {
-  const token = explicitToken ?? getActivePartnerToken();
-  if (!token || skipAuthRetry) {
-    return token ?? null;
-  }
-
-  if (isAccessTokenExpiringSoon(token)) {
-    const refreshed = await tryRefreshPartnerSession(language, token);
-    if (refreshed.outcome === 'refreshed') {
-      return refreshed.accessToken;
-    }
-  }
-
-  return getActivePartnerToken() ?? token;
-}
-
-async function requestPartnerIdentityApi<T>(
-  path: string,
-  options: {
-    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-    language: string;
-    token?: string | null;
-    body?: unknown;
-    skipAuthRetry?: boolean;
-  },
-): Promise<PartnerApiResult<T>> {
-  const lang = options.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
-
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    reportConnectivityOffline();
-    return {
-      ok: false,
-      status: 0,
-      fallbackKey: 'errors.network.offline',
-    };
-  }
-
-  const performRequest = async (authToken: string | null): Promise<Response> => {
-    const multipart = isFormDataBody(options.body);
-    const headers: Record<string, string> = {
-      'Accept-Language': lang,
-      'X-Device-Id': getOrCreatePartnerDeviceId(),
-    };
-    if (!multipart && options.body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-    }
-    if (authToken) {
-      headers.Authorization = `Bearer ${authToken}`;
-    }
-
-    const requestBody = multipart
-      ? cloneMultipartBody(options.body as FormData)
-      : options.body !== undefined
-        ? JSON.stringify(options.body)
-        : undefined;
-
-    return fetch(`${getApiBaseUrl()}${path}`, {
-      method: options.method,
-      credentials: 'include',
-      headers,
-      body: requestBody,
-    });
-  };
-
-  try {
-    const initialToken = await resolveOutboundToken(
-      options.token,
-      lang,
-      Boolean(options.skipAuthRetry),
-    );
-    let response = await performRequest(initialToken);
-    reportConnectivityOnline();
-
-    if (response.status === 401 && !options.skipAuthRetry && initialToken) {
-      const refreshed = await tryRefreshPartnerSession(lang, initialToken);
-      if (refreshed.outcome === 'refreshed') {
-        response = await performRequest(refreshed.accessToken);
-      } else if (refreshed.outcome === 'unauthorized') {
-        handleTerminalPartnerUnauthorized();
-      } else {
-        return {
-          ok: false,
-          status: 503,
-          fallbackKey: 'errors.network.timeout',
-        };
-      }
-    }
-
-    const contentType = response.headers.get('content-type') ?? '';
-    let envelope: Partial<ApiResponseEnvelope<T>> | null = null;
-    if (contentType.includes('application/json')) {
-      try {
-        envelope = (await response.json()) as Partial<ApiResponseEnvelope<T>>;
-      } catch {
-        envelope = null;
-      }
-    }
-
-    if (!response.ok || envelope?.success === false) {
-      return {
-        ok: false,
-        status: response.status,
-        code: envelope?.code ?? undefined,
-        message: envelope?.message ?? undefined,
-        fallbackKey: mapHttpFallbackKey(response.status),
-      };
-    }
-
-    return {
-      ok: true,
-      status: response.status,
-      data: envelope?.data,
-      code: envelope?.code,
-      message: envelope?.message,
-    };
-  } catch {
-    reportConnectivityOffline();
-    return {
-      ok: false,
-      status: 0,
-      fallbackKey: 'errors.network.offline',
-    };
-  }
-}
-
-// --- Partner Marketplace & Bidding typed transport (v2.0) ---
 
 export type PartnerApiErrorKind =
   | 'apiUnavailable'
@@ -250,10 +80,14 @@ export interface PartnerActorHeadersContext {
   actorRole: 'PartnerDispatcher';
 }
 
-const API_BASE_URL =
-  (import.meta.env?.VITE_API_BASE_URL as string | undefined)
-    ?.trim()
-    .replace(/\/$/, '') ?? '';
+export interface PartnerIdentityRequestOptions {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  language: string;
+  token?: string | null;
+  body?: unknown;
+  skipAuthRetry?: boolean;
+  keepalive?: boolean;
+}
 
 let authBridge: ApiAuthBridge | null = null;
 
@@ -262,29 +96,26 @@ export function configurePartnerAuthBridge(bridge: ApiAuthBridge | null): void {
   authBridge = bridge;
 }
 
-function resolveLanguageHeader(): string {
-  const lang = document.documentElement.lang?.toLowerCase();
-  return lang === 'en' ? 'en' : 'ar';
+function resolveLanguageHeader(explicitLanguage?: string): string {
+  if (explicitLanguage) {
+    return explicitLanguage.toLowerCase().startsWith('en') ? 'en' : 'ar';
+  }
+  if (typeof document !== 'undefined') {
+    const lang = document.documentElement.lang?.toLowerCase();
+    return lang === 'en' ? 'en' : 'ar';
+  }
+  return 'ar';
 }
 
 function resolveApiUrl(url: string): string {
-  if (!API_BASE_URL || /^https?:\/\//i.test(url)) {
+  if (/^https?:\/\//i.test(url)) {
     return url;
   }
-  return `${API_BASE_URL}${url}`;
+  return `${getApiBaseUrl()}${url}`;
 }
 
-function buildDevHeaders(
-  actor?: PartnerActorHeadersContext,
-): Record<string, string> {
-  return import.meta.env.DEV && actor
-    ? {
-        'X-Dev-Actor-Id': actor.actorUserId,
-        'X-Dev-Account-Id': actor.partnerAccountId,
-        'X-Dev-Account-Type': 'TRANSPORT_PARTNER',
-        'X-Dev-Actor-Role': actor.actorRole,
-      }
-    : {};
+function isFormDataBody(body: unknown): body is FormData {
+  return typeof FormData !== 'undefined' && body instanceof FormData;
 }
 
 function cloneFormData(formData: FormData): FormData {
@@ -300,33 +131,340 @@ function normalizeToken(raw: string | null | undefined): string | null {
   return trimmed ? trimmed : null;
 }
 
-function buildRequestHeaders(
-  initHeaders: HeadersInit | undefined,
-  isMultipart: boolean,
-  accessToken: string | null,
+function buildDevHeaders(
   actor?: PartnerActorHeadersContext,
-): Headers {
-  const headers = new Headers();
-  if (!isMultipart) {
-    headers.set('Content-Type', 'application/json');
-  }
-  headers.set('Accept-Language', resolveLanguageHeader());
+): Record<string, string> {
+  return import.meta.env.DEV && actor
+    ? {
+        'X-Dev-Actor-Id': actor.actorUserId,
+        'X-Dev-Account-Id': actor.partnerAccountId,
+        'X-Dev-Account-Type': 'TRANSPORT_PARTNER',
+        'X-Dev-Actor-Role': actor.actorRole,
+      }
+    : {};
+}
 
-  if (accessToken) {
-    headers.set('Authorization', `Bearer ${accessToken}`);
-  } else {
-    for (const [key, value] of Object.entries(buildDevHeaders(actor))) {
-      headers.set(key, value);
+function mapHttpFallbackKey(status: number): string {
+  switch (status) {
+    case 401:
+      return 'errors.http.unauthorized';
+    case 403:
+      return 'errors.http.forbidden';
+    case 404:
+      return 'errors.http.notFound';
+    case 409:
+      return 'errors.http.conflict';
+    default:
+      return status >= 500 ? 'errors.http.serverError' : 'errors.unknown';
+  }
+}
+
+function mapErrorKind(status: number): PartnerApiErrorKind {
+  if (status === 401) return 'unauthorized';
+  if (status === 403) return 'forbidden';
+  if (status === 404) return 'notFound';
+  if (status === 409) return 'conflict';
+  if (status === 400 || status === 422) return 'validation';
+  return 'serverError';
+}
+
+function handleAuthSecurityMachineCode(status: number, code?: string | null): void {
+  if (!code) return;
+  if (status === 401 && code === 'SESSION_REVOKED') {
+    handleTerminalPartnerUnauthorized('SESSION_REVOKED');
+    return;
+  }
+  if (status === 403) {
+    if (code === 'DEVICE_UNTRUSTED') {
+      handleTerminalPartnerUnauthorized('DEVICE_UNTRUSTED');
+      return;
+    }
+    if (code === 'ACCOUNT_LOCKED') {
+      handlePartnerSecurityBlock('locked');
+      return;
+    }
+    if (code === 'PORTAL_SUSPENDED') {
+      handlePartnerSecurityBlock('suspended');
+    }
+  }
+}
+
+async function resolveOutboundToken(
+  explicitToken: string | null | undefined,
+  language: string,
+  skipAuthRetry: boolean,
+): Promise<string | null> {
+  const token =
+    normalizeToken(explicitToken) ??
+    normalizeToken(authBridge?.getAccessToken()) ??
+    normalizeToken(getActivePartnerToken());
+
+  if (!token || skipAuthRetry) {
+    return token;
+  }
+
+  if (isAccessTokenExpiringSoon(token)) {
+    const refreshed = await tryRefreshPartnerSession(language, token);
+    if (refreshed.outcome === 'refreshed') {
+      return refreshed.accessToken;
     }
   }
 
-  if (initHeaders) {
-    new Headers(initHeaders).forEach((value, key) => {
-      headers.set(key, value);
-    });
+  return (
+    normalizeToken(authBridge?.getAccessToken()) ??
+    normalizeToken(getActivePartnerToken()) ??
+    token
+  );
+}
+
+interface UnifiedFetchOptions {
+  url: string;
+  method: string;
+  language: string;
+  headers?: HeadersInit;
+  rawBody?: BodyInit | null;
+  jsonBody?: unknown;
+  signal?: AbortSignal | null;
+  keepalive?: boolean;
+  explicitToken?: string | null;
+  skipAuthRetry?: boolean;
+  actor?: PartnerActorHeadersContext;
+}
+
+interface UnifiedFetchResponse<T> {
+  ok: boolean;
+  status: number;
+  isNetworkError: boolean;
+  isNonJsonError: boolean;
+  envelope: ApiEnvelope<T> | null;
+  rawJson: unknown;
+  code?: string;
+  message?: string;
+}
+
+async function parseJsonSafe<T>(
+  response: Response,
+): Promise<{ isJson: boolean; rawJson: unknown; envelope: ApiEnvelope<T> | null }> {
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.includes('application/json')) {
+    return { isJson: false, rawJson: null, envelope: null };
+  }
+  try {
+    const rawJson = (await response.json()) as unknown;
+    const envelope =
+      typeof rawJson === 'object' && rawJson !== null
+        ? (rawJson as ApiEnvelope<T>)
+        : null;
+    return { isJson: true, rawJson, envelope };
+  } catch {
+    return { isJson: false, rawJson: null, envelope: null };
+  }
+}
+
+/**
+ * Single-Flight unified HTTP transport core for PartnerWeb.
+ * Handles proactive token refresh, navigator.locks refresh deduplication,
+ * reactive 401 retry, Rule 19 machine-code interception, device metadata headers,
+ * and connectivity state tracking.
+ */
+async function executeUnifiedPartnerRequest<T>(
+  opts: UnifiedFetchOptions,
+): Promise<UnifiedFetchResponse<T>> {
+  const lang = resolveLanguageHeader(opts.language);
+  const targetUrl = resolveApiUrl(opts.url);
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    reportConnectivityOffline();
+    return {
+      ok: false,
+      status: 0,
+      isNetworkError: true,
+      isNonJsonError: false,
+      envelope: null,
+      rawJson: null,
+    };
   }
 
-  return headers;
+  const isMultipart = isFormDataBody(opts.rawBody) || isFormDataBody(opts.jsonBody);
+  const originalFormData = isFormDataBody(opts.rawBody)
+    ? opts.rawBody
+    : isFormDataBody(opts.jsonBody)
+      ? opts.jsonBody
+      : null;
+
+  const performFetch = async (accessToken: string | null): Promise<Response> => {
+    const headers = new Headers();
+    headers.set('Accept-Language', lang);
+
+    const deviceHeaders = getPartnerDeviceHeaders();
+    headers.set('X-Client-Platform', deviceHeaders['X-Client-Platform']);
+    headers.set('X-Device-Id', deviceHeaders['X-Device-Id']);
+    headers.set('X-Device-Name', deviceHeaders['X-Device-Name']);
+    headers.set('X-Device-Model', deviceHeaders['X-Device-Model']);
+    headers.set('X-Device-Os', deviceHeaders['X-Device-Os']);
+
+    if (!isMultipart && (opts.rawBody !== undefined || opts.jsonBody !== undefined)) {
+      headers.set('Content-Type', 'application/json');
+    }
+
+    if (accessToken) {
+      headers.set('Authorization', `Bearer ${accessToken}`);
+    } else if (opts.actor) {
+      for (const [key, value] of Object.entries(buildDevHeaders(opts.actor))) {
+        headers.set(key, value);
+      }
+    }
+
+    if (opts.headers) {
+      new Headers(opts.headers).forEach((value, key) => {
+        headers.set(key, value);
+      });
+    }
+
+    const bodyToSend: BodyInit | undefined = originalFormData
+      ? cloneFormData(originalFormData)
+      : opts.rawBody !== undefined
+        ? (opts.rawBody ?? undefined)
+        : opts.jsonBody !== undefined
+          ? JSON.stringify(opts.jsonBody)
+          : undefined;
+
+    return fetch(targetUrl, {
+      method: opts.method,
+      credentials: 'include',
+      headers,
+      body: bodyToSend,
+      signal: opts.signal ?? undefined,
+      keepalive: opts.keepalive,
+    });
+  };
+
+  try {
+    const skipAuthRetry = Boolean(opts.skipAuthRetry);
+    const initialToken = await resolveOutboundToken(
+      opts.explicitToken,
+      lang,
+      skipAuthRetry,
+    );
+
+    let response = await performFetch(initialToken);
+    reportConnectivityOnline();
+
+    let parsed = await parseJsonSafe<T>(response);
+    let serverCode = parsed.envelope?.code ? String(parsed.envelope.code) : undefined;
+
+    if (response.status === 401 && !skipAuthRetry) {
+      if (serverCode === 'SESSION_REVOKED') {
+        handleTerminalPartnerUnauthorized('SESSION_REVOKED');
+        return {
+          ok: false,
+          status: 401,
+          isNetworkError: false,
+          isNonJsonError: !parsed.isJson,
+          envelope: parsed.envelope,
+          rawJson: parsed.rawJson,
+          code: serverCode,
+          message: parsed.envelope?.message ?? undefined,
+        };
+      }
+
+      if (initialToken || authBridge?.refreshSession) {
+        const refreshed = await tryRefreshPartnerSession(lang, initialToken);
+        if (refreshed.outcome === 'refreshed') {
+          response = await performFetch(refreshed.accessToken);
+          parsed = await parseJsonSafe<T>(response);
+          serverCode = parsed.envelope?.code ? String(parsed.envelope.code) : undefined;
+        } else if (refreshed.outcome === 'unauthorized') {
+          handleTerminalPartnerUnauthorized('TOKEN_EXPIRED');
+        } else {
+          // Never drop session on network_error / 5xx
+          return {
+            ok: false,
+            status: 503,
+            isNetworkError: true,
+            isNonJsonError: false,
+            envelope: null,
+            rawJson: null,
+          };
+        }
+      }
+    }
+
+    if (response.status === 401 && !skipAuthRetry) {
+      handleTerminalPartnerUnauthorized(
+        serverCode === 'SESSION_REVOKED' ? 'SESSION_REVOKED' : 'TOKEN_EXPIRED',
+      );
+    } else if (response.status === 403 && !skipAuthRetry) {
+      handleAuthSecurityMachineCode(403, serverCode);
+    }
+
+    const ok = response.ok && parsed.envelope?.success !== false;
+    return {
+      ok,
+      status: response.status,
+      isNetworkError: false,
+      isNonJsonError: !parsed.isJson,
+      envelope: parsed.envelope,
+      rawJson: parsed.rawJson,
+      code: serverCode,
+      message: parsed.envelope?.message ?? undefined,
+    };
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') {
+      throw err;
+    }
+    reportConnectivityOffline();
+    return {
+      ok: false,
+      status: 0,
+      isNetworkError: true,
+      isNonJsonError: false,
+      envelope: null,
+      rawJson: null,
+    };
+  }
+}
+
+async function requestPartnerIdentityApi<T>(
+  path: string,
+  options: PartnerIdentityRequestOptions,
+): Promise<PartnerApiResult<T>> {
+  const result = await executeUnifiedPartnerRequest<T>({
+    url: path,
+    method: options.method,
+    language: options.language,
+    explicitToken: options.token,
+    jsonBody: options.body,
+    skipAuthRetry: options.skipAuthRetry,
+    keepalive: options.keepalive,
+  });
+
+  if (result.isNetworkError) {
+    return {
+      ok: false,
+      status: result.status,
+      fallbackKey:
+        result.status === 503 ? 'errors.network.timeout' : 'errors.network.offline',
+    };
+  }
+
+  if (!result.ok) {
+    return {
+      ok: false,
+      status: result.status,
+      code: result.code,
+      message: result.message,
+      fallbackKey: mapHttpFallbackKey(result.status),
+    };
+  }
+
+  return {
+    ok: true,
+    status: result.status,
+    data: result.envelope?.data,
+    code: result.code,
+    message: result.message,
+  };
 }
 
 async function executePartnerFetch<T>(
@@ -334,83 +472,36 @@ async function executePartnerFetch<T>(
   init: RequestInit,
   actor?: PartnerActorHeadersContext,
 ): Promise<ApiEnvelope<T> | T> {
-  const targetUrl = resolveApiUrl(url);
-  const isMultipart =
-    typeof FormData !== 'undefined' && init.body instanceof FormData;
-  const originalFormData = isMultipart ? (init.body as FormData) : null;
+  const result = await executeUnifiedPartnerRequest<T>({
+    url,
+    method: init.method ?? 'GET',
+    language: resolveLanguageHeader(),
+    headers: init.headers,
+    rawBody: init.body,
+    signal: init.signal,
+    keepalive: init.keepalive,
+    actor,
+  });
 
-  const performFetch = async (accessToken: string | null): Promise<Response> => {
-    try {
-      return await fetch(targetUrl, {
-        ...init,
-        credentials: 'include',
-        body: originalFormData ? cloneFormData(originalFormData) : init.body,
-        headers: buildRequestHeaders(init.headers, isMultipart, accessToken, actor),
-      });
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') {
-        throw err;
-      }
-      throw new PartnerApiError('apiUnavailable');
-    }
-  };
-
-  let response = await performFetch(normalizeToken(authBridge?.getAccessToken()));
-
-  if (response.status === 401 && authBridge?.refreshSession) {
-    const refreshedToken = normalizeToken(await authBridge.refreshSession());
-    if (refreshedToken) {
-      response = await performFetch(refreshedToken);
-    }
-  }
-
-  const contentType = response.headers.get('content-type') ?? '';
-  if (!contentType.includes('application/json')) {
+  if (result.isNetworkError || result.isNonJsonError) {
     throw new PartnerApiError('apiUnavailable');
   }
 
-  let body: ApiEnvelope<T> | T;
-  try {
-    body = (await response.json()) as ApiEnvelope<T> | T;
-  } catch {
-    throw new PartnerApiError('apiUnavailable');
+  if (!result.ok) {
+    throw new PartnerApiError(
+      mapErrorKind(result.status),
+      result.message,
+      result.code,
+    );
   }
 
-  if (!response.ok) {
-    const serverCode =
-      typeof body === 'object' && body && 'code' in body && body.code
-        ? String(body.code)
-        : undefined;
-    const serverMsg =
-      typeof body === 'object' && body && 'message' in body && body.message
-        ? String(body.message)
-        : undefined;
-
-    if (response.status === 401) {
-      throw new PartnerApiError('unauthorized', serverMsg, serverCode);
-    }
-    if (response.status === 403) {
-      throw new PartnerApiError('forbidden', serverMsg, serverCode);
-    }
-    if (response.status === 404) {
-      throw new PartnerApiError('notFound', serverMsg, serverCode);
-    }
-    if (response.status === 409) {
-      throw new PartnerApiError('conflict', serverMsg, serverCode);
-    }
-    if (response.status === 400 || response.status === 422) {
-      throw new PartnerApiError('validation', serverMsg, serverCode);
-    }
-    throw new PartnerApiError('serverError', serverMsg, serverCode);
-  }
-
-  return body;
+  return (result.envelope ?? result.rawJson) as ApiEnvelope<T> | T;
 }
 
 /**
  * Isolated JSON/Multipart request transport for PartnerWeb APIs.
  * Sends credentials for HttpOnly refresh cookies, prefers Bearer auth over DEV headers,
- * and replays once after an auth-bridge refresh on HTTP 401.
+ * and replays once after a Single-Flight refresh on HTTP 401.
  */
 async function requestPartnerMarketplaceApi<T>(
   url: string,
@@ -457,16 +548,15 @@ export async function requestPartnerPaginatedApi<T>(
   return { data: body as T, meta: null };
 }
 
-export interface PartnerIdentityRequestOptions {
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  language: string;
-  token?: string | null;
-  body?: unknown;
-  skipAuthRetry?: boolean;
-}
-
-export function requestPartnerApi<T>(path: string, options: PartnerIdentityRequestOptions): Promise<PartnerApiResult<T>>;
-export function requestPartnerApi<T>(url: string, init?: RequestInit, actor?: PartnerActorHeadersContext): Promise<T>;
+export function requestPartnerApi<T>(
+  path: string,
+  options: PartnerIdentityRequestOptions,
+): Promise<PartnerApiResult<T>>;
+export function requestPartnerApi<T>(
+  url: string,
+  init?: RequestInit,
+  actor?: PartnerActorHeadersContext,
+): Promise<T>;
 export function requestPartnerApi<T>(
   urlOrPath: string,
   initOrOptions?: RequestInit | PartnerIdentityRequestOptions,
@@ -475,5 +565,9 @@ export function requestPartnerApi<T>(
   if (initOrOptions && 'language' in initOrOptions) {
     return requestPartnerIdentityApi<T>(urlOrPath, initOrOptions);
   }
-  return requestPartnerMarketplaceApi<T>(urlOrPath, initOrOptions as RequestInit | undefined, actor);
+  return requestPartnerMarketplaceApi<T>(
+    urlOrPath,
+    initOrOptions as RequestInit | undefined,
+    actor,
+  );
 }

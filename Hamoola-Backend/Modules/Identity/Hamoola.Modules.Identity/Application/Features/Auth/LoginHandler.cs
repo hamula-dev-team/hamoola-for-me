@@ -68,8 +68,13 @@ public sealed class LoginHandler(
         }
 
         var userId = loginResult.Value.User.UserId;
-        var (latestUser, _) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
-        var userRole = latestUser?.PrimaryRole ?? UserRole.Shipper;
+        var (latestUser, latestAccount) = await authRepository.FindUserAndAccountReadOnlyAsync(userId, cancellationToken);
+        if (latestUser is null || latestAccount is null)
+        {
+            return Result.Failure<AuthSessionResponse>(DomainError.Unauthorized(IdentityErrors.AuthLoginInvalidCredentials));
+        }
+
+        var userRole = latestUser.PrimaryRole;
         var resolved = deviceMetadataResolver.Resolve(meta);
         Guid? trustedDeviceId = null;
 
@@ -119,7 +124,7 @@ public sealed class LoginHandler(
                     phone.CountryCode,
                     phone.PhoneNumber,
                     OtpPurpose.DeviceVerification,
-                    latestUser?.PreferredLanguage ?? "ar",
+                    latestUser.PreferredLanguage,
                     (otp, ct) => registrationRepository.SaveOtpChallengeAsync(otp, ct),
                     cancellationToken);
                 if (otpResult.IsFailure)
@@ -137,7 +142,7 @@ public sealed class LoginHandler(
         var absoluteExpiresAt = now.AddDays(Math.Clamp(policy.RefreshTokenDays * 2, policy.RefreshTokenDays, 90));
         var refresh = await refreshTokenRepository.CreateWithCapAsync(
             userId,
-            loginResult.Value.User.PortalAccountId,
+            latestAccount.Id,
             meta,
             slidingExpiresAt,
             absoluteExpiresAt,
@@ -147,11 +152,20 @@ public sealed class LoginHandler(
             trustedDeviceId,
             resolved.DeviceName);
 
-        return Result.Success(loginResult.Value with
-        {
-            RefreshToken = refresh.RawToken,
-            RefreshExpiresAt = refresh.ExpiresAt
-        });
+        var token = accessTokenIssuer.IssueAccessToken(
+            latestUser,
+            latestAccount,
+            policy.AccessTokenMinutes,
+            refresh.TokenFamilyId,
+            trustedDeviceId);
+
+        return Result.Success(new AuthSessionResponse(
+            token.Token,
+            "Bearer",
+            token.ExpiresAt,
+            AuthenticatedUserDto.FromEntities(latestUser, latestAccount),
+            refresh.RawToken,
+            refresh.ExpiresAt));
     }
 
     private LoginEvaluationOutcome<AuthSessionResponse> EvaluateLogin(
@@ -222,13 +236,12 @@ public sealed class LoginHandler(
         }
 
         user.RecordSuccessfulLogin(now);
-        var token = accessTokenIssuer.IssueAccessToken(user, account, policy.AccessTokenMinutes);
 
         return new LoginEvaluationOutcome<AuthSessionResponse>(
             Result.Success(new AuthSessionResponse(
-                token.Token,
+                string.Empty,
                 "Bearer",
-                token.ExpiresAt,
+                now,
                 AuthenticatedUserDto.FromEntities(user, account))),
             PersistChanges: true);
     }

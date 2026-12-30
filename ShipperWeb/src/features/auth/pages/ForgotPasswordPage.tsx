@@ -14,7 +14,6 @@ import {
   type CountryOption,
   formatPhoneDisplay,
   normalizePhoneDigits,
-  SUPPORTED_COUNTRIES,
   validateConfirmPassword,
   validatePassword,
   validatePhoneNumber,
@@ -24,21 +23,29 @@ import { AuthStepProgress } from '../components/AuthStepProgress.tsx';
 import { CountryPhoneField } from '../components/CountryPhoneField.tsx';
 import { OtpBoxesInput } from '../components/OtpBoxesInput.tsx';
 import { PasswordSetupFields } from '../components/PasswordSetupFields.tsx';
+import { useCountriesCatalog } from '../hooks/useCountriesCatalog.ts';
+import {
+  resolveSecurityBlockRedirect,
+  shouldClearOtpOnError,
+} from '../utils/authHelpers.ts';
 
 type ForgotField = 'phone' | 'otp' | 'password' | 'confirmPassword';
 
 const DEFAULT_OTP_LENGTH = 6;
 const DEFAULT_RESEND_SECONDS = 60;
 
-function parseInitialPhone(rawParam: string | null): {
+function parseInitialPhone(
+  rawParam: string | null,
+  countries: CountryOption[],
+): {
   country: CountryOption;
   digits: string;
 } {
   const cleaned = (rawParam ?? '').trim();
   if (!cleaned) {
-    return { country: SUPPORTED_COUNTRIES[0], digits: '' };
+    return { country: countries[0], digits: '' };
   }
-  for (const country of SUPPORTED_COUNTRIES) {
+  for (const country of countries) {
     if (cleaned.startsWith(country.dialCode)) {
       return {
         country,
@@ -47,7 +54,7 @@ function parseInitialPhone(rawParam: string | null): {
     }
   }
   return {
-    country: SUPPORTED_COUNTRIES[0],
+    country: countries[0],
     digits: cleaned.replace(/\D/g, ''),
   };
 }
@@ -56,14 +63,23 @@ export function ForgotPasswordPage() {
   const { t, i18n } = useTranslation(['auth', 'common']);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const countries = useCountriesCatalog(i18n.language);
 
-  const initialPhone = parseInitialPhone(searchParams.get('phone'));
+  const initialPhone = parseInitialPhone(searchParams.get('phone'), countries);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedCountry, setSelectedCountry] = useState<CountryOption>(
     initialPhone.country,
   );
   const [phoneNumber, setPhoneNumber] = useState(initialPhone.digits);
+
+  useEffect(() => {
+    const parsed = parseInitialPhone(searchParams.get('phone'), countries);
+    setSelectedCountry((prev) => {
+      const matched = countries.find((c) => c.isoCode === prev.isoCode);
+      return matched ?? parsed.country;
+    });
+  }, [countries, searchParams]);
 
   // Step 2 state
   const [otpLength, setOtpLength] = useState(DEFAULT_OTP_LENGTH);
@@ -149,6 +165,14 @@ export function ForgotPasswordPage() {
         i18n.language,
       );
       if (!res.ok || !res.data) {
+        const blockRedirect = resolveSecurityBlockRedirect(
+          res.code,
+          res.message,
+        );
+        if (blockRedirect) {
+          navigate(blockRedirect, { replace: true });
+          return;
+        }
         showApiError('phone', res.message, res.fallbackKey);
         return;
       }
@@ -213,6 +237,9 @@ export function ForgotPasswordPage() {
         i18n.language,
       );
       if (!res.ok || !res.data?.setupToken) {
+        if (shouldClearOtpOnError(res.code, res.status)) {
+          setOtpDigits(Array.from({ length: otpLength }, () => ''));
+        }
         showApiError('otp', res.message, res.fallbackKey);
         return;
       }

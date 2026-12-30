@@ -183,6 +183,49 @@ export function AuthSplitShell({ children }: AuthSplitShellProps) {
                   {t('supportModal.hoursValue', { ns: 'common' })}
                 </div>
               </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <a
+                  href="tel:8000000"
+                  className="flex items-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 transition-colors hover:border-[#0F4C81] dark:border-[#293548] dark:bg-[#1E293B] dark:hover:border-[#60A5FA]"
+                >
+                  <AppIcon
+                    name="phone"
+                    size="sm"
+                    className="shrink-0 text-[#0F4C81] dark:text-[#60A5FA]"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                      {t('supportModal.tollFreeLabel', { ns: 'common' })}
+                    </div>
+                    <div dir="ltr" className="font-bold text-[#0F172A] tabular-nums dark:text-[#F1F5F9]">
+                      {t('supportModal.tollFreeValue', { ns: 'common' })}
+                    </div>
+                  </div>
+                </a>
+
+                <a
+                  href="https://wa.me/967770000000"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 transition-colors hover:border-[#15803D] dark:border-[#293548] dark:bg-[#1E293B] dark:hover:border-[#4ADE80]"
+                >
+                  <AppIcon
+                    name="messageCircle"
+                    size="sm"
+                    className="shrink-0 text-[#15803D] dark:text-[#4ADE80]"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                      {t('supportModal.whatsappLabel', { ns: 'common' })}
+                    </div>
+                    <div dir="ltr" className="truncate font-bold text-[#0F172A] tabular-nums dark:text-[#F1F5F9]">
+                      {t('supportModal.whatsappValue', { ns: 'common' })}
+                    </div>
+                  </div>
+                </a>
+              </div>
+
               <p className="text-[13px] text-[#475569] dark:text-[#CBD5E1]">
                 {t('supportModal.note', { ns: 'common' })}
               </p>

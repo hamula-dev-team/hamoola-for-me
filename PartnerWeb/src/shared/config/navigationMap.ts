@@ -44,6 +44,24 @@ export const PARTNER_NAVIGATION_GROUPS: PartnerNavGroup[] = [
         icon: 'layout-dashboard',
       },
       {
+        id: 'profile',
+        labelKey: 'nav.items.profile',
+        path: '/account/profile',
+        icon: 'user',
+      },
+      {
+        id: 'verify-partner',
+        labelKey: 'nav.items.verification',
+        path: '/verify-partner',
+        icon: 'file-text',
+      },
+      {
+        id: 'notifications',
+        labelKey: 'nav.items.notifications',
+        path: '/notifications',
+        icon: 'bell',
+      },
+      {
         id: 'account-security',
         labelKey: 'nav.items.accountSecurity',
         path: '/account/security',

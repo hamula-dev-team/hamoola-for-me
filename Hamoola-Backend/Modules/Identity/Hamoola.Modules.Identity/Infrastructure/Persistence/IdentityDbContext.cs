@@ -11,6 +11,7 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
     public const string Schema = "identity";
 
     public DbSet<TrustedDevice> TrustedDevices => Set<TrustedDevice>();
+    public DbSet<IdentityOutboxMessage> OutboxMessages => Set<IdentityOutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

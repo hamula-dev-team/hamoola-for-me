@@ -5,9 +5,19 @@ import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
 
 bool _isShipperSystemDialogOpen = false;
+bool _isShipperDialogSuppressed = false;
+
+/// Suppresses Rule 17 error/offline/data-fetch dialogs while re-auth or security block is active.
+void setShipperSystemDialogSuppressed(bool suppressed) {
+  _isShipperDialogSuppressed = suppressed;
+}
+
+/// Returns whether Rule 17 system dialogs are currently suppressed.
+bool get isShipperSystemDialogSuppressed => _isShipperDialogSuppressed;
 
 /// Rule 17 centered modal dialog for genuine offline blocking events on user actions.
 Future<void> showShipperOfflineDialog(BuildContext context) {
+  if (_isShipperDialogSuppressed) return Future<void>.value();
   final l10n = context.l10n;
   return _showCenteredRule20Dialog(
     context: context,
@@ -19,6 +29,7 @@ Future<void> showShipperOfflineDialog(BuildContext context) {
 
 /// Rule 17 centered modal dialog for initial data-fetch failures on screen open.
 Future<void> showShipperDataFetchErrorDialog(BuildContext context) {
+  if (_isShipperDialogSuppressed) return Future<void>.value();
   final l10n = context.l10n;
   return _showCenteredRule20Dialog(
     context: context,
@@ -33,6 +44,7 @@ Future<void> showShipperSystemErrorDialog(
   BuildContext context, {
   required String message,
 }) {
+  if (_isShipperDialogSuppressed) return Future<void>.value();
   final l10n = context.l10n;
   return _showCenteredRule20Dialog(
     context: context,

@@ -24,6 +24,7 @@ import {
 export interface ShipperShellProps {
   breadcrumb: string[];
   statusBadge?: string;
+  headerActions?: ReactNode;
   banner?: ReactNode;
   children: ReactNode;
 }
@@ -41,6 +42,7 @@ function readInitialPinned(): boolean {
 export function ShipperShell({
   breadcrumb,
   statusBadge,
+  headerActions,
   banner,
   children,
 }: ShipperShellProps) {
@@ -279,6 +281,7 @@ export function ShipperShell({
             <span className="hidden rounded-full border border-line-subtle bg-canvas px-3 py-1 text-[12px] font-semibold text-ink-secondary sm:inline-flex">
               {t(`profiles.${profileType}`)}
             </span>
+            {headerActions}
             <ThemeSwitcherPill />
             <LanguageSwitcherPill />
           </div>

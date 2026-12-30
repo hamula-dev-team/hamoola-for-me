@@ -25,6 +25,8 @@ interface AdminSessionHandlers {
   onRemoteSignOut: () => void;
   onRequireReauthModal: () => void;
   onRedirectToLogin: (returnToPath: string) => void;
+  onAccountBlocked?: (code: 'ACCOUNT_LOCKED' | 'PORTAL_SUSPENDED') => void;
+  onSyncStaffProfile?: () => Promise<void> | void;
 }
 
 interface BroadcastAuthMessage {
@@ -39,10 +41,17 @@ let currentExpiresAtMs: number | null = null;
 let sessionGeneration = 1;
 let unauthorizedHandledForGeneration = 0;
 let inFlightRefresh: Promise<RefreshAttemptResult> | null = null;
+let inFlightStaffSync: Promise<void> | null = null;
+let lastStaffSyncAtMs = 0;
 let broadcastChannel: BroadcastChannel | null = null;
 let syncInitialized = false;
+let reauthSuppressed = false;
 
+const STAFF_SYNC_DEBOUNCE_MS = 2000;
 const activeWorkScopes = new Set<string>();
+const dirtyWorkScopes = new Set<string>();
+const dirtyWorkScopeListeners = new Set<() => void>();
+const reauthSuppressedListeners = new Set<() => void>();
 
 export function parseJwtExpiryMs(token: string | null | undefined): number | null {
   if (!token) return null;
@@ -112,6 +121,52 @@ export function registerAdminWorkScope(scopeId: string): () => void {
   };
 }
 
+function emitDirtyWorkScopeChange(): void {
+  for (const listener of dirtyWorkScopeListeners) {
+    listener();
+  }
+}
+
+export function hasDirtyAdminWorkScope(): boolean {
+  return dirtyWorkScopes.size > 0;
+}
+
+export function registerDirtyWorkScope(scopeId: string): () => void {
+  dirtyWorkScopes.add(scopeId);
+  emitDirtyWorkScopeChange();
+  return () => {
+    if (dirtyWorkScopes.delete(scopeId)) {
+      emitDirtyWorkScopeChange();
+    }
+  };
+}
+
+export function subscribeDirtyWorkScope(listener: () => void): () => void {
+  dirtyWorkScopeListeners.add(listener);
+  return () => {
+    dirtyWorkScopeListeners.delete(listener);
+  };
+}
+
+export function setReauthSuppressed(suppressed: boolean): void {
+  if (reauthSuppressed === suppressed) return;
+  reauthSuppressed = suppressed;
+  for (const listener of reauthSuppressedListeners) {
+    listener();
+  }
+}
+
+export function isReauthSuppressed(): boolean {
+  return reauthSuppressed;
+}
+
+export function subscribeReauthSuppressed(listener: () => void): () => void {
+  reauthSuppressedListeners.add(listener);
+  return () => {
+    reauthSuppressedListeners.delete(listener);
+  };
+}
+
 /**
  * Registers an active drawer/form context so terminal 401 opens the Re-Auth modal
  * instead of navigating away and discarding user inputs.
@@ -124,6 +179,33 @@ export function useActiveWorkScope(active: boolean, explicitId?: string): void {
     if (!active) return;
     return registerAdminWorkScope(scopeId);
   }, [active, scopeId]);
+}
+
+/**
+ * Marks an active form/drawer as having unsaved edits (`isDirty`), protecting it with:
+ * 1. Active work scope (Re-Auth modal on 401 instead of redirect)
+ * 2. Dirty work scope (non-destructive live-update banner instead of silent overwrite)
+ * 3. Browser `beforeunload` confirmation
+ */
+export function useDirtyWorkScope(isDirty: boolean, explicitId?: string): void {
+  const generatedId = useId();
+  const scopeId = explicitId ?? generatedId;
+
+  useActiveWorkScope(isDirty, `${scopeId}:active`);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const unregisterDirty = registerDirtyWorkScope(scopeId);
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      unregisterDirty();
+    };
+  }, [isDirty, scopeId]);
 }
 
 function ensureCrossTabSync() {
@@ -147,10 +229,12 @@ function ensureCrossTabSync() {
       if (msg.type === 'TOKEN_REFRESHED' && msg.payload) {
         setActiveAdminToken(msg.payload.accessToken, msg.payload.expiresAt);
         bumpAdminSessionGeneration();
+        setReauthSuppressed(false);
         handlers?.onSessionSynced(msg.payload);
       } else if (msg.type === 'SIGNED_OUT') {
         setActiveAdminToken(null);
         bumpAdminSessionGeneration();
+        setReauthSuppressed(false);
         handlers?.onRemoteSignOut();
       }
     };
@@ -166,6 +250,7 @@ export function broadcastAdminSessionRefreshed(payload: ServerAdminLoginPayload)
   ensureCrossTabSync();
   setActiveAdminToken(payload.accessToken, payload.expiresAt);
   bumpAdminSessionGeneration();
+  setReauthSuppressed(false);
   broadcastChannel?.postMessage({
     type: 'TOKEN_REFRESHED',
     payload,
@@ -177,6 +262,7 @@ export function broadcastAdminSignedOut(): void {
   ensureCrossTabSync();
   setActiveAdminToken(null);
   bumpAdminSessionGeneration();
+  setReauthSuppressed(false);
   broadcastChannel?.postMessage({
     type: 'SIGNED_OUT',
   } satisfies BroadcastAuthMessage);
@@ -189,6 +275,7 @@ export function notifyTerminalAdminUnauthorized(): void {
   unauthorizedHandledForGeneration = sessionGeneration;
 
   if (hasActiveAdminWorkScope()) {
+    setReauthSuppressed(true);
     handlers?.onRequireReauthModal();
     return;
   }
@@ -206,6 +293,50 @@ export function notifyTerminalAdminUnauthorized(): void {
     // ignore storage errors
   }
   handlers?.onRedirectToLogin(returnTo);
+}
+
+export function notifyAccountLockedOrSuspended(
+  code: 'ACCOUNT_LOCKED' | 'PORTAL_SUSPENDED',
+): void {
+  setReauthSuppressed(false);
+  broadcastAdminSignedOut();
+  if (handlers?.onAccountBlocked) {
+    handlers.onAccountBlocked(code);
+  } else {
+    handlers?.onRedirectToLogin('/login');
+  }
+}
+
+export async function notifyAdminPermissionSync(force = false): Promise<void> {
+  const now = Date.now();
+  if (inFlightStaffSync) {
+    return inFlightStaffSync;
+  }
+  if (!force && now - lastStaffSyncAtMs < STAFF_SYNC_DEBOUNCE_MS) {
+    return;
+  }
+  if (!handlers?.onSyncStaffProfile) {
+    return;
+  }
+
+  lastStaffSyncAtMs = now;
+  const run = Promise.resolve(handlers.onSyncStaffProfile()).finally(() => {
+    inFlightStaffSync = null;
+  });
+  inFlightStaffSync = run;
+  return run;
+}
+
+export async function getFreshAdminAccessToken(language: string): Promise<string | null> {
+  const token = getActiveAdminToken();
+  if (!token) {
+    return null;
+  }
+  if (!isAccessTokenExpiringSoon(token)) {
+    return token;
+  }
+  const refreshed = await tryRefreshAdminSession(language, token);
+  return refreshed.outcome === 'refreshed' ? refreshed.accessToken : getActiveAdminToken();
 }
 
 async function runWithCrossTabLock<T>(work: () => Promise<T>): Promise<T> {

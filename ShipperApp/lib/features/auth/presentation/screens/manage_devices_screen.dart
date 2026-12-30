@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,7 @@ import 'package:shipper_app/core/icons/app_icon.dart';
 import 'package:shipper_app/core/icons/app_icon_name.dart';
 import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/l10n/locale_controller.dart';
+import 'package:shipper_app/core/realtime/portal_realtime_service.dart';
 import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/core/utils/command.dart';
@@ -21,11 +24,13 @@ class ManageDevicesScreen extends StatefulWidget {
     required this.localeController,
     required this.sessionController,
     required this.authRepository,
+    this.realtimeService,
   });
 
   final LocaleController localeController;
   final ShipperSessionController sessionController;
   final AuthRepository authRepository;
+  final PortalRealtimeService? realtimeService;
 
   @override
   State<ManageDevicesScreen> createState() => _ManageDevicesScreenState();
@@ -35,11 +40,31 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
   List<UserTrustedDevice> _devices = const [];
   bool _loading = true;
   bool _mutating = false;
+  late final AppLifecycleListener _lifecycleListener;
+  StreamSubscription<SystemEventEnvelope>? _realtimeSub;
 
   @override
   void initState() {
     super.initState();
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () => unawaited(_loadDevices(silent: true)),
+    );
+    _realtimeSub = widget.realtimeService?.events.listen((event) {
+      if (event.eventType == 'PrimaryDeviceChanged' ||
+          event.eventType == 'DeviceUntrusted' ||
+          event.eventType == 'DeviceRemoved' ||
+          event.eventType == 'DeviceRevoked') {
+        unawaited(_loadDevices(silent: true));
+      }
+    });
     _loadDevices();
+  }
+
+  @override
+  void dispose() {
+    _realtimeSub?.cancel();
+    _lifecycleListener.dispose();
+    super.dispose();
   }
 
   List<UserTrustedDevice> _sortDevices(List<UserTrustedDevice> items) {
@@ -61,8 +86,10 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
     return sorted;
   }
 
-  Future<void> _loadDevices() async {
-    setState(() => _loading = true);
+  Future<void> _loadDevices({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _loading = true);
+    }
     final result = await widget.authRepository.listDevices(
       languageCode: widget.localeController.locale.languageCode,
     );
@@ -74,14 +101,16 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
           _loading = false;
         });
       case final Failure<List<UserTrustedDevice>> failure:
-        setState(() => _loading = false);
-        if (failure.isNetworkError) {
-          await showShipperDataFetchErrorDialog(context);
-        } else {
-          await showShipperSystemErrorDialog(
-            context,
-            message: resolveAuthFailureMessage(context.l10n, failure),
-          );
+        if (!silent) {
+          setState(() => _loading = false);
+          if (failure.isNetworkError) {
+            await showShipperDataFetchErrorDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, failure),
+            );
+          }
         }
     }
   }

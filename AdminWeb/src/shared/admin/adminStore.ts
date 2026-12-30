@@ -42,6 +42,9 @@ export interface AdminStoreValue {
   isAuthenticated: boolean;
   isAuthChecking: boolean;
   reauthRequired: boolean;
+  hasPendingLiveUpdate?: boolean;
+  applyPendingLiveUpdate?: () => Promise<void>;
+  dismissPendingLiveUpdate?: () => void;
   accessToken: string | null;
   effectivePermissions: EffectivePermissionEntry[];
   hasPermission: (code: PermissionCode) => boolean;

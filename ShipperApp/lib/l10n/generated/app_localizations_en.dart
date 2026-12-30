@@ -2179,4 +2179,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get screenAccountBusinessDocs => 'Business Documents';
+
+  @override
+  String get screenReauthDeviceOtpTitle => 'Device Verification';
+
+  @override
+  String get screenReauthDeviceOtpSubtitle =>
+      'This device is no longer trusted. Enter the verification code sent to your mobile number to continue.';
 }

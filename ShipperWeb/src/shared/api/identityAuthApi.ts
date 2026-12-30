@@ -264,6 +264,7 @@ export function logoutShipperApi(
     language,
     token: accessToken,
     skipAuthRetry: true,
+    keepalive: true,
   });
 }
 
@@ -327,16 +328,18 @@ export function verifyForgotPasswordOtpApi(
   );
 }
 
-export interface UserSessionItemPayload {
-  tokenFamilyId: string;
+export interface UserTrustedDeviceDto {
+  deviceRecordId: string;
+  deviceName: string;
+  deviceModel: string | null;
+  osName: string | null;
   clientPlatform: string;
-  deviceId: string | null;
-  clientIp: string | null;
-  userAgent: string | null;
-  createdAt: string;
-  expiresAt: string;
-  isPrimaryDevice: boolean;
-  isCurrentSession: boolean;
+  isPrimary: boolean;
+  isCurrentDevice: boolean;
+  hasActiveSession: boolean;
+  firstTrustedAt: string;
+  lastLoginAt: string;
+  trustExpiresAt: string | null;
 }
 
 export function resetForgotPasswordApi(
@@ -380,11 +383,31 @@ export function verifyDeviceOtpApi(
   );
 }
 
-export function listMySessionsApi(
+export function resendDeviceOtpApi(
+  countryCode: string,
+  phoneNumber: string,
   language: string,
-): Promise<ShipperApiResult<UserSessionItemPayload[]>> {
-  return requestShipperApi<UserSessionItemPayload[]>(
-    '/api/v1/identity/auth/sessions',
+): Promise<ShipperApiResult<ResendOtpPayload>> {
+  return requestShipperApi<ResendOtpPayload>(
+    '/api/v1/identity/auth/resend-otp',
+    {
+      method: 'POST',
+      language,
+      body: {
+        portalCode: SHIPPER_PORTAL_CODE,
+        countryCode,
+        phoneNumber,
+        purpose: 'DEVICE_VERIFICATION',
+      },
+    },
+  );
+}
+
+export function listMyDevicesApi(
+  language: string,
+): Promise<ShipperApiResult<UserTrustedDeviceDto[]>> {
+  return requestShipperApi<UserTrustedDeviceDto[]>(
+    '/api/v1/identity/devices',
     {
       method: 'GET',
       language,
@@ -392,40 +415,46 @@ export function listMySessionsApi(
   );
 }
 
-export function revokeMySessionApi(
-  tokenFamilyId: string,
+export function promotePrimaryDeviceApi(
+  deviceRecordId: string,
+  currentPassword: string,
   language: string,
 ): Promise<ShipperApiResult<null>> {
   return requestShipperApi<null>(
-    `/api/v1/identity/auth/sessions/${encodeURIComponent(tokenFamilyId)}`,
+    `/api/v1/identity/devices/${encodeURIComponent(deviceRecordId)}/promote-primary`,
     {
-      method: 'DELETE',
+      method: 'POST',
       language,
+      body: {
+        currentPassword,
+      },
     },
   );
 }
 
-export function revokeAllOtherSessionsApi(
+export function removeTrustedDeviceApi(
+  deviceRecordId: string,
+  currentPassword: string,
   language: string,
 ): Promise<ShipperApiResult<null>> {
-  return requestShipperApi<null>('/api/v1/identity/auth/sessions', {
-    method: 'DELETE',
-    language,
-  });
+  return requestShipperApi<null>(
+    `/api/v1/identity/devices/${encodeURIComponent(deviceRecordId)}`,
+    {
+      method: 'DELETE',
+      language,
+      body: {
+        currentPassword,
+      },
+    },
+  );
 }
 
-export function setPrimaryDeviceApi(
-  currentPassword: string,
-  deviceId: string | null,
+export function logoutOtherDevicesApi(
   language: string,
 ): Promise<ShipperApiResult<null>> {
-  return requestShipperApi<null>('/api/v1/identity/auth/primary-device', {
+  return requestShipperApi<null>('/api/v1/identity/devices/logout-others', {
     method: 'POST',
     language,
-    body: {
-      currentPassword,
-      deviceId,
-    },
   });
 }
 

@@ -36,16 +36,16 @@ export function PendingDeletionPage() {
 
   return (
     <AuthSplitShell>
-      <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center shadow-sm sm:p-8 dark:border-amber-900/50 dark:bg-[#131C31]">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[12px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+      <div className="rounded-2xl border border-warning-border bg-surface p-6 text-center shadow-sm sm:p-8">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-3 py-1 text-[12px] font-bold text-warning-strong">
           <AppIcon name="alert-triangle" size="xs" />
           {t('auth:screens.PendingDeletionScreen.badge')}
         </span>
 
-        <h2 className="mt-4 text-[20px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+        <h2 className="mt-4 text-[20px] font-extrabold text-ink">
           {t('auth:screens.PendingDeletionScreen.title')}
         </h2>
-        <p className="mt-2 text-[13px] leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
+        <p className="mt-2 text-[13px] leading-relaxed text-ink-muted">
           {t('auth:screens.PendingDeletionScreen.subtitle')}
         </p>
 
@@ -54,7 +54,7 @@ export function PendingDeletionPage() {
             type="button"
             disabled={submitting}
             onClick={() => void handleCancelDeletion()}
-            className="h-11 rounded-xl bg-[#0F4C81] text-[14px] font-bold text-white hover:bg-[#0B3B64] disabled:opacity-60"
+            className="h-11 rounded-xl bg-primary text-[14px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60"
           >
             {t('auth:screens.PendingDeletionScreen.cancelDeletionBtn')}
           </button>
@@ -64,7 +64,7 @@ export function PendingDeletionPage() {
               signOut();
               navigate('/login', { replace: true });
             }}
-            className="h-11 rounded-xl border border-[#E2E8F0] text-[14px] font-bold text-[#0F172A] hover:bg-[#F8FAFC] dark:border-[#293548] dark:text-[#F1F5F9]"
+            className="h-11 rounded-xl border border-line-subtle text-[14px] font-bold text-ink hover:bg-surface-hover"
           >
             {t('auth:screens.PendingDeletionScreen.logoutBtn')}
           </button>

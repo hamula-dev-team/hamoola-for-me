@@ -656,7 +656,8 @@ class DriverAuthRepository {
             AppApiConfig.devicesUri(),
             headers: <String, String>{
               ..._headers(languageCode, deviceId),
-              'Authorization': 'Bearer $accessToken',
+              if (accessToken.isNotEmpty)
+                'Authorization': 'Bearer $accessToken',
             },
           )
           .timeout(_timeout);
@@ -693,7 +694,8 @@ class DriverAuthRepository {
             AppApiConfig.devicePromotePrimaryUri(deviceRecordId),
             headers: <String, String>{
               ..._headers(languageCode, deviceId),
-              'Authorization': 'Bearer $accessToken',
+              if (accessToken.isNotEmpty)
+                'Authorization': 'Bearer $accessToken',
             },
             body: jsonEncode(<String, dynamic>{
               'currentPassword': currentPassword,
@@ -727,7 +729,8 @@ class DriverAuthRepository {
             AppApiConfig.deviceRemoveUri(deviceRecordId),
             headers: <String, String>{
               ..._headers(languageCode, deviceId),
-              'Authorization': 'Bearer $accessToken',
+              if (accessToken.isNotEmpty)
+                'Authorization': 'Bearer $accessToken',
             },
             body: jsonEncode(<String, dynamic>{
               'currentPassword': currentPassword,
@@ -759,7 +762,8 @@ class DriverAuthRepository {
             AppApiConfig.devicesLogoutOthersUri(),
             headers: <String, String>{
               ..._headers(languageCode, deviceId),
-              'Authorization': 'Bearer $accessToken',
+              if (accessToken.isNotEmpty)
+                'Authorization': 'Bearer $accessToken',
             },
           )
           .timeout(_timeout);
@@ -936,6 +940,8 @@ class DriverAuthRepository {
       return const DriverAuthFailure('Network unreachable', isNetworkError: true);
     } on http.ClientException {
       return const DriverAuthFailure('Network error', isNetworkError: true);
+    } on SessionReauthRequiredException catch (e) {
+      return DriverAuthFailure(e.message, code: 'reauth.required');
     } on SecurityBlockException catch (e) {
       return DriverAuthFailure(e.message, code: 'http.403');
     } on RevokeTokenException {

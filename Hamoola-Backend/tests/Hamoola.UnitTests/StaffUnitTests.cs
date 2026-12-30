@@ -382,7 +382,11 @@ public sealed class StaffUnitTests
 
     private sealed class UnusedAdminTokenIssuer : IAdminAccessTokenIssuer
     {
-        public AdminAccessTokenResult IssueAccessToken(AdminStaff staff, IReadOnlyList<string> roles, int lifetimeMinutes)
+        public AdminAccessTokenResult IssueAccessToken(
+            AdminStaff staff,
+            IReadOnlyList<string> roles,
+            int lifetimeMinutes,
+            Guid? tokenFamilyId = null)
             => new("unused", DateTimeOffset.UtcNow.AddMinutes(lifetimeMinutes));
     }
 
@@ -404,12 +408,42 @@ public sealed class StaffUnitTests
             CancellationToken cancellationToken)
             => Task.FromResult(new StaffRefreshRotationResult(StaffRefreshRotationStatus.InvalidOrExpired));
 
-        public Task RevokeByTokenHashAsync(
+        public Task<Guid?> RevokeByTokenHashAsync(
             string tokenHash,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => Task.FromResult<Guid?>(null);
+
+        public Task<IReadOnlyList<ActiveStaffSessionSnapshot>> ListActiveSessionsAsync(
+            Guid staffId,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<ActiveStaffSessionSnapshot>>(Array.Empty<ActiveStaffSessionSnapshot>());
+
+        public Task<bool> RevokeSessionAsync(
+            Guid staffId,
+            Guid tokenFamilyId,
+            string reason,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult(false);
+
+        public Task<IReadOnlyList<Guid>> RevokeOtherSessionsAsync(
+            Guid staffId,
+            Guid? currentTokenFamilyId,
+            string? currentDeviceId,
+            string reason,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
+
+        public Task<IReadOnlyList<Guid>> RevokeAllForStaffAsync(
+            Guid staffId,
+            string reason,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
     }
 
     private sealed class SpyRbacManagementRepository : IRbacManagementRepository

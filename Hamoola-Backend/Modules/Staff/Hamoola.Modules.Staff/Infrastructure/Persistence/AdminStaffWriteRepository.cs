@@ -447,22 +447,46 @@ internal sealed class AdminStaffWriteRepository(
             await InsertDirectPermissionsAsync(connection, dbTx, request.StaffId, allowsToAdd, "ALLOW", request.ActorStaffId, dbNow, cancellationToken);
             await InsertDirectPermissionsAsync(connection, dbTx, request.StaffId, deniesToAdd, "DENY", request.ActorStaffId, dbNow, cancellationToken);
 
-            if (request.StaffId != request.ActorStaffId &&
-                (rolesToAdd.Length > 0 ||
-                 rolesToRevoke.Length > 0 ||
-                 allowsToAdd.Length > 0 ||
-                 allowsToRevoke.Length > 0 ||
-                 deniesToAdd.Length > 0 ||
-                 deniesToRevoke.Length > 0 ||
-                 departmentTransferred))
+            var accessChanged = rolesToAdd.Length > 0 ||
+                rolesToRevoke.Length > 0 ||
+                allowsToAdd.Length > 0 ||
+                allowsToRevoke.Length > 0 ||
+                deniesToAdd.Length > 0 ||
+                deniesToRevoke.Length > 0 ||
+                departmentTransferred;
+
+            if (accessChanged)
             {
-                await RevokeActiveRefreshTokensAsync(
+                await connection.ExecuteAsync(new CommandDefinition(
+                    """
+                    UPDATE staff.employees
+                    SET token_version = token_version + 1
+                    WHERE id = @StaffId;
+                    """,
+                    new { request.StaffId },
+                    transaction: dbTx,
+                    cancellationToken: cancellationToken));
+
+                await InsertOutboxMessageAsync(
                     connection,
                     dbTx,
-                    request.StaffId,
-                    dbNow,
+                    "staff.access.updated",
                     "STAFF_ACCESS_UPDATED",
+                    request.StaffId,
+                    JsonSerializer.Serialize(new { staffId = request.StaffId }),
+                    dbNow,
                     cancellationToken);
+
+                if (request.StaffId != request.ActorStaffId)
+                {
+                    await RevokeActiveRefreshTokensAsync(
+                        connection,
+                        dbTx,
+                        request.StaffId,
+                        dbNow,
+                        "STAFF_ACCESS_UPDATED",
+                        cancellationToken);
+                }
             }
 
             var metadataJson = JsonSerializer.Serialize(new
@@ -566,13 +590,15 @@ internal sealed class AdminStaffWriteRepository(
             var createdAt = new DateTimeOffset(DateTime.SpecifyKind(staffRow.CreatedAt, DateTimeKind.Utc));
             var terminatedAt = isTerminating ? (dbNow < createdAt ? createdAt : dbNow) : (DateTimeOffset?)null;
 
+            var isDeactivating = !string.Equals(request.TargetStatus, "ACTIVE", StringComparison.Ordinal);
             await connection.ExecuteAsync(new CommandDefinition(
                 """
                 UPDATE staff.employees
                 SET employment_status = @TargetStatus,
                     status_reason = @StatusReason,
                     terminated_by_staff_id = @TerminatedByStaffId,
-                    terminated_at = @TerminatedAt
+                    terminated_at = @TerminatedAt,
+                    token_version = CASE WHEN @IsDeactivating THEN token_version + 1 ELSE token_version END
                 WHERE id = @StaffId;
                 """,
                 new
@@ -581,12 +607,13 @@ internal sealed class AdminStaffWriteRepository(
                     request.TargetStatus,
                     StatusReason = request.NormalizedStatusReason,
                     TerminatedByStaffId = isTerminating ? request.ActorStaffId : (Guid?)null,
-                    TerminatedAt = terminatedAt
+                    TerminatedAt = terminatedAt,
+                    IsDeactivating = isDeactivating
                 },
                 transaction: dbTx,
                 cancellationToken: cancellationToken));
 
-            if (!string.Equals(request.TargetStatus, "ACTIVE", StringComparison.Ordinal))
+            if (isDeactivating)
             {
                 await RevokeActiveRefreshTokensAsync(
                     connection,
@@ -596,6 +623,16 @@ internal sealed class AdminStaffWriteRepository(
                     "STAFF_STATUS_CHANGED",
                     cancellationToken);
             }
+
+            await InsertOutboxMessageAsync(
+                connection,
+                dbTx,
+                "staff.status.changed",
+                "STAFF_STATUS_UPDATED",
+                request.StaffId,
+                JsonSerializer.Serialize(new { staffId = request.StaffId, status = request.TargetStatus }),
+                dbNow,
+                cancellationToken);
 
             var metadataJson = JsonSerializer.Serialize(new
             {
@@ -679,7 +716,8 @@ internal sealed class AdminStaffWriteRepository(
                     password_updated_at = @PasswordUpdatedAt,
                     password_updated_by_staff_id = @ActorStaffId,
                     failed_login_attempts = 0,
-                    locked_until = NULL
+                    locked_until = NULL,
+                    token_version = token_version + 1
                 WHERE id = @StaffId;
                 """,
                 new
@@ -691,6 +729,24 @@ internal sealed class AdminStaffWriteRepository(
                 },
                 transaction: dbTx,
                 cancellationToken: cancellationToken));
+
+            await RevokeActiveRefreshTokensAsync(
+                connection,
+                dbTx,
+                request.StaffId,
+                dbNow,
+                "STAFF_PASSWORD_RESET",
+                cancellationToken);
+
+            await InsertOutboxMessageAsync(
+                connection,
+                dbTx,
+                "staff.password.reset",
+                "STAFF_PASSWORD_RESET",
+                request.StaffId,
+                JsonSerializer.Serialize(new { staffId = request.StaffId }),
+                dbNow,
+                cancellationToken);
 
             var metadataJson = JsonSerializer.Serialize(new
             {
@@ -814,6 +870,61 @@ internal sealed class AdminStaffWriteRepository(
             ? Result.Failure<AdminStaffDetailDto>(DomainError.NotFound(StaffErrors.StaffGetByIdNotFound))
             : Result.Success(detail);
     }
+
+    private static Task InsertOutboxMessageAsync(
+        DbConnection connection,
+        DbTransaction dbTx,
+        string eventType,
+        string sourceOperationType,
+        Guid sourceOperationId,
+        string payloadJson,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
+        => connection.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO staff.outbox_messages (
+                outbox_message_id,
+                message_id,
+                event_type,
+                destination,
+                source_operation_type,
+                source_operation_id,
+                payload_json,
+                message_status,
+                attempt_count,
+                max_attempts,
+                concurrency_version,
+                created_at_utc,
+                updated_at_utc
+            )
+            VALUES (
+                @OutboxMessageId,
+                @MessageId,
+                @EventType,
+                'Administration',
+                @SourceOperationType,
+                @SourceOperationId,
+                CAST(@PayloadJson AS jsonb),
+                'Pending',
+                0,
+                5,
+                1,
+                @NowUtc,
+                @NowUtc
+            );
+            """,
+            new
+            {
+                OutboxMessageId = Guid.CreateVersion7(),
+                MessageId = Guid.CreateVersion7(),
+                EventType = eventType,
+                SourceOperationType = sourceOperationType,
+                SourceOperationId = sourceOperationId,
+                PayloadJson = payloadJson,
+                NowUtc = nowUtc
+            },
+            transaction: dbTx,
+            cancellationToken: cancellationToken));
 
     private static Task InsertAuditLogAsync(
         DbConnection connection,

@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type AuthSessionPayload,
@@ -8,18 +8,27 @@ import {
   type ServerAuthenticatedShipperDto,
 } from '../api/identityAuthApi.ts';
 import { getConnectivityOnline } from '../connectivity/connectivityState.ts';
+import { shipperRealtimeBus } from '../realtime/realtimeBus.ts';
 import {
   SHIPPER_TOKEN_STORAGE_KEY,
   broadcastShipperSessionRefreshed,
   broadcastShipperSignedOut,
   configureShipperSessionHandlers,
+  handleShipperAuthMachineCode,
+  hasActiveShipperWorkScope,
   setActiveShipperToken,
+  setReauthToastSuppressed,
 } from './sessionManager.ts';
 import {
+  fetchMyCompanyVerificationApi,
   fetchMyPersonalIdVerificationApi,
   fetchMyVerifiedShipperProfileApi,
+  type MyCompanyVerificationDto,
   type MyPersonalIdVerificationDto,
   type ShipperProfileSummaryDto,
+  type VerificationDocumentDto,
+  type VerificationSectionStatusDto,
+  submitCompanyVerificationApi,
   submitPersonalIdVerificationApi,
 } from '../api/verificationApi.ts';
 import {
@@ -27,12 +36,16 @@ import {
   type CountryOption,
 } from '../validation/validators.ts';
 import {
+  type DocumentExpiryStatus,
+  type DocumentLifecycleStatus,
   type LoginActionResult,
   ShipperSessionContext,
   type ShipperSessionContextValue,
   type ShipperSessionUser,
   type SubmitCompanyInput,
   type SubmitIdentityInput,
+  type UploadedDocMeta,
+  type VerificationRejectType,
 } from './shipperSession.ts';
 
 const ACCESS_TOKEN_KEY = SHIPPER_TOKEN_STORAGE_KEY;
@@ -109,10 +122,75 @@ function mapAccountVerificationStatus(
   return 'UNVERIFIED';
 }
 
+function normalizeExpiryStatus(raw?: string | null): DocumentExpiryStatus {
+  const upper = (raw ?? 'VALID').trim().toUpperCase();
+  if (upper === 'EXPIRING_SOON') return 'EXPIRING_SOON';
+  if (upper === 'EXPIRED') return 'EXPIRED';
+  return 'VALID';
+}
+
+function resolveSectionRejectType(
+  status: DocumentLifecycleStatus,
+  canEdit: boolean,
+  sections?: VerificationSectionStatusDto[],
+  sectionType?: string,
+): VerificationRejectType | null {
+  if (status !== 'REJECTED') return null;
+  const matched = sections?.find(
+    (s) => s.sectionType.toUpperCase() === sectionType,
+  );
+  const raw = matched?.rejectType?.trim().toUpperCase();
+  if (raw === 'FINAL') return 'FINAL';
+  if (raw === 'RETRY') return 'RETRY';
+  return canEdit ? 'RETRY' : 'FINAL';
+}
+
+function resolveCanUpdate(
+  status: DocumentLifecycleStatus,
+  expiryStatus: DocumentExpiryStatus,
+  rejectType: VerificationRejectType | null,
+  explicitCanUpdate?: boolean | null,
+): boolean {
+  if (typeof explicitCanUpdate === 'boolean') return explicitCanUpdate;
+  if (status === 'REJECTED') return rejectType !== 'FINAL';
+  if (status === 'APPROVED') {
+    return expiryStatus === 'EXPIRING_SOON' || expiryStatus === 'EXPIRED';
+  }
+  return status === 'NOT_SUBMITTED';
+}
+
+function mapPreservedDocs(
+  docs: VerificationDocumentDto[] | undefined,
+  requestId: string | null | undefined,
+): UploadedDocMeta[] {
+  return (docs ?? []).map((doc) => ({
+    id: doc.id,
+    docType: doc.documentType,
+    fileName: `${(doc.mimeType.split('/')[1] || 'FILE').toUpperCase()} · ${Math.max(1, Math.round(doc.fileSizeBytes / 1024))} KB`,
+    mimeType: doc.mimeType,
+    sizeBytes: doc.fileSizeBytes,
+    downloadUrl: doc.downloadUrl ?? undefined,
+    requestId: requestId ?? undefined,
+    isPreserved: true,
+  }));
+}
+
+function mapCompanyStatus(
+  isBusiness: boolean,
+  company?: MyCompanyVerificationDto | null,
+): DocumentLifecycleStatus {
+  if (company?.status === 'SUBMITTED') return 'UNDER_REVIEW';
+  if (company?.status === 'REJECTED') return 'REJECTED';
+  if (company?.status === 'APPROVED') return 'APPROVED';
+  if (isBusiness) return 'APPROVED';
+  return 'NOT_SUBMITTED';
+}
+
 function mapServerUserToSessionUser(
   dto: ServerAuthenticatedShipperDto,
   verification?: MyPersonalIdVerificationDto | null,
   profile?: ShipperProfileSummaryDto | null,
+  company?: MyCompanyVerificationDto | null,
 ): ShipperSessionUser {
   const isBusiness =
     dto.accountType === 'SHIPPER_BUSINESS' ||
@@ -132,6 +210,26 @@ function mapServerUserToSessionUser(
       : null;
   const isLockedForReview = verification?.isLockedForReview ?? false;
   const canEdit = verification?.canEdit ?? !isLockedForReview;
+  const identitySections = verification?.sections ?? [];
+  const identitySection = identitySections.find(
+    (s) => s.sectionType.toUpperCase() === 'PERSONAL_ID',
+  );
+  const identityExpiryStatus = normalizeExpiryStatus(
+    identitySection?.expiryStatus ?? verification?.expiryStatus,
+  );
+  const identityRejectType = resolveSectionRejectType(
+    identityStatus,
+    canEdit,
+    identitySections,
+    'PERSONAL_ID',
+  );
+  const identityCanUpdate = resolveCanUpdate(
+    identityStatus,
+    identityExpiryStatus,
+    identityRejectType,
+    identitySection?.canUpdate ?? verification?.canUpdate,
+  );
+
   const draft = verification?.draft;
   const preferDraftOverProfile =
     verification?.status === 'SUBMITTED' || verification?.status === 'REJECTED';
@@ -143,6 +241,39 @@ function mapServerUserToSessionUser(
     preferDraftOverProfile
       ? draftValue ?? profileValue ?? fallback
       : profileValue ?? draftValue ?? fallback;
+
+  const companyStatus = mapCompanyStatus(isBusiness, company);
+  const companyLocked = company?.isLockedForReview ?? false;
+  const companyCanEdit = company?.canEdit ?? !companyLocked;
+  const companySections = company?.sections ?? [];
+  const companySection = companySections.find(
+    (s) => s.sectionType.toUpperCase() === 'COMPANY_DOCS',
+  );
+  const companyExpiryStatus = normalizeExpiryStatus(
+    companySection?.expiryStatus ?? company?.expiryStatus,
+  );
+  const companyRejectType = resolveSectionRejectType(
+    companyStatus,
+    companyCanEdit,
+    companySections,
+    'COMPANY_DOCS',
+  );
+  const companyCanUpdate = resolveCanUpdate(
+    companyStatus,
+    companyExpiryStatus,
+    companyRejectType,
+    companySection?.canUpdate ?? company?.canUpdate,
+  );
+  const companyDraft = company?.draft;
+  const preferCompanyDraft =
+    company?.status === 'SUBMITTED' || company?.status === 'REJECTED';
+  const pickCompanyText = (
+    draftValue: string | null | undefined,
+    profileValue: string | null | undefined,
+  ): string =>
+    (preferCompanyDraft
+      ? draftValue ?? profileValue
+      : profileValue ?? draftValue) ?? '';
 
   return {
     id: dto.userId,
@@ -169,6 +300,10 @@ function mapServerUserToSessionUser(
       verifiedAt: profile?.approvedAt ?? verification?.reviewedAt ?? null,
       isLockedForReview,
       canEdit,
+      rejectType: identityRejectType,
+      expiryStatus: identityExpiryStatus,
+      canUpdate: identityCanUpdate,
+      sections: identitySections,
       firstName: pickIdentityText(draft?.firstName, profile?.firstName, dto.firstName),
       secondName: pickIdentityText(draft?.secondName, profile?.secondName, dto.secondName),
       thirdName: pickIdentityText(draft?.thirdName, profile?.thirdName, dto.thirdName),
@@ -188,24 +323,38 @@ function mapServerUserToSessionUser(
       idExpiryDate: pickIdentityText(draft?.idExpiryDate, profile?.idExpiryDate, ''),
       placeOfBirth: pickIdentityText(draft?.placeOfBirth, profile?.placeOfBirth, ''),
       dateOfBirth: pickIdentityText(draft?.dateOfBirth, profile?.dateOfBirth, ''),
-      documents: (verification?.documents ?? []).map((doc) => ({
-        docType: doc.documentType,
-        fileName: `${(doc.mimeType.split('/')[1] || 'FILE').toUpperCase()} · ${Math.max(1, Math.round(doc.fileSizeBytes / 1024))} KB`,
-        mimeType: doc.mimeType,
-        sizeBytes: doc.fileSizeBytes,
-        requestId: verification?.requestId ?? undefined,
-        isPreserved: true,
-      })),
+      documents: mapPreservedDocs(verification?.documents, verification?.requestId),
     },
     company: {
-      status: isBusiness ? 'APPROVED' : 'NOT_SUBMITTED',
-      rejectionReason: null,
-      verifiedAt: profile?.approvedAt ?? null,
-      enterpriseName: profile?.enterpriseName ?? '',
-      commercialRegistrationNumber:
-        profile?.commercialRegistrationNumber ?? '',
-      crExpiryDate: profile?.crExpiryDate ?? '',
-      documents: [],
+      requestId: company?.requestId ?? null,
+      attemptNumber: company?.attemptNumber ?? 0,
+      submittedAt: company?.submittedAt ?? null,
+      reviewedAt: company?.reviewedAt ?? null,
+      status: companyStatus,
+      rejectionReason:
+        company?.status === 'REJECTED' ? company?.rejectionReason ?? null : null,
+      verifiedAt: company?.reviewedAt ?? profile?.approvedAt ?? null,
+      isLockedForReview: companyLocked,
+      canEdit: companyCanEdit,
+      isPersonalIdVerified:
+        company?.isPersonalIdVerified ?? accountStatus === 'VERIFIED',
+      rejectType: companyRejectType,
+      expiryStatus: companyExpiryStatus,
+      canUpdate: companyCanUpdate,
+      sections: companySections,
+      enterpriseName: pickCompanyText(
+        companyDraft?.enterpriseName,
+        profile?.enterpriseName,
+      ),
+      commercialRegistrationNumber: pickCompanyText(
+        companyDraft?.commercialRegistrationNumber,
+        profile?.commercialRegistrationNumber,
+      ),
+      crExpiryDate: pickCompanyText(
+        companyDraft?.crExpiryDate,
+        profile?.crExpiryDate,
+      ),
+      documents: mapPreservedDocs(company?.documents, company?.requestId),
     },
   };
 }
@@ -228,6 +377,16 @@ export function ShipperSessionProvider({
     Boolean(readStoredToken()),
   );
   const [reauthRequired, setReauthRequired] = useState<boolean>(false);
+  const [reauthRequiresDeviceOtp, setReauthRequiresDeviceOtp] =
+    useState<boolean>(false);
+  const [hasPendingRealtimeUpdate, setHasPendingRealtimeUpdate] =
+    useState<boolean>(false);
+  const reauthRequiredRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    reauthRequiredRef.current = reauthRequired;
+    setReauthToastSuppressed(reauthRequired);
+  }, [reauthRequired]);
 
   const hydrateSessionUser = useCallback(
     async (
@@ -237,10 +396,13 @@ export function ShipperSessionProvider({
       if (dto.globalStatus === 'PENDING_DELETION') {
         return mapServerUserToSessionUser(dto);
       }
-      const [verificationRes, profileRes] = await Promise.all([
+      const [verificationRes, profileRes, companyRes] = await Promise.all([
         fetchMyPersonalIdVerificationApi(token, i18n.language),
         dto.verificationStatus === 'VERIFIED'
           ? fetchMyVerifiedShipperProfileApi(token, i18n.language)
+          : Promise.resolve(null),
+        dto.verificationStatus === 'VERIFIED'
+          ? fetchMyCompanyVerificationApi(token, i18n.language)
           : Promise.resolve(null),
       ]);
 
@@ -248,6 +410,7 @@ export function ShipperSessionProvider({
         dto,
         verificationRes.ok ? verificationRes.data : null,
         profileRes && profileRes.ok ? profileRes.data : null,
+        companyRes && companyRes.ok ? companyRes.data : null,
       );
     },
     [i18n.language],
@@ -259,6 +422,10 @@ export function ShipperSessionProvider({
       setActiveShipperToken(token, expiresAt);
       setAccessToken(token);
       setReauthRequired(false);
+      setReauthRequiresDeviceOtp(false);
+      setReauthToastSuppressed(false);
+      setHasPendingRealtimeUpdate(false);
+      shipperRealtimeBus.resetAuthStop();
       // Avoid unnecessary remounts if re-authenticating for the same active user
       setUser((prev) =>
         prev && prev.id === dto.userId ? prev : mapServerUserToSessionUser(dto),
@@ -275,29 +442,13 @@ export function ShipperSessionProvider({
     setActiveShipperToken(null);
     setAccessToken(null);
     setReauthRequired(false);
+    setReauthRequiresDeviceOtp(false);
+    setReauthToastSuppressed(false);
+    setHasPendingRealtimeUpdate(false);
     setUser(null);
+    shipperRealtimeBus.markTerminalAuthStop();
+    void shipperRealtimeBus.stop();
   }, []);
-
-  useEffect(() => {
-    configureShipperSessionHandlers({
-      onSessionSynced: (payload) => {
-        applyServerSession(payload.accessToken, payload.user, payload.expiresAt);
-        setIsBootstrapping(false);
-      },
-      onRemoteSignOut: () => {
-        clearSession();
-        setIsBootstrapping(false);
-      },
-      onRequireReauthModal: () => {
-        setReauthRequired(true);
-      },
-      onRedirectToLogin: () => {
-        clearSession();
-        setIsBootstrapping(false);
-      },
-    });
-    return () => configureShipperSessionHandlers(null);
-  }, [applyServerSession, clearSession]);
 
   const refreshSession = useCallback(async (): Promise<boolean> => {
     const token = readStoredToken();
@@ -312,15 +463,61 @@ export function ShipperSessionProvider({
       setAccessToken(latestToken);
       const hydrated = await hydrateSessionUser(latestToken, res.data);
       setUser(hydrated);
+      setHasPendingRealtimeUpdate(false);
       return true;
     }
 
-    // Never wipe user session on offline/timeout/5xx transient errors.
-    if (res.status === 401 || res.status === 403) {
+    // Never wipe user session on offline/timeout/5xx transient errors or when non-destructive re-auth is active.
+    const upperCode = res.code?.trim().toUpperCase();
+    const preserveForReauth =
+      reauthRequiredRef.current ||
+      upperCode === 'SESSION_REVOKED' ||
+      upperCode === 'DEVICE_UNTRUSTED' ||
+      upperCode === 'PERMISSION_DENIED';
+    if ((res.status === 401 || res.status === 403) && !preserveForReauth) {
       clearSession();
     }
     return false;
   }, [clearSession, hydrateSessionUser, i18n.language]);
+
+  useEffect(() => {
+    configureShipperSessionHandlers({
+      onSessionSynced: (payload) => {
+        applyServerSession(payload.accessToken, payload.user, payload.expiresAt);
+        setIsBootstrapping(false);
+      },
+      onRemoteSignOut: () => {
+        clearSession();
+        setIsBootstrapping(false);
+      },
+      onRequireReauthModal: (options) => {
+        setReauthToastSuppressed(true);
+        setReauthRequiresDeviceOtp(Boolean(options?.requiresDeviceOtp));
+        setReauthRequired(true);
+      },
+      onRedirectToLogin: () => {
+        clearSession();
+        setIsBootstrapping(false);
+      },
+      onSecurityBlock: (reason, minutes) => {
+        clearSession();
+        setIsBootstrapping(false);
+        if (typeof window !== 'undefined') {
+          const query = new URLSearchParams({ reason });
+          if (minutes && minutes > 0) {
+            query.set('minutes', String(minutes));
+          }
+          window.location.replace(`/security-block?${query.toString()}`);
+        }
+      },
+      onPermissionDeniedSync: () => {
+        if (readStoredToken()) {
+          void refreshSession();
+        }
+      },
+    });
+    return () => configureShipperSessionHandlers(null);
+  }, [applyServerSession, clearSession, refreshSession]);
 
   useEffect(() => {
     let active = true;
@@ -350,23 +547,78 @@ export function ShipperSessionProvider({
 
   useEffect(() => {
     let lastSyncMs = Date.now();
-    const syncOnFocus = () => {
-      if (document.visibilityState === 'hidden' || !getConnectivityOnline()) return;
+    const syncOnFocus = (force = false) => {
+      if (document.visibilityState === 'hidden') return;
+      if (!force && !getConnectivityOnline()) return;
       const now = Date.now();
-      if (now - lastSyncMs < 2500) return;
+      if (!force && now - lastSyncMs < 2500) return;
       lastSyncMs = now;
       if (readStoredToken()) {
         void refreshSession();
       }
     };
 
-    window.addEventListener('focus', syncOnFocus);
-    document.addEventListener('visibilitychange', syncOnFocus);
+    const onWindowFocus = () => syncOnFocus(false);
+    const onVisibility = () => syncOnFocus(false);
+    const onOnline = () => syncOnFocus(true);
+
+    window.addEventListener('focus', onWindowFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', onOnline);
     return () => {
-      window.removeEventListener('focus', syncOnFocus);
-      document.removeEventListener('visibilitychange', syncOnFocus);
+      window.removeEventListener('focus', onWindowFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', onOnline);
     };
   }, [refreshSession]);
+
+  useEffect(() => {
+    if (!accessToken || !user) {
+      void shipperRealtimeBus.stop();
+      return;
+    }
+
+    let coalesceTimer: number | null = null;
+    const unsubscribe = shipperRealtimeBus.subscribe((envelope) => {
+      const eventType = envelope.eventType;
+      if (eventType === 'SessionRevoked') {
+        shipperRealtimeBus.markTerminalAuthStop();
+        handleShipperAuthMachineCode(401, 'SESSION_REVOKED');
+        return;
+      }
+      if (eventType === 'DeviceUntrusted') {
+        shipperRealtimeBus.markTerminalAuthStop();
+        handleShipperAuthMachineCode(403, 'DEVICE_UNTRUSTED');
+        return;
+      }
+      if (
+        eventType === 'AccountStateChanged' ||
+        eventType === 'VerificationStatusChanged'
+      ) {
+        if (coalesceTimer !== null) {
+          window.clearTimeout(coalesceTimer);
+        }
+        coalesceTimer = window.setTimeout(() => {
+          coalesceTimer = null;
+          if (hasActiveShipperWorkScope()) {
+            setHasPendingRealtimeUpdate(true);
+          } else {
+            void refreshSession();
+          }
+        }, 350);
+      }
+    });
+
+    void shipperRealtimeBus.start(i18n.language);
+
+    return () => {
+      if (coalesceTimer !== null) {
+        window.clearTimeout(coalesceTimer);
+      }
+      unsubscribe();
+      void shipperRealtimeBus.stop();
+    };
+  }, [accessToken, i18n.language, refreshSession, user]);
 
   const establishSessionFromAuth = useCallback(
     (payload: AuthSessionPayload) => {
@@ -479,25 +731,52 @@ export function ShipperSessionProvider({
   );
 
   const submitCompanyUpgrade = useCallback(
-    (input: SubmitCompanyInput) => {
-      setUser((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          company: {
-            status: 'UNDER_REVIEW',
-            rejectionReason: null,
-            verifiedAt: prev.company.verifiedAt,
-            enterpriseName: input.enterpriseName.trim(),
-            commercialRegistrationNumber:
-              input.commercialRegistrationNumber.trim(),
-            crExpiryDate: input.crExpiryDate,
-            documents: input.documents,
-          },
-        };
-      });
+    async (input: SubmitCompanyInput): Promise<LoginActionResult> => {
+      const token = readStoredToken();
+      if (!token) {
+        return { ok: false, errorKey: 'errors.http.unauthorized' };
+      }
+
+      const formData = new FormData();
+      formData.append('enterpriseName', input.enterpriseName.trim());
+      formData.append(
+        'commercialRegistrationNumber',
+        input.commercialRegistrationNumber.trim(),
+      );
+      formData.append('crExpiryDate', input.crExpiryDate);
+
+      for (const doc of input.documents) {
+        if (!doc.file) continue;
+        if (doc.docType === 'CR_PDF') {
+          formData.append('crPdf', doc.file);
+        } else if (doc.docType === 'CR_FRONT') {
+          formData.append('crFront', doc.file);
+        } else if (doc.docType === 'CR_BACK') {
+          formData.append('crBack', doc.file);
+        } else if (doc.docType === 'TAX_CARD') {
+          formData.append('taxCard', doc.file);
+        }
+      }
+
+      const result = await submitCompanyVerificationApi(
+        token,
+        formData,
+        i18n.language,
+      );
+
+      if (result.ok && result.data) {
+        await refreshSession();
+        return { ok: true };
+      }
+
+      return {
+        ok: false,
+        errorCode: result.code,
+        errorMessage: result.message,
+        errorKey: result.fallbackKey ?? 'errors.unknown',
+      };
     },
-    [],
+    [i18n.language, refreshSession],
   );
 
   const signOut = useCallback(() => {
@@ -506,12 +785,25 @@ export function ShipperSessionProvider({
     clearSession();
   }, [accessToken, clearSession, i18n.language]);
 
+  const dismissRealtimeUpdateBanner = useCallback(() => {
+    setHasPendingRealtimeUpdate(false);
+  }, []);
+
+  const applyRealtimeUpdateNow = useCallback(async () => {
+    setHasPendingRealtimeUpdate(false);
+    await refreshSession();
+  }, [refreshSession]);
+
   const value: ShipperSessionContextValue = {
     user,
     accessToken,
     isBootstrapping,
     isAuthenticated: Boolean(user && accessToken),
     reauthRequired,
+    reauthRequiresDeviceOtp,
+    hasPendingRealtimeUpdate,
+    dismissRealtimeUpdateBanner,
+    applyRealtimeUpdateNow,
     loginWithPhone,
     reauthenticateSession,
     establishSessionFromAuth,

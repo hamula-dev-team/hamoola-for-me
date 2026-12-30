@@ -216,6 +216,7 @@ describe('ShipperWeb Core Drafts & IndexedDB Contracts', () => {
     });
 
     vi.stubGlobal('fetch', mockFetch);
+    vi.stubEnv('VITE_API_BASE_URL', '');
     const prevDocument = globalThis.document;
     vi.stubGlobal('document', { documentElement: { lang: 'ar' } });
     try {
@@ -256,6 +257,7 @@ describe('ShipperWeb Core Drafts & IndexedDB Contracts', () => {
         signal: controller.signal,
       });
     } finally {
+      vi.unstubAllEnvs();
       vi.unstubAllGlobals();
       if (prevDocument) {
         vi.stubGlobal('document', prevDocument);

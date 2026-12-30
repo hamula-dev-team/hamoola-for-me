@@ -1,4 +1,5 @@
 import { useEffect, useId } from 'react';
+import { getPartnerDeviceHeaders } from '../api/deviceMetadata.ts';
 import type { AuthSessionPayload } from '../api/identityAuthApi.ts';
 import { getApiBaseUrl } from '../config/portalConfig.ts';
 import {
@@ -18,11 +19,24 @@ export type RefreshAttemptResult =
   | { outcome: 'unauthorized' }
   | { outcome: 'network_error' };
 
+export type TerminalUnauthorizedReason =
+  | 'TOKEN_EXPIRED'
+  | 'SESSION_REVOKED'
+  | 'DEVICE_UNTRUSTED';
+
+export type SecurityBlockReason =
+  | 'locked'
+  | 'suspended'
+  | 'banned'
+  | 'revoked'
+  | 'deleted';
+
 interface PartnerSessionHandlers {
   onSessionSynced: (payload: AuthSessionPayload) => void;
   onRemoteSignOut: () => void;
-  onRequireReauthModal: () => void;
+  onRequireReauthModal: (options?: { requiresDeviceOtp?: boolean }) => void;
   onRedirectToLogin: (returnToPath: string) => void;
+  onSecurityBlock: (reason: SecurityBlockReason) => void;
 }
 
 interface BroadcastAuthMessage {
@@ -39,8 +53,35 @@ let unauthorizedHandledForGeneration = 0;
 let inFlightRefresh: Promise<RefreshAttemptResult> | null = null;
 let broadcastChannel: BroadcastChannel | null = null;
 let syncInitialized = false;
+let reauthSuppressed = false;
+let beforeUnloadAttached = false;
 
 const activeWorkScopes = new Set<string>();
+
+function handleBeforeUnload(event: BeforeUnloadEvent): void {
+  if (activeWorkScopes.size === 0) return;
+  event.preventDefault();
+  event.returnValue = '';
+}
+
+function syncBeforeUnloadListener(): void {
+  if (typeof window === 'undefined') return;
+  if (activeWorkScopes.size > 0 && !beforeUnloadAttached) {
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    beforeUnloadAttached = true;
+  } else if (activeWorkScopes.size === 0 && beforeUnloadAttached) {
+    window.removeEventListener('beforeunload', handleBeforeUnload);
+    beforeUnloadAttached = false;
+  }
+}
+
+export function isReauthSuppressed(): boolean {
+  return reauthSuppressed;
+}
+
+export function setReauthSuppressed(suppressed: boolean): void {
+  reauthSuppressed = suppressed;
+}
 
 export function parseJwtExpiryMs(token: string | null | undefined): number | null {
   if (!token) return null;
@@ -104,8 +145,10 @@ export function hasActivePartnerWorkScope(): boolean {
 
 export function registerPartnerWorkScope(scopeId: string): () => void {
   activeWorkScopes.add(scopeId);
+  syncBeforeUnloadListener();
   return () => {
     activeWorkScopes.delete(scopeId);
+    syncBeforeUnloadListener();
   };
 }
 
@@ -177,7 +220,9 @@ export function registerPartnerSessionHandlers(next: PartnerSessionHandlers): vo
   });
 }
 
-async function runWithRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+export async function runWithPartnerTokenLock<T>(
+  task: () => Promise<T>,
+): Promise<T> {
   if (typeof navigator !== 'undefined' && navigator.locks?.request) {
     return navigator.locks.request(REFRESH_LOCK_NAME, task);
   }
@@ -202,7 +247,7 @@ export async function tryRefreshPartnerSession(
 
   const capturedGeneration = sessionGeneration;
 
-  const refreshPromise = runWithRefreshLock<RefreshAttemptResult>(async () => {
+  const refreshPromise = runWithPartnerTokenLock<RefreshAttemptResult>(async () => {
     try {
       const response = await fetch(`${getApiBaseUrl()}/api/v1/identity/auth/refresh`, {
         method: 'POST',
@@ -210,6 +255,7 @@ export async function tryRefreshPartnerSession(
         headers: {
           'Content-Type': 'application/json',
           'Accept-Language': language.toLowerCase().startsWith('en') ? 'en' : 'ar',
+          ...getPartnerDeviceHeaders(),
         },
         body: '{}',
       });
@@ -258,13 +304,25 @@ export async function tryRefreshPartnerSession(
   }
 }
 
-export function handleTerminalPartnerUnauthorized(): void {
-  if (unauthorizedHandledForGeneration === sessionGeneration) return;
+export function handleTerminalPartnerUnauthorized(
+  reason: TerminalUnauthorizedReason = 'TOKEN_EXPIRED',
+): void {
+  const isImmediateModalReason =
+    reason === 'SESSION_REVOKED' || reason === 'DEVICE_UNTRUSTED';
+  if (
+    unauthorizedHandledForGeneration === sessionGeneration &&
+    !isImmediateModalReason
+  ) {
+    return;
+  }
   unauthorizedHandledForGeneration = sessionGeneration;
   setActivePartnerToken(null);
 
-  if (hasActivePartnerWorkScope()) {
-    handlers?.onRequireReauthModal();
+  if (isImmediateModalReason || hasActivePartnerWorkScope()) {
+    setReauthSuppressed(true);
+    handlers?.onRequireReauthModal({
+      requiresDeviceOtp: reason === 'DEVICE_UNTRUSTED',
+    });
     return;
   }
 
@@ -279,4 +337,11 @@ export function handleTerminalPartnerUnauthorized(): void {
     // ignore storage errors
   }
   handlers?.onRedirectToLogin(returnTo);
+}
+
+export function handlePartnerSecurityBlock(reason: SecurityBlockReason): void {
+  setActivePartnerToken(null);
+  bumpPartnerSessionGeneration();
+  setReauthSuppressed(false);
+  handlers?.onSecurityBlock(reason);
 }

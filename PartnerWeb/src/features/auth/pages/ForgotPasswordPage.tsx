@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   type CountryCatalogItem,
   fetchCountriesCatalogApi,
@@ -9,6 +9,7 @@ import {
   startForgotPasswordApi,
   verifyForgotPasswordOtpApi,
 } from '../../../shared/api/identityAuthApi.ts';
+import { resendPartnerOtpApi } from '../../../shared/api/identityAuthApi.ts';
 import { useToast } from '../../../shared/toast/toastContext.ts';
 import { useSequentialFormError } from '../../../shared/validation/useSequentialFormError.ts';
 import { AuthSplitShell } from '../components/AuthSplitShell.tsx';
@@ -16,21 +17,30 @@ import { CountryPhoneField } from '../components/CountryPhoneField.tsx';
 import { OtpBoxesInput } from '../components/OtpBoxesInput.tsx';
 import { PasswordSetupFields } from '../components/PasswordSetupFields.tsx';
 
+function hasStrongPasswordComplexity(value: string): boolean {
+  return /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value);
+}
+
 export function ForgotPasswordPage() {
   const { t, i18n } = useTranslation(['auth', 'common']);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { showToast } = useToast();
 
   const locale = i18n.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
 
+  const initialPhone = searchParams.get('phone') ?? '';
+  const initialCountry = searchParams.get('countryCode') ?? '+967';
+
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [countries, setCountries] = useState<CountryCatalogItem[]>([]);
-  const [countryCode, setCountryCode] = useState('+967');
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [countryCode, setCountryCode] = useState(initialCountry);
+  const [phoneNumber, setPhoneNumber] = useState(initialPhone);
   const [otpLength, setOtpLength] = useState(6);
   const [passwordMinLength, setPasswordMinLength] = useState(8);
   const [otpCode, setOtpCode] = useState('');
   const [devPreviewCode, setDevPreviewCode] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
   const [setupToken, setSetupToken] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -56,6 +66,14 @@ export function ForgotPasswordPage() {
     });
   }, [locale]);
 
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = window.setInterval(() => {
+      setCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [cooldown]);
+
   const handleStart = async (e: FormEvent) => {
     e.preventDefault();
     if (!phoneNumber.trim()) {
@@ -69,8 +87,10 @@ export function ForgotPasswordPage() {
 
     if (res.ok && res.data) {
       clearError();
+      setOtpCode('');
       setOtpLength(res.data.otpLength);
       setDevPreviewCode(res.data.devPreviewCode);
+      setCooldown(res.data.resendCooldownSeconds || 60);
       setStep(1);
       return;
     }
@@ -102,6 +122,28 @@ export function ForgotPasswordPage() {
       return;
     }
 
+    if (res.status === 429) {
+      setOtpCode('');
+    }
+    showApiError('otp', res.message, res.fallbackKey);
+  };
+
+  const handleResendOtp = async () => {
+    if (cooldown > 0 || submitting) return;
+    const res = await resendPartnerOtpApi(
+      countryCode,
+      phoneNumber.trim(),
+      'PASSWORD_RESET',
+      locale,
+    );
+    if (res.ok && res.data) {
+      clearError();
+      setOtpCode('');
+      setCooldown(res.data.resendCooldownSeconds || 60);
+      setDevPreviewCode(res.data.devPreviewCode);
+      return;
+    }
+
     showApiError('otp', res.message, res.fallbackKey);
   };
 
@@ -116,6 +158,10 @@ export function ForgotPasswordPage() {
         'password',
         t('common:validation.password.minLength', { min: passwordMinLength }),
       );
+      return;
+    }
+    if (!hasStrongPasswordComplexity(password)) {
+      showError('password', 'validation.password.strength');
       return;
     }
     if (password !== confirmPassword) {
@@ -138,13 +184,13 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthSplitShell>
-      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-sm sm:p-8 dark:border-[#293548] dark:bg-[#131C31]">
+      <div className="rounded-2xl border border-line-subtle bg-surface p-6 shadow-sm sm:p-8">
         {step === 0 && (
           <form onSubmit={(e) => void handleStart(e)} className="space-y-4">
-            <h2 className="text-[22px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+            <h2 className="text-[22px] font-extrabold text-ink">
               {t('auth:screens.ForgotPasswordScreen.title')}
             </h2>
-            <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+            <p className="text-[13px] text-ink-muted">
               {t('auth:screens.ForgotPasswordScreen.subtitle')}
             </p>
 
@@ -164,7 +210,7 @@ export function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="h-11 w-full rounded-xl bg-[#0F4C81] text-[14px] font-bold text-white hover:bg-[#0B3B64] disabled:opacity-60"
+              className="h-11 w-full rounded-xl bg-primary text-[14px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60"
             >
               {t('auth:screens.ForgotPasswordScreen.sendOtpBtn')}
             </button>
@@ -173,10 +219,10 @@ export function ForgotPasswordPage() {
 
         {step === 1 && (
           <form onSubmit={(e) => void handleVerifyOtp(e)} className="space-y-4">
-            <h2 className="text-[20px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+            <h2 className="text-[20px] font-extrabold text-ink">
               {t('auth:screens.ForgotPasswordScreen.otpTitle')}
             </h2>
-            <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+            <p className="text-[13px] text-ink-muted">
               {t('auth:screens.ForgotPasswordScreen.otpSubtitle', {
                 count: otpLength,
                 phone: `${countryCode} ${phoneNumber}`,
@@ -184,7 +230,7 @@ export function ForgotPasswordPage() {
             </p>
 
             {devPreviewCode && (
-              <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[12px] font-bold text-sky-900 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-200">
+              <div className="rounded-xl border border-info-border bg-info-soft px-3 py-2 text-[12px] font-bold text-info-strong">
                 {t('auth:screens.RegisterScreen.devPreviewHint', { code: devPreviewCode })}
               </div>
             )}
@@ -200,16 +246,40 @@ export function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="h-11 w-full rounded-xl bg-[#0F4C81] text-[14px] font-bold text-white hover:bg-[#0B3B64] disabled:opacity-60"
+              className="h-11 w-full rounded-xl bg-primary text-[14px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60"
             >
               {t('auth:screens.ForgotPasswordScreen.verifyOtpBtn')}
             </button>
+
+            <div className="flex items-center justify-between text-[13px]">
+              <button
+                type="button"
+                disabled={cooldown > 0 || submitting}
+                onClick={() => void handleResendOtp()}
+                className="font-bold text-primary-text disabled:text-ink-faint"
+              >
+                {cooldown > 0
+                  ? t('auth:screens.ForgotPasswordScreen.resendCountdown', { seconds: cooldown })
+                  : t('auth:screens.ForgotPasswordScreen.resendOtpBtn')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearError();
+                  setOtpCode('');
+                  setStep(0);
+                }}
+                className="font-bold text-ink-muted hover:text-ink"
+              >
+                {t('auth:screens.ForgotPasswordScreen.backToPhoneBtn')}
+              </button>
+            </div>
           </form>
         )}
 
         {step === 2 && (
           <form onSubmit={(e) => void handleResetPassword(e)} className="space-y-4">
-            <h2 className="text-[20px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+            <h2 className="text-[20px] font-extrabold text-ink">
               {t('auth:screens.ForgotPasswordScreen.resetTitle')}
             </h2>
 
@@ -231,7 +301,7 @@ export function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="h-11 w-full rounded-xl bg-[#0F4C81] text-[14px] font-bold text-white hover:bg-[#0B3B64] disabled:opacity-60"
+              className="h-11 w-full rounded-xl bg-primary text-[14px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60"
             >
               {t('auth:screens.ForgotPasswordScreen.resetBtn')}
             </button>
@@ -241,7 +311,7 @@ export function ForgotPasswordPage() {
         <div className="mt-5 text-center">
           <Link
             to="/login"
-            className="text-[13px] font-bold text-[#0F4C81] hover:underline dark:text-[#38BDF8]"
+            className="text-[13px] font-bold text-primary-text hover:underline"
           >
             {t('auth:screens.ForgotPasswordScreen.backToLogin')}
           </Link>

@@ -17,7 +17,6 @@ import {
   type CountryOption,
   formatPhoneDisplay,
   normalizePhoneDigits,
-  SUPPORTED_COUNTRIES,
   validateConfirmPassword,
   validateIdentityName,
   validatePassword,
@@ -29,6 +28,8 @@ import { CountryPhoneField } from '../components/CountryPhoneField.tsx';
 import { OtpBoxesInput } from '../components/OtpBoxesInput.tsx';
 import { PasswordSetupFields } from '../components/PasswordSetupFields.tsx';
 import { TermsModal } from '../components/TermsModal.tsx';
+import { useCountriesCatalog } from '../hooks/useCountriesCatalog.ts';
+import { shouldClearOtpOnError } from '../utils/authHelpers.ts';
 
 type RegisterField =
   | 'firstName'
@@ -59,6 +60,7 @@ export function RegisterPage() {
   const { t, i18n } = useTranslation(['auth', 'common']);
   const navigate = useNavigate();
   const { establishSessionFromAuth } = useShipperSession();
+  const countries = useCountriesCatalog(i18n.language);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
@@ -73,8 +75,14 @@ export function RegisterPage() {
   const [thirdName, setThirdName] = useState('');
   const [lastName, setLastName] = useState('');
   const [selectedCountry, setSelectedCountry] = useState<CountryOption>(
-    SUPPORTED_COUNTRIES[0],
+    countries[0],
   );
+  useEffect(() => {
+    setSelectedCountry((prev) => {
+      const matched = countries.find((c) => c.isoCode === prev.isoCode);
+      return matched ?? countries[0];
+    });
+  }, [countries]);
   const [phoneNumber, setPhoneNumber] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [termsModalOpen, setTermsModalOpen] = useState(false);
@@ -311,6 +319,9 @@ export function RegisterPage() {
       );
 
       if (!res.ok || !res.data?.setupToken) {
+        if (shouldClearOtpOnError(res.code, res.status)) {
+          setOtpDigits(Array.from({ length: otpLength }, () => ''));
+        }
         showApiError('otp', res.message, res.fallbackKey);
         return;
       }

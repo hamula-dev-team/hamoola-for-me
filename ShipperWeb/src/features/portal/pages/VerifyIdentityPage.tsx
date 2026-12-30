@@ -19,6 +19,7 @@ import { useSequentialFormError } from "../../../shared/validation/useSequential
 import { DocumentDropzone } from "../components/DocumentDropzone.tsx";
 import { ShipperShellLayout } from "../components/ShipperShellLayout.tsx";
 import { VerificationLifecycleStepper } from "../components/VerificationLifecycleStepper.tsx";
+import { usePreservedDocumentPreviews } from "../hooks/usePreservedDocumentPreviews.ts";
 import {
   buildNationalityOptions,
   type PersonalIdField,
@@ -28,7 +29,7 @@ import {
 export function VerifyIdentityPage() {
   const { t, i18n } = useTranslation(["verification", "common"]);
   const { user, submitIdentityVerification } = useShipperSession();
-  useActiveWorkScope(Boolean(user), "shipper-verify-identity");
+  useActiveWorkScope(Boolean(user), "shipper-verify-identity", { warnOnUnload: true });
   const [nationalities, setNationalities] = useState<NationalityCatalogDto[]>(
     [],
   );
@@ -86,10 +87,22 @@ function VerifyIdentityForm({
   const { showToast } = useToast();
 
   const existing: IdentityRecordState | undefined = user?.identity;
-  const isApproved = existing?.status === "APPROVED";
-  const isRejected =
-    existing?.status === "REJECTED" ||
-    Boolean(existing?.rejectionReason?.trim());
+  const isUnderReview =
+    existing?.status === "UNDER_REVIEW" || Boolean(existing?.isLockedForReview);
+  const isApprovedValid =
+    existing?.status === "APPROVED" && existing.expiryStatus === "VALID";
+  const isFinalRejection =
+    existing?.status === "REJECTED" &&
+    (existing.rejectType === "FINAL" || !existing.canEdit);
+  const effectiveIsLocked = Boolean(
+    isUnderReview || isApprovedValid || isFinalRejection,
+  );
+  const isRejected = existing?.status === "REJECTED";
+
+  const preservedPreviews = usePreservedDocumentPreviews(
+    existing?.documents,
+    !isApprovedValid && Boolean(existing?.documents.length),
+  );
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -126,6 +139,11 @@ function VerifyIdentityForm({
   const [selfieWithId, setSelfieWithId] = useState<UploadedDocMeta | null>(
     null,
   );
+
+  const effectiveIdFront = idFront ?? preservedPreviews.ID_FRONT ?? null;
+  const effectiveIdBack = idBack ?? preservedPreviews.ID_BACK ?? null;
+  const effectiveSelfieWithId =
+    selfieWithId ?? preservedPreviews.SELFIE_WITH_ID ?? null;
 
   const { activeError, showError, clearError } =
     useSequentialFormError<PersonalIdField>();
@@ -169,7 +187,7 @@ function VerifyIdentityForm({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (effectiveIsLocked || isSubmitting) return;
 
     if (hasExistingRecord && !hasChanges) {
       showToast(
@@ -191,9 +209,9 @@ function VerifyIdentityForm({
       idExpiryDate,
       placeOfBirth,
       dateOfBirth,
-      idFront,
-      idBack,
-      selfieWithId,
+      idFront: effectiveIdFront,
+      idBack: effectiveIdBack,
+      selfieWithId: effectiveSelfieWithId,
     });
 
     if (validationFailure) {
@@ -204,7 +222,7 @@ function VerifyIdentityForm({
     const newUploads = [idFront, idBack, selfieWithId].filter(
       (doc): doc is UploadedDocMeta => Boolean(doc?.file),
     );
-    if (newUploads.length !== 3) {
+    if (!hasExistingRecord && newUploads.length !== 3) {
       return;
     }
 
@@ -290,6 +308,7 @@ function VerifyIdentityForm({
           <input
             id={`vid-${field}`}
             type={options?.type ?? "text"}
+            disabled={effectiveIsLocked}
             value={value}
             onFocus={clearError}
             onChange={(e) => {
@@ -346,23 +365,24 @@ function VerifyIdentityForm({
         reviewedAt={user?.verificationReviewedAt}
       />
 
-      {isApproved && (
+      {isApprovedValid && (
         <div className="hamoola-fade-in flex items-center gap-2.5 rounded-xl border border-[#BBF7D0] bg-[#DCFCE7] px-4 py-3 text-[13px] font-bold text-[#15803D] dark:border-[#22C55E]/35 dark:bg-[#14532D]/40 dark:text-[#86EFAC]">
           <AppIcon name="shieldCheck" size="md" className="shrink-0" />
           <span>{t("screens.VerifyIdentityScreen.alreadyVerifiedNote")}</span>
         </div>
       )}
 
-      {isRejected && (
-        <div className="hamoola-fade-in flex items-center gap-2.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] font-bold text-[#DC2626] dark:border-[#EF4444]/35 dark:bg-[#7F1D1D]/30 dark:text-[#FCA5A5]">
+      {isUnderReview && (
+        <div className="hamoola-fade-in flex items-center gap-2.5 rounded-xl border border-primary-border bg-primary-soft px-4 py-3 text-[13px] font-bold text-primary-text">
+          <AppIcon name="clock" size="md" className="shrink-0" />
+          <span>{t("screens.VerifyIdentityScreen.underReviewNote")}</span>
+        </div>
+      )}
+
+      {isFinalRejection && (
+        <div className="hamoola-fade-in flex items-center gap-2.5 rounded-xl border border-danger-border bg-danger-soft px-4 py-3 text-[13px] font-bold text-danger-strong">
           <AppIcon name="shieldAlert" size="md" className="shrink-0" />
-          <span>
-            {existing?.rejectionReason
-              ? t("screens.VerifyIdentityScreen.rejectedBanner", {
-                  reason: existing.rejectionReason,
-                })
-              : t("screens.VerifyIdentityScreen.rejectedBannerFallback")}
-          </span>
+          <span>{t("screens.ProfileDocumentsScreen.finalRejectionNote")}</span>
         </div>
       )}
 
@@ -432,6 +452,7 @@ function VerifyIdentityForm({
               </label>
               <select
                 id="vid-nationality"
+                disabled={effectiveIsLocked}
                 value={nationalityCode}
                 onFocus={clearError}
                 onChange={(e) => {
@@ -522,82 +543,89 @@ function VerifyIdentityForm({
         </section>
 
         {/* Card 3: Attachments */}
-        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#293548] dark:bg-[#131C31]">
-          <h2 className="mb-4 text-[16px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-            {t("screens.VerifyIdentityScreen.cards.attachmentsTitle")}
-          </h2>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <DocumentDropzone
-              docType="ID_FRONT"
-              title={t(
-                "screens.VerifyIdentityScreen.attachments.ID_FRONT.title",
-              )}
-              hint={t("screens.VerifyIdentityScreen.attachments.ID_FRONT.hint")}
-              value={idFront}
-              errorText={
-                activeError?.field === "ID_FRONT"
-                  ? t(activeError.messageKey, { ns: "common" })
-                  : null
-              }
-              onSelectFile={setIdFront}
-              onRemoveFile={() => setIdFront(null)}
-              onFileValidationError={(errKey) => showError("ID_FRONT", errKey)}
-              onInteract={clearError}
-            />
-            <DocumentDropzone
-              docType="ID_BACK"
-              title={t(
-                "screens.VerifyIdentityScreen.attachments.ID_BACK.title",
-              )}
-              hint={t("screens.VerifyIdentityScreen.attachments.ID_BACK.hint")}
-              value={idBack}
-              errorText={
-                activeError?.field === "ID_BACK"
-                  ? t(activeError.messageKey, { ns: "common" })
-                  : null
-              }
-              onSelectFile={setIdBack}
-              onRemoveFile={() => setIdBack(null)}
-              onFileValidationError={(errKey) => showError("ID_BACK", errKey)}
-              onInteract={clearError}
-            />
-            <DocumentDropzone
-              docType="SELFIE_WITH_ID"
-              title={t(
-                "screens.VerifyIdentityScreen.attachments.SELFIE_WITH_ID.title",
-              )}
-              hint={t(
-                "screens.VerifyIdentityScreen.attachments.SELFIE_WITH_ID.hint",
-              )}
-              value={selfieWithId}
-              errorText={
-                activeError?.field === "SELFIE_WITH_ID"
-                  ? t(activeError.messageKey, { ns: "common" })
-                  : null
-              }
-              onSelectFile={setSelfieWithId}
-              onRemoveFile={() => setSelfieWithId(null)}
-              onFileValidationError={(errKey) =>
-                showError("SELFIE_WITH_ID", errKey)
-              }
-              onInteract={clearError}
-            />
-          </div>
-        </section>
+        {!isApprovedValid && (
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#293548] dark:bg-[#131C31]">
+            <h2 className="mb-4 text-[16px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+              {t("screens.VerifyIdentityScreen.cards.attachmentsTitle")}
+            </h2>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <DocumentDropzone
+                docType="ID_FRONT"
+                title={t(
+                  "screens.VerifyIdentityScreen.attachments.ID_FRONT.title",
+                )}
+                hint={t("screens.VerifyIdentityScreen.attachments.ID_FRONT.hint")}
+                value={effectiveIdFront}
+                disabled={effectiveIsLocked}
+                errorText={
+                  activeError?.field === "ID_FRONT"
+                    ? t(activeError.messageKey, { ns: "common" })
+                    : null
+                }
+                onSelectFile={setIdFront}
+                onRemoveFile={() => setIdFront(null)}
+                onFileValidationError={(errKey) => showError("ID_FRONT", errKey)}
+                onInteract={clearError}
+              />
+              <DocumentDropzone
+                docType="ID_BACK"
+                title={t(
+                  "screens.VerifyIdentityScreen.attachments.ID_BACK.title",
+                )}
+                hint={t("screens.VerifyIdentityScreen.attachments.ID_BACK.hint")}
+                value={effectiveIdBack}
+                disabled={effectiveIsLocked}
+                errorText={
+                  activeError?.field === "ID_BACK"
+                    ? t(activeError.messageKey, { ns: "common" })
+                    : null
+                }
+                onSelectFile={setIdBack}
+                onRemoveFile={() => setIdBack(null)}
+                onFileValidationError={(errKey) => showError("ID_BACK", errKey)}
+                onInteract={clearError}
+              />
+              <DocumentDropzone
+                docType="SELFIE_WITH_ID"
+                title={t(
+                  "screens.VerifyIdentityScreen.attachments.SELFIE_WITH_ID.title",
+                )}
+                hint={t(
+                  "screens.VerifyIdentityScreen.attachments.SELFIE_WITH_ID.hint",
+                )}
+                value={effectiveSelfieWithId}
+                disabled={effectiveIsLocked}
+                errorText={
+                  activeError?.field === "SELFIE_WITH_ID"
+                    ? t(activeError.messageKey, { ns: "common" })
+                    : null
+                }
+                onSelectFile={setSelfieWithId}
+                onRemoveFile={() => setSelfieWithId(null)}
+                onFileValidationError={(errKey) =>
+                  showError("SELFIE_WITH_ID", errKey)
+                }
+                onInteract={clearError}
+              />
+            </div>
+          </section>
+        )}
 
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="cursor-pointer rounded-xl bg-[#0F4C81] px-6 py-3 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
-          >
-            {isSubmitting
-              ? t("screens.VerifyIdentityScreen.submittingButton")
-              : isRejected
-                ? t("screens.VerifyIdentityScreen.resubmitButton")
-                : t("screens.VerifyIdentityScreen.submitButton")}
-          </button>
-        </div>
+        {!effectiveIsLocked && (
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="cursor-pointer rounded-xl bg-[#0F4C81] px-6 py-3 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#1D4ED8] dark:hover:bg-[#2563EB]"
+            >
+              {isSubmitting
+                ? t("screens.VerifyIdentityScreen.submittingButton")
+                : isRejected
+                  ? t("screens.VerifyIdentityScreen.resubmitButton")
+                  : t("screens.VerifyIdentityScreen.submitButton")}
+            </button>
+          </div>
+        )}
       </form>
     </div>
   );

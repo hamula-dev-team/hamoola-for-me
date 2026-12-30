@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Domain;
@@ -145,6 +146,14 @@ internal sealed class TrustedDeviceRepository(IdentityDbContext dbContext) : ITr
             await dbContext.SaveChangesAsync(cancellationToken);
 
             target.PromoteToPrimary(nowUtc);
+            dbContext.Set<IdentityOutboxMessage>().Add(
+                IdentityOutboxMessage.CreatePending(
+                    "identity.device.promoted",
+                    "Portal",
+                    "DEVICE_PROMOTED_PRIMARY",
+                    userId,
+                    JsonSerializer.Serialize(new { userId, trustedDeviceId = target.Id }),
+                    nowUtc));
             await dbContext.SaveChangesAsync(cancellationToken);
 
             if (ownedTx is not null)
@@ -201,6 +210,14 @@ internal sealed class TrustedDeviceRepository(IdentityDbContext dbContext) : ITr
             }
 
             device.Revoke(reason, nowUtc);
+            dbContext.Set<IdentityOutboxMessage>().Add(
+                IdentityOutboxMessage.CreatePending(
+                    "identity.device.removed",
+                    "Portal",
+                    reason,
+                    userId,
+                    JsonSerializer.Serialize(new { userId, trustedDeviceId = device.Id, reason }),
+                    nowUtc));
             await dbContext.SaveChangesAsync(cancellationToken);
 
             await RevokeRefreshTokensForDeviceSqlAsync(device.Id, nowUtc, cancellationToken);

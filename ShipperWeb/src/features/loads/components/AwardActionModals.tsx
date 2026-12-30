@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { useActiveWorkScope } from '../../../shared/session/sessionManager.ts';
 
 const REVERSAL_REASONS = [
   'CargoNotReady',
@@ -33,6 +34,7 @@ export function ReversalRequestModal({
   const { t } = useTranslation(['loads', 'common']);
   const [reasonCode, setReasonCode] = useState<string>('CargoNotReady');
   const [reasonDetails, setReasonDetails] = useState('');
+  useActiveWorkScope(open, undefined, { warnOnUnload: Boolean(open && reasonDetails.trim()) });
 
   if (!open) return null;
 
@@ -139,6 +141,7 @@ export function OpenDisputeModal({
   const { t } = useTranslation(['loads', 'common']);
   const [category, setCategory] = useState<string>('AwardValidity');
   const [summary, setSummary] = useState('');
+  useActiveWorkScope(open, undefined, { warnOnUnload: Boolean(open && summary.trim()) });
 
   if (!open) return null;
 

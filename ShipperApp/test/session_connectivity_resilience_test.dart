@@ -127,6 +127,34 @@ class _FakeAuthTransport implements IdentityAuthTransport {
   }
 
   @override
+  Future<IdentityAuthEnvelope> verifyDeviceOtp({
+    required String portalCode,
+    required String countryCode,
+    required String phoneNumber,
+    required String code,
+    required String languageCode,
+    String? deviceId,
+  }) async {
+    return IdentityAuthEnvelope(
+      accessToken: 'device-otp-access',
+      expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 60)),
+      refreshToken: 'device-otp-refresh',
+      fullName: 'شركة النور للتجارة',
+      countryCode: countryCode,
+      phoneNumber: phoneNumber,
+      verificationStatus: 'VERIFIED',
+    );
+  }
+
+  @override
+  Future<int> resendDeviceOtp({
+    required String countryCode,
+    required String phoneNumber,
+    required String languageCode,
+    String? deviceId,
+  }) async => 60;
+
+  @override
   Future<void> logout({
     required String refreshToken,
     required String languageCode,

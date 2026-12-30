@@ -5,9 +5,19 @@ import 'package:driver_app/core/theme/driver_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 bool _isDriverSystemDialogOpen = false;
+bool Function() _suppressRule17DialogsPredicate = () => false;
+
+/// Registers a predicate that suppresses Rule 17 error/offline dialogs
+/// while SessionExpiredReauthSheet or SecurityBlock is active (Rule 19).
+void setDriverRule17SuppressionPredicate(bool Function() predicate) {
+  _suppressRule17DialogsPredicate = predicate;
+}
+
+bool get isDriverRule17Suppressed => _suppressRule17DialogsPredicate();
 
 /// Rule 17 centered modal dialog for genuine offline blocking events on user actions.
 Future<void> showDriverOfflineDialog(BuildContext context) {
+  if (_suppressRule17DialogsPredicate()) return Future<void>.value();
   final l10n = context.l10n;
   return _showCenteredRule20Dialog(
     context: context,
@@ -19,6 +29,7 @@ Future<void> showDriverOfflineDialog(BuildContext context) {
 
 /// Rule 17 centered modal dialog for initial data-fetch failures when offline.
 Future<void> showDriverDataFetchErrorDialog(BuildContext context) {
+  if (_suppressRule17DialogsPredicate()) return Future<void>.value();
   final l10n = context.l10n;
   return _showCenteredRule20Dialog(
     context: context,
@@ -33,6 +44,7 @@ Future<void> showDriverSystemErrorDialog(
   BuildContext context, {
   required String message,
 }) {
+  if (_suppressRule17DialogsPredicate()) return Future<void>.value();
   final l10n = context.l10n;
   return _showCenteredRule20Dialog(
     context: context,

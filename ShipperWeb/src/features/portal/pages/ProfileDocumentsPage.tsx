@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
@@ -18,6 +18,8 @@ import { useToast } from "../../../shared/toast/toastContext.ts";
 import { useSequentialFormError } from "../../../shared/validation/useSequentialFormError.ts";
 import { IdentityAttachmentCard } from "../components/IdentityAttachmentCard.tsx";
 import { ShipperShellLayout } from "../components/ShipperShellLayout.tsx";
+import { VerificationStatusBadge } from "../components/VerificationStatusBadge.tsx";
+import { usePreservedDocumentPreviews } from "../hooks/usePreservedDocumentPreviews.ts";
 import {
   buildNationalityOptions,
   type PersonalIdField,
@@ -84,16 +86,37 @@ function ProfileDocumentsWorkspace({
 }: ProfileDocumentsWorkspaceProps) {
   const { showToast } = useToast();
   const existing: IdentityRecordState = user.identity;
-  const rejectionReason = existing.rejectionReason?.trim() ?? "";
-  const isRejected = existing.status === "REJECTED" || Boolean(rejectionReason);
+  const company = user.company;
+
+  const isUnderReview =
+    existing.status === "UNDER_REVIEW" || existing.isLockedForReview;
+  const isApprovedValid =
+    existing.status === "APPROVED" && existing.expiryStatus === "VALID";
+  const isFinalRejection =
+    existing.status === "REJECTED" &&
+    (existing.rejectType === "FINAL" || !existing.canEdit);
+  const effectiveIsLocked = isUnderReview || isApprovedValid || isFinalRejection;
+  const showIdentityUpdateAction = existing.canUpdate && !effectiveIsLocked;
+
+  const isCompanyApprovedValid =
+    company.status === "APPROVED" && company.expiryStatus === "VALID";
 
   const [isExpanded, setIsExpanded] = useState(false);
-  const [isPopoverPinned, setIsPopoverPinned] = useState(false);
-  const [isPopoverHovered, setIsPopoverHovered] = useState(false);
-  const isPopoverOpen = isPopoverPinned || isPopoverHovered;
   const [isSubmitting, setIsSubmitting] = useState(false);
-  useActiveWorkScope(isExpanded || isSubmitting, "shipper-profile-documents");
-  const popoverRef = useRef<HTMLDivElement>(null);
+  useActiveWorkScope(
+    (isExpanded && !effectiveIsLocked) || isSubmitting,
+    "shipper-profile-documents",
+    { warnOnUnload: !effectiveIsLocked },
+  );
+
+  const preservedIdentityPreviews = usePreservedDocumentPreviews(
+    existing.documents,
+    isExpanded && !isApprovedValid && existing.documents.length > 0,
+  );
+  const preservedCompanyPreviews = usePreservedDocumentPreviews(
+    company.documents,
+    !isCompanyApprovedValid && company.documents.length > 0,
+  );
 
   const [firstName, setFirstName] = useState(
     existing.firstName || user.firstName || "",
@@ -125,36 +148,13 @@ function ProfileDocumentsWorkspace({
     null,
   );
 
+  const effectiveIdFront = idFront ?? preservedIdentityPreviews.ID_FRONT ?? null;
+  const effectiveIdBack = idBack ?? preservedIdentityPreviews.ID_BACK ?? null;
+  const effectiveSelfieWithId =
+    selfieWithId ?? preservedIdentityPreviews.SELFIE_WITH_ID ?? null;
+
   const { activeError, showError, clearError } =
     useSequentialFormError<PersonalIdField>();
-
-  useEffect(() => {
-    if (!isPopoverOpen) return;
-
-    const handleOutside = (event: MouseEvent) => {
-      if (
-        popoverRef.current &&
-        !popoverRef.current.contains(event.target as Node)
-      ) {
-        setIsPopoverPinned(false);
-        setIsPopoverHovered(false);
-      }
-    };
-
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsPopoverPinned(false);
-        setIsPopoverHovered(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleKey);
-    return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleKey);
-    };
-  }, [isPopoverOpen]);
 
   const nationalityOptions = buildNationalityOptions(
     nationalities,
@@ -202,7 +202,7 @@ function ProfileDocumentsWorkspace({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (effectiveIsLocked || isSubmitting) return;
 
     if (hasExistingRecord && !hasChanges) {
       showToast(
@@ -224,9 +224,9 @@ function ProfileDocumentsWorkspace({
       idExpiryDate,
       placeOfBirth,
       dateOfBirth,
-      idFront,
-      idBack,
-      selfieWithId,
+      idFront: effectiveIdFront,
+      idBack: effectiveIdBack,
+      selfieWithId: effectiveSelfieWithId,
     });
 
     if (validationFailure) {
@@ -240,7 +240,7 @@ function ProfileDocumentsWorkspace({
     const newUploads = [idFront, idBack, selfieWithId].filter(
       (doc): doc is UploadedDocMeta => Boolean(doc?.file),
     );
-    if (newUploads.length !== 3) {
+    if (!hasExistingRecord && newUploads.length !== 3) {
       return;
     }
 
@@ -312,6 +312,7 @@ function ProfileDocumentsWorkspace({
           id={`pd-${field}`}
           type={options?.type ?? "text"}
           dir={options?.ltr ? "ltr" : undefined}
+          disabled={effectiveIsLocked}
           value={value}
           onFocus={clearError}
           onChange={(e) => {
@@ -386,46 +387,10 @@ function ProfileDocumentsWorkspace({
               </span>
             </button>
 
-            {isRejected && (
-              <div
-                ref={popoverRef}
-                className="relative"
-                onMouseEnter={() => {
-                  if (rejectionReason) setIsPopoverHovered(true);
-                }}
-                onMouseLeave={() => setIsPopoverHovered(false)}
-              >
-                <button
-                  type="button"
-                  aria-label={t(
-                    "screens.ProfileDocumentsScreen.rejectionReasonAria",
-                  )}
-                  aria-expanded={isPopoverOpen}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (rejectionReason) {
-                      setIsPopoverPinned((prev) => !prev);
-                    }
-                  }}
-                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] transition-colors duration-150 hover:bg-[#FEE2E2] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DC2626] dark:border-[rgba(248,113,113,0.35)] dark:bg-[rgba(127,29,29,0.25)] dark:text-[#F87171] dark:hover:bg-[rgba(127,29,29,0.45)] dark:focus-visible:ring-[#F87171]"
-                >
-                  <AppIcon
-                    name="alertCircle"
-                    size="sm"
-                    strokeWidth={1.5}
-                  />
-                </button>
-
-                {isPopoverOpen && rejectionReason && (
-                  <div
-                    role="tooltip"
-                    className="absolute start-0 top-9 z-30 w-64 rounded-[12px] border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-[12.5px] font-semibold leading-relaxed text-[#0F172A] dark:border-[#293548] dark:bg-[#0B1120] dark:text-[#F1F5F9]"
-                  >
-                    {rejectionReason}
-                  </div>
-                )}
-              </div>
-            )}
+            <VerificationStatusBadge
+              status={existing.status}
+              expiryStatus={existing.expiryStatus}
+            />
 
             <button
               type="button"
@@ -436,27 +401,37 @@ function ProfileDocumentsWorkspace({
             />
           </div>
 
-          <button
-            type="button"
-            aria-expanded={isExpanded}
-            aria-label={
-              isExpanded
-                ? t("screens.ProfileDocumentsScreen.collapseCardAria")
-                : t("screens.ProfileDocumentsScreen.expandCardAria")
-            }
-            onClick={handleAccordionToggle}
-            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[12px] text-[#64748B] transition-colors duration-150 hover:text-[#0F172A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F4C81] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9] dark:focus-visible:ring-[#38BDF8]"
-          >
-            <AppIcon
-              name="chevronDown"
-              size="md"
-              strokeWidth={1.5}
-              className={[
-                "transition-transform duration-[180ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
-                isExpanded ? "rotate-180" : "rotate-0",
-              ].join(" ")}
-            />
-          </button>
+          <div className="flex items-center gap-2">
+            {showIdentityUpdateAction && (
+              <Link
+                to="/verify-identity"
+                className="rounded-xl border border-primary-border bg-primary-soft px-3 py-1.5 text-[12px] font-bold text-primary-text transition-colors hover:bg-primary/15"
+              >
+                {t("screens.ProfileDocumentsScreen.identityCard.updateButton")}
+              </Link>
+            )}
+            <button
+              type="button"
+              aria-expanded={isExpanded}
+              aria-label={
+                isExpanded
+                  ? t("screens.ProfileDocumentsScreen.collapseCardAria")
+                  : t("screens.ProfileDocumentsScreen.expandCardAria")
+              }
+              onClick={handleAccordionToggle}
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[12px] text-[#64748B] transition-colors duration-150 hover:text-[#0F172A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F4C81] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9] dark:focus-visible:ring-[#38BDF8]"
+            >
+              <AppIcon
+                name="chevronDown"
+                size="md"
+                strokeWidth={1.5}
+                className={[
+                  "transition-transform duration-[180ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
+                  isExpanded ? "rotate-180" : "rotate-0",
+                ].join(" ")}
+              />
+            </button>
+          </div>
         </div>
 
         {/* Master Card Expandable Body */}
@@ -550,6 +525,7 @@ function ProfileDocumentsWorkspace({
                     </label>
                     <select
                       id="pd-nationalityCode"
+                      disabled={effectiveIsLocked}
                       value={nationalityCode}
                       onFocus={clearError}
                       onChange={(e) => {
@@ -629,97 +605,213 @@ function ProfileDocumentsWorkspace({
                 </div>
               </section>
 
-              {/* Inner Sub-Card 2: Attachments (3 equal cards) */}
-              <section className="space-y-4 rounded-[16px] border border-[#E2E8F0] bg-white p-5 dark:border-[#293548] dark:bg-[#131C31]">
-                <div className="flex items-center gap-2.5">
-                  <AppIcon
-                    name="photoGallery"
-                    size="md"
-                    strokeWidth={1.5}
-                    className="shrink-0 text-[#0F4C81] dark:text-[#38BDF8]"
-                  />
-                  <h2 className="text-[15px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-                    {t(
-                      "screens.ProfileDocumentsScreen.sections.attachmentsTitle",
-                    )}
-                  </h2>
-                </div>
+              {/* Inner Sub-Card 2: Attachments (hidden when approved & valid) */}
+              {!isApprovedValid && (
+                <section className="space-y-4 rounded-[16px] border border-[#E2E8F0] bg-white p-5 dark:border-[#293548] dark:bg-[#131C31]">
+                  <div className="flex items-center gap-2.5">
+                    <AppIcon
+                      name="photoGallery"
+                      size="md"
+                      strokeWidth={1.5}
+                      className="shrink-0 text-[#0F4C81] dark:text-[#38BDF8]"
+                    />
+                    <h2 className="text-[15px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+                      {t(
+                        "screens.ProfileDocumentsScreen.sections.attachmentsTitle",
+                      )}
+                    </h2>
+                  </div>
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                  <IdentityAttachmentCard
-                    docType="ID_FRONT"
-                    label={t(
-                      "screens.ProfileDocumentsScreen.attachments.ID_FRONT",
-                    )}
-                    placeholderIcon="idFrontPlaceholder"
-                    value={idFront}
-                    errorText={
-                      activeError?.field === "ID_FRONT"
-                        ? t(activeError.messageKey, { ns: "common" })
-                        : null
-                    }
-                    onSelectFile={(doc) => setIdFront(doc)}
-                    onFileValidationError={(key) => showError("ID_FRONT", key)}
-                    onInteract={clearError}
-                  />
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <IdentityAttachmentCard
+                      docType="ID_FRONT"
+                      label={t(
+                        "screens.ProfileDocumentsScreen.attachments.ID_FRONT",
+                      )}
+                      placeholderIcon="idFrontPlaceholder"
+                      value={effectiveIdFront}
+                      readOnly={effectiveIsLocked}
+                      errorText={
+                        activeError?.field === "ID_FRONT"
+                          ? t(activeError.messageKey, { ns: "common" })
+                          : null
+                      }
+                      onSelectFile={(doc) => setIdFront(doc)}
+                      onFileValidationError={(key) => showError("ID_FRONT", key)}
+                      onInteract={clearError}
+                    />
 
-                  <IdentityAttachmentCard
-                    docType="ID_BACK"
-                    label={t(
-                      "screens.ProfileDocumentsScreen.attachments.ID_BACK",
-                    )}
-                    placeholderIcon="idBackPlaceholder"
-                    value={idBack}
-                    errorText={
-                      activeError?.field === "ID_BACK"
-                        ? t(activeError.messageKey, { ns: "common" })
-                        : null
-                    }
-                    onSelectFile={(doc) => setIdBack(doc)}
-                    onFileValidationError={(key) => showError("ID_BACK", key)}
-                    onInteract={clearError}
-                  />
+                    <IdentityAttachmentCard
+                      docType="ID_BACK"
+                      label={t(
+                        "screens.ProfileDocumentsScreen.attachments.ID_BACK",
+                      )}
+                      placeholderIcon="idBackPlaceholder"
+                      value={effectiveIdBack}
+                      readOnly={effectiveIsLocked}
+                      errorText={
+                        activeError?.field === "ID_BACK"
+                          ? t(activeError.messageKey, { ns: "common" })
+                          : null
+                      }
+                      onSelectFile={(doc) => setIdBack(doc)}
+                      onFileValidationError={(key) => showError("ID_BACK", key)}
+                      onInteract={clearError}
+                    />
 
-                  <IdentityAttachmentCard
-                    docType="SELFIE_WITH_ID"
-                    label={t(
-                      "screens.ProfileDocumentsScreen.attachments.SELFIE_WITH_ID",
-                    )}
-                    placeholderIcon="selfieWithIdPlaceholder"
-                    value={selfieWithId}
-                    errorText={
-                      activeError?.field === "SELFIE_WITH_ID"
-                        ? t(activeError.messageKey, { ns: "common" })
-                        : null
-                    }
-                    onSelectFile={(doc) => setSelfieWithId(doc)}
-                    onFileValidationError={(key) =>
-                      showError("SELFIE_WITH_ID", key)
-                    }
-                    onInteract={clearError}
-                  />
-                </div>
-              </section>
+                    <IdentityAttachmentCard
+                      docType="SELFIE_WITH_ID"
+                      label={t(
+                        "screens.ProfileDocumentsScreen.attachments.SELFIE_WITH_ID",
+                      )}
+                      placeholderIcon="selfieWithIdPlaceholder"
+                      value={effectiveSelfieWithId}
+                      readOnly={effectiveIsLocked}
+                      errorText={
+                        activeError?.field === "SELFIE_WITH_ID"
+                          ? t(activeError.messageKey, { ns: "common" })
+                          : null
+                      }
+                      onSelectFile={(doc) => setSelfieWithId(doc)}
+                      onFileValidationError={(key) =>
+                        showError("SELFIE_WITH_ID", key)
+                      }
+                      onInteract={clearError}
+                    />
+                  </div>
+                </section>
+              )}
 
               {/* Unified Single Action Button */}
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className={[
-                    "min-h-[44px] rounded-[12px] bg-[#0F4C81] px-6 py-2.5 text-[14px] font-bold text-white transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F4C81] dark:bg-[#0284C7] dark:focus-visible:ring-[#38BDF8]",
-                    isSubmitting
-                      ? "cursor-not-allowed opacity-60"
-                      : "cursor-pointer hover:bg-[#0B3B64] dark:hover:bg-[#0369A1]",
-                  ].join(" ")}
-                >
-                  {isSubmitting
-                    ? t("screens.ProfileDocumentsScreen.savingChangesButton")
-                    : t("screens.ProfileDocumentsScreen.saveChangesButton")}
-                </button>
-              </div>
+              {!effectiveIsLocked && (
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className={[
+                      "min-h-[44px] rounded-[12px] bg-[#0F4C81] px-6 py-2.5 text-[14px] font-bold text-white transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F4C81] dark:bg-[#0284C7] dark:focus-visible:ring-[#38BDF8]",
+                      isSubmitting
+                        ? "cursor-not-allowed opacity-60"
+                        : "cursor-pointer hover:bg-[#0B3B64] dark:hover:bg-[#0369A1]",
+                    ].join(" ")}
+                  >
+                    {isSubmitting
+                      ? t("screens.ProfileDocumentsScreen.savingChangesButton")
+                      : t("screens.ProfileDocumentsScreen.saveChangesButton")}
+                  </button>
+                </div>
+              )}
             </form>
           </div>
+        </div>
+      </section>
+
+      {/* Commercial Entity Documents Card (COMPANY_DOCS) */}
+      <section className="rounded-[16px] border border-[#E2E8F0] bg-white p-5 dark:border-[#293548] dark:bg-[#131C31]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <AppIcon
+              name="building"
+              size="md"
+              strokeWidth={1.5}
+              className="shrink-0 text-[#0F4C81] dark:text-[#38BDF8]"
+            />
+            <span className="text-[16px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+              {t("screens.ProfileDocumentsScreen.companyCard.title")}
+            </span>
+            <VerificationStatusBadge
+              status={company.status}
+              expiryStatus={company.expiryStatus}
+            />
+          </div>
+
+          {company.isPersonalIdVerified &&
+            (company.status === "NOT_SUBMITTED" || company.canUpdate) && (
+              <Link
+                to="/upgrade-business"
+                className="rounded-xl border border-primary-border bg-primary-soft px-3.5 py-2 text-[12.5px] font-bold text-primary-text transition-colors hover:bg-primary/15"
+              >
+                {company.status === "NOT_SUBMITTED"
+                  ? t("screens.ProfileDocumentsScreen.companyCard.upgradeButton")
+                  : t("screens.ProfileDocumentsScreen.companyCard.updateButton")}
+              </Link>
+            )}
+        </div>
+
+        <div className="mt-4 space-y-3 border-t border-[#E2E8F0] pt-4 dark:border-[#293548]">
+          {company.status === "NOT_SUBMITTED" ? (
+            <p className="text-[13.5px] text-[#64748B] dark:text-[#94A3B8]">
+              {t("screens.ProfileDocumentsScreen.companyCard.emptyNote")}
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <div className="text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                    {t(
+                      "screens.ProfileDocumentsScreen.companyCard.enterpriseNameLabel",
+                    )}
+                  </div>
+                  <div className="mt-1 text-[14px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+                    {company.enterpriseName || "—"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                    {t("screens.ProfileDocumentsScreen.companyCard.crNumberLabel")}
+                  </div>
+                  <div
+                    dir="ltr"
+                    className="mt-1 text-[14px] font-bold text-[#0F172A] tabular-nums dark:text-[#F1F5F9]"
+                  >
+                    {company.commercialRegistrationNumber || "—"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                    {t("screens.ProfileDocumentsScreen.companyCard.crExpiryLabel")}
+                  </div>
+                  <div
+                    dir="ltr"
+                    className="mt-1 text-[14px] font-bold text-[#0F172A] tabular-nums dark:text-[#F1F5F9]"
+                  >
+                    {company.crExpiryDate || "—"}
+                  </div>
+                </div>
+              </div>
+
+              {!isCompanyApprovedValid &&
+                Object.keys(preservedCompanyPreviews).length > 0 && (
+                  <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2 md:grid-cols-4">
+                    {Object.values(preservedCompanyPreviews).map((doc) => (
+                      <div
+                        key={doc.docType}
+                        className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 dark:border-[#293548] dark:bg-[#0B1120]"
+                      >
+                        <div className="text-[11.5px] font-bold text-[#64748B] dark:text-[#94A3B8]">
+                          {doc.docType}
+                        </div>
+                        {doc.previewUrl ? (
+                          <img
+                            src={doc.previewUrl}
+                            alt={doc.docType}
+                            className="mt-2 h-24 w-full rounded-lg object-cover"
+                          />
+                        ) : (
+                          <div className="mt-2 truncate text-[12px] font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                            {doc.fileName}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+              <p className="text-[12.5px] text-[#64748B] dark:text-[#94A3B8]">
+                {t("screens.ProfileDocumentsScreen.companyCard.independentNote")}
+              </p>
+            </>
+          )}
         </div>
       </section>
     </div>

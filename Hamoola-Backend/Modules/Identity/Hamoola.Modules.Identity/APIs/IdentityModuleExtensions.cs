@@ -1,6 +1,7 @@
 using Hamoola.BuildingBlocks;
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Options;
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.APIs.Endpoints;
 using Hamoola.Modules.Identity.Application.Abstractions;
@@ -15,6 +16,7 @@ using Hamoola.Modules.Identity.Infrastructure.Health;
 using Hamoola.Modules.Identity.Infrastructure.Options;
 using Hamoola.Modules.Identity.Infrastructure.Persistence;
 using Hamoola.Modules.Identity.Infrastructure.Services;
+using Hamoola.Modules.Identity.Infrastructure.Workers;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -71,6 +73,8 @@ public static class IdentityModuleExtensions
         services.AddScoped<IAuthRepository, AuthRepository>();
         services.AddScoped<ITrustedDeviceRepository, TrustedDeviceRepository>();
         services.AddScoped<IIdentityRefreshTokenRepository, IdentityRefreshTokenRepository>();
+        services.AddScoped<IIdentityTokenSecurityReader, IdentityTokenSecurityReader>();
+        services.AddScoped<IOutboxModuleProcessor, IdentityOutboxModuleProcessor>();
         services.AddScoped<IAccountDeletionRepository, AccountDeletionRepository>();
         services.AddScoped<IIdentityUserAdminRepository, IdentityUserAdminRepository>();
         services.AddScoped<IIdentitySessionAdminRepository, IdentitySessionAdminRepository>();

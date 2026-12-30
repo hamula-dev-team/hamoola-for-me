@@ -8,6 +8,7 @@ import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useSaveShortcut } from '../../../shared/keyboard/usePortalShortcuts.ts';
+import { useActiveWorkScope } from '../../../shared/session/sessionManager.ts';
 import { CargoWeightStep } from '../components/CargoWeightStep.tsx';
 import { LoadAttachmentsSection } from '../components/LoadAttachmentsSection.tsx';
 import { DraftStopEditorCard } from '../components/DraftStopEditorCard.tsx';
@@ -36,6 +37,9 @@ export function LoadDraftWorkspacePage() {
   const navigate = useNavigate();
 
   const ws = useLoadDraftWorkspace(loadId, initialLocalId);
+  useActiveWorkScope(ws.isEditing && ws.hasUnsentLocal, 'shipper-load-draft', {
+    warnOnUnload: true,
+  });
   const programmaticFocusRef = useRef(false);
 
   // Rule 09: Scroll & focus first offending control whenever sequential validation fires.

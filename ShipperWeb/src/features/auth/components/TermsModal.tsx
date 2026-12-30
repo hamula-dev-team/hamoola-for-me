@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ActiveTermsPayload } from '../../../shared/api/identityAuthApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { useActiveWorkScope } from '../../../shared/session/sessionManager.ts';
 
 interface TermsModalProps {
   open: boolean;
@@ -23,6 +24,7 @@ export function TermsModal({
   onAccept,
 }: TermsModalProps) {
   const { t, i18n } = useTranslation(['auth', 'common']);
+  useActiveWorkScope(open);
 
   useEffect(() => {
     if (!open) return;

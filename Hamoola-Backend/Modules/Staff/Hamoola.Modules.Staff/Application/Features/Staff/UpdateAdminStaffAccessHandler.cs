@@ -1,5 +1,7 @@
 using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.BuildingBlocks.Results;
+using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Staff.Application.Abstractions;
 using Hamoola.Modules.Staff.Domain;
 
@@ -18,7 +20,10 @@ public sealed record UpdateAdminStaffAccessCommand(
 
 public sealed class UpdateAdminStaffAccessHandler(
     IAdminStaffWriteRepository writeRepository,
-    IEnumerable<IVerificationAssignmentCoordinator>? verificationCoordinators = null)
+    IEnumerable<IVerificationAssignmentCoordinator>? verificationCoordinators = null,
+    IRealtimeTokenSecurityCache? securityCache = null,
+    IRealtimeEventPublisher? realtimePublisher = null,
+    IRealtimeHubConnectionRegistry? hubConnectionRegistry = null)
 {
     public async Task<Result<AdminStaffDetailDto>> HandleAsync(
         UpdateAdminStaffAccessCommand command,
@@ -73,14 +78,29 @@ public sealed class UpdateAdminStaffAccessHandler(
 
         var result = await writeRepository.UpdateStaffAccessAsync(request, cancellationToken);
 
-        if (result.IsSuccess &&
-            verificationCoordinators is not null &&
-            !result.Value.EffectivePermissions.Any(p =>
-                string.Equals(p.PermissionCode, "verification.manage", StringComparison.OrdinalIgnoreCase)))
+        if (result.IsSuccess)
         {
-            foreach (var coordinator in verificationCoordinators)
+            if (verificationCoordinators is not null &&
+                !result.Value.EffectivePermissions.Any(p =>
+                    string.Equals(p.PermissionCode, "verification.manage", StringComparison.OrdinalIgnoreCase)))
             {
-                await coordinator.ReleaseAssignmentsForStaffAsync(command.StaffId, cancellationToken);
+                foreach (var coordinator in verificationCoordinators)
+                {
+                    await coordinator.ReleaseAssignmentsForStaffAsync(command.StaffId, cancellationToken);
+                }
+            }
+
+            securityCache?.EvictStaff(command.StaffId);
+            if (realtimePublisher is not null)
+            {
+                await realtimePublisher.SignalOutboxWakeupAsync("staff", cancellationToken);
+            }
+            if (hubConnectionRegistry is not null && result.Value.EffectivePermissions.Count == 0)
+            {
+                await hubConnectionRegistry.AbortStaffConnectionsAsync(
+                    command.StaffId,
+                    HamoolaAuthConstants.ErrorCodeSessionRevoked,
+                    cancellationToken);
             }
         }
 

@@ -10,6 +10,7 @@ import {
   useEscapeLayer,
   useFocusRestore,
 } from '../../../shared/keyboard/useEscapeLayer.ts';
+import { useActiveWorkScope } from '../../../shared/session/sessionManager.ts';
 import { submitMarketplaceBid } from '../api/marketplaceApi.ts';
 import type { PartnerCatalogBundle } from '../types/catalogs.types.ts';
 import type {
@@ -63,6 +64,7 @@ export function SubmitBidModal({
   const [formError, setFormError] = useState<BidFormError>(null);
 
   const open = Boolean(load);
+  useActiveWorkScope(open, 'partner-submit-bid');
   useEscapeLayer({
     active: open,
     canDismiss: !submitting,

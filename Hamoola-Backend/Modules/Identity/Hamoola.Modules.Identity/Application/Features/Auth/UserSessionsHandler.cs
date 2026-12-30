@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.Application.Abstractions;
@@ -26,7 +27,9 @@ public sealed class UserSessionsHandler(
     IAuthRepository authRepository,
     ITrustedDeviceRepository trustedDeviceRepository,
     IIdentityRefreshTokenRepository refreshTokenRepository,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IRealtimeTokenSecurityCache? securityCache = null,
+    IRealtimeHubConnectionRegistry? hubConnectionRegistry = null)
 {
     public async Task<Result<IReadOnlyList<UserSessionDto>>> ListAsync(
         Guid userId,
@@ -107,9 +110,21 @@ public sealed class UserSessionsHandler(
             now,
             cancellationToken);
 
+        if (status == RevokeSecondarySessionStatus.Succeeded)
+        {
+            securityCache?.EvictFamily(tokenFamilyId);
+            if (hubConnectionRegistry is not null)
+            {
+                await hubConnectionRegistry.AbortFamilyConnectionsAsync(
+                    tokenFamilyId,
+                    HamoolaAuthConstants.ErrorCodeSessionRevoked,
+                    cancellationToken);
+            }
+            return Result.Success();
+        }
+
         return status switch
         {
-            RevokeSecondarySessionStatus.Succeeded => Result.Success(),
             RevokeSecondarySessionStatus.IsPrimaryProtected => Result.Failure(
                 DomainError.Conflict(IdentityErrors.AuthSessionCannotRevokePrimary)),
             _ => Result.Failure(DomainError.NotFound(IdentityErrors.AuthSessionNotFound))
@@ -147,12 +162,24 @@ public sealed class UserSessionsHandler(
                 cancellationToken);
         }
 
-        await refreshTokenRepository.RevokeAllSecondarySessionsAsync(
+        var revokedFamilies = await refreshTokenRepository.RevokeAllSecondarySessionsAsync(
             userId,
             currentFamilyId,
             "USER_SESSION_REVOKED",
             timeProvider.GetUtcNow(),
             cancellationToken);
+
+        foreach (var familyId in revokedFamilies)
+        {
+            securityCache?.EvictFamily(familyId);
+            if (hubConnectionRegistry is not null)
+            {
+                await hubConnectionRegistry.AbortFamilyConnectionsAsync(
+                    familyId,
+                    HamoolaAuthConstants.ErrorCodeSessionRevoked,
+                    cancellationToken);
+            }
+        }
 
         return Result.Success();
     }

@@ -1,5 +1,7 @@
 using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.BuildingBlocks.Results;
+using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Domain;
 
@@ -12,17 +14,26 @@ public sealed class AdminSessionAndSupportHandler
     private readonly ITrustedDeviceRepository? _trustedDeviceRepo;
     private readonly IStaffAuditWriter _auditWriter;
     private readonly TimeProvider _timeProvider;
+    private readonly IRealtimeTokenSecurityCache? _securityCache;
+    private readonly IRealtimeEventPublisher? _realtimePublisher;
+    private readonly IRealtimeHubConnectionRegistry? _hubConnectionRegistry;
 
     public AdminSessionAndSupportHandler(
         IIdentitySessionAdminRepository sessionAdminRepo,
         IStaffAuditWriter auditWriter,
         TimeProvider timeProvider,
-        ITrustedDeviceRepository? trustedDeviceRepo = null)
+        ITrustedDeviceRepository? trustedDeviceRepo = null,
+        IRealtimeTokenSecurityCache? securityCache = null,
+        IRealtimeEventPublisher? realtimePublisher = null,
+        IRealtimeHubConnectionRegistry? hubConnectionRegistry = null)
     {
         _sessionAdminRepo = sessionAdminRepo;
         _auditWriter = auditWriter;
         _timeProvider = timeProvider;
         _trustedDeviceRepo = trustedDeviceRepo;
+        _securityCache = securityCache;
+        _realtimePublisher = realtimePublisher;
+        _hubConnectionRegistry = hubConnectionRegistry;
     }
 
     public async Task<Result<AdminPagedResult<AdminUserSessionItemDto>>> ListUserSessionsAsync(
@@ -57,6 +68,15 @@ public sealed class AdminSessionAndSupportHandler
         if (result.IsFailure)
             return result;
 
+        _securityCache?.EvictFamily(tokenFamilyId);
+        if (_hubConnectionRegistry is not null)
+        {
+            await _hubConnectionRegistry.AbortFamilyConnectionsAsync(
+                tokenFamilyId,
+                HamoolaAuthConstants.ErrorCodeSessionRevoked,
+                ct);
+        }
+
         await _auditWriter.WriteAsync(
             new StaffAuditEntry(staffId, "IDENTITY_SESSION_REVOKED", "identity", "refresh_tokens", tokenFamilyId, "identity.sessions.manage", auditReason),
             ct);
@@ -75,6 +95,15 @@ public sealed class AdminSessionAndSupportHandler
         var result = await _sessionAdminRepo.RevokeAllSessionsAsync(userId, _timeProvider.GetUtcNow(), ct);
         if (result.IsFailure)
             return result;
+
+        _securityCache?.EvictUser(userId);
+        if (_hubConnectionRegistry is not null)
+        {
+            await _hubConnectionRegistry.AbortUserConnectionsAsync(
+                userId,
+                HamoolaAuthConstants.ErrorCodeSessionRevoked,
+                ct);
+        }
 
         await _auditWriter.WriteAsync(
             new StaffAuditEntry(staffId, "IDENTITY_SESSIONS_REVOKED_ALL", "identity", "refresh_tokens", userId, "identity.sessions.manage", auditReason),
@@ -146,6 +175,19 @@ public sealed class AdminSessionAndSupportHandler
             ct);
         if (result.IsFailure)
             return result;
+
+        _securityCache?.EvictDevice(deviceRecordId);
+        if (_realtimePublisher is not null)
+        {
+            await _realtimePublisher.SignalOutboxWakeupAsync("identity", ct);
+        }
+        if (_hubConnectionRegistry is not null)
+        {
+            await _hubConnectionRegistry.AbortDeviceConnectionsAsync(
+                deviceRecordId,
+                HamoolaAuthConstants.ErrorCodeDeviceUntrusted,
+                ct);
+        }
 
         await _auditWriter.WriteAsync(
             new StaffAuditEntry(staffId, "IDENTITY_DEVICE_REVOKED", "identity", "trusted_devices", deviceRecordId, "identity.sessions.manage", auditReason),

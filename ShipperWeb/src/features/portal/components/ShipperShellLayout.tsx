@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { ShipperShell } from '../../../shared/components/layout/ShipperShell.tsx';
 import { useShipperSession } from '../../../shared/session/shipperSession.ts';
+import { useShipperNotifications } from '../hooks/useShipperNotifications.ts';
 
 interface ShipperShellLayoutProps {
   children: ReactNode;
@@ -16,9 +17,18 @@ export function ShipperShellLayout({
 }: ShipperShellLayoutProps) {
   const { t } = useTranslation(['verification', 'common']);
   const location = useLocation();
-  const { user } = useShipperSession();
+  const {
+    user,
+    hasPendingRealtimeUpdate,
+    dismissRealtimeUpdateBanner,
+    applyRealtimeUpdateNow,
+  } = useShipperSession();
+  const { unreadCount } = useShipperNotifications();
 
   const breadcrumbLabel = (() => {
+    if (location.pathname.startsWith('/notifications')) {
+      return t('nav.items.notifications', { ns: 'common' });
+    }
     if (location.pathname.startsWith('/profile/documents')) {
       return t('nav.items.profileDocuments', { ns: 'common' });
     }
@@ -68,14 +78,10 @@ export function ShipperShellLayout({
         <div className="hamoola-fade-in flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger-border bg-danger-soft px-4 py-3 text-danger-strong">
           <div className="flex items-center gap-2.5 text-[13px] font-bold">
             <AppIcon name="shieldAlert" size="md" className="shrink-0" />
-            <span>
-              {t('screens.ShipperShell.statusBanners.rejectedText', {
-                reason: user.rejectionReason ?? '',
-              })}
-            </span>
+            <span>{t('screens.ShipperShell.statusBanners.rejectedText')}</span>
           </div>
           <Link
-            to="/verify-identity"
+            to="/notifications"
             className="rounded-xl border border-danger-border bg-surface px-4 py-2 text-[13px] font-bold text-danger-strong transition-colors hover:bg-surface-subtle"
           >
             {t('screens.ShipperShell.statusBanners.rejectedAction')}
@@ -138,10 +144,64 @@ export function ShipperShellLayout({
     );
   };
 
+  const realtimeUpdateBanner = hasPendingRealtimeUpdate ? (
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary-border bg-primary-soft px-4 py-3 text-[13px] font-bold text-primary-text"
+    >
+      <div className="flex items-center gap-2.5">
+        <AppIcon name="info" size="md" className="shrink-0" />
+        <span>{t('session.realtimeUpdateBanner', { ns: 'common' })}</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void applyRealtimeUpdateNow()}
+          className="cursor-pointer rounded-xl bg-primary px-3.5 py-1.5 text-[12.5px] font-bold text-on-accent transition-colors hover:bg-primary-hover"
+        >
+          {t('session.realtimeUpdateAction', { ns: 'common' })}
+        </button>
+        <button
+          type="button"
+          onClick={dismissRealtimeUpdateBanner}
+          aria-label={t('actions.close', { ns: 'common' })}
+          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-primary-text hover:bg-primary/15"
+        >
+          <AppIcon name="close" size="xs" />
+        </button>
+      </div>
+    </div>
+  ) : null;
+
+  const statusBanner = !hideStatusBanner ? renderStatusBanner() : null;
+  const combinedBanner =
+    realtimeUpdateBanner || statusBanner ? (
+      <div className="space-y-3">
+        {realtimeUpdateBanner}
+        {statusBanner}
+      </div>
+    ) : undefined;
+
+  const headerActions = (
+    <Link
+      to="/notifications"
+      aria-label={t('notifications.bellAria', { ns: 'common' })}
+      className="relative inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-line-subtle bg-surface text-ink transition-colors hover:border-primary-border hover:text-primary-text"
+    >
+      <AppIcon name="bell" size="sm" />
+      {unreadCount > 0 && (
+        <span className="absolute -end-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold text-white tabular-nums">
+          {unreadCount > 99 ? '99+' : unreadCount}
+        </span>
+      )}
+    </Link>
+  );
+
   return (
     <ShipperShell
       breadcrumb={[breadcrumbLabel]}
-      banner={!hideStatusBanner ? renderStatusBanner() : undefined}
+      headerActions={headerActions}
+      banner={combinedBanner}
     >
       {children}
     </ShipperShell>

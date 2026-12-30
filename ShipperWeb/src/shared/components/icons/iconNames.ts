@@ -1,6 +1,8 @@
 export type AppIconName =
   | 'hamoulaLogo'
   | 'mail'
+  | 'bell'
+  | 'messageCircle'
   | 'lock'
   | 'eye'
   | 'eyeOff'

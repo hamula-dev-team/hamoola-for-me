@@ -1,4 +1,6 @@
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.BuildingBlocks.Results;
+using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Domain;
 using Hamoola.Modules.Identity.Domain.Entities;
@@ -22,7 +24,10 @@ public sealed class ForgotPasswordResetHandler(
     IAuthPolicyProvider policyProvider,
     ISetupTokenValidator setupTokenValidator,
     IPasswordHashingService passwordHashingService,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IRealtimeTokenSecurityCache? securityCache = null,
+    IRealtimeEventPublisher? realtimePublisher = null,
+    IRealtimeHubConnectionRegistry? hubConnectionRegistry = null)
 {
     public async Task<Result<ForgotPasswordResetResponse>> HandleAsync(
         ForgotPasswordResetCommand command,
@@ -79,7 +84,7 @@ public sealed class ForgotPasswordResetHandler(
         }
 
         // Revoke every active device/portal refresh token family so old sessions cannot survive a password reset.
-        await refreshTokenRepository.RevokeAllForUserAsync(
+        var revokedFamilies = await refreshTokenRepository.RevokeAllForUserAsync(
             tokenClaims.UserId,
             "PASSWORD_RESET",
             now,
@@ -91,6 +96,25 @@ public sealed class ForgotPasswordResetHandler(
                 tokenClaims.UserId,
                 "PASSWORD_RESET",
                 now,
+                cancellationToken);
+        }
+
+        securityCache?.EvictUser(tokenClaims.UserId);
+        foreach (var familyId in revokedFamilies)
+        {
+            securityCache?.EvictFamily(familyId);
+        }
+
+        if (realtimePublisher is not null)
+        {
+            await realtimePublisher.SignalOutboxWakeupAsync("identity", cancellationToken);
+        }
+
+        if (hubConnectionRegistry is not null)
+        {
+            await hubConnectionRegistry.AbortUserConnectionsAsync(
+                tokenClaims.UserId,
+                HamoolaAuthConstants.ErrorCodeSessionRevoked,
                 cancellationToken);
         }
 

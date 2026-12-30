@@ -14,8 +14,15 @@ import { ToastProvider } from '../shared/toast/ToastProvider.tsx';
 import { AppRouter } from './router.tsx';
 
 function ShipperBridgeAndOverlays({ children }: { children: ReactNode }) {
-  const { user, isAuthenticated, reauthRequired, reauthenticateSession, signOut } =
-    useShipperSession();
+  const {
+    user,
+    isAuthenticated,
+    reauthRequired,
+    reauthRequiresDeviceOtp,
+    reauthenticateSession,
+    establishSessionFromAuth,
+    signOut,
+  } = useShipperSession();
   const phoneDisplay = user
     ? `${user.countryCode} ${user.phoneNumber}`.trim()
     : '';
@@ -54,8 +61,12 @@ function ShipperBridgeAndOverlays({ children }: { children: ReactNode }) {
       <ConnectivityBanner />
       <SessionExpiredReauthModal
         isOpen={reauthRequired}
+        requiresDeviceOtp={reauthRequiresDeviceOtp}
+        countryCode={user?.countryCode ?? ''}
+        phoneNumber={user?.phoneNumber ?? ''}
         phoneDisplay={phoneDisplay}
         onReauthenticate={reauthenticateSession}
+        onEstablishSession={establishSessionFromAuth}
         onSignOut={signOut}
       />
       {children}

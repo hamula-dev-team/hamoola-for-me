@@ -44,6 +44,7 @@ This rule applies workspace-wide (`always_on`) across `Hamoola-Backend`, all Web
 ## 4. Context-Preserving Session Recovery UX & Cross-Tab Sync
 
 - **Proactive Refresh & Multi-Tab Sync:** Check JWT expiry ahead of requests (`< 60s`) and on Mobile `AppLifecycleState.resumed`; synchronize `TOKEN_REFRESHED` and `SIGNED_OUT` across browser tabs via `BroadcastChannel` (`storage` fallback).
-- **Context-Aware Expiry Handling (upon terminal `401` after refresh failure):**
-  - **Standard View:** Redirect cleanly to `/login?reason=session_expired&returnTo=<encodedPath>`.
-  - **Active Form / Open Drawer (`reauthRequired`):** Keep the active drawer/form/screen and user inputs intact in memory and present a top-layer quick Re-Auth modal/sheet so the user can re-enter their password and continue without losing unsaved work.
+- **Context-Aware Expiry Handling (upon terminal `401` after refresh failure or explicit revocation per Rule 19):**
+  - **Authenticated Portal / App Views (`SESSION_REVOKED` / `DEVICE_UNTRUSTED` / terminal `401`):** Keep the current route, drawer, form, and user inputs intact in memory and present the non-dismissible in-app `SessionExpiredReauthModal` / `SessionExpiredReauthSheet` (transitioning internally to `Device OTP` when `DEVICE_UNTRUSTED` / `requiresDeviceOtp`) so the user never loses unsaved work or navigation context.
+  - **Account Locked / Banned / Suspended (`403 ACCOUNT_LOCKED` / `PORTAL_SUSPENDED`):** Clear local tokens and navigate to `/security-block` (Mobile) or `/login` (Web).
+  - **Explicit Sign-Out:** Redirect cleanly to `/login`.

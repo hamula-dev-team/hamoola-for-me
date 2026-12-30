@@ -7,10 +7,12 @@ import {
   useShipperSession,
 } from '../../../shared/session/shipperSession.ts';
 import { useActiveWorkScope } from '../../../shared/session/sessionManager.ts';
+import { useToast } from '../../../shared/toast/toastContext.ts';
 import { useSequentialFormError } from '../../../shared/validation/useSequentialFormError.ts';
 import { todayIsoDate } from '../../../shared/validation/validators.ts';
 import { DocumentDropzone } from '../components/DocumentDropzone.tsx';
 import { ShipperShellLayout } from '../components/ShipperShellLayout.tsx';
+import { usePreservedDocumentPreviews } from '../hooks/usePreservedDocumentPreviews.ts';
 
 type UpgradeField =
   | 'enterpriseName'
@@ -24,12 +26,31 @@ type UpgradeField =
 export function UpgradeBusinessPage() {
   const { t } = useTranslation(['verification', 'common']);
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const { user, submitCompanyUpgrade } = useShipperSession();
-  useActiveWorkScope(Boolean(user), 'shipper-upgrade-business');
 
   const existing = user?.company;
   const canSubmitUpgrade = user?.verificationStatus === 'VERIFIED';
+  const isUnderReview =
+    existing?.status === 'UNDER_REVIEW' || Boolean(existing?.isLockedForReview);
+  const isApprovedValid =
+    existing?.status === 'APPROVED' && existing.expiryStatus === 'VALID';
+  const isFinalRejection =
+    existing?.status === 'REJECTED' &&
+    (existing.rejectType === 'FINAL' || !existing.canEdit);
+  const effectiveIsLocked =
+    !canSubmitUpgrade || isUnderReview || isApprovedValid || isFinalRejection;
 
+  useActiveWorkScope(Boolean(user) && !effectiveIsLocked, 'shipper-upgrade-business', {
+    warnOnUnload: !effectiveIsLocked,
+  });
+
+  const preservedPreviews = usePreservedDocumentPreviews(
+    existing?.documents,
+    !isApprovedValid && Boolean(existing?.documents.length),
+  );
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [enterpriseName, setEnterpriseName] = useState(
     existing?.enterpriseName || '',
   );
@@ -40,28 +61,41 @@ export function UpgradeBusinessPage() {
     existing?.crExpiryDate || '',
   );
 
-  const findDoc = (type: string): UploadedDocMeta | null =>
-    existing?.documents.find((d) => d.docType === type) ?? null;
+  const [crPdf, setCrPdf] = useState<UploadedDocMeta | null>(null);
+  const [crFront, setCrFront] = useState<UploadedDocMeta | null>(null);
+  const [crBack, setCrBack] = useState<UploadedDocMeta | null>(null);
+  const [taxCard, setTaxCard] = useState<UploadedDocMeta | null>(null);
 
-  const [crPdf, setCrPdf] = useState<UploadedDocMeta | null>(() =>
-    findDoc('CR_PDF'),
-  );
-  const [crFront, setCrFront] = useState<UploadedDocMeta | null>(() =>
-    findDoc('CR_FRONT'),
-  );
-  const [crBack, setCrBack] = useState<UploadedDocMeta | null>(() =>
-    findDoc('CR_BACK'),
-  );
-  const [taxCard, setTaxCard] = useState<UploadedDocMeta | null>(() =>
-    findDoc('TAX_CARD'),
-  );
+  const effectiveCrPdf = crPdf ?? preservedPreviews.CR_PDF ?? null;
+  const effectiveCrFront = crFront ?? preservedPreviews.CR_FRONT ?? null;
+  const effectiveCrBack = crBack ?? preservedPreviews.CR_BACK ?? null;
+  const effectiveTaxCard = taxCard ?? preservedPreviews.TAX_CARD ?? null;
 
   const { activeError, showError, clearError } =
     useSequentialFormError<UpgradeField>();
 
-  const handleSubmit = (event: FormEvent) => {
+  const hasExistingRecord = Boolean(
+    existing?.requestId || (existing && existing.status !== 'NOT_SUBMITTED'),
+  );
+  const hasTextChanges =
+    enterpriseName.trim() !== (existing?.enterpriseName ?? '').trim() ||
+    crNumber.trim() !== (existing?.commercialRegistrationNumber ?? '').trim() ||
+    crExpiryDate.trim() !== (existing?.crExpiryDate ?? '').trim();
+  const hasFileChanges = Boolean(
+    crPdf?.file || crFront?.file || crBack?.file || taxCard?.file,
+  );
+
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!canSubmitUpgrade) return;
+    if (effectiveIsLocked || isSubmitting) return;
+
+    if (hasExistingRecord && !hasTextChanges && !hasFileChanges) {
+      showToast(
+        t('screens.ProfileDocumentsScreen.noChangesToSubmit'),
+        'warning',
+      );
+      return;
+    }
 
     if (!enterpriseName.trim()) {
       showError('enterpriseName', 'validation.company.enterpriseNameRequired');
@@ -86,38 +120,58 @@ export function UpgradeBusinessPage() {
       return;
     }
 
-    if (!crPdf) {
-      if (!crFront && !crBack) {
+    if (!effectiveCrPdf) {
+      if (!effectiveCrFront && !effectiveCrBack) {
         showError('CR_PDF', 'validation.company.crAttachmentRequired');
         return;
       }
-      if (crFront && !crBack) {
+      if (effectiveCrFront && !effectiveCrBack) {
         showError('CR_BACK', 'validation.company.crBackRequired');
         return;
       }
-      if (!crFront && crBack) {
+      if (!effectiveCrFront && effectiveCrBack) {
         showError('CR_FRONT', 'validation.company.crFrontRequired');
         return;
       }
     }
 
-    if (!taxCard) {
+    if (!effectiveTaxCard) {
       showError('TAX_CARD', 'validation.company.taxCardRequired');
       return;
     }
 
-    const docs = [crPdf, crFront, crBack, taxCard].filter(
-      (d): d is UploadedDocMeta => d !== null,
+    const newUploads = [crPdf, crFront, crBack, taxCard].filter(
+      (d): d is UploadedDocMeta => Boolean(d?.file),
     );
 
     clearError();
-    submitCompanyUpgrade({
+    setIsSubmitting(true);
+    const result = await submitCompanyUpgrade({
       enterpriseName,
       commercialRegistrationNumber: crNumber,
       crExpiryDate,
-      documents: docs,
+      documents: newUploads,
     });
-    navigate('/profile/documents', { replace: true });
+    setIsSubmitting(false);
+
+    if (result.ok) {
+      for (const doc of newUploads) {
+        if (doc.previewUrl) {
+          URL.revokeObjectURL(doc.previewUrl);
+        }
+      }
+      showToast(
+        t('screens.ProfileDocumentsScreen.changesSavedToast'),
+        'success',
+      );
+      navigate('/profile/documents', { replace: true });
+      return;
+    }
+
+    const errMsg =
+      result.errorMessage ||
+      t(result.errorKey || 'errors.unknown', { ns: 'common' });
+    showToast(errMsg, 'error');
   };
 
   return (
@@ -165,6 +219,18 @@ export function UpgradeBusinessPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
+            {isUnderReview && (
+              <div className="flex items-center gap-2.5 rounded-xl border border-primary-border bg-primary-soft px-4 py-3 text-[13px] font-bold text-primary-text">
+                <AppIcon name="clock" size="md" className="shrink-0" />
+                <span>{t('screens.ProfileDocumentsScreen.underReviewLockedNote')}</span>
+              </div>
+            )}
+            {isFinalRejection && (
+              <div className="flex items-center gap-2.5 rounded-xl border border-danger-border bg-danger-soft px-4 py-3 text-[13px] font-bold text-danger-strong">
+                <AppIcon name="shieldAlert" size="md" className="shrink-0" />
+                <span>{t('screens.ProfileDocumentsScreen.finalRejectionNote')}</span>
+              </div>
+            )}
             {/* Company Info Card */}
             <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#293548] dark:bg-[#131C31]">
               <h2 className="mb-4 text-[16px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
@@ -185,6 +251,7 @@ export function UpgradeBusinessPage() {
                   <input
                     id="ub-enterprise"
                     type="text"
+                    disabled={effectiveIsLocked}
                     value={enterpriseName}
                     onFocus={clearError}
                     onChange={(e) => {
@@ -224,6 +291,7 @@ export function UpgradeBusinessPage() {
                   <input
                     id="ub-cr"
                     type="text"
+                    disabled={effectiveIsLocked}
                     value={crNumber}
                     onFocus={clearError}
                     onChange={(e) => {
@@ -260,6 +328,7 @@ export function UpgradeBusinessPage() {
                   <input
                     id="ub-cr-expiry"
                     type="date"
+                    disabled={effectiveIsLocked}
                     value={crExpiryDate}
                     onFocus={clearError}
                     onChange={(e) => {
@@ -305,7 +374,8 @@ export function UpgradeBusinessPage() {
                   hint={t(
                     'screens.UpgradeBusinessScreen.attachments.CR_PDF.hint',
                   )}
-                  value={crPdf}
+                  value={effectiveCrPdf}
+                  disabled={effectiveIsLocked}
                   errorText={
                     activeError?.field === 'CR_PDF'
                       ? t(activeError.messageKey, { ns: 'common' })
@@ -326,7 +396,8 @@ export function UpgradeBusinessPage() {
                   hint={t(
                     'screens.UpgradeBusinessScreen.attachments.TAX_CARD.hint',
                   )}
-                  value={taxCard}
+                  value={effectiveTaxCard}
+                  disabled={effectiveIsLocked}
                   errorText={
                     activeError?.field === 'TAX_CARD'
                       ? t(activeError.messageKey, { ns: 'common' })
@@ -347,7 +418,8 @@ export function UpgradeBusinessPage() {
                   hint={t(
                     'screens.UpgradeBusinessScreen.attachments.CR_FRONT.hint',
                   )}
-                  value={crFront}
+                  value={effectiveCrFront}
+                  disabled={effectiveIsLocked}
                   errorText={
                     activeError?.field === 'CR_FRONT'
                       ? t(activeError.messageKey, { ns: 'common' })
@@ -368,7 +440,8 @@ export function UpgradeBusinessPage() {
                   hint={t(
                     'screens.UpgradeBusinessScreen.attachments.CR_BACK.hint',
                   )}
-                  value={crBack}
+                  value={effectiveCrBack}
+                  disabled={effectiveIsLocked}
                   errorText={
                     activeError?.field === 'CR_BACK'
                       ? t(activeError.messageKey, { ns: 'common' })
@@ -384,14 +457,19 @@ export function UpgradeBusinessPage() {
               </div>
             </section>
 
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                className="cursor-pointer rounded-xl bg-[#0F4C81] px-6 py-3 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64]"
-              >
-                {t('screens.UpgradeBusinessScreen.submitButton')}
-              </button>
-            </div>
+            {!effectiveIsLocked && (
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="cursor-pointer rounded-xl bg-[#0F4C81] px-6 py-3 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0B3B64] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSubmitting
+                    ? t('screens.UpgradeBusinessScreen.submittingButton')
+                    : t('screens.UpgradeBusinessScreen.submitButton')}
+                </button>
+              </div>
+            )}
           </form>
         )}
       </div>

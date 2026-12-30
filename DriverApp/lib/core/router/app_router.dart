@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:driver_app/core/l10n/locale_controller.dart';
 import 'package:driver_app/core/network/auth_http_client.dart';
+import 'package:driver_app/core/realtime/portal_realtime_service.dart';
 import 'package:driver_app/core/session/driver_session_controller.dart';
 import 'package:driver_app/features/auth/data/driver_auth_repository.dart';
 import 'package:driver_app/features/auth/domain/otp_verification_args.dart';
@@ -37,11 +38,18 @@ GoRouter createAppRouter(
   LocaleController localeController,
   DriverSessionController sessionController, {
   AuthHttpClient? httpClient,
+  PortalRealtimeService? realtimeService,
   DriverAuthRepository? authRepository,
   DriverVerificationRepository? verificationRepository,
   String initialLocation = '/login',
   GlobalKey<NavigatorState>? navigatorKey,
 }) {
+  final effectiveHttpClient = httpClient ??
+      AuthHttpClient(
+        tokenDelegate: sessionController,
+        languageCodeProvider: () => localeController.locale.languageCode,
+      );
+
   return GoRouter(
     navigatorKey: navigatorKey,
     initialLocation: initialLocation,
@@ -58,6 +66,10 @@ GoRouter createAppRouter(
 
       final path = state.uri.path;
       final isPublicRoute = _publicAuthRoutes.contains(path);
+      final pendingBlock = sessionController.pendingSecurityBlock;
+      if (pendingBlock != null && !isPublicRoute) {
+        return '/security-block?reason=${Uri.encodeComponent(pendingBlock.reason)}&minutes=${pendingBlock.minutes}';
+      }
 
       if (sessionController.authStatus == SessionAuthStatus.unauthenticated) {
         return isPublicRoute ? null : '/login';
@@ -260,9 +272,7 @@ GoRouter createAppRouter(
           localeController: localeController,
           sessionController: sessionController,
           authRepository: authRepository ??
-              (httpClient != null
-                  ? DriverAuthRepository(client: httpClient)
-                  : null),
+              DriverAuthRepository(client: effectiveHttpClient),
         ),
       ),
       GoRoute(
@@ -270,10 +280,10 @@ GoRouter createAppRouter(
         builder: (context, state) => ManageDevicesScreen(
           localeController: localeController,
           sessionController: sessionController,
+          httpClient: effectiveHttpClient,
+          realtimeService: realtimeService,
           authRepository: authRepository ??
-              (httpClient != null
-                  ? DriverAuthRepository(client: httpClient)
-                  : null),
+              DriverAuthRepository(client: effectiveHttpClient),
         ),
       ),
       GoRoute(
@@ -286,9 +296,7 @@ GoRouter createAppRouter(
           localeController: localeController,
           sessionController: sessionController,
           authRepository: authRepository ??
-              (httpClient != null
-                  ? DriverAuthRepository(client: httpClient)
-                  : null),
+              DriverAuthRepository(client: effectiveHttpClient),
         ),
       ),
       GoRoute(
@@ -297,9 +305,7 @@ GoRouter createAppRouter(
           localeController: localeController,
           sessionController: sessionController,
           authRepository: authRepository ??
-              (httpClient != null
-                  ? DriverAuthRepository(client: httpClient)
-                  : null),
+              DriverAuthRepository(client: effectiveHttpClient),
         ),
       ),
       GoRoute(

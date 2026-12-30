@@ -50,6 +50,26 @@ class _NoopIdentityAuthTransport implements IdentityAuthTransport {
   }
 
   @override
+  Future<IdentityAuthEnvelope> verifyDeviceOtp({
+    required String portalCode,
+    required String countryCode,
+    required String phoneNumber,
+    required String code,
+    required String languageCode,
+    String? deviceId,
+  }) {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<int> resendDeviceOtp({
+    required String countryCode,
+    required String phoneNumber,
+    required String languageCode,
+    String? deviceId,
+  }) async => 60;
+
+  @override
   Future<void> logout({
     required String refreshToken,
     required String languageCode,

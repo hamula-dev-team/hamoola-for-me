@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Identity.Application.Abstractions;
@@ -357,6 +358,15 @@ internal sealed class IdentityUserAdminRepository(IdentityDbContext dbContext) :
             }
             oldPhone = $"{user.CountryCode}{user.PhoneNumber}";
             user.ChangePhoneAdmin(countryCode, phoneNumber);
+            user.IncrementTokenVersion();
+            dbContext.Set<IdentityOutboxMessage>().Add(
+                IdentityOutboxMessage.CreatePending(
+                    "identity.user.phone_changed",
+                    "Portal",
+                    "ADMIN_PHONE_CHANGED",
+                    user.Id,
+                    JsonSerializer.Serialize(new { userId = user.Id, tokenVersion = user.TokenVersion }),
+                    nowUtc));
             return Result.Success();
         }, cancellationToken);
 
@@ -464,6 +474,16 @@ internal sealed class IdentityUserAdminRepository(IdentityDbContext dbContext) :
         {
             if (revokeTokensAtUtc is not null && revokeReason is not null)
             {
+                var nextVersion = user.IncrementTokenVersion();
+                dbContext.Set<IdentityOutboxMessage>().Add(
+                    IdentityOutboxMessage.CreatePending(
+                        "identity.user.restricted",
+                        "Portal",
+                        revokeReason,
+                        user.Id,
+                        JsonSerializer.Serialize(new { userId = user.Id, tokenVersion = nextVersion, reason = revokeReason }),
+                        revokeTokensAtUtc.Value));
+
                 await dbContext.Database.ExecuteSqlInterpolatedAsync(
                     $"""
                     UPDATE identity.refresh_tokens

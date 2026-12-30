@@ -711,96 +711,207 @@ internal sealed class RbacManagementRepository(
         CancellationToken cancellationToken) =>
         StaffDbTransactionHelper.ExecuteResultAsync(dbContext, action, cancellationToken);
 
-    private static Task RevokeAffectedStaffRefreshTokensAsync(
+    private static async Task RevokeAffectedStaffRefreshTokensAsync(
         DbConnection connection,
         DbTransaction dbTx,
         string permissionCode,
         DateTimeOffset nowUtc,
-        CancellationToken cancellationToken) =>
-        connection.ExecuteAsync(new CommandDefinition(
+        CancellationToken cancellationToken)
+    {
+        await connection.ExecuteAsync(new CommandDefinition(
             """
+            WITH affected_staff AS (
+                SELECT DISTINCT affected.staff_id
+                FROM (
+                    SELECT er.staff_id
+                    FROM staff.employee_roles er
+                    JOIN rbac.role_permissions rp ON rp.role_code = er.role_code
+                    WHERE rp.permission_code = @PermissionCode
+                      AND er.assignment_status = 'ACTIVE'
+                    UNION
+                    SELECT ep.staff_id
+                    FROM staff.employee_permissions ep
+                    WHERE ep.permission_code = @PermissionCode
+                      AND ep.assignment_status = 'ACTIVE'
+                      AND ep.effect = 'ALLOW'
+                ) affected
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM staff.employee_roles sr
+                    WHERE sr.staff_id = affected.staff_id
+                      AND sr.role_code = 'SUPER_ADMIN'
+                      AND sr.assignment_status = 'ACTIVE'
+                )
+            ),
+            bumped AS (
+                UPDATE staff.employees e
+                SET token_version = e.token_version + 1
+                FROM affected_staff a
+                WHERE e.id = a.staff_id
+            )
             UPDATE staff.refresh_tokens rt
             SET revoked_at = @NowUtc,
                 revoke_reason = COALESCE(rt.revoke_reason, 'PERMISSION_UPDATED')
-            WHERE rt.revoked_at IS NULL
-              AND rt.staff_id IN (
-                  SELECT DISTINCT affected.staff_id
-                  FROM (
-                      SELECT er.staff_id
-                      FROM staff.employee_roles er
-                      JOIN rbac.role_permissions rp ON rp.role_code = er.role_code
-                      WHERE rp.permission_code = @PermissionCode
-                        AND er.assignment_status = 'ACTIVE'
-                      UNION
-                      SELECT ep.staff_id
-                      FROM staff.employee_permissions ep
-                      WHERE ep.permission_code = @PermissionCode
-                        AND ep.assignment_status = 'ACTIVE'
-                        AND ep.effect = 'ALLOW'
-                  ) affected
-                  WHERE NOT EXISTS (
-                      SELECT 1
-                      FROM staff.employee_roles sr
-                      WHERE sr.staff_id = affected.staff_id
-                        AND sr.role_code = 'SUPER_ADMIN'
-                        AND sr.assignment_status = 'ACTIVE'
-                  )
-              );
+            FROM affected_staff a
+            WHERE rt.staff_id = a.staff_id
+              AND rt.revoked_at IS NULL;
             """,
             new { PermissionCode = permissionCode, NowUtc = nowUtc },
             transaction: dbTx,
             cancellationToken: cancellationToken));
 
-    private static Task RevokeRoleAffectedStaffRefreshTokensAsync(
+        await InsertRbacOutboxAsync(
+            connection,
+            dbTx,
+            "staff.rbac.changed",
+            "PERMISSION_UPDATED",
+            JsonSerializer.Serialize(new { permissionCode }),
+            nowUtc,
+            cancellationToken);
+    }
+
+    private static async Task RevokeRoleAffectedStaffRefreshTokensAsync(
         DbConnection connection,
         DbTransaction dbTx,
         string roleCode,
         DateTimeOffset nowUtc,
-        CancellationToken cancellationToken) =>
-        connection.ExecuteAsync(new CommandDefinition(
+        CancellationToken cancellationToken)
+    {
+        await connection.ExecuteAsync(new CommandDefinition(
             """
+            WITH affected_staff AS (
+                SELECT DISTINCT er.staff_id
+                FROM staff.employee_roles er
+                WHERE er.role_code = @RoleCode
+                  AND er.assignment_status = 'ACTIVE'
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM staff.employee_roles sr
+                      WHERE sr.staff_id = er.staff_id
+                        AND sr.role_code = 'SUPER_ADMIN'
+                        AND sr.assignment_status = 'ACTIVE'
+                  )
+            ),
+            bumped AS (
+                UPDATE staff.employees e
+                SET token_version = e.token_version + 1
+                FROM affected_staff a
+                WHERE e.id = a.staff_id
+            )
             UPDATE staff.refresh_tokens rt
             SET revoked_at = @NowUtc,
                 revoke_reason = COALESCE(rt.revoke_reason, 'ROLE_UPDATED')
-            WHERE rt.revoked_at IS NULL
-              AND rt.staff_id IN (
-                  SELECT DISTINCT er.staff_id
-                  FROM staff.employee_roles er
-                  WHERE er.role_code = @RoleCode
-                    AND er.assignment_status = 'ACTIVE'
-                    AND NOT EXISTS (
-                        SELECT 1
-                        FROM staff.employee_roles sr
-                        WHERE sr.staff_id = er.staff_id
-                          AND sr.role_code = 'SUPER_ADMIN'
-                          AND sr.assignment_status = 'ACTIVE'
-                    )
-              );
+            FROM affected_staff a
+            WHERE rt.staff_id = a.staff_id
+              AND rt.revoked_at IS NULL;
             """,
             new { RoleCode = roleCode, NowUtc = nowUtc },
             transaction: dbTx,
             cancellationToken: cancellationToken));
 
-    private static Task RevokeDepartmentAffectedStaffRefreshTokensAsync(
+        await InsertRbacOutboxAsync(
+            connection,
+            dbTx,
+            "staff.rbac.changed",
+            "ROLE_UPDATED",
+            JsonSerializer.Serialize(new { roleCode }),
+            nowUtc,
+            cancellationToken);
+    }
+
+    private static async Task RevokeDepartmentAffectedStaffRefreshTokensAsync(
         DbConnection connection,
         DbTransaction dbTx,
         string departmentCode,
         DateTimeOffset nowUtc,
-        CancellationToken cancellationToken) =>
-        connection.ExecuteAsync(new CommandDefinition(
+        CancellationToken cancellationToken)
+    {
+        await connection.ExecuteAsync(new CommandDefinition(
             """
+            WITH affected_staff AS (
+                SELECT e.id AS staff_id
+                FROM staff.employees e
+                WHERE e.department_code = @DepartmentCode
+                  AND e.is_system_protected = FALSE
+            ),
+            bumped AS (
+                UPDATE staff.employees e
+                SET token_version = e.token_version + 1
+                FROM affected_staff a
+                WHERE e.id = a.staff_id
+            )
             UPDATE staff.refresh_tokens rt
             SET revoked_at = @NowUtc,
                 revoke_reason = COALESCE(rt.revoke_reason, 'DEPARTMENT_DEACTIVATED')
-            WHERE rt.revoked_at IS NULL
-              AND rt.staff_id IN (
-                  SELECT e.id
-                  FROM staff.employees e
-                  WHERE e.department_code = @DepartmentCode
-                    AND e.is_system_protected = FALSE
-              );
+            FROM affected_staff a
+            WHERE rt.staff_id = a.staff_id
+              AND rt.revoked_at IS NULL;
             """,
             new { DepartmentCode = departmentCode, NowUtc = nowUtc },
+            transaction: dbTx,
+            cancellationToken: cancellationToken));
+
+        await InsertRbacOutboxAsync(
+            connection,
+            dbTx,
+            "staff.rbac.changed",
+            "DEPARTMENT_DEACTIVATED",
+            JsonSerializer.Serialize(new { departmentCode }),
+            nowUtc,
+            cancellationToken);
+    }
+
+    private static Task InsertRbacOutboxAsync(
+        DbConnection connection,
+        DbTransaction dbTx,
+        string eventType,
+        string sourceOperationType,
+        string payloadJson,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
+        => connection.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO staff.outbox_messages (
+                outbox_message_id,
+                message_id,
+                event_type,
+                destination,
+                source_operation_type,
+                source_operation_id,
+                payload_json,
+                message_status,
+                attempt_count,
+                max_attempts,
+                concurrency_version,
+                created_at_utc,
+                updated_at_utc
+            )
+            VALUES (
+                @OutboxMessageId,
+                @MessageId,
+                @EventType,
+                'Administration',
+                @SourceOperationType,
+                @SourceOperationId,
+                CAST(@PayloadJson AS jsonb),
+                'Pending',
+                0,
+                5,
+                1,
+                @NowUtc,
+                @NowUtc
+            );
+            """,
+            new
+            {
+                OutboxMessageId = Guid.CreateVersion7(),
+                MessageId = Guid.CreateVersion7(),
+                EventType = eventType,
+                SourceOperationType = sourceOperationType,
+                SourceOperationId = Guid.Empty,
+                PayloadJson = payloadJson,
+                NowUtc = nowUtc
+            },
             transaction: dbTx,
             cancellationToken: cancellationToken));
 

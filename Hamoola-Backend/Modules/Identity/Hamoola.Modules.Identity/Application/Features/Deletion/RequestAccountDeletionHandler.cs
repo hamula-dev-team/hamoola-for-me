@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.Application.Abstractions;
@@ -16,7 +17,10 @@ public sealed class RequestAccountDeletionHandler(
     IAccountDeletionRepository deletionRepository,
     IIdentityRefreshTokenRepository refreshTokenRepository,
     IPasswordHashingService passwordHashingService,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IRealtimeTokenSecurityCache? securityCache = null,
+    IRealtimeEventPublisher? realtimePublisher = null,
+    IRealtimeHubConnectionRegistry? hubConnectionRegistry = null)
 {
     public async Task<Result> HandleAsync(
         RequestAccountDeletionCommand command,
@@ -45,9 +49,10 @@ public sealed class RequestAccountDeletionHandler(
                     cancellationToken);
             }
 
+            IReadOnlyList<Guid> revokedFamilies;
             if (currentFamilyId.HasValue)
             {
-                await refreshTokenRepository.RevokeAllSecondarySessionsAsync(
+                revokedFamilies = await refreshTokenRepository.RevokeAllSecondarySessionsAsync(
                     command.UserId,
                     currentFamilyId,
                     "PENDING_DELETION",
@@ -56,11 +61,29 @@ public sealed class RequestAccountDeletionHandler(
             }
             else
             {
-                await refreshTokenRepository.RevokeAllForUserAsync(
+                revokedFamilies = await refreshTokenRepository.RevokeAllForUserAsync(
                     command.UserId,
                     "PENDING_DELETION",
                     now,
                     cancellationToken);
+            }
+
+            securityCache?.EvictUser(command.UserId);
+            foreach (var familyId in revokedFamilies)
+            {
+                securityCache?.EvictFamily(familyId);
+                if (hubConnectionRegistry is not null)
+                {
+                    await hubConnectionRegistry.AbortFamilyConnectionsAsync(
+                        familyId,
+                        HamoolaAuthConstants.ErrorCodeSessionRevoked,
+                        cancellationToken);
+                }
+            }
+
+            if (realtimePublisher is not null)
+            {
+                await realtimePublisher.SignalOutboxWakeupAsync("identity", cancellationToken);
             }
         }
 

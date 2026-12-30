@@ -198,6 +198,10 @@ class HttpDriverVerificationRepository implements DriverVerificationRepository {
   ) async {
     try {
       return await fn();
+    } on SessionReauthRequiredException {
+      return DriverApiFailure<T>('', code: 'reauth.required');
+    } on SecurityBlockException catch (e) {
+      return DriverApiFailure<T>(e.message, code: 'http.403');
     } on TransientNetworkException {
       return DriverApiFailure<T>('', code: 'errors.network.offline');
     } on TimeoutException {

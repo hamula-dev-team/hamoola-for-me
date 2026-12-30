@@ -38,7 +38,8 @@
       "dashboard": "Account Dashboard",
       "verifyIdentity": "Verify Identity",
       "profileDocuments": "Profile & Documents",
-      "accountSecurity": "Security & Sessions"
+      "accountSecurity": "Security & Sessions",
+      "notifications": "Notifications"
     }
   },
   "countries": {
@@ -97,20 +98,59 @@
       "phoneLabel": "Mobile Number",
       "passwordLabel": "Password",
       "passwordPlaceholder": "Enter password...",
+      "showPasswordAria": "Show password",
+      "hidePasswordAria": "Hide password",
       "confirmButton": "Verify & Continue",
-      "signOutButton": "Sign Out"
-    }
+      "signOutButton": "Sign Out",
+      "deviceOtpTitle": "Verify Trusted Device",
+      "deviceOtpSubtitle": "This device is no longer trusted. Enter the verification code sent to your phone to continue without losing your work.",
+      "deviceOtpResend": "Resend Code",
+      "deviceOtpResendWait": "Resend in {{seconds}}s",
+      "deviceOtpConfirm": "Verify Device & Continue"
+    },
+    "realtimeUpdateBanner": "New account updates are available. Save your work or refresh when ready.",
+    "realtimeUpdateAction": "Refresh Now"
   },
   "connectivity": {
     "offlineBanner": "Internet connection lost — your form inputs remain safe until connection returns.",
     "offlineToast": "You are currently offline.",
     "restoredToast": "Internet connection restored."
   },
+  "notifications": {
+    "title": "Notifications Center",
+    "subtitle": "Verification updates, document expiry alerts, and account notices",
+    "bellAria": "View notifications",
+    "emptyTitle": "No notifications yet",
+    "emptySubtitle": "Verification updates and account alerts will appear here.",
+    "markRead": "Mark as read",
+    "unreadBadge": "New",
+    "openTarget": "Review Section",
+    "items": {
+      "identityRejectedTitle": "National ID — Rejected",
+      "identityRejectedFallback": "Please review your identity details and attachments and resubmit.",
+      "companyRejectedTitle": "Commercial Documents — Rejected",
+      "companyRejectedFallback": "Please review your CR and Tax Card details and resubmit.",
+      "identityApprovedTitle": "Shipper Account Approved",
+      "identityApprovedBody": "Welcome {{name}}, your account is verified and ready for shipping operations.",
+      "identityExpiringTitle": "National ID — Expiring Soon",
+      "identityExpiringBody": "Please update your National ID before expiry to avoid operational interruption.",
+      "identityExpiredTitle": "National ID — Expired",
+      "identityExpiredBody": "Your National ID has expired. Please update your document.",
+      "companyExpiringTitle": "Commercial Documents — Expiring Soon",
+      "companyExpiringBody": "Please update your Commercial Registration before it expires.",
+      "companyExpiredTitle": "Commercial Documents — Expired",
+      "companyExpiredBody": "Your Commercial Registration has expired. Please update your document."
+    }
+  },
   "supportModal": {
     "title": "Shipper Support & Assistance",
     "subtitle": "Our shipper care team is available to assist with shipments and verification",
     "hoursLabel": "Support Hours",
     "hoursValue": "Sunday – Thursday, 8:00 AM – 6:00 PM",
+    "tollFreeLabel": "Toll-Free Number",
+    "tollFreeValue": "8000000",
+    "whatsappLabel": "WhatsApp Live Support",
+    "whatsappValue": "+967 770 000 000",
     "note": "You can complete identity verification or track your approval status directly inside the Shipper Portal."
   },
   "validation": {
