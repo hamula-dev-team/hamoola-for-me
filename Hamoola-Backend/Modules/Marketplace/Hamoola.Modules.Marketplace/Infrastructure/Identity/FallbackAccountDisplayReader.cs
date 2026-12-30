@@ -15,7 +15,7 @@ internal sealed class FallbackAccountDisplayReader : IAccountDisplayReader
         var result = new Dictionary<Guid, AccountDisplaySummary>();
         foreach (var id in accountIds.Distinct())
         {
-            var shortCode = id.ToString("N")[..8].ToUpperInvariant();
+            var shortCode = id.ToString("N")[^6..].ToUpperInvariant();
             result[id] = new AccountDisplaySummary(
                 AccountId: id,
                 DisplayName: $"حساب #{shortCode}",

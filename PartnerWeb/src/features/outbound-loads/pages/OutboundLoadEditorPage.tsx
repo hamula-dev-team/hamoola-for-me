@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PartnerApiError } from '../../../shared/api/httpClient.ts';
@@ -10,11 +10,57 @@ import { fetchPartnerCatalogBundle } from '../../marketplace/api/publicCatalogsA
 import type { PartnerCatalogBundle } from '../../marketplace/types/catalogs.types.ts';
 import {
   createOutboundDraft,
+  deleteOutboundAttachment,
+  duplicateOutboundDraft,
   getOutboundLoadById,
+  listOutboundAttachments,
+  listPartnerSavedLocations,
   publishOutboundLoad,
+  recordPartnerSavedLocationUse,
   updateOutboundDraft,
+  uploadOutboundAttachment,
 } from '../api/outboundLoadsApi.ts';
-import type { UpsertOutboundDraftRequest } from '../types/outboundLoads.types.ts';
+import { OutboundStepAttachments } from '../components/OutboundStepAttachments.tsx';
+import {
+  type OutboundCargoItemDraft,
+  OutboundStepCargoWeight,
+} from '../components/OutboundStepCargoWeight.tsx';
+import {
+  OutboundStepClientAndLocations,
+  type OutboundStopFormState,
+} from '../components/OutboundStepClientAndLocations.tsx';
+import { OutboundStepSchedulePricing } from '../components/OutboundStepSchedulePricing.tsx';
+import { OutboundStepVehicleHandling } from '../components/OutboundStepVehicleHandling.tsx';
+import type {
+  OutboundAttachmentDto,
+  PartnerSavedLocationDto,
+  UpsertOutboundDraftRequest,
+} from '../types/outboundLoads.types.ts';
+
+type WizardStepKey = 'locations' | 'cargo' | 'vehicle' | 'pricing' | 'attachments';
+const STEP_KEYS: readonly WizardStepKey[] = [
+  'locations',
+  'cargo',
+  'vehicle',
+  'pricing',
+  'attachments',
+];
+
+function createEmptyStop(): OutboundStopFormState {
+  return {
+    regionId: '',
+    cityId: '',
+    districtId: '',
+    logisticsHubId: '',
+    latitude: null,
+    longitude: null,
+    facilityName: '',
+    addressLine: '',
+    landmarkNotes: '',
+    contactName: '',
+    contactPhone: '',
+  };
+}
 
 function toLocalDateTimeInput(iso: string | null | undefined, fallbackOffsetHours: number): string {
   const dt = iso ? new Date(iso) : new Date(Date.now() + fallbackOffsetHours * 3600_000);
@@ -24,7 +70,7 @@ function toLocalDateTimeInput(iso: string | null | undefined, fallbackOffsetHour
 }
 
 export function OutboundLoadEditorPage() {
-  const { loadId } = useParams<{ loadId?: string }>();
+  const { loadId } = useParams<{ loadId: string }>();
   const isEdit = Boolean(loadId);
   const { t, i18n } = useTranslation(['outboundLoads', 'common']);
   const lang = i18n.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
@@ -36,580 +82,637 @@ export function OutboundLoadEditorPage() {
     [actorUserId, partnerAccountId, accountType, actorRole],
   );
 
+  const [activeStep, setActiveStep] = useState<WizardStepKey>('locations');
   const [catalogs, setCatalogs] = useState<PartnerCatalogBundle | null>(null);
+  const [savedLocations, setSavedLocations] = useState<PartnerSavedLocationDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [rowVersion, setRowVersion] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
-  // Private External Client fields (DB-PH01-048)
+  const [savedLoadId, setSavedLoadId] = useState<string | null>(loadId ?? null);
+  const [rowVersion, setRowVersion] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<OutboundAttachmentDto[]>([]);
+
+  // Step 1: Private Client & Route
   const [clientName, setClientName] = useState('');
   const [clientRef, setClientRef] = useState('');
+  const [pickup, setPickup] = useState<OutboundStopFormState>(createEmptyStop);
+  const [dropoff, setDropoff] = useState<OutboundStopFormState>(createEmptyStop);
 
-  // Stops
-  const [originCityId, setOriginCityId] = useState('');
-  const [originFacility, setOriginFacility] = useState('');
-  const [originAddress, setOriginAddress] = useState('');
-  const [originContactName, setOriginContactName] = useState('');
-  const [originContactPhone, setOriginContactPhone] = useState('');
-
-  const [destCityId, setDestCityId] = useState('');
-  const [destFacility, setDestFacility] = useState('');
-  const [destAddress, setDestAddress] = useState('');
-  const [destContactName, setDestContactName] = useState('');
-  const [destContactPhone, setDestContactPhone] = useState('');
-
-  // Cargo, truck & pricing
+  // Step 2: Cargo & Weight (ZERO pre-filled fake values!)
   const [cargoCategoryId, setCargoCategoryId] = useState('');
-  const [weightTons, setWeightTons] = useState('15');
+  const [weightTons, setWeightTons] = useState('');
+  const [cargoItems, setCargoItems] = useState<OutboundCargoItemDraft[]>([]);
+
+  // Step 3: Truck & Handling
+  const [selectedPresetId, setSelectedPresetId] = useState('');
   const [truckTypeId, setTruckTypeId] = useState('');
   const [bodyTypeId, setBodyTypeId] = useState('');
-  const [pricingMode, setPricingMode] = useState<'OpenBidding' | 'FixedPriceInstantBook'>('OpenBidding');
-  const [freightPrice, setFreightPrice] = useState('300000');
+  const [trailerTypeId, setTrailerTypeId] = useState('');
+  const [truckCount, setTruckCount] = useState(1);
+  const [selectedHandlingIds, setSelectedHandlingIds] = useState<string[]>([]);
+  const [requiresSpecialPermit, setRequiresSpecialPermit] = useState(false);
+
+  // Step 4: Schedule & Pricing (ZERO pre-filled fake rate!)
+  const [isNegotiable, setIsNegotiable] = useState(true);
+  const [freightPrice, setFreightPrice] = useState('');
   const [currency, setCurrency] = useState('YER');
   const [pickupStart, setPickupStart] = useState(() => toLocalDateTimeInput(null, 24));
   const [deliveryDeadline, setDeliveryDeadline] = useState(() => toLocalDateTimeInput(null, 72));
+  const [biddingDeadline, setBiddingDeadline] = useState(() => toLocalDateTimeInput(null, 48));
   const [handlingNotes, setHandlingNotes] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
+    let active = true;
+    setLoading(true);
     void (async () => {
-      setLoading(true);
       try {
-        const [bundle, detail] = await Promise.all([
+        const [bundle, savedLocs] = await Promise.all([
           fetchPartnerCatalogBundle(actor, controller.signal),
-          loadId ? getOutboundLoadById(loadId, actor, controller.signal) : Promise.resolve(null),
+          listPartnerSavedLocations(actor, controller.signal),
         ]);
-        if (controller.signal.aborted) return;
+        if (!active) return;
         setCatalogs(bundle);
+        setSavedLocations(savedLocs);
 
-        if (detail) {
+        if (loadId) {
+          const [detail, attList] = await Promise.all([
+            getOutboundLoadById(loadId, actor, controller.signal),
+            listOutboundAttachments(loadId, actor, controller.signal).catch(() => []),
+          ]);
+          if (!active) return;
+          setSavedLoadId(detail.loadId);
           setRowVersion(detail.rowVersion);
+          setAttachments(attList);
           setClientName(detail.externalClientName ?? '');
           setClientRef(detail.externalClientReference ?? '');
-          const pickup = detail.locations.find((l) => l.locationType === 'Pickup');
-          const dropoff = detail.locations.find((l) => l.locationType === 'Dropoff');
-          setOriginCityId(pickup?.cityId ?? '');
-          setOriginFacility(pickup?.facilityName ?? '');
-          setOriginAddress(pickup?.addressLine ?? '');
-          setOriginContactName(pickup?.contactName ?? '');
-          setOriginContactPhone(pickup?.contactPhone ?? '');
-          setDestCityId(dropoff?.cityId ?? '');
-          setDestFacility(dropoff?.facilityName ?? '');
-          setDestAddress(dropoff?.addressLine ?? '');
-          setDestContactName(dropoff?.contactName ?? '');
-          setDestContactPhone(dropoff?.contactPhone ?? '');
+
+          const p = detail.locations.find((l) => l.locationType === 'Pickup');
+          const d = detail.locations.find((l) => l.locationType === 'Dropoff');
+          if (p) {
+            setPickup({
+              regionId: p.regionId ?? '',
+              cityId: p.cityId ?? '',
+              districtId: p.districtId ?? '',
+              logisticsHubId: p.logisticsHubId ?? '',
+              latitude: p.latitude,
+              longitude: p.longitude,
+              facilityName: p.facilityName ?? '',
+              addressLine: p.addressLine ?? '',
+              landmarkNotes: p.locationLandmarkNotes ?? '',
+              contactName: p.contactName ?? '',
+              contactPhone: p.contactPhone ?? '',
+            });
+          }
+          if (d) {
+            setDropoff({
+              regionId: d.regionId ?? '',
+              cityId: d.cityId ?? '',
+              districtId: d.districtId ?? '',
+              logisticsHubId: d.logisticsHubId ?? '',
+              latitude: d.latitude,
+              longitude: d.longitude,
+              facilityName: d.facilityName ?? '',
+              addressLine: d.addressLine ?? '',
+              landmarkNotes: d.locationLandmarkNotes ?? '',
+              contactName: d.contactName ?? '',
+              contactPhone: d.contactPhone ?? '',
+            });
+          }
+
           setCargoCategoryId(detail.primaryCargoCategoryId ?? '');
           setWeightTons(
-            detail.estimatedTotalWeightKg ? String(detail.estimatedTotalWeightKg / 1000) : '15',
+            detail.estimatedTotalWeightKg ? String(detail.estimatedTotalWeightKg / 1000) : '',
           );
+          if (detail.items && detail.items.length > 0) {
+            setCargoItems(
+              detail.items.map((it) => ({
+                itemDescription: it.itemDescription ?? '',
+                packagingUnitId: it.packagingUnitId ?? '',
+                quantity: it.quantity != null ? String(it.quantity) : '1',
+                unitWeightKg: it.unitWeightKg != null ? String(it.unitWeightKg) : '',
+                isStackable: it.isStackable,
+              })),
+            );
+          }
+
+          setSelectedPresetId(detail.selectedPresetId ?? '');
           setTruckTypeId(detail.truckTypeId ?? '');
           setBodyTypeId(detail.bodyTypeId ?? '');
-          setPricingMode(detail.isNegotiable ? 'OpenBidding' : 'FixedPriceInstantBook');
+          setTrailerTypeId(detail.trailerTypeId ?? '');
+          setRequiresSpecialPermit(detail.requiresSpecialPermit);
+          setSelectedHandlingIds(
+            (detail.handlingRequirements ?? []).map((h) => h.requirementId),
+          );
+
+          setIsNegotiable(detail.isNegotiable);
           setFreightPrice(detail.freightPriceAmount != null ? String(detail.freightPriceAmount) : '');
           setCurrency(detail.loadCurrency ?? 'YER');
           setPickupStart(toLocalDateTimeInput(detail.pickupWindowStartUtc, 24));
           setDeliveryDeadline(toLocalDateTimeInput(detail.deliveryDeadlineUtc, 72));
           setHandlingNotes(detail.handlingInstructions ?? '');
-        } else {
-          if (bundle.currencies[0]?.currencyCode) setCurrency(bundle.currencies[0].currencyCode);
+        } else if (bundle.currencies[0]?.currencyCode) {
+          setCurrency(bundle.currencies[0].currencyCode);
         }
       } catch (err) {
-        if ((err as Error).name !== 'AbortError') {
-          setFormError(err instanceof PartnerApiError ? err.message : t('common:errors.apiUnavailable'));
-        }
+        if (!active || (err as Error)?.name === 'AbortError') return;
+        showToast(
+          err instanceof PartnerApiError ? err.message : t('common:errors.apiUnavailable'),
+          'error',
+        );
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (active) setLoading(false);
       }
     })();
-    return () => controller.abort();
-  }, [actor, loadId, t]);
 
-  const selectableCities = useMemo(
-    () => (catalogs?.cities ?? []).filter((c) => !c.isOtherOption),
-    [catalogs],
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [actor, loadId, showToast, t]);
+
+  const handleApplySavedLocation = useCallback(
+    (side: 'pickup' | 'dropoff', loc: PartnerSavedLocationDto) => {
+      const next: OutboundStopFormState = {
+        regionId: loc.regionId ?? '',
+        cityId: loc.cityId ?? '',
+        districtId: loc.districtId ?? '',
+        logisticsHubId: loc.logisticsHubId ?? '',
+        latitude: loc.latitude,
+        longitude: loc.longitude,
+        facilityName: loc.facilityName ?? loc.label,
+        addressLine: loc.addressLine ?? '',
+        landmarkNotes: [loc.locationLandmarkNotes, loc.gateInstructions].filter(Boolean).join(' • '),
+        contactName: loc.contactName ?? '',
+        contactPhone: loc.contactPhone ?? '',
+      };
+      if (side === 'pickup') setPickup(next);
+      else setDropoff(next);
+      void recordPartnerSavedLocationUse(loc.savedLocationId, actor);
+    },
+    [actor],
   );
 
-  const cityById = useMemo(
-    () => new Map((catalogs?.cities ?? []).map((c) => [c.cityId, c])),
-    [catalogs],
-  );
+  const handleSelectPreset = (presetId: string) => {
+    setSelectedPresetId(presetId);
+    const preset = catalogs?.presets?.find((p) => p.presetId === presetId);
+    if (!preset) return;
+    setTruckTypeId(preset.truckTypeId);
+    setBodyTypeId(preset.bodyTypeId ?? '');
+    setTrailerTypeId(preset.trailerTypeId ?? '');
+  };
 
-  const buildPayload = (): UpsertOutboundDraftRequest | null => {
-    const originCity = cityById.get(originCityId);
-    const destCity = cityById.get(destCityId);
-    const weightNum = Number(weightTons);
-    const priceNum = Number(freightPrice);
+  const handleToggleHandling = (reqId: string) => {
+    setSelectedHandlingIds((prev) =>
+      prev.includes(reqId) ? prev.filter((id) => id !== reqId) : [...prev, reqId],
+    );
+  };
 
-    if (
-      !clientName.trim() ||
-      !originCity ||
-      !destCity ||
-      !cargoCategoryId ||
-      !truckTypeId ||
-      !Number.isFinite(weightNum) ||
-      weightNum <= 0
-    ) {
-      setFormError(t('outboundLoads:editor.validationMissing'));
-      return null;
+  const validateForSave = (requirePriceIfFixed: boolean): string | null => {
+    if (!clientName.trim()) {
+      setActiveStep('locations');
+      return t('outboundLoads:editor.validationClient');
     }
+    if (!pickup.cityId || !dropoff.cityId) {
+      setActiveStep('locations');
+      return t('outboundLoads:editor.validationCities');
+    }
+    const tons = Number(weightTons);
+    if (!cargoCategoryId || !Number.isFinite(tons) || tons <= 0) {
+      setActiveStep('cargo');
+      return t('outboundLoads:editor.validationCargo');
+    }
+    if (!truckTypeId) {
+      setActiveStep('vehicle');
+      return t('outboundLoads:editor.validationTruck');
+    }
+    const priceNum = Number(freightPrice);
+    if (requirePriceIfFixed && !isNegotiable && (!Number.isFinite(priceNum) || priceNum <= 0)) {
+      setActiveStep('pricing');
+      return t('outboundLoads:editor.validationPrice');
+    }
+    return null;
+  };
 
-    const startIso = pickupStart ? new Date(pickupStart).toISOString() : new Date(Date.now() + 24 * 3600_000).toISOString();
-    const endIso = new Date(new Date(startIso).getTime() + 4 * 3600_000).toISOString();
+  const buildPayload = (): UpsertOutboundDraftRequest => {
+    const originCityObj = catalogs?.cities.find((c) => c.cityId === pickup.cityId);
+    const destCityObj = catalogs?.cities.find((c) => c.cityId === dropoff.cityId);
+    const startIso = pickupStart ? new Date(pickupStart).toISOString() : null;
+    const endIso = pickupStart
+      ? new Date(new Date(pickupStart).getTime() + 4 * 3600_000).toISOString()
+      : null;
     const deadlineIso = deliveryDeadline ? new Date(deliveryDeadline).toISOString() : null;
+    const weightKg = Number(weightTons) > 0 ? Math.round(Number(weightTons) * 1000) : null;
+    const priceAmount = Number(freightPrice) > 0 ? Number(freightPrice) : null;
 
     return {
       loadSource: 'Outbound',
       bookingModel: 'Spot',
       externalClientName: clientName.trim(),
       externalClientReference: clientRef.trim() || null,
-      primaryCargoCategoryId: cargoCategoryId,
+      primaryCargoCategoryId: cargoCategoryId || null,
       weightInputMode: 'EstimatedTotalWeightAllowed',
-      estimatedTotalWeightKg: Math.round(weightNum * 1000 * 100) / 100,
+      estimatedTotalWeightKg: weightKg,
       pickupWindowStartUtc: startIso,
       pickupWindowEndUtc: endIso,
       deliveryDeadlineUtc: deadlineIso,
       truckTypeSelectionMode: 'Standard',
-      truckTypeId,
+      selectedPresetId: selectedPresetId || null,
+      truckTypeId: truckTypeId || null,
       bodyTypeId: bodyTypeId || null,
+      trailerTypeId: trailerTypeId || null,
+      requiresSpecialPermit,
       handlingInstructions: handlingNotes.trim() || null,
-      isNegotiable: pricingMode === 'OpenBidding',
-      freightPriceAmount: Number.isFinite(priceNum) && priceNum > 0 ? priceNum : null,
+      isNegotiable,
+      freightPriceAmount: priceAmount,
       loadCurrency: currency,
       locations: [
         {
           locationType: 'Pickup',
           sequenceOrder: 1,
-          regionId: originCity.regionId,
-          cityId: originCity.cityId,
-          facilityName: originFacility.trim() || null,
-          addressLine: originAddress.trim() || null,
-          contactName: originContactName.trim() || null,
-          contactPhone: originContactPhone.trim() || null,
+          regionId: pickup.regionId || originCityObj?.regionId || null,
+          cityId: pickup.cityId || null,
+          districtId: pickup.districtId || null,
+          logisticsHubId: pickup.logisticsHubId || null,
+          latitude: pickup.latitude,
+          longitude: pickup.longitude,
+          coordinatePrecision: pickup.latitude != null ? 'ExactPin' : null,
+          facilityName: pickup.facilityName.trim() || null,
+          addressLine: pickup.addressLine.trim() || null,
+          locationLandmarkNotes: pickup.landmarkNotes.trim() || null,
+          contactName: pickup.contactName.trim() || null,
+          contactPhone: pickup.contactPhone.trim() || null,
         },
         {
           locationType: 'Dropoff',
           sequenceOrder: 2,
-          regionId: destCity.regionId,
-          cityId: destCity.cityId,
-          facilityName: destFacility.trim() || null,
-          addressLine: destAddress.trim() || null,
-          contactName: destContactName.trim() || null,
-          contactPhone: destContactPhone.trim() || null,
+          regionId: dropoff.regionId || destCityObj?.regionId || null,
+          cityId: dropoff.cityId || null,
+          districtId: dropoff.districtId || null,
+          logisticsHubId: dropoff.logisticsHubId || null,
+          latitude: dropoff.latitude,
+          longitude: dropoff.longitude,
+          coordinatePrecision: dropoff.latitude != null ? 'ExactPin' : null,
+          facilityName: dropoff.facilityName.trim() || null,
+          addressLine: dropoff.addressLine.trim() || null,
+          locationLandmarkNotes: dropoff.landmarkNotes.trim() || null,
+          contactName: dropoff.contactName.trim() || null,
+          contactPhone: dropoff.contactPhone.trim() || null,
         },
       ],
+      items:
+        cargoItems.length > 0
+          ? cargoItems
+              .filter((it) => it.itemDescription.trim())
+              .map((it, idx) => ({
+                itemOrder: idx + 1,
+                itemDescription: it.itemDescription.trim(),
+                packagingUnitId: it.packagingUnitId || null,
+                quantity: Number(it.quantity) > 0 ? Number(it.quantity) : 1,
+                unitWeightKg: Number(it.unitWeightKg) > 0 ? Number(it.unitWeightKg) : null,
+                isStackable: it.isStackable,
+              }))
+          : null,
+      handlingRequirements:
+        selectedHandlingIds.length > 0
+          ? selectedHandlingIds.map((requirementId) => ({ requirementId, isMandatory: true }))
+          : null,
       rowVersion,
     };
   };
 
-  const handleSave = async (publishAfterSave: boolean, e?: FormEvent) => {
-    e?.preventDefault();
-    setFormError(null);
-    const payload = buildPayload();
-    if (!payload) return;
-
+  const handleSave = async (andPublish: boolean) => {
+    const errText = validateForSave(andPublish);
+    if (errText) {
+      setValidationError(errText);
+      return;
+    }
+    setValidationError(null);
     setSubmitting(true);
     try {
-      const saved = isEdit && loadId
-        ? await updateOutboundDraft(loadId, payload, actor)
+      const payload = buildPayload();
+      const saved = savedLoadId
+        ? await updateOutboundDraft(savedLoadId, payload, actor)
         : await createOutboundDraft(payload, actor);
 
-      if (publishAfterSave) {
-        const deadlineIso = pricingMode === 'OpenBidding'
-          ? new Date(Date.now() + 48 * 3600_000).toISOString()
-          : null;
+      setSavedLoadId(saved.loadId);
+      setRowVersion(saved.rowVersion);
+
+      // Multi-truck support when creating a brand new load with truckCount > 1
+      if (!isEdit && !andPublish && truckCount > 1) {
+        for (let i = 1; i < truckCount; i++) {
+          await duplicateOutboundDraft(saved.loadId, actor);
+        }
+        showToast(t('outboundLoads:editor.savedMultiToast', { count: truckCount }), 'success');
+        navigate('/outbound-loads?tab=drafts');
+        return;
+      }
+
+      if (andPublish) {
+        const deadlineIso = isNegotiable && biddingDeadline
+          ? new Date(biddingDeadline).toISOString()
+          : isNegotiable
+            ? new Date(Date.now() + 48 * 3600_000).toISOString()
+            : null;
         await publishOutboundLoad(
           saved.loadId,
           {
-            pricingMode,
+            pricingMode: isNegotiable ? 'OpenBidding' : 'FixedPriceInstantBook',
             audience: 'AllProviders',
             distributionScope: 'OpenMarketplaceOnly',
             biddingDeadlineUtc: deadlineIso,
-            idempotencyKey: `partner-out-pub-${saved.loadId}-${Date.now()}`,
+            idempotencyKey: `out-pub-${saved.loadId}-${Date.now()}`,
             rowVersion: saved.rowVersion,
           },
           actor,
         );
         showToast(t('outboundLoads:editor.publishedToast'), 'success');
+        navigate(`/outbound-loads/${saved.loadId}`);
       } else {
         showToast(t('outboundLoads:editor.savedToast'), 'success');
+        if (!isEdit) {
+          navigate(`/outbound-loads/${saved.loadId}/edit`, { replace: true });
+        }
       }
-
-      navigate(`/outbound-loads/${saved.loadId}`);
     } catch (err) {
-      const msg = err instanceof PartnerApiError ? err.message : t('common:errors.apiUnavailable');
-      setFormError(msg);
-      showToast(msg, 'error');
+      showToast(
+        err instanceof PartnerApiError ? err.message : t('common:errors.apiUnavailable'),
+        'error',
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
-  const breadcrumb = t(isEdit ? 'outboundLoads:breadcrumbEdit' : 'outboundLoads:breadcrumbNew', {
-    returnObjects: true,
-  }) as string[];
+  const handleUploadAttachment = async (
+    file: File,
+    category: 'CargoPhoto' | 'SupportingDocument',
+    documentTypeId: string | null,
+  ) => {
+    if (!savedLoadId) return;
+    setUploading(true);
+    try {
+      const created = await uploadOutboundAttachment(
+        savedLoadId,
+        file,
+        category,
+        documentTypeId,
+        actor,
+      );
+      setAttachments((prev) => [...prev, created]);
+      if (created.loadRowVersion) setRowVersion(created.loadRowVersion);
+      showToast(t('outboundLoads:editor.uploadedToast'), 'success');
+    } catch (err) {
+      showToast(
+        err instanceof PartnerApiError ? err.message : t('common:errors.apiUnavailable'),
+        'error',
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDeleteAttachment = async (attachmentId: string) => {
+    if (!savedLoadId) return;
+    try {
+      const res = await deleteOutboundAttachment(savedLoadId, attachmentId, actor);
+      setAttachments((prev) => prev.filter((a) => a.attachmentId !== attachmentId));
+      if (res.loadRowVersion) setRowVersion(res.loadRowVersion);
+      showToast(t('outboundLoads:editor.deletedAttachmentToast'), 'success');
+    } catch (err) {
+      showToast(
+        err instanceof PartnerApiError ? err.message : t('common:errors.apiUnavailable'),
+        'error',
+      );
+    }
+  };
+
+  const stepIndex = STEP_KEYS.indexOf(activeStep);
+  const breadcrumb = t(
+    isEdit ? 'outboundLoads:breadcrumbEdit' : 'outboundLoads:breadcrumbNew',
+    { returnObjects: true },
+  ) as string[];
 
   return (
     <PartnerShell breadcrumb={breadcrumb}>
-      <div className="mx-auto max-w-4xl space-y-5">
+      <div className="mx-auto max-w-6xl space-y-5 pb-20">
+        {/* Header */}
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-[21px] font-extrabold text-ink">
-              {t(isEdit ? 'outboundLoads:editor.titleEdit' : 'outboundLoads:editor.titleNew')}
+            <Link
+              to="/outbound-loads?tab=drafts"
+              className="inline-flex items-center gap-1 text-[12.5px] font-bold text-primary-text hover:underline"
+            >
+              <AppIcon name="arrow-back" size="xs" />
+              <span>{t('outboundLoads:actions.backToList')}</span>
+            </Link>
+            <h1 className="mt-1 text-[21px] font-extrabold text-ink">
+              {isEdit ? t('outboundLoads:editor.titleEdit') : t('outboundLoads:editor.titleNew')}
             </h1>
           </div>
-          <Link
-            to="/outbound-loads"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3.5 text-[13px] font-bold text-ink hover:border-primary"
-          >
-            <AppIcon name="arrow-back" size="xs" />
-            <span>{t('outboundLoads:actions.backToList')}</span>
-          </Link>
         </header>
 
-        {formError && (
+        {/* 5-Step Progress Navigation */}
+        <nav aria-label={t('outboundLoads:pageTitle')} className="partner-surface-card rounded-[14px] p-2">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+            {STEP_KEYS.map((key) => {
+              const active = activeStep === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setValidationError(null);
+                    setActiveStep(key);
+                  }}
+                  className={`min-h-[40px] cursor-pointer rounded-[10px] px-3 text-[12.5px] font-bold transition-colors ${
+                    active
+                      ? 'bg-primary text-on-accent shadow-xs'
+                      : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink'
+                  }`}
+                >
+                  {t(`outboundLoads:steps.${key}`)}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        {/* Sequential Inline Error (Rule 09) */}
+        {validationError && (
           <div
             role="alert"
-            className="rounded-[12px] border border-danger-border bg-danger-bg px-4 py-3 text-[13px] font-semibold text-danger-strong"
+            className="rounded-[12px] border border-danger-border bg-danger-bg px-4 py-3 text-[13px] font-bold text-danger-strong"
           >
-            {formError}
+            {validationError}
           </div>
         )}
 
-        {loading ? (
-          <div className="partner-surface-card h-72 animate-pulse rounded-[16px]" />
+        {/* Active Step Content */}
+        {loading || !catalogs ? (
+          <div className="partner-surface-card h-80 animate-pulse rounded-[16px]" />
         ) : (
-          <form onSubmit={(e) => void handleSave(false, e)} className="space-y-5">
-            {/* Section 1: Private External Client (DB-PH01-048) */}
-            <section className="rounded-[16px] border border-primary-border bg-primary-soft/60 p-5">
-              <div className="mb-3 flex items-center gap-2 text-primary-text">
-                <AppIcon name="lock" size="sm" />
-                <h2 className="text-[14.5px] font-extrabold">
-                  {t('outboundLoads:editor.clientSection')}
-                </h2>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block space-y-1 text-[12.5px] font-bold text-ink">
-                  <span>{t('outboundLoads:editor.clientName')} *</span>
-                  <input
-                    id="outbound-client-name"
-                    type="text"
-                    required
-                    value={clientName}
-                    onChange={(e) => setClientName(e.target.value)}
-                    placeholder={t('outboundLoads:editor.clientNamePlaceholder')}
-                    className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13.5px] font-normal text-ink outline-none focus:border-primary"
-                  />
-                </label>
-                <label className="block space-y-1 text-[12.5px] font-bold text-ink">
-                  <span>{t('outboundLoads:editor.clientRef')}</span>
-                  <input
-                    id="outbound-client-ref"
-                    type="text"
-                    dir="ltr"
-                    value={clientRef}
-                    onChange={(e) => setClientRef(e.target.value)}
-                    placeholder={t('outboundLoads:editor.clientRefPlaceholder')}
-                    className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 font-mono text-[13.5px] font-normal text-ink outline-none focus:border-primary"
-                  />
-                </label>
-              </div>
-            </section>
+          <div>
+            {activeStep === 'locations' && (
+              <OutboundStepClientAndLocations
+                lang={lang}
+                catalogs={catalogs}
+                savedLocations={savedLocations}
+                clientName={clientName}
+                clientRef={clientRef}
+                pickup={pickup}
+                dropoff={dropoff}
+                onChangeClientName={(v) => {
+                  setValidationError(null);
+                  setClientName(v);
+                }}
+                onChangeClientRef={setClientRef}
+                onChangePickup={(fn) => {
+                  setValidationError(null);
+                  setPickup(fn);
+                }}
+                onChangeDropoff={(fn) => {
+                  setValidationError(null);
+                  setDropoff(fn);
+                }}
+                onApplySavedLocation={handleApplySavedLocation}
+              />
+            )}
 
-            {/* Section 2: Route Stops */}
-            <section className="partner-surface-card space-y-4 rounded-[16px] p-5">
-              <h2 className="text-[15px] font-extrabold text-ink">
-                {t('outboundLoads:editor.routeSection')}
-              </h2>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {/* Origin */}
-                <div className="space-y-3 rounded-[12px] border border-line-subtle bg-surface-subtle p-4">
-                  <label className="block space-y-1 text-[12.5px] font-bold text-ink">
-                    <span>{t('outboundLoads:editor.originCity')} *</span>
-                    <select
-                      id="outbound-origin-city"
-                      required
-                      value={originCityId}
-                      onChange={(e) => setOriginCityId(e.target.value)}
-                      className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13px] text-ink outline-none focus:border-primary"
-                    >
-                      <option value="">{t('outboundLoads:editor.selectOption')}</option>
-                      {selectableCities.map((c) => (
-                        <option key={c.cityId} value={c.cityId}>
-                          {lang === 'en' ? c.nameEn : c.nameAr}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block space-y-1 text-[12px] font-semibold text-ink-secondary">
-                    <span>{t('outboundLoads:editor.originFacility')}</span>
-                    <input
-                      type="text"
-                      value={originFacility}
-                      onChange={(e) => setOriginFacility(e.target.value)}
-                      className="min-h-[40px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13px] text-ink outline-none focus:border-primary"
-                    />
-                  </label>
-                  <label className="block space-y-1 text-[12px] font-semibold text-ink-secondary">
-                    <span>{t('outboundLoads:editor.originAddress')}</span>
-                    <input
-                      type="text"
-                      value={originAddress}
-                      onChange={(e) => setOriginAddress(e.target.value)}
-                      className="min-h-[40px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13px] text-ink outline-none focus:border-primary"
-                    />
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      value={originContactName}
-                      onChange={(e) => setOriginContactName(e.target.value)}
-                      placeholder={t('outboundLoads:editor.originContactName')}
-                      className="min-h-[38px] w-full rounded-[10px] border border-line bg-surface px-2.5 text-[12.5px] text-ink outline-none focus:border-primary"
-                    />
-                    <input
-                      type="tel"
-                      dir="ltr"
-                      value={originContactPhone}
-                      onChange={(e) => setOriginContactPhone(e.target.value)}
-                      placeholder="+96777..."
-                      className="min-h-[38px] w-full rounded-[10px] border border-line bg-surface px-2.5 text-[12.5px] text-ink outline-none focus:border-primary"
-                    />
-                  </div>
-                </div>
+            {activeStep === 'cargo' && (
+              <OutboundStepCargoWeight
+                lang={lang}
+                catalogs={catalogs}
+                cargoCategoryId={cargoCategoryId}
+                weightTons={weightTons}
+                items={cargoItems}
+                onChangeCargoCategory={(v) => {
+                  setValidationError(null);
+                  setCargoCategoryId(v);
+                }}
+                onChangeWeightTons={(v) => {
+                  setValidationError(null);
+                  setWeightTons(v);
+                }}
+                onChangeItems={setCargoItems}
+              />
+            )}
 
-                {/* Destination */}
-                <div className="space-y-3 rounded-[12px] border border-line-subtle bg-surface-subtle p-4">
-                  <label className="block space-y-1 text-[12.5px] font-bold text-ink">
-                    <span>{t('outboundLoads:editor.destCity')} *</span>
-                    <select
-                      id="outbound-dest-city"
-                      required
-                      value={destCityId}
-                      onChange={(e) => setDestCityId(e.target.value)}
-                      className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13px] text-ink outline-none focus:border-primary"
-                    >
-                      <option value="">{t('outboundLoads:editor.selectOption')}</option>
-                      {selectableCities.map((c) => (
-                        <option key={c.cityId} value={c.cityId}>
-                          {lang === 'en' ? c.nameEn : c.nameAr}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block space-y-1 text-[12px] font-semibold text-ink-secondary">
-                    <span>{t('outboundLoads:editor.destFacility')}</span>
-                    <input
-                      type="text"
-                      value={destFacility}
-                      onChange={(e) => setDestFacility(e.target.value)}
-                      className="min-h-[40px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13px] text-ink outline-none focus:border-primary"
-                    />
-                  </label>
-                  <label className="block space-y-1 text-[12px] font-semibold text-ink-secondary">
-                    <span>{t('outboundLoads:editor.destAddress')}</span>
-                    <input
-                      type="text"
-                      value={destAddress}
-                      onChange={(e) => setDestAddress(e.target.value)}
-                      className="min-h-[40px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13px] text-ink outline-none focus:border-primary"
-                    />
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      value={destContactName}
-                      onChange={(e) => setDestContactName(e.target.value)}
-                      placeholder={t('outboundLoads:editor.destContactName')}
-                      className="min-h-[38px] w-full rounded-[10px] border border-line bg-surface px-2.5 text-[12.5px] text-ink outline-none focus:border-primary"
-                    />
-                    <input
-                      type="tel"
-                      dir="ltr"
-                      value={destContactPhone}
-                      onChange={(e) => setDestContactPhone(e.target.value)}
-                      placeholder="+96777..."
-                      className="min-h-[38px] w-full rounded-[10px] border border-line bg-surface px-2.5 text-[12.5px] text-ink outline-none focus:border-primary"
-                    />
-                  </div>
-                </div>
-              </div>
-            </section>
+            {activeStep === 'vehicle' && (
+              <OutboundStepVehicleHandling
+                lang={lang}
+                isEditMode={isEdit}
+                catalogs={catalogs}
+                selectedPresetId={selectedPresetId}
+                truckTypeId={truckTypeId}
+                bodyTypeId={bodyTypeId}
+                trailerTypeId={trailerTypeId}
+                truckCount={truckCount}
+                selectedHandlingIds={selectedHandlingIds}
+                requiresSpecialPermit={requiresSpecialPermit}
+                onSelectPreset={handleSelectPreset}
+                onChangeTruckType={(v) => {
+                  setValidationError(null);
+                  setSelectedPresetId('');
+                  setTruckTypeId(v);
+                }}
+                onChangeBodyType={(v) => {
+                  setSelectedPresetId('');
+                  setBodyTypeId(v);
+                }}
+                onChangeTrailerType={(v) => {
+                  setSelectedPresetId('');
+                  setTrailerTypeId(v);
+                }}
+                onChangeTruckCount={setTruckCount}
+                onToggleHandling={handleToggleHandling}
+                onChangeSpecialPermit={setRequiresSpecialPermit}
+              />
+            )}
 
-            {/* Section 3: Cargo, Truck & Pricing */}
-            <section className="partner-surface-card space-y-4 rounded-[16px] p-5">
-              <h2 className="text-[15px] font-extrabold text-ink">
-                {t('outboundLoads:editor.cargoSection')}
-              </h2>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <label className="block space-y-1 text-[12.5px] font-bold text-ink">
-                  <span>{t('outboundLoads:editor.cargoCategory')} *</span>
-                  <select
-                    id="outbound-cargo-cat"
-                    required
-                    value={cargoCategoryId}
-                    onChange={(e) => setCargoCategoryId(e.target.value)}
-                    className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13px] text-ink outline-none focus:border-primary"
-                  >
-                    <option value="">{t('outboundLoads:editor.selectOption')}</option>
-                    {(catalogs?.cargoCategories ?? []).map((cat) => (
-                      <option key={cat.cargoCategoryId} value={cat.cargoCategoryId}>
-                        {lang === 'en' ? cat.nameEn : cat.nameAr}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+            {activeStep === 'pricing' && (
+              <OutboundStepSchedulePricing
+                lang={lang}
+                catalogs={catalogs}
+                isNegotiable={isNegotiable}
+                freightPrice={freightPrice}
+                currency={currency}
+                pickupStart={pickupStart}
+                deliveryDeadline={deliveryDeadline}
+                biddingDeadline={biddingDeadline}
+                handlingNotes={handlingNotes}
+                onChangeNegotiable={setIsNegotiable}
+                onChangeFreightPrice={(v) => {
+                  setValidationError(null);
+                  setFreightPrice(v);
+                }}
+                onChangeCurrency={setCurrency}
+                onChangePickupStart={setPickupStart}
+                onChangeDeliveryDeadline={setDeliveryDeadline}
+                onChangeBiddingDeadline={setBiddingDeadline}
+                onChangeHandlingNotes={setHandlingNotes}
+              />
+            )}
 
-                <label className="block space-y-1 text-[12.5px] font-bold text-ink">
-                  <span>{t('outboundLoads:editor.weightTons')} *</span>
-                  <input
-                    id="outbound-weight-tons"
-                    type="number"
-                    min="0.5"
-                    step="0.5"
-                    required
-                    dir="ltr"
-                    value={weightTons}
-                    onChange={(e) => setWeightTons(e.target.value)}
-                    className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13px] tabular-nums text-ink outline-none focus:border-primary"
-                  />
-                </label>
+            {activeStep === 'attachments' && (
+              <OutboundStepAttachments
+                lang={lang}
+                loadId={savedLoadId}
+                actor={actor}
+                documentTypes={catalogs.documentTypes ?? []}
+                attachments={attachments}
+                uploading={uploading}
+                onUpload={handleUploadAttachment}
+                onDelete={handleDeleteAttachment}
+              />
+            )}
+          </div>
+        )}
 
-                <label className="block space-y-1 text-[12.5px] font-bold text-ink">
-                  <span>{t('outboundLoads:editor.truckType')} *</span>
-                  <select
-                    id="outbound-truck-type"
-                    required
-                    value={truckTypeId}
-                    onChange={(e) => setTruckTypeId(e.target.value)}
-                    className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13px] text-ink outline-none focus:border-primary"
-                  >
-                    <option value="">{t('outboundLoads:editor.selectOption')}</option>
-                    {(catalogs?.trucks ?? []).map((tr) => (
-                      <option key={tr.truckTypeId} value={tr.truckTypeId}>
-                        {lang === 'en' ? tr.nameEn : tr.nameAr}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="block space-y-1 text-[12.5px] font-bold text-ink">
-                  <span>{t('outboundLoads:editor.bodyType')}</span>
-                  <select
-                    id="outbound-body-type"
-                    value={bodyTypeId}
-                    onChange={(e) => setBodyTypeId(e.target.value)}
-                    className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13px] text-ink outline-none focus:border-primary"
-                  >
-                    <option value="">{t('outboundLoads:editor.selectOption')}</option>
-                    {(catalogs?.bodies ?? []).map((b) => (
-                      <option key={b.bodyTypeId} value={b.bodyTypeId}>
-                        {lang === 'en' ? b.nameEn : b.nameAr}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="block space-y-1 text-[12.5px] font-bold text-ink">
-                  <span>{t('outboundLoads:editor.pricingMode')}</span>
-                  <select
-                    value={pricingMode}
-                    onChange={(e) =>
-                      setPricingMode(e.target.value as 'OpenBidding' | 'FixedPriceInstantBook')
-                    }
-                    className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13px] text-ink outline-none focus:border-primary"
-                  >
-                    <option value="OpenBidding">{t('outboundLoads:editor.openBidding')}</option>
-                    <option value="FixedPriceInstantBook">
-                      {t('outboundLoads:editor.instantBook')}
-                    </option>
-                  </select>
-                </label>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <label className="col-span-2 block space-y-1 text-[12.5px] font-bold text-ink">
-                    <span>{t('outboundLoads:editor.freightPrice')}</span>
-                    <input
-                      id="outbound-freight-price"
-                      type="number"
-                      min="1"
-                      dir="ltr"
-                      value={freightPrice}
-                      onChange={(e) => setFreightPrice(e.target.value)}
-                      className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13px] tabular-nums text-ink outline-none focus:border-primary"
-                    />
-                  </label>
-                  <label className="block space-y-1 text-[12.5px] font-bold text-ink">
-                    <span>{t('outboundLoads:editor.currency')}</span>
-                    <select
-                      value={currency}
-                      onChange={(e) => setCurrency(e.target.value)}
-                      className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface px-2 text-[13px] text-ink outline-none focus:border-primary"
-                    >
-                      {(catalogs?.currencies ?? [{ currencyCode: 'YER' }]).map((cur) => (
-                        <option key={cur.currencyCode} value={cur.currencyCode}>
-                          {cur.currencyCode}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-
-                <label className="block space-y-1 text-[12.5px] font-bold text-ink">
-                  <span>{t('outboundLoads:editor.pickupStart')}</span>
-                  <input
-                    type="datetime-local"
-                    dir="ltr"
-                    value={pickupStart}
-                    onChange={(e) => setPickupStart(e.target.value)}
-                    className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13px] text-ink outline-none focus:border-primary"
-                  />
-                </label>
-
-                <label className="block space-y-1 text-[12.5px] font-bold text-ink">
-                  <span>{t('outboundLoads:editor.deliveryDeadline')}</span>
-                  <input
-                    type="datetime-local"
-                    dir="ltr"
-                    value={deliveryDeadline}
-                    onChange={(e) => setDeliveryDeadline(e.target.value)}
-                    className="min-h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-[13px] text-ink outline-none focus:border-primary"
-                  />
-                </label>
-              </div>
-
-              <label className="block space-y-1 text-[12.5px] font-bold text-ink">
-                <span>{t('outboundLoads:editor.handlingNotes')}</span>
-                <textarea
-                  rows={2}
-                  value={handlingNotes}
-                  onChange={(e) => setHandlingNotes(e.target.value)}
-                  className="w-full rounded-[10px] border border-line bg-surface p-3 text-[13px] text-ink outline-none focus:border-primary"
-                />
-              </label>
-            </section>
-
-            {/* Footer Action Bar */}
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <button
-                type="submit"
-                disabled={submitting}
-                className="partner-btn-press inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-line bg-surface px-5 text-[13.5px] font-bold text-ink hover:border-primary disabled:opacity-50"
-              >
-                <span>{t('outboundLoads:editor.saveDraft')}</span>
-              </button>
+        {/* Sticky Footer Action Bar */}
+        <footer className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-line bg-surface/95 px-4 py-3 shadow-md backdrop-blur-sm">
+          <div className="flex items-center gap-2">
+            {stepIndex > 0 && (
               <button
                 type="button"
-                disabled={submitting}
-                onClick={() => void handleSave(true)}
-                className="partner-btn-press inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-5 text-[13.5px] font-bold text-on-accent shadow-xs hover:bg-primary-hover disabled:opacity-50"
+                onClick={() => setActiveStep(STEP_KEYS[stepIndex - 1])}
+                className="min-h-[40px] cursor-pointer rounded-[10px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:border-primary"
               >
-                <AppIcon name="check" size="xs" />
-                <span>{t('outboundLoads:editor.saveAndPublish')}</span>
+                {t('outboundLoads:steps.prev')}
               </button>
-            </div>
-          </form>
-        )}
+            )}
+            {stepIndex < STEP_KEYS.length - 1 && (
+              <button
+                type="button"
+                onClick={() => setActiveStep(STEP_KEYS[stepIndex + 1])}
+                className="min-h-[40px] cursor-pointer rounded-[10px] border border-primary-border bg-primary-soft px-4 text-[13px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
+              >
+                {t('outboundLoads:steps.next')}
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={submitting || loading}
+              onClick={() => void handleSave(false)}
+              className="min-h-[40px] cursor-pointer rounded-[10px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:border-primary disabled:opacity-50"
+            >
+              {t('outboundLoads:editor.saveDraft')}
+            </button>
+            <button
+              type="button"
+              disabled={submitting || loading}
+              onClick={() => void handleSave(true)}
+              className="min-h-[40px] cursor-pointer rounded-[10px] bg-primary px-5 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
+            >
+              {t('outboundLoads:editor.saveAndPublish')}
+            </button>
+          </div>
+        </footer>
       </div>
     </PartnerShell>
   );

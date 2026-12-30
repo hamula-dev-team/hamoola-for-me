@@ -532,7 +532,7 @@ export function ActiveLoadMarketplacePage() {
                 className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-primary-border bg-primary-soft px-4 text-[13.5px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
               >
                 <AppIcon name="fileText" size="sm" />
-                <span>{lang === 'en' ? 'Waybill (PDF)' : 'بوليصة الشحن (PDF)'}</span>
+                <span>{lang === 'en' ? 'Dispatch Waybill' : 'بوليصة الشحن'}</span>
               </button>
             )}
             <button

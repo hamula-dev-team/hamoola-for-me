@@ -49,7 +49,7 @@ export function AdminDispatchWaybillModal({
     <CenteredModal
       open={open}
       onClose={onClose}
-      title={isAr ? 'أمر التشغيل وبوليصة الشحن الإلكترونية (eCMR)' : 'Dispatch Order & Digital Waybill (eCMR)'}
+      title={isAr ? 'أمر التشغيل وبوليصة الشحن' : 'Dispatch Order & Digital Waybill'}
       closeAriaLabel={isAr ? 'إغلاق' : 'Close'}
       size="lg"
     >
@@ -76,7 +76,7 @@ export function AdminDispatchWaybillModal({
             className="btn-primary inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 px-4 text-[13px]"
           >
             <AppIcon name="fileText" size="xs" />
-            <span>{isAr ? 'طباعة / حفظ PDF' : 'Print / Save PDF'}</span>
+            <span>{isAr ? 'طباعة أو حفظ' : 'Print / Save'}</span>
           </button>
         </div>
 
@@ -90,7 +90,7 @@ export function AdminDispatchWaybillModal({
                 HAMOOLA FREIGHT • بوابة حمولة للنقل البري
               </p>
               <h2 className="mt-1 text-[18px] font-extrabold text-ink">
-                {isAr ? 'أمر تشغيل وبوليصة شحن إلكترونية (eCMR)' : 'Dispatch Order & Digital Waybill (eCMR)'}
+                {isAr ? 'أمر التشغيل وبوليصة الشحن' : 'Dispatch Order & Digital Waybill'}
               </h2>
               <p className="mt-0.5 text-[11.5px] text-ink-muted">
                 {isAr ? 'تاريخ الإصدار:' : 'Issued:'}{' '}
@@ -149,7 +149,7 @@ export function AdminDispatchWaybillModal({
 
             <div className="rounded-[10px] border border-line-subtle p-3">
               <p className="text-[11px] font-bold text-ink-muted">
-                {isAr ? 'توثيق التسليم (ePOD)' : 'Delivery Proof (ePOD)'}
+                {isAr ? 'توثيق التسليم' : 'Delivery Proof'}
               </p>
               <p className="mt-1 text-[13px] font-bold text-ink">
                 {t(`execution:proofStatuses.${detail.deliveryProof.proofStatus}`, {

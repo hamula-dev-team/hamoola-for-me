@@ -183,7 +183,7 @@ export function ExecutionTripsPage() {
               className="partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:border-primary disabled:opacity-50"
             >
               <AppIcon name="file-text" size="xs" />
-              <span>{lang === 'en' ? 'Export CSV' : 'تصدير CSV'}</span>
+              <span>{lang === 'en' ? 'Export Data' : 'تصدير البيانات'}</span>
             </button>
             <button
               type="button"

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { PartnerApiError } from '../../../shared/api/httpClient.ts';
+import { partnerWalletApi } from '../../wallet/api/walletApi.ts';
 import { usePartnerSession as usePartnerActor } from '../../../shared/auth/partnerSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { PartnerShell } from '../../../shared/components/layout/PartnerShell.tsx';
@@ -30,6 +31,11 @@ import type {
   OutboundMarketplaceOverviewDto,
 } from '../types/outboundLoads.types.ts';
 
+interface PartnerWalletSummaryMini {
+  currencyCode: string;
+  availableBalance: number;
+}
+
 export function OutboundLoadDetailPage() {
   const { loadId } = useParams<{ loadId: string }>();
   const { t, i18n } = useTranslation(['outboundLoads', 'common']);
@@ -45,6 +51,7 @@ export function OutboundLoadDetailPage() {
   const [catalogs, setCatalogs] = useState<PartnerCatalogBundle | null>(null);
   const [detail, setDetail] = useState<OutboundLoadDetailDto | null>(null);
   const [overview, setOverview] = useState<OutboundMarketplaceOverviewDto | null>(null);
+  const [wallets, setWallets] = useState<PartnerWalletSummaryMini[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -57,10 +64,11 @@ export function OutboundLoadDetailPage() {
       setLoading(true);
       setError(null);
       try {
-        const [catSettled, detSettled, ovSettled] = await Promise.allSettled([
+        const [catSettled, detSettled, ovSettled, walSettled] = await Promise.allSettled([
           fetchPartnerCatalogBundle(actor, signal),
           getOutboundLoadById(loadId, actor, signal),
           getOutboundMarketplaceOverview(loadId, actor, signal),
+          partnerWalletApi.listMyWallets(actor, signal),
         ]);
         if (signal?.aborted) return;
         if (catSettled.status === 'fulfilled') setCatalogs(catSettled.value);
@@ -72,6 +80,9 @@ export function OutboundLoadDetailPage() {
           setError(err instanceof PartnerApiError ? err.message : t('common:errors.apiUnavailable'));
         }
         if (ovSettled.status === 'fulfilled') setOverview(ovSettled.value);
+        if (walSettled.status === 'fulfilled' && Array.isArray(walSettled.value)) {
+          setWallets(walSettled.value);
+        }
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
@@ -186,11 +197,32 @@ export function OutboundLoadDetailPage() {
   const originLabel = `${cityName(pickup?.cityId, pickup?.customCityName)}${pickup?.facilityName ? ` — ${pickup.facilityName}` : ''}`;
   const destLabel = `${cityName(dropoff?.cityId, dropoff?.customCityName)}${dropoff?.facilityName ? ` — ${dropoff.facilityName}` : ''}`;
   const acceptedBid = overview?.bids.find((b) => b.bidStatus === 'Accepted');
+  const isAwardedOrLater = Boolean(
+    detail && ['EscrowFunded', 'InTransit', 'Completed', 'Disputed'].includes(detail.loadStatus),
+  );
+
   const cargoCategoryName = useMemo(() => {
     if (!detail?.primaryCargoCategoryId || !catalogs) return null;
     const found = catalogs.cargoCategories.find((c) => c.cargoCategoryId === detail.primaryCargoCategoryId);
     return found ? (lang === 'en' ? found.nameEn : found.nameAr) : null;
   }, [catalogs, detail, lang]);
+
+  const truckSpecLabel = useMemo(() => {
+    if (!detail || !catalogs) return '—';
+    const parts: string[] = [];
+    const truck = catalogs.trucks.find((x) => x.truckTypeId === detail.truckTypeId);
+    if (truck) parts.push(lang === 'en' ? truck.nameEn : truck.nameAr);
+    const body = catalogs.bodies.find((x) => x.bodyTypeId === detail.bodyTypeId);
+    if (body) parts.push(lang === 'en' ? body.nameEn : body.nameAr);
+    const trailer = catalogs.trailers.find((x) => x.trailerTypeId === detail.trailerTypeId);
+    if (trailer) parts.push(lang === 'en' ? trailer.nameEn : trailer.nameAr);
+    return parts.length > 0 ? parts.join(' • ') : '—';
+  }, [catalogs, detail, lang]);
+
+  const matchingWallet = useMemo(() => {
+    const code = confirmAcceptBid?.currencyCode || detail?.loadCurrency || 'YER';
+    return wallets.find((w) => w.currencyCode === code) ?? null;
+  }, [confirmAcceptBid, detail, wallets]);
 
   const breadcrumb = t('outboundLoads:breadcrumbDetail', { returnObjects: true }) as string[];
 
@@ -200,15 +232,29 @@ export function OutboundLoadDetailPage() {
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <Link
-              to="/outbound-loads"
+              to={detail?.loadStatus === 'Draft' ? '/outbound-loads?tab=drafts' : '/outbound-loads'}
               className="inline-flex items-center gap-1 text-[12.5px] font-bold text-primary-text hover:underline"
             >
               <AppIcon name="arrow-back" size="xs" />
               <span>{t('outboundLoads:actions.backToList')}</span>
             </Link>
-            <h1 dir="ltr" className="mt-1 font-mono text-[22px] font-extrabold text-ink">
-              {detail?.publicLoadNumber ?? '—'}
-            </h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+              <h1 dir="ltr" className="font-mono text-[22px] font-extrabold text-ink">
+                {detail?.publicLoadNumber ?? '—'}
+              </h1>
+              {detail && (
+                <StatusBadge
+                  tone={
+                    detail.loadStatus === 'InTransit' || detail.loadStatus === 'Completed' || detail.loadStatus === 'EscrowFunded'
+                      ? 'success'
+                      : detail.loadStatus === 'Published'
+                        ? 'info'
+                        : 'warning'
+                  }
+                  label={t(`outboundLoads:statuses.${detail.loadStatus}`, { defaultValue: detail.loadStatus })}
+                />
+              )}
+            </div>
             {detail && (
               <p className="mt-0.5 text-[13.5px] font-semibold text-ink-secondary">
                 {cityName(pickup?.cityId, pickup?.customCityName)} {arrow}{' '}
@@ -219,6 +265,15 @@ export function OutboundLoadDetailPage() {
 
           {detail && (
             <div className="flex flex-wrap items-center gap-2">
+              {isAwardedOrLater && (
+                <Link
+                  to={`/execution/${detail.loadId}`}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[13px] font-bold text-on-accent hover:bg-primary-hover"
+                >
+                  <AppIcon name="truck" size="xs" />
+                  <span>{t('outboundLoads:detail.openExecution')}</span>
+                </Link>
+              )}
               {detail.loadStatus === 'Draft' && (
                 <>
                   <Link
@@ -254,7 +309,11 @@ export function OutboundLoadDetailPage() {
                 className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-primary-border bg-primary-soft px-3.5 text-[13px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
               >
                 <AppIcon name="file-text" size="xs" />
-                <span>{t('outboundLoads:actions.printBlindWaybill')}</span>
+                <span>
+                  {isAwardedOrLater
+                    ? t('outboundLoads:actions.printWaybill')
+                    : t('outboundLoads:actions.previewWaybill')}
+                </span>
               </button>
             </div>
           )}
@@ -271,7 +330,7 @@ export function OutboundLoadDetailPage() {
           </div>
         ) : (
           <>
-            {/* Private Client Banner (ONLY shown here to the owning Partner, NEVER printed on Waybill) */}
+            {/* Compact Private Client Bar */}
             <section className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-primary-border bg-primary-soft px-4 py-3">
               <div className="flex items-center gap-2.5">
                 <span className="icon-chip icon-chip--primary">
@@ -279,38 +338,28 @@ export function OutboundLoadDetailPage() {
                 </span>
                 <div>
                   <p className="text-[11.5px] font-bold text-primary-text">
-                    {t('outboundLoads:detail.privateClientBadge')}
+                    {t('outboundLoads:detail.privateClientLabel')} • {t('outboundLoads:detail.privateClientNote')}
                   </p>
-                  <p className="text-[15px] font-extrabold text-ink">
-                    {detail.externalClientName || '—'}
+                  <p className="flex flex-wrap items-center gap-2 text-[15px] font-extrabold text-ink">
+                    <span>{detail.externalClientName || '—'}</span>
                     {detail.externalClientReference ? (
-                      <span dir="ltr" className="ms-2 font-mono text-[12.5px] text-ink-secondary">
-                        ({detail.externalClientReference})
+                      <span dir="ltr" className="rounded-md bg-surface px-2 py-0.5 font-mono text-[12px] font-bold text-ink-secondary">
+                        {detail.externalClientReference}
                       </span>
                     ) : null}
                   </p>
                 </div>
               </div>
-              <StatusBadge
-                tone={
-                  detail.loadStatus === 'InTransit' || detail.loadStatus === 'Completed' || detail.loadStatus === 'EscrowFunded'
-                    ? 'success'
-                    : detail.loadStatus === 'Published'
-                      ? 'info'
-                      : 'warning'
-                }
-                label={t(`outboundLoads:statuses.${detail.loadStatus}`, { defaultValue: detail.loadStatus })}
-              />
             </section>
 
-            {/* Load Summary Cards */}
+            {/* Route & Specs Grid */}
             <section className="grid gap-4 md:grid-cols-3">
               <div className="partner-surface-card rounded-[16px] p-4">
                 <p className="text-[12px] font-bold text-ink-muted">{t('outboundLoads:editor.originCity')}</p>
                 <p className="mt-1 text-[14px] font-extrabold text-ink">{originLabel}</p>
                 {pickup?.addressLine && <p className="mt-0.5 text-[12px] text-ink-secondary">{pickup.addressLine}</p>}
                 {detail.pickupWindowStartUtc && (
-                  <p dir="ltr" className="mt-1 text-[11.5px] tabular-nums text-ink-muted">
+                  <p dir="ltr" className="mt-1.5 text-[11.5px] tabular-nums text-ink-muted">
                     {formatUtcTimestamp(detail.pickupWindowStartUtc, lang)}
                   </p>
                 )}
@@ -321,29 +370,61 @@ export function OutboundLoadDetailPage() {
                 <p className="mt-1 text-[14px] font-extrabold text-ink">{destLabel}</p>
                 {dropoff?.addressLine && <p className="mt-0.5 text-[12px] text-ink-secondary">{dropoff.addressLine}</p>}
                 {detail.deliveryDeadlineUtc && (
-                  <p dir="ltr" className="mt-1 text-[11.5px] tabular-nums text-ink-muted">
+                  <p dir="ltr" className="mt-1.5 text-[11.5px] tabular-nums text-ink-muted">
                     {formatUtcTimestamp(detail.deliveryDeadlineUtc, lang)}
                   </p>
                 )}
               </div>
 
               <div className="partner-surface-card rounded-[16px] p-4">
-                <p className="text-[12px] font-bold text-ink-muted">{t('outboundLoads:columns.cargoPrice')}</p>
+                <p className="text-[12px] font-bold text-ink-muted">{t('outboundLoads:detail.specsTitle')}</p>
                 <p dir="ltr" className="mt-1 text-[18px] font-extrabold tabular-nums text-ink">
                   {detail.freightPriceAmount != null && detail.loadCurrency
                     ? formatMoneyAmount(detail.freightPriceAmount, detail.loadCurrency, lang)
                     : '—'}
                 </p>
-                <p className="mt-0.5 text-[12px] text-ink-secondary">
+                <p className="mt-1 text-[12px] font-semibold text-ink-secondary">
                   {cargoCategoryName ?? '—'}
                   {detail.estimatedTotalWeightKg != null
-                    ? ` • ${(detail.estimatedTotalWeightKg / 1000).toFixed(1)} T`
+                    ? ` • ${(detail.estimatedTotalWeightKg / 1000).toFixed(1)} ${lang === 'en' ? 'T' : 'طن'}`
                     : ''}
+                </p>
+                <p className="mt-0.5 text-[12px] text-ink-muted">
+                  {truckSpecLabel} •{' '}
+                  {detail.isNegotiable
+                    ? t('outboundLoads:editor.openBidding')
+                    : t('outboundLoads:editor.instantBook')}
                 </p>
               </div>
             </section>
 
-            {/* Subcontractor Bids Comparison */}
+            {/* Contacts & Handling Notes */}
+            {(pickup?.contactName || dropoff?.contactName || detail.handlingInstructions) && (
+              <section className="partner-surface-card grid gap-4 rounded-[16px] p-4 md:grid-cols-3">
+                <div>
+                  <p className="text-[11.5px] font-bold text-ink-muted">{t('outboundLoads:detail.pickupContact')}</p>
+                  <p className="mt-0.5 text-[13px] font-bold text-ink">{pickup?.contactName || '—'}</p>
+                  {pickup?.contactPhone && (
+                    <p dir="ltr" className="text-[12px] tabular-nums text-ink-secondary">{pickup.contactPhone}</p>
+                  )}
+                </div>
+                <div>
+                  <p className="text-[11.5px] font-bold text-ink-muted">{t('outboundLoads:detail.dropoffContact')}</p>
+                  <p className="mt-0.5 text-[13px] font-bold text-ink">{dropoff?.contactName || '—'}</p>
+                  {dropoff?.contactPhone && (
+                    <p dir="ltr" className="text-[12px] tabular-nums text-ink-secondary">{dropoff.contactPhone}</p>
+                  )}
+                </div>
+                <div>
+                  <p className="text-[11.5px] font-bold text-ink-muted">{t('outboundLoads:detail.handlingNotesLabel')}</p>
+                  <p className="mt-0.5 text-[12.5px] text-ink-secondary">
+                    {detail.handlingInstructions || '—'}
+                  </p>
+                </div>
+              </section>
+            )}
+
+            {/* Carrier Bids Comparison */}
             <section className="partner-surface-card space-y-3 rounded-[16px] p-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-[15.5px] font-extrabold text-ink">
@@ -359,6 +440,11 @@ export function OutboundLoadDetailPage() {
                 <div className="space-y-3">
                   {overview.bids.map((bid) => {
                     const rel = bid.carrierReliability;
+                    const bidCurrency = bid.currencyCode || detail.loadCurrency || 'YER';
+                    const diff =
+                      detail.freightPriceAmount != null
+                        ? bid.offeredAmount - detail.freightPriceAmount
+                        : null;
                     return (
                       <div
                         key={bid.bidId}
@@ -366,8 +452,8 @@ export function OutboundLoadDetailPage() {
                       >
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[14px] font-extrabold text-ink">
-                              {bid.bidderDisplayName || bid.bidderAccountId.slice(0, 8)}
+                            <span className="text-[14.5px] font-extrabold text-ink">
+                              {bid.bidderDisplayName || `#${bid.bidderAccountId.slice(-6).toUpperCase()}`}
                             </span>
                             <StatusBadge
                               tone={
@@ -377,7 +463,9 @@ export function OutboundLoadDetailPage() {
                                     ? 'info'
                                     : 'neutral'
                               }
-                              label={bid.bidStatus}
+                              label={t(`outboundLoads:bidStatuses.${bid.bidStatus}`, {
+                                defaultValue: bid.bidStatus,
+                              })}
                             />
                             {rel && (
                               <span className="rounded-full border border-primary-border bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary-text">
@@ -395,12 +483,40 @@ export function OutboundLoadDetailPage() {
                           {bid.driverNotes && (
                             <p className="text-[12px] text-ink-muted">{bid.driverNotes}</p>
                           )}
+                          {bid.createdAtUtc && (
+                            <p className="text-[11.5px] text-ink-muted">
+                              {t('outboundLoads:detail.submittedAt')}:{' '}
+                              <span dir="ltr" className="tabular-nums">
+                                {formatUtcTimestamp(bid.createdAtUtc, lang)}
+                              </span>
+                            </p>
+                          )}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-3">
-                          <p dir="ltr" className="text-[17px] font-extrabold tabular-nums text-ink">
-                            {formatMoneyAmount(bid.offeredAmount, bid.loadCurrency, lang)}
-                          </p>
+                          <div className="text-end">
+                            <p dir="ltr" className="text-[17px] font-extrabold tabular-nums text-ink">
+                              {formatMoneyAmount(bid.offeredAmount, bidCurrency, lang)}
+                            </p>
+                            {diff !== null && (
+                              <p
+                                className={`text-[11.5px] font-bold ${
+                                  diff <= 0 ? 'text-success-strong' : 'text-warning-strong'
+                                }`}
+                              >
+                                {diff === 0
+                                  ? t('outboundLoads:detail.matchesBudget')
+                                  : diff < 0
+                                    ? t('outboundLoads:detail.belowBudget', {
+                                        diff: formatMoneyAmount(Math.abs(diff), bidCurrency, lang),
+                                      })
+                                    : t('outboundLoads:detail.aboveBudget', {
+                                        diff: formatMoneyAmount(diff, bidCurrency, lang),
+                                      })}
+                              </p>
+                            )}
+                          </div>
+
                           {bid.bidStatus === 'Pending' && detail.loadStatus === 'Published' && (
                             <div className="flex items-center gap-2">
                               <button
@@ -444,10 +560,24 @@ export function OutboundLoadDetailPage() {
             {t('outboundLoads:detail.confirmAcceptBody')}
           </p>
           {confirmAcceptBid && (
-            <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3 text-[13px] font-bold text-ink">
-              <span dir="ltr" className="tabular-nums">
-                {formatMoneyAmount(confirmAcceptBid.offeredAmount, confirmAcceptBid.loadCurrency, lang)}
-              </span>
+            <div className="space-y-1.5 rounded-[12px] border border-line-subtle bg-surface-subtle p-3 text-[13px]">
+              <p className="font-extrabold text-ink">
+                <span dir="ltr" className="tabular-nums">
+                  {formatMoneyAmount(
+                    confirmAcceptBid.offeredAmount,
+                    confirmAcceptBid.currencyCode || detail?.loadCurrency || 'YER',
+                    lang,
+                  )}
+                </span>
+              </p>
+              {matchingWallet && (
+                <p className="text-[12px] font-semibold text-ink-secondary">
+                  {t('outboundLoads:detail.walletAvailableHint')}:{' '}
+                  <span dir="ltr" className="font-bold text-ink tabular-nums">
+                    {formatMoneyAmount(matchingWallet.availableBalance, matchingWallet.currencyCode, lang)}
+                  </span>
+                </p>
+              )}
             </div>
           )}
           <div className="flex justify-end gap-2">
@@ -470,7 +600,7 @@ export function OutboundLoadDetailPage() {
         </div>
       </CenteredModal>
 
-      {/* Blind Waybill Modal — STRICTLY OMITS externalClientName & externalClientReference! */}
+      {/* Carrier Copy Waybill Modal — STRICTLY OMITS externalClientName & externalClientReference! */}
       {detail && (
         <DispatchOrderWaybillModal
           open={waybillOpen}
@@ -484,7 +614,7 @@ export function OutboundLoadDetailPage() {
             issuerName: lang === 'ar' ? 'شريك النقل المنسّق (منصة حمولة)' : 'Coordinating Transport Partner (Hamoola)',
             carrierName:
               acceptedBid?.bidderDisplayName ??
-              (lang === 'ar' ? 'قيد اختيار الناقل الفرعي' : 'Subcontractor Pending Selection'),
+              (lang === 'ar' ? 'قيد اختيار الناقل' : 'Carrier Pending Selection'),
             originSummary: originLabel,
             destinationSummary: destLabel,
             pickupWindowUtc: detail.pickupWindowStartUtc,
@@ -493,7 +623,7 @@ export function OutboundLoadDetailPage() {
             weightKg: detail.estimatedTotalWeightKg,
             handlingInstructions: detail.handlingInstructions,
             agreedFreightAmount: acceptedBid?.offeredAmount ?? detail.freightPriceAmount,
-            currencyCode: acceptedBid?.loadCurrency ?? detail.loadCurrency,
+            currencyCode: acceptedBid?.currencyCode ?? detail.loadCurrency,
             escrowReference: detail.loadId,
           }}
         />

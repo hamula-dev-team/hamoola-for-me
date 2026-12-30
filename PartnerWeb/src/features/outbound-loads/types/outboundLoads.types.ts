@@ -20,6 +20,73 @@ export interface OutboundLoadLocationDto {
   contactPhone: string | null;
 }
 
+export interface OutboundLoadItemDto {
+  loadItemId?: string;
+  itemOrder: number;
+  cargoItemTypeId?: string | null;
+  pickupLocationId?: string | null;
+  dropoffLocationId?: string | null;
+  itemDescription: string | null;
+  quantity: number | null;
+  packagingUnitId: string | null;
+  customPackagingUnitName?: string | null;
+  unitWeightKg: number | null;
+  totalItemWeightKg?: number | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+  unitVolumeCbm?: number | null;
+  isStackable: boolean;
+  notes?: string | null;
+}
+
+export interface OutboundHandlingRequirementInput {
+  requirementId: string;
+  isMandatory: boolean;
+  customDescription?: string | null;
+}
+
+export interface OutboundAttachmentDto {
+  attachmentId: string;
+  attachmentCategory: 'CargoPhoto' | 'SupportingDocument';
+  documentTypeId: string | null;
+  customDocumentTypeName: string | null;
+  displayOrder: number;
+  originalFileName: string;
+  mimeType: string;
+  fileExtension: string;
+  fileSizeBytes: number;
+  uploadStatus: string;
+  scanStatus: string;
+  createdAtUtc: string;
+  contentUrl: string;
+  loadRowVersion?: string | null;
+}
+
+export interface PartnerSavedLocationDto {
+  savedLocationId: string;
+  label: string;
+  facilityName: string | null;
+  locationRole: string;
+  isFavorite: boolean;
+  isDefaultPickup: boolean;
+  isDefaultDropoff: boolean;
+  regionId: string | null;
+  cityId: string | null;
+  logisticsHubId: string | null;
+  districtId: string | null;
+  customCityName: string | null;
+  customDistrictName: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  coordinatePrecision: string | null;
+  addressLine: string | null;
+  locationLandmarkNotes: string | null;
+  contactName: string | null;
+  contactPhone: string | null;
+  gateInstructions: string | null;
+}
+
 export interface OutboundLoadListItemDto {
   loadId: string;
   publicLoadNumber: string;
@@ -80,6 +147,9 @@ export interface OutboundLoadDetailDto {
   updatedAtUtc: string;
   rowVersion: string;
   locations: OutboundLoadLocationDto[];
+  items?: OutboundLoadItemDto[];
+  attachments?: OutboundAttachmentDto[];
+  handlingRequirements?: OutboundHandlingRequirementInput[];
   externalClientName: string | null;
   externalClientReference: string | null;
   primaryCargoCategoryId: string | null;
@@ -92,6 +162,7 @@ export interface OutboundLoadDetailDto {
   pickupWindowEndUtc: string | null;
   deliveryDeadlineUtc: string | null;
   truckTypeSelectionMode: string;
+  selectedPresetId?: string | null;
   truckTypeId: string | null;
   bodyTypeId: string | null;
   trailerTypeId: string | null;
@@ -110,8 +181,13 @@ export interface UpsertOutboundLocationInput {
   regionId: string | null;
   cityId?: string | null;
   logisticsHubId?: string | null;
+  districtId?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  coordinatePrecision?: 'ExactPin' | 'CityCenterApprox' | null;
   facilityName?: string | null;
   addressLine?: string | null;
+  locationLandmarkNotes?: string | null;
   contactName?: string | null;
   contactPhone?: string | null;
 }
@@ -128,14 +204,18 @@ export interface UpsertOutboundDraftRequest {
   pickupWindowEndUtc: string | null;
   deliveryDeadlineUtc: string | null;
   truckTypeSelectionMode: 'Standard';
+  selectedPresetId?: string | null;
   truckTypeId: string | null;
   bodyTypeId: string | null;
   trailerTypeId?: string | null;
+  requiresSpecialPermit?: boolean;
   handlingInstructions: string | null;
   isNegotiable: boolean;
   freightPriceAmount: number | null;
   loadCurrency: string;
   locations: UpsertOutboundLocationInput[];
+  items?: OutboundLoadItemDto[] | null;
+  handlingRequirements?: OutboundHandlingRequirementInput[] | null;
   rowVersion?: string | null;
 }
 
@@ -157,7 +237,7 @@ export interface OutboundMarketplaceBidDto {
   bidStatus: string;
   bidVersion: number;
   offeredAmount: number;
-  loadCurrency: string;
+  currencyCode: string;
   proposedVehicleSummary: string | null;
   driverNotes: string | null;
   isEdited: boolean;

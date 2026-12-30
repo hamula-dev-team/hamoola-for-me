@@ -709,7 +709,7 @@ internal sealed class AdminMarketplaceOperationsService(
                 PublicLoadNumber: src.PublicLoadNumber,
                 LoadSource: src.LoadSource,
                 OwnerAccountId: src.OwnerAccountId,
-                OwnerDisplayName: ownerSummary?.DisplayName ?? $"حساب #{src.OwnerAccountId.ToString("N")[..8].ToUpperInvariant()}",
+                OwnerDisplayName: ownerSummary?.DisplayName ?? $"حساب #{src.OwnerAccountId.ToString("N")[^6..].ToUpperInvariant()}",
                 OwnerRoleLabel: ownerSummary?.RoleLabel,
                 LoadStatus: src.LoadStatus,
                 DraftVersion: src.DraftVersion,

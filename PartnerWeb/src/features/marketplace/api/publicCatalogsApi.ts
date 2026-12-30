@@ -130,9 +130,14 @@ export async function fetchPartnerCatalogBundle(
       cargoCategories: (cargoRes?.cargoCategories ?? []).filter(
         (c) => c.isActive && c.visibleToTransportPartner !== false,
       ),
+      packagingUnits: (cargoRes?.packagingUnits ?? []).filter((p) => p.isActive),
+      measurementUnits: (cargoRes?.measurementUnits ?? []).filter((u) => u.isActive),
+      documentTypes: (cargoRes?.documentTypes ?? []).filter((d) => d.isActive),
+      presets: (vehicles.presets ?? []).filter((p) => p.isActive),
       trucks: vehicles.trucks ?? [],
       bodies: vehicles.bodies ?? [],
       trailers: vehicles.trailers ?? [],
+      handling: (vehicles.handling ?? []).filter((h) => h.isActive),
       currencies: (currenciesRes.currencies ?? []).filter(
         (c) => c.isActive && c.isAllowedForFreight,
       ),

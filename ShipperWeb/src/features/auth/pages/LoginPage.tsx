@@ -1,7 +1,12 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { verifyDeviceOtpApi } from '../../../shared/api/identityAuthApi.ts';
+import { getOrCreateShipperDeviceId } from '../../../shared/api/httpClient.ts';
+import {
+  resendDeviceOtpApi,
+  setPrimaryDeviceApi,
+  verifyDeviceOtpApi,
+} from '../../../shared/api/identityAuthApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import {
   SHIPPER_EXPIRED_NOTICE_KEY,
@@ -28,9 +33,21 @@ export function LoginPage() {
   const { showToast } = useToast();
   const { loginWithPhone, establishSessionFromAuth } = useShipperSession();
   const [deviceOtpStep, setDeviceOtpStep] = useState(false);
+  const [trustThisDevice, setTrustThisDevice] = useState(true);
   const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [verifyingDeviceOtp, setVerifyingDeviceOtp] = useState(false);
+  const [resendingDeviceOtp, setResendingDeviceOtp] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [devPreviewCode, setDevPreviewCode] = useState<string | null>(null);
   const expiredToastShownRef = useRef(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const id = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [resendCooldown]);
 
   useEffect(() => {
     if (expiredToastShownRef.current) return;
@@ -109,6 +126,8 @@ export function LoginPage() {
         if (result.errorCode === 'Identity.Auth.Login.DeviceOtpRequired') {
           showToast(result.errorMessage || t('screens.VerifyDeviceOtpScreen.subtitle'), 'info');
           setOtpDigits(['', '', '', '', '', '']);
+          setDevPreviewCode(null);
+          setResendCooldown(0);
           setDeviceOtpStep(true);
           return;
         }
@@ -175,13 +194,55 @@ export function LoginPage() {
         return;
       }
       establishSessionFromAuth(res.data);
+      if (trustThisDevice && password) {
+        try {
+          const trustRes = await setPrimaryDeviceApi(
+            password,
+            getOrCreateShipperDeviceId(),
+            i18n.language,
+            res.data.accessToken,
+          );
+          if (trustRes.ok) {
+            showToast(t('screens.VerifyDeviceOtpScreen.deviceTrustedToast'), 'success');
+          }
+        } catch {
+          // Non-blocking: login already succeeded cleanly.
+        }
+      }
       navigate('/dashboard', { replace: true });
     } finally {
       setVerifyingDeviceOtp(false);
     }
   };
 
+  const handleResendDeviceOtp = async () => {
+    if (resendingDeviceOtp || resendCooldown > 0) return;
+    setResendingDeviceOtp(true);
+    try {
+      const res = await resendDeviceOtpApi(
+        selectedCountry.dialCode,
+        phoneNumber,
+        i18n.language,
+      );
+      if (res.ok && res.data) {
+        setResendCooldown(res.data.resendCooldownSeconds || 60);
+        if (res.data.devPreviewCode) {
+          setDevPreviewCode(res.data.devPreviewCode);
+        }
+        showToast(t('screens.VerifyDeviceOtpScreen.resendSuccessToast'), 'success');
+      } else {
+        showToast(
+          res.message || (res.fallbackKey ? t(res.fallbackKey, { ns: 'common' }) : t('errors.unknown', { ns: 'common' })),
+          'error',
+        );
+      }
+    } finally {
+      setResendingDeviceOtp(false);
+    }
+  };
+
   if (deviceOtpStep) {
+    const formattedPhone = `${selectedCountry.dialCode} ${phoneNumber.trim()}`;
     return (
       <AuthSplitShell>
         <div className="space-y-6">
@@ -190,9 +251,35 @@ export function LoginPage() {
               {t('screens.VerifyDeviceOtpScreen.title')}
             </h1>
             <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8]">
-              {t('screens.VerifyDeviceOtpScreen.subtitle')}
+              {t('screens.VerifyDeviceOtpScreen.subtitleWithPhone', {
+                phone: formattedPhone,
+              })}
             </p>
           </header>
+
+          {devPreviewCode && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-info-border bg-info-bg px-3.5 py-2.5 text-start">
+              <div className="space-y-0.5 text-[12.5px]">
+                <p className="font-bold text-info-strong">
+                  {t('screens.VerifyDeviceOtpScreen.devPreviewLabel')}
+                </p>
+                <p dir="ltr" className="font-mono text-[16px] font-extrabold tracking-[0.2em] text-ink tabular-nums">
+                  {devPreviewCode}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const chars = devPreviewCode.slice(0, 6).split('');
+                  setOtpDigits(Array.from({ length: 6 }, (_, i) => chars[i] ?? ''));
+                  clearError();
+                }}
+                className="min-h-[34px] cursor-pointer rounded-lg border border-info-border bg-surface px-3 text-[12px] font-bold text-info-strong hover:bg-surface-hover"
+              >
+                {t('screens.VerifyDeviceOtpScreen.fillDevCodeButton')}
+              </button>
+            </div>
+          )}
 
           <form onSubmit={handleVerifyDeviceOtp} noValidate className="space-y-5">
             <div data-field-id="deviceOtp">
@@ -204,26 +291,61 @@ export function LoginPage() {
               />
             </div>
 
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line-subtle bg-surface-subtle p-3 text-start">
+              <input
+                id="shipper-trust-device"
+                name="trustThisDevice"
+                type="checkbox"
+                checked={trustThisDevice}
+                onChange={(e) => setTrustThisDevice(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+              />
+              <span className="space-y-0.5 text-[12.5px]">
+                <span className="block font-bold text-ink">
+                  {t('screens.VerifyDeviceOtpScreen.trustDeviceLabel')}
+                </span>
+                <span className="block text-[11.5px] text-ink-muted">
+                  {t('screens.VerifyDeviceOtpScreen.trustDeviceHint')}
+                </span>
+              </span>
+            </label>
+
             <button
               type="submit"
               disabled={verifyingDeviceOtp}
-              className="flex h-12 w-full items-center justify-center rounded-xl bg-[#0F4C81] text-[14px] font-bold text-white transition-colors hover:bg-[#0D3F6B] disabled:opacity-60"
+              className="flex h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-[#0F4C81] text-[14px] font-bold text-white transition-colors hover:bg-[#0D3F6B] disabled:opacity-60"
             >
               {verifyingDeviceOtp
                 ? t('screens.VerifyDeviceOtpScreen.submittingButton')
                 : t('screens.VerifyDeviceOtpScreen.submitButton')}
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                clearError();
-                setDeviceOtpStep(false);
-              }}
-              className="flex h-11 w-full items-center justify-center rounded-xl border border-[#CBD5E1] text-[13px] font-bold text-[#0F172A] dark:border-[#334155] dark:text-[#F1F5F9]"
-            >
-              {t('screens.VerifyDeviceOtpScreen.backToLogin')}
-            </button>
+            <div className="flex items-center justify-between gap-2 text-[13px]">
+              <button
+                type="button"
+                disabled={resendingDeviceOtp || resendCooldown > 0}
+                onClick={() => void handleResendDeviceOtp()}
+                className="cursor-pointer font-bold text-[#0F4C81] hover:underline disabled:cursor-not-allowed disabled:text-[#94A3B8] dark:text-[#60A5FA]"
+              >
+                {resendCooldown > 0
+                  ? t('screens.VerifyDeviceOtpScreen.resendCountdown', {
+                      seconds: resendCooldown,
+                    })
+                  : t('screens.VerifyDeviceOtpScreen.resendButton')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  clearError();
+                  setDevPreviewCode(null);
+                  setDeviceOtpStep(false);
+                }}
+                className="cursor-pointer font-bold text-[#64748B] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9]"
+              >
+                {t('screens.VerifyDeviceOtpScreen.backToLogin')}
+              </button>
+            </div>
           </form>
         </div>
       </AuthSplitShell>
@@ -286,6 +408,8 @@ export function LoginPage() {
             >
               <input
                 id="login-password"
+                name="password"
+                autoComplete="current-password"
                 dir="ltr"
                 type={showPassword ? 'text' : 'password'}
                 value={password}

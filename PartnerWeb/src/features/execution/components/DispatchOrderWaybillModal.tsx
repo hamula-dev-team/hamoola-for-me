@@ -69,7 +69,7 @@ export function DispatchOrderWaybillModal({
     <CenteredModal
       open={open}
       onClose={onClose}
-      title={isAr ? 'أمر التشغيل وبوليصة الشحن الإلكترونية (eCMR)' : 'Dispatch Order & Digital Waybill (eCMR)'}
+      title={isAr ? 'أمر التشغيل وبوليصة الشحن' : 'Dispatch Order & Digital Waybill'}
       closeAriaLabel={isAr ? 'إغلاق' : 'Close'}
       size="lg"
     >
@@ -98,7 +98,7 @@ export function DispatchOrderWaybillModal({
               className="partner-btn-press inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[13px] font-bold text-on-accent hover:bg-primary-hover"
             >
               <AppIcon name="file-text" size="xs" />
-              <span>{isAr ? 'طباعة / حفظ PDF' : 'Print / Save PDF'}</span>
+              <span>{isAr ? 'طباعة أو حفظ' : 'Print / Save'}</span>
             </button>
           </div>
         </div>
@@ -116,8 +116,8 @@ export function DispatchOrderWaybillModal({
               </p>
               <h2 className="mt-1 text-[18px] font-extrabold text-ink">
                 {data.isOutbound
-                  ? (isAr ? 'أمر تشغيل وبوليصة شحن عمياء (Blind Waybill)' : 'Blind Dispatch Order & Waybill (eCMR)')
-                  : (isAr ? 'أمر تشغيل وبوليصة شحن إلكترونية (eCMR)' : 'Dispatch Order & Digital Waybill (eCMR)')}
+                  ? (isAr ? 'بوليصة الشحن — نسخة الناقل' : 'Carrier Copy Dispatch Waybill')
+                  : (isAr ? 'أمر التشغيل وبوليصة الشحن' : 'Dispatch Order & Digital Waybill')}
               </h2>
               <p className="mt-0.5 text-[11.5px] text-ink-muted">
                 {isAr ? 'تاريخ الإصدار:' : 'Issued:'}{' '}
@@ -141,7 +141,7 @@ export function DispatchOrderWaybillModal({
           {data.isOutbound && (
             <div className="rounded-[10px] border border-primary-border bg-primary-soft px-3 py-2 text-[11.5px] font-semibold text-primary-text">
               {isAr
-                ? 'تنبيه بوليصة عمياء (Blind Waybill): هذه الوثيقة صادرة باسم شركة النقل المنسّقة وتُحجب فيها هوية العميل النهائي التجاري حمايةً للسرية التجارية.'
+                ? 'تنبيه سرية العميل: هذه الوثيقة صادرة باسم شركة النقل المنسّقة وتُحجب فيها بيانات العميل النهائي.'
                 : 'Blind Waybill Notice: Issued under the coordinating transport company; end-client commercial identity is strictly omitted.'}
             </div>
           )}
@@ -178,7 +178,7 @@ export function DispatchOrderWaybillModal({
           <section className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-[10px] border border-line-subtle p-3">
               <p className="text-[11px] font-bold text-ink-muted">
-                {isAr ? 'محطة التحميل (Origin)' : 'Pickup Origin'}
+                {isAr ? 'محطة التحميل' : 'Pickup Origin'}
               </p>
               <p className="mt-1 text-[13px] font-bold text-ink">{data.originSummary}</p>
               {data.pickupWindowUtc && (
@@ -193,7 +193,7 @@ export function DispatchOrderWaybillModal({
 
             <div className="rounded-[10px] border border-line-subtle p-3">
               <p className="text-[11px] font-bold text-ink-muted">
-                {isAr ? 'محطة التفريغ (Destination)' : 'Dropoff Destination'}
+                {isAr ? 'محطة التفريغ' : 'Dropoff Destination'}
               </p>
               <p className="mt-1 text-[13px] font-bold text-ink">{data.destinationSummary}</p>
               {data.deliveryDeadlineUtc && (
@@ -218,14 +218,16 @@ export function DispatchOrderWaybillModal({
               </p>
               {typeof data.weightKg === 'number' && data.weightKg > 0 && (
                 <p dir="ltr" className="mt-0.5 text-[12px] font-semibold tabular-nums text-ink-secondary">
-                  {(data.weightKg / 1000).toFixed(2)} T ({data.weightKg} kg)
+                  {isAr
+                    ? `${(data.weightKg / 1000).toFixed(2)} طن (${data.weightKg} كجم)`
+                    : `${(data.weightKg / 1000).toFixed(2)} T (${data.weightKg} kg)`}
                 </p>
               )}
             </div>
 
             <div className="rounded-[10px] border border-line-subtle p-3">
               <p className="text-[11px] font-bold text-ink-muted">
-                {isAr ? 'توثيق الاستلام (ePOD)' : 'Delivery Proof (ePOD)'}
+                {isAr ? 'توثيق التسليم' : 'Delivery Proof'}
               </p>
               <p className="mt-1 text-[13px] font-bold text-ink">
                 {data.epodStatusLabel || (isAr ? 'يُوثّق عند التسليم عبر المنصة' : 'Verified digitally at dropoff')}

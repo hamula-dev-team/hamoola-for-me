@@ -1,11 +1,14 @@
 import {
+  fetchPartnerBlob,
   requestPartnerApi,
   type PartnerActorHeadersContext,
 } from '../../../shared/api/httpClient.ts';
 import type {
+  OutboundAttachmentDto,
   OutboundLoadDetailDto,
   OutboundMarketplaceOverviewDto,
   PagedOutboundLoadsDto,
+  PartnerSavedLocationDto,
   PublishOutboundLoadRequest,
   UpsertOutboundDraftRequest,
 } from '../types/outboundLoads.types.ts';
@@ -65,6 +68,30 @@ export async function updateOutboundDraft(
   return await requestPartnerApi<OutboundLoadDetailDto>(
     `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}`,
     { method: 'PUT', body: JSON.stringify(payload) },
+    actor,
+  );
+}
+
+export async function duplicateOutboundDraft(
+  loadId: string,
+  actor: PartnerActorHeadersContext,
+): Promise<OutboundLoadDetailDto> {
+  return await requestPartnerApi<OutboundLoadDetailDto>(
+    `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}/duplicate`,
+    { method: 'POST' },
+    actor,
+  );
+}
+
+export async function deleteOutboundDraft(
+  loadId: string,
+  rowVersion: string | undefined,
+  actor: PartnerActorHeadersContext,
+): Promise<void> {
+  const qs = rowVersion ? `?rowVersion=${encodeURIComponent(rowVersion)}` : '';
+  await requestPartnerApi(
+    `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}${qs}`,
+    { method: 'DELETE' },
     actor,
   );
 }
@@ -130,4 +157,89 @@ export async function rejectOutboundBid(
     { method: 'POST', body: JSON.stringify({ reasonNotes }) },
     actor,
   );
+}
+
+export async function listOutboundAttachments(
+  loadId: string,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<OutboundAttachmentDto[]> {
+  return await requestPartnerApi<OutboundAttachmentDto[]>(
+    `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}/attachments`,
+    { method: 'GET', signal },
+    actor,
+  );
+}
+
+export async function uploadOutboundAttachment(
+  loadId: string,
+  file: File,
+  category: 'CargoPhoto' | 'SupportingDocument',
+  documentTypeId: string | null,
+  actor: PartnerActorHeadersContext,
+): Promise<OutboundAttachmentDto> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('attachmentCategory', category);
+  if (documentTypeId) form.append('documentTypeId', documentTypeId);
+  return await requestPartnerApi<OutboundAttachmentDto>(
+    `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}/attachments`,
+    { method: 'POST', body: form },
+    actor,
+  );
+}
+
+export async function deleteOutboundAttachment(
+  loadId: string,
+  attachmentId: string,
+  actor: PartnerActorHeadersContext,
+): Promise<{ deleted: boolean; loadRowVersion?: string }> {
+  return await requestPartnerApi(
+    `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    { method: 'DELETE' },
+    actor,
+  );
+}
+
+export async function fetchOutboundAttachmentBlob(
+  loadId: string,
+  attachmentId: string,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  return await fetchPartnerBlob(
+    `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}/attachments/${encodeURIComponent(attachmentId)}/content`,
+    actor,
+    signal,
+  );
+}
+
+export async function listPartnerSavedLocations(
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<PartnerSavedLocationDto[]> {
+  try {
+    return await requestPartnerApi<PartnerSavedLocationDto[]>(
+      '/api/v1/transport-requests/saved-locations',
+      { method: 'GET', signal },
+      actor,
+    );
+  } catch {
+    return [];
+  }
+}
+
+export async function recordPartnerSavedLocationUse(
+  savedLocationId: string,
+  actor: PartnerActorHeadersContext,
+): Promise<void> {
+  try {
+    await requestPartnerApi(
+      `/api/v1/transport-requests/saved-locations/${encodeURIComponent(savedLocationId)}/record-use`,
+      { method: 'POST' },
+      actor,
+    );
+  } catch {
+    // non-blocking telemetry
+  }
 }

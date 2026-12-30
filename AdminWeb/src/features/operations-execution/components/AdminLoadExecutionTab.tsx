@@ -145,7 +145,7 @@ export function AdminLoadExecutionTab({
               className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-primary-border bg-primary-soft px-3 text-[12px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
             >
               <AppIcon name="fileText" size="xs" />
-              <span>{lang === 'en' ? 'Waybill (PDF)' : 'بوليصة الشحن (PDF)'}</span>
+              <span>{lang === 'en' ? 'Dispatch Waybill' : 'بوليصة الشحن'}</span>
             </button>
             <StatusBadge
               tone={detail.executionStatus === 'Completed' ? 'success' : detail.hasActiveException ? 'danger' : 'info'}

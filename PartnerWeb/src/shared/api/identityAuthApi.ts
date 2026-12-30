@@ -454,10 +454,12 @@ export function setPrimaryDeviceApi(
   currentPassword: string,
   deviceId: string | null,
   language: string,
+  accessToken?: string | null,
 ): Promise<PartnerApiResult<unknown>> {
   return requestPartnerApi<unknown>('/api/v1/identity/auth/sessions/set-primary', {
     method: 'POST',
     language,
+    token: accessToken,
     body: {
       currentPassword,
       deviceId,

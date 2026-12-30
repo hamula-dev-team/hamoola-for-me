@@ -74,7 +74,7 @@ export function DispatchOrderWaybillModal({
     <CenteredModal
       open={open}
       onClose={onClose}
-      title={isAr ? 'أمر التشغيل وبوليصة الشحن الإلكترونية (eCMR)' : 'Dispatch Order & Digital Waybill (eCMR)'}
+      title={isAr ? 'أمر التشغيل وبوليصة الشحن' : 'Dispatch Order & Digital Waybill'}
       closeAriaLabel={isAr ? 'إغلاق' : 'Close'}
       size="lg"
     >
@@ -101,7 +101,7 @@ export function DispatchOrderWaybillModal({
             className="shipper-btn-press inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[13px] font-bold text-on-accent hover:bg-primary-hover"
           >
             <AppIcon name="fileText" size="xs" />
-            <span>{isAr ? 'طباعة / حفظ PDF' : 'Print / Save PDF'}</span>
+            <span>{isAr ? 'طباعة أو حفظ' : 'Print / Save'}</span>
           </button>
         </div>
 
@@ -115,7 +115,7 @@ export function DispatchOrderWaybillModal({
                 HAMOOLA FREIGHT • بوابة حمولة للنقل البري
               </p>
               <h2 className="mt-1 text-[18px] font-extrabold text-ink">
-                {isAr ? 'أمر تشغيل وبوليصة شحن إلكترونية (eCMR)' : 'Dispatch Order & Digital Waybill (eCMR)'}
+                {isAr ? 'أمر التشغيل وبوليصة الشحن' : 'Dispatch Order & Digital Waybill'}
               </h2>
               <p className="mt-0.5 text-[11.5px] text-ink-muted">
                 {isAr ? 'تاريخ الإصدار:' : 'Issued:'}{' '}

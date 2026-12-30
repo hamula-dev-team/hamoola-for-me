@@ -311,7 +311,7 @@ export function TripExecutionRoomPage() {
                 className="partner-btn-press inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-primary-border bg-primary-soft px-3.5 text-[12.5px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
               >
                 <AppIcon name="file-text" size="xs" />
-                <span>{lang === 'en' ? 'Dispatch Waybill (PDF)' : 'بوليصة الشحن (PDF)'}</span>
+                <span>{lang === 'en' ? 'Dispatch Waybill' : 'بوليصة الشحن'}</span>
               </button>
             )}
             {detail && detail.executionStatus !== 'Completed' && (

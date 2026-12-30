@@ -212,7 +212,7 @@ export function ExecutionControlTowerPage() {
               className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:border-primary disabled:opacity-50"
             >
               <AppIcon name="fileText" size="xs" />
-              <span>{i18n.language.toLowerCase().startsWith('en') ? 'Export CSV' : 'تصدير CSV'}</span>
+              <span>{i18n.language.toLowerCase().startsWith('en') ? 'Export Data' : 'تصدير البيانات'}</span>
             </button>
             <button
               type="button"

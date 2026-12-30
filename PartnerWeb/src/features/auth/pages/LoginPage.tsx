@@ -1,12 +1,14 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { getOrCreatePartnerDeviceId } from '../../../shared/api/httpClient.ts';
 import {
   type CountryCatalogItem,
   fetchCountriesCatalogApi,
   fetchPublicAuthPolicyApi,
   loginPartnerApi,
   resendPartnerOtpApi,
+  setPrimaryDeviceApi,
   verifyDeviceOtpApi,
 } from '../../../shared/api/identityAuthApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -42,9 +44,11 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const [deviceOtpMode, setDeviceOtpMode] = useState(false);
+  const [trustThisDevice, setTrustThisDevice] = useState(true);
   const [otpLength, setOtpLength] = useState(6);
   const [otpCode, setOtpCode] = useState('');
   const [cooldown, setCooldown] = useState(0);
+  const [devPreviewCode, setDevPreviewCode] = useState<string | null>(null);
 
   const { activeError, showError, showApiError, clearError, dismissFieldError } =
     useSequentialFormError<'phone' | 'password' | 'otp'>();
@@ -108,7 +112,8 @@ export function LoginPage() {
     if (res.code === 'Identity.Auth.Login.DeviceOtpRequired') {
       clearError();
       setOtpCode('');
-      setCooldown(60);
+      setDevPreviewCode(null);
+      setCooldown(0);
       setDeviceOtpMode(true);
       if (res.message) {
         showToast(res.message, 'info');
@@ -137,14 +142,30 @@ export function LoginPage() {
 
     setSubmitting(true);
     const res = await verifyDeviceOtpApi(countryCode, phoneNumber.trim(), otpCode, locale);
-    setSubmitting(false);
 
     if (res.ok && res.data) {
       applySession(res.data);
+      if (trustThisDevice && password) {
+        try {
+          const trustRes = await setPrimaryDeviceApi(
+            password,
+            getOrCreatePartnerDeviceId(),
+            locale,
+            res.data.accessToken,
+          );
+          if (trustRes.ok) {
+            showToast(t('auth:screens.LoginScreen.deviceTrustedToast'), 'success');
+          }
+        } catch {
+          // Non-blocking: login already succeeded cleanly.
+        }
+      }
+      setSubmitting(false);
       navigateAfterLogin();
       return;
     }
 
+    setSubmitting(false);
     showApiError('otp', res.message, res.fallbackKey);
   };
 
@@ -159,11 +180,9 @@ export function LoginPage() {
     if (res.ok && res.data) {
       setCooldown(res.data.resendCooldownSeconds || 60);
       if (res.data.devPreviewCode) {
-        showToast(
-          t('auth:screens.RegisterScreen.devPreviewHint', { code: res.data.devPreviewCode }),
-          'info',
-        );
+        setDevPreviewCode(res.data.devPreviewCode);
       }
+      showToast(t('auth:screens.LoginScreen.resendSuccessToast'), 'success');
     } else {
       showToast(
         res.message || (res.fallbackKey ? t(`common:${res.fallbackKey}`) : t('common:errors.unknown')),
@@ -186,6 +205,29 @@ export function LoginPage() {
             })}
           </p>
 
+          {devPreviewCode && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-info-border bg-info-bg px-3.5 py-2.5 text-start">
+              <div className="space-y-0.5 text-[12.5px]">
+                <p className="font-bold text-info-strong">
+                  {t('auth:screens.LoginScreen.devPreviewLabel')}
+                </p>
+                <p dir="ltr" className="font-mono text-[16px] font-extrabold tracking-[0.2em] text-ink tabular-nums">
+                  {devPreviewCode}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setOtpCode(devPreviewCode.slice(0, otpLength));
+                  dismissFieldError('otp');
+                }}
+                className="min-h-[34px] cursor-pointer rounded-lg border border-info-border bg-surface px-3 text-[12px] font-bold text-info-strong hover:bg-surface-hover"
+              >
+                {t('auth:screens.LoginScreen.fillDevCodeButton')}
+              </button>
+            </div>
+          )}
+
           <form onSubmit={(e) => void handleDeviceOtpSubmit(e)} className="mt-6 space-y-5">
             <OtpBoxesInput
               length={otpLength}
@@ -194,6 +236,24 @@ export function LoginPage() {
               onChange={setOtpCode}
               onFocusField={() => dismissFieldError('otp')}
             />
+
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line-subtle bg-surface-subtle p-3 text-start">
+              <input
+                id="partner-trust-device"
+                type="checkbox"
+                checked={trustThisDevice}
+                onChange={(e) => setTrustThisDevice(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+              />
+              <span className="space-y-0.5 text-[12.5px]">
+                <span className="block font-bold text-ink">
+                  {t('auth:screens.LoginScreen.trustDeviceLabel')}
+                </span>
+                <span className="block text-[11.5px] text-ink-muted">
+                  {t('auth:screens.LoginScreen.trustDeviceHint')}
+                </span>
+              </span>
+            </label>
 
             <button
               type="submit"

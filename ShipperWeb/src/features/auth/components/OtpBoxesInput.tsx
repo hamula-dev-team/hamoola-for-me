@@ -78,11 +78,14 @@ export function OtpBoxesInput({
       {digits.map((digit, index) => (
         <input
           key={index}
+          id={`otp-digit-${index + 1}`}
+          name={`otpDigit${index + 1}`}
           ref={(el) => {
             inputRefs.current[index] = el;
           }}
           type="text"
           inputMode="numeric"
+          autoComplete={index === 0 ? 'one-time-code' : 'off'}
           maxLength={length}
           value={digit}
           onFocus={onInteract}

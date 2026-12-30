@@ -91,7 +91,6 @@ export const PARTNER_NAVIGATION_GROUPS: PartnerNavGroup[] = [
         labelKey: 'nav.items.outboundLoads',
         path: '/outbound-loads',
         icon: 'packageBox',
-        badge: 'planned',
       },
     ],
   },

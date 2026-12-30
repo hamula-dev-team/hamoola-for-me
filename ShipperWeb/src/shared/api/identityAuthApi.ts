@@ -380,6 +380,23 @@ export function verifyDeviceOtpApi(
   );
 }
 
+export function resendDeviceOtpApi(
+  countryCode: string,
+  phoneNumber: string,
+  language: string,
+): Promise<ShipperApiResult<ResendOtpPayload>> {
+  return requestShipperApi<ResendOtpPayload>('/api/v1/identity/auth/resend-otp', {
+    method: 'POST',
+    language,
+    body: {
+      portalCode: SHIPPER_PORTAL_CODE,
+      countryCode,
+      phoneNumber,
+      purpose: 'DEVICE_VERIFICATION',
+    },
+  });
+}
+
 export function listMySessionsApi(
   language: string,
 ): Promise<ShipperApiResult<UserSessionItemPayload[]>> {
@@ -418,10 +435,12 @@ export function setPrimaryDeviceApi(
   currentPassword: string,
   deviceId: string | null,
   language: string,
+  accessToken?: string | null,
 ): Promise<ShipperApiResult<null>> {
-  return requestShipperApi<null>('/api/v1/identity/auth/primary-device', {
+  return requestShipperApi<null>('/api/v1/identity/auth/sessions/set-primary', {
     method: 'POST',
     language,
+    token: accessToken,
     body: {
       currentPassword,
       deviceId,

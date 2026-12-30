@@ -45,7 +45,7 @@ internal sealed class PortalAccountDisplayReader(
         {
             if (!portalAccounts.TryGetValue(accountId, out var portalAccount))
             {
-                var shortCode = accountId.ToString("N")[..8].ToUpperInvariant();
+                var shortCode = accountId.ToString("N")[^6..].ToUpperInvariant();
                 result[accountId] = new AccountDisplaySummary(
                     AccountId: accountId,
                     DisplayName: $"حساب #{shortCode}",
@@ -115,7 +115,7 @@ internal sealed class PortalAccountDisplayReader(
             }
         }
 
-        var fallbackCode = accountId.ToString("N")[..8].ToUpperInvariant();
+        var fallbackCode = accountId.ToString("N")[^6..].ToUpperInvariant();
         return $"{portalAccount.PortalCode} #{fallbackCode}";
     }
 

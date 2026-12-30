@@ -227,9 +227,45 @@ export interface CargoCategoryDto {
   visibleToTransportPartner?: boolean;
 }
 
+export interface PackagingUnitDto {
+  packagingUnitId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  requiresCustomDescription: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface DocumentTypeDto {
+  documentTypeId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  requiresCustomDescription: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface MeasurementUnitDto {
+  unitId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  symbolAr: string;
+  symbolEn: string;
+  unitCategory: string;
+  conversionFactorToBase: number;
+  sortOrder: number;
+  isActive: boolean;
+}
+
 export interface PublicCargoCatalogSyncResponse {
   fullSyncRequired: boolean;
   cargoCategories: CargoCategoryDto[] | null;
+  packagingUnits?: PackagingUnitDto[] | null;
+  measurementUnits?: MeasurementUnitDto[] | null;
+  documentTypes?: DocumentTypeDto[] | null;
 }
 
 export interface PartnerCatalogBundle {
@@ -239,9 +275,14 @@ export interface PartnerCatalogBundle {
   districts: SyncDistrictItemDto[];
   logisticsHubs: SyncLogisticsHubItemDto[];
   cargoCategories: CargoCategoryDto[];
+  packagingUnits?: PackagingUnitDto[];
+  measurementUnits?: MeasurementUnitDto[];
+  documentTypes?: DocumentTypeDto[];
+  presets?: VehiclePresetDto[];
   trucks: TruckTypeDto[];
   bodies: BodyTypeDto[];
   trailers: TrailerTypeDto[];
+  handling?: HandlingRequirementDto[];
   currencies: CurrencyDto[];
   providerCommissionRate?: number;
 }

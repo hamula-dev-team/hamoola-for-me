@@ -48,6 +48,33 @@ DECLARE
     v_assign_3         uuid := '41600000-0000-0000-0000-000000000003'::uuid;
     v_proof_3          uuid := '41700000-0000-0000-0000-000000000003'::uuid;
 BEGIN
+    -- Seed realistic subcontractor partner accounts so bid cards display real Yemeni carrier names (idempotent)
+    INSERT INTO identity.users (
+        id, country_code, phone_number, password_hash, is_phone_verified,
+        global_status, preferred_language, email, primary_role,
+        first_name, second_name, third_name, last_name, customer_code
+    ) VALUES
+        (
+            '20000000-0000-0000-0000-000000000003'::uuid, '+967', '771000003',
+            'AQAAAAIAAYagAAAAELaAfJWVO8Mg/6JgdzCzaaaMmS9k9O1J49m+RNV1LceHRFEMd2laX2uWQe7e/CXvbw==',
+            true, 'ACTIVE', 'ar', 'elite-carrier@hamoula.com', 'PARTNER',
+            'شركة', 'النخبة', 'للنقل', 'البري', 'HML-CUS-00003'
+        ),
+        (
+            '20000000-0000-0000-0000-000000000004'::uuid, '+967', '771000004',
+            'AQAAAAIAAYagAAAAELaAfJWVO8Mg/6JgdzCzaaaMmS9k9O1J49m+RNV1LceHRFEMd2laX2uWQe7e/CXvbw==',
+            true, 'ACTIVE', 'ar', 'south-freight@hamoula.com', 'PARTNER',
+            'مؤسسة', 'الجنوب', 'للشحن', 'الثقيل', 'HML-CUS-00004'
+        )
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO identity.user_portal_accounts (
+        id, user_id, portal_code, account_type, verification_status, account_status, verified_at
+    ) VALUES
+        (v_sub_carrier_a, '20000000-0000-0000-0000-000000000003'::uuid, 'PARTNER_WEB', 'TRANSPORT_PARTNER', 'VERIFIED', 'ACTIVE', v_now),
+        (v_sub_carrier_b, '20000000-0000-0000-0000-000000000004'::uuid, 'PARTNER_WEB', 'TRANSPORT_PARTNER', 'VERIFIED', 'ACTIVE', v_now)
+    ON CONFLICT DO NOTHING;
+
     SELECT cargo_category_id INTO v_food_cat FROM administration.cargo_categories WHERE is_active ORDER BY name_en ASC LIMIT 1;
     SELECT cargo_category_id INTO v_const_cat FROM administration.cargo_categories WHERE is_active ORDER BY name_en DESC LIMIT 1;
     SELECT truck_type_id INTO v_truck_six FROM administration.truck_types WHERE is_active ORDER BY name_en ASC LIMIT 1;
