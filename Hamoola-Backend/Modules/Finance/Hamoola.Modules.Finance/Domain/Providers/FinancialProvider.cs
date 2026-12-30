@@ -25,6 +25,7 @@ public sealed partial class FinancialProvider
     public string CountryIso2 { get; private set; } = null!;
     public string NameAr { get; private set; } = null!;
     public string NameEn { get; private set; } = null!;
+    public string? LogoUrl { get; private set; }
     public string[] SupportedCurrencies { get; private set; } = [];
     public bool SupportsManualReceiptTopup { get; private set; } = true;
     public bool SupportsApiTopup { get; private set; }
@@ -52,7 +53,8 @@ public sealed partial class FinancialProvider
         int sortOrder,
         bool isActive,
         Guid? updatedByActorUserId,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        string? logoUrl = null)
     {
         var normalizedCode = providerCode?.Trim().ToUpperInvariant() ?? string.Empty;
         if (!ProviderCodeRegex().IsMatch(normalizedCode))
@@ -87,6 +89,12 @@ public sealed partial class FinancialProvider
                 new DomainError("Finance.Providers.InvalidCurrencies", ErrorKind.Validation));
         }
 
+        var normalizedLogo = NormalizeLogoUrl(logoUrl);
+        if (!normalizedLogo.IsSuccess)
+        {
+            return Result<FinancialProvider>.Failure(normalizedLogo.Error!);
+        }
+
         return Result<FinancialProvider>.Success(new FinancialProvider
         {
             ProviderId = Guid.CreateVersion7(),
@@ -95,6 +103,7 @@ public sealed partial class FinancialProvider
             CountryIso2 = normalizedCountry,
             NameAr = nameAr.Trim(),
             NameEn = nameEn.Trim(),
+            LogoUrl = normalizedLogo.Value,
             SupportedCurrencies = currencies,
             SupportsManualReceiptTopup = supportsManualReceiptTopup,
             SupportsApiTopup = supportsApiTopup,
@@ -123,7 +132,8 @@ public sealed partial class FinancialProvider
         int sortOrder,
         bool isActive,
         Guid actorUserId,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        string? logoUrl = null)
     {
         var normalizedCountry = countryIso2?.Trim().ToUpperInvariant() ?? string.Empty;
         if (normalizedCountry.Length != 2 || !normalizedCountry.All(ch => ch is >= 'A' and <= 'Z'))
@@ -147,10 +157,17 @@ public sealed partial class FinancialProvider
             return Result.Failure(new DomainError("Finance.Providers.InvalidCurrencies", ErrorKind.Validation));
         }
 
+        var normalizedLogo = NormalizeLogoUrl(logoUrl);
+        if (!normalizedLogo.IsSuccess)
+        {
+            return Result.Failure(normalizedLogo.Error!);
+        }
+
         ProviderCategory = providerCategory;
         CountryIso2 = normalizedCountry;
         NameAr = nameAr.Trim();
         NameEn = nameEn.Trim();
+        LogoUrl = normalizedLogo.Value;
         SupportedCurrencies = currencies;
         SupportsManualReceiptTopup = supportsManualReceiptTopup;
         SupportsApiTopup = supportsApiTopup;
@@ -192,6 +209,35 @@ public sealed partial class FinancialProvider
             : null;
     }
 
+    private static Result<string?> NormalizeLogoUrl(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return Result<string?>.Success(null);
+
+        var trimmed = raw.Trim();
+        if (trimmed.Length > 512)
+        {
+            return Result<string?>.Failure(
+                new DomainError("Finance.Providers.InvalidLogoUrl", ErrorKind.Validation));
+        }
+
+        if (CodavaLogoRegex().IsMatch(trimmed))
+        {
+            return Result<string?>.Success(trimmed);
+        }
+
+        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+        {
+            return Result<string?>.Success(trimmed);
+        }
+
+        return Result<string?>.Failure(
+            new DomainError("Finance.Providers.InvalidLogoUrl", ErrorKind.Validation));
+    }
+
     [GeneratedRegex("^[A-Z0-9_]+$")]
     private static partial Regex ProviderCodeRegex();
+
+    [GeneratedRegex("^codava:[a-z0-9-]+$")]
+    private static partial Regex CodavaLogoRegex();
 }

@@ -8,12 +8,12 @@ import type {
 const requestSettingsJson = createApiClient('/api/v1/admin/governance/settings');
 
 export const settingsApi = {
-  getCurrentSnapshot(): Promise<SystemSettingsSnapshotDto> {
-    return requestSettingsJson<SystemSettingsSnapshotDto>('/current');
+  getCurrentSnapshot(signal?: AbortSignal): Promise<SystemSettingsSnapshotDto> {
+    return requestSettingsJson<SystemSettingsSnapshotDto>('/current', { signal });
   },
 
-  listAuditLog(): Promise<SystemSettingsAuditLogDto[]> {
-    return requestSettingsJson<SystemSettingsAuditLogDto[]>('/audit-log');
+  listAuditLog(signal?: AbortSignal): Promise<SystemSettingsAuditLogDto[]> {
+    return requestSettingsJson<SystemSettingsAuditLogDto[]>('/audit-log', { signal });
   },
 
   publishNewVersion(

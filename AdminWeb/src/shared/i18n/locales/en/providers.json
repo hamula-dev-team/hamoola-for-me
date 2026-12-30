@@ -112,8 +112,8 @@
     "countryIso2": "Country",
     "nameAr": "Name (Arabic)",
     "nameEn": "Name (English)",
-    "logoUrl": "Official Logo URL (Optional)",
-    "logoUrlHint": "Defaults to the full-color brand mark badge by provider code if omitted.",
+    "logoUrl": "Provider Logo (codava:<slug> or HTTPS URL)",
+    "logoUrlHint": "Pick an official brand mark below or enter a custom HTTPS image URL.",
     "supportedCurrencies": "Supported Currencies",
     "supportsManualTopup": "Supports Manual Receipt Top-Up",
     "supportsApiTopup": "Supports API Top-Up",
@@ -180,7 +180,7 @@
     "countryRequired": "Please select a country.",
     "nameArRequired": "Please enter the Arabic name.",
     "nameEnRequired": "Please enter the English name.",
-    "logoUrlInvalid": "Please enter a valid HTTP(S) image URL or leave blank.",
+    "logoUrlInvalid": "Choose a Codava icon (codava:<slug>) or enter a valid HTTP(S) URL.",
     "currenciesRequired": "Select at least one supported currency for this provider.",
     "providerRequired": "Please select a financial provider.",
     "vaultSecretRequired": "Vault Secret Reference is required for API Gateway and Hybrid modes.",
@@ -207,5 +207,19 @@
     "toggledActive": "\"{{name}}\" activated.",
     "toggledInactive": "\"{{name}}\" deactivated and recorded in audit log.",
     "reordered": "Display order updated."
+  },
+  "logoPicker": {
+    "title": "Official Payment Icons Library (Yemen & Global)",
+    "searchPlaceholder": "Search in Arabic or English (Kuraimi, Jaib, Floosak, Visa...)",
+    "filtersAria": "Filter payment icons library",
+    "clear": "Clear logo",
+    "noResults": "No matching payment icons found.",
+    "filters": {
+      "all": "All",
+      "yemen-banks": "Yemen Banks",
+      "yemen-wallets": "Yemen Wallets",
+      "yemen-remittance": "Remittance Networks",
+      "international": "International"
+    }
   }
 }

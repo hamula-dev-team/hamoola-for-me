@@ -10,18 +10,19 @@ const API_BASE = '/api/v1/admin/finance/currencies';
 const PUBLIC_SYNC_URL = '/api/v1/public/catalogs/currencies/sync';
 
 export const currenciesApi = {
-  getVersion(): Promise<CurrencyVersionPayload> {
-    return requestApiJson<CurrencyVersionPayload>(`${API_BASE}/version`);
+  getVersion(signal?: AbortSignal): Promise<CurrencyVersionPayload> {
+    return requestApiJson<CurrencyVersionPayload>(`${API_BASE}/version`, { signal });
   },
 
-  listCurrencies(): Promise<CurrencyDto[]> {
-    return requestApiJson<CurrencyDto[]>(API_BASE);
+  listCurrencies(signal?: AbortSignal): Promise<CurrencyDto[]> {
+    return requestApiJson<CurrencyDto[]>(API_BASE, { signal });
   },
 
   /** Public active-currencies read for non-finance operational pages such as Loads & Marketplace. */
-  async listPublicActiveCurrencies(): Promise<CurrencyDto[]> {
+  async listPublicActiveCurrencies(signal?: AbortSignal): Promise<CurrencyDto[]> {
     const sync = await requestApiJson<PublicCurrenciesSyncResponse>(
       `${PUBLIC_SYNC_URL}?currenciesVersion=0`,
+      { signal },
     );
     return sync.currencies ?? [];
   },

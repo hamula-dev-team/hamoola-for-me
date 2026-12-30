@@ -1,4 +1,5 @@
 using Hamoola.Modules.Finance.Application.Abstractions;
+using Hamoola.Modules.Finance.Domain.Escrow;
 using Hamoola.Modules.Finance.Domain.Ledger;
 using Hamoola.Modules.Finance.Domain.Providers;
 using Hamoola.Modules.Finance.Domain.Transfers;
@@ -18,6 +19,12 @@ internal sealed class FinanceDbContext(
     public DbSet<LedgerAccount> LedgerAccounts => Set<LedgerAccount>();
     public DbSet<LedgerCommit> LedgerCommits => Set<LedgerCommit>();
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+    public DbSet<EscrowOperation> EscrowOperations => Set<EscrowOperation>();
+    public DbSet<EscrowDispositionOperation> EscrowDispositionOperations => Set<EscrowDispositionOperation>();
+    public DbSet<EscrowDispositionAllocation> EscrowDispositionAllocations => Set<EscrowDispositionAllocation>();
+    public DbSet<CompensationSaga> CompensationSagas => Set<CompensationSaga>();
+    public DbSet<SagaExecutionAttempt> SagaExecutionAttempts => Set<SagaExecutionAttempt>();
+    public DbSet<FinanceOutboxMessage> OutboxMessages => Set<FinanceOutboxMessage>();
     public DbSet<FinancialProvider> FinancialProviders => Set<FinancialProvider>();
     public DbSet<FinancialProviderConfiguration> FinancialProviderConfigurations => Set<FinancialProviderConfiguration>();
     public DbSet<PlatformFinancialAccount> PlatformFinancialAccounts => Set<PlatformFinancialAccount>();

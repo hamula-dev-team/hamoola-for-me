@@ -1,0 +1,230 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+
+const REVERSAL_REASONS = [
+  'CargoNotReady',
+  'ScheduleConflict',
+  'CarrierNoShow',
+  'MutualAgreement',
+  'Other',
+] as const;
+
+const DISPUTE_CATEGORIES = [
+  'AwardValidity',
+  'ExecutionException',
+  'DeliveryProof',
+  'FinancialClaim',
+] as const;
+
+interface ReversalModalProps {
+  open: boolean;
+  busy: boolean;
+  onClose: () => void;
+  onSubmit: (reasonCode: string, reasonDetails: string) => void;
+}
+
+export function ReversalRequestModal({
+  open,
+  busy,
+  onClose,
+  onSubmit,
+}: ReversalModalProps) {
+  const { t } = useTranslation(['loads', 'common']);
+  const [reasonCode, setReasonCode] = useState<string>('CargoNotReady');
+  const [reasonDetails, setReasonDetails] = useState('');
+
+  if (!open) return null;
+
+  const canSubmit = reasonDetails.trim().length >= 5 && !busy;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="w-full max-w-lg rounded-[20px] border border-line bg-surface p-6 shadow-xl">
+        <div className="flex items-center justify-between gap-3 border-b border-line-subtle pb-3">
+          <h3 className="text-[17px] font-bold text-ink">
+            {t('loads:marketplace.reversalModalTitle')}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-ink"
+            aria-label={t('common:actions.close')}
+          >
+            <AppIcon name="close" size="sm" />
+          </button>
+        </div>
+
+        <form
+          className="mt-4 space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!canSubmit) return;
+            onSubmit(reasonCode, reasonDetails.trim());
+          }}
+        >
+          <label className="block space-y-1.5">
+            <span className="text-[13px] font-bold text-ink">
+              {t('loads:marketplace.reversalReasonCode')}
+            </span>
+            <select
+              value={reasonCode}
+              onChange={(e) => setReasonCode(e.target.value)}
+              disabled={busy}
+              className="w-full rounded-[12px] border border-line bg-surface-subtle px-3.5 py-2.5 text-[14px] text-ink focus:border-primary focus:outline-none"
+            >
+              {REVERSAL_REASONS.map((code) => (
+                <option key={code} value={code}>
+                  {t(`loads:marketplace.reversalReasons.${code}`, code)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block space-y-1.5">
+            <span className="text-[13px] font-bold text-ink">
+              {t('loads:marketplace.reversalDetails')}
+            </span>
+            <textarea
+              rows={4}
+              value={reasonDetails}
+              onChange={(e) => setReasonDetails(e.target.value)}
+              disabled={busy}
+              placeholder={t('loads:marketplace.reversalDetailsPlaceholder')}
+              className="w-full rounded-[12px] border border-line bg-surface-subtle px-3.5 py-2.5 text-[14px] text-ink focus:border-primary focus:outline-none"
+            />
+          </label>
+
+          <div className="flex items-center justify-end gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={busy}
+              className="min-h-[42px] cursor-pointer rounded-[12px] border border-line bg-surface px-4 text-[13.5px] font-bold text-ink hover:border-primary"
+            >
+              {t('common:actions.cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={!canSubmit}
+              className="min-h-[42px] cursor-pointer rounded-[12px] bg-warning px-4 text-[13.5px] font-bold text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {t('loads:marketplace.submitReversalAction')}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+interface DisputeModalProps {
+  open: boolean;
+  busy: boolean;
+  onClose: () => void;
+  onSubmit: (disputeCategory: string, claimSummary: string) => void;
+}
+
+export function OpenDisputeModal({
+  open,
+  busy,
+  onClose,
+  onSubmit,
+}: DisputeModalProps) {
+  const { t } = useTranslation(['loads', 'common']);
+  const [category, setCategory] = useState<string>('AwardValidity');
+  const [summary, setSummary] = useState('');
+
+  if (!open) return null;
+
+  const canSubmit = summary.trim().length >= 5 && !busy;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="w-full max-w-lg rounded-[20px] border border-line bg-surface p-6 shadow-xl">
+        <div className="flex items-center justify-between gap-3 border-b border-line-subtle pb-3">
+          <h3 className="text-[17px] font-bold text-ink">
+            {t('loads:marketplace.disputeModalTitle')}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-ink"
+            aria-label={t('common:actions.close')}
+          >
+            <AppIcon name="close" size="sm" />
+          </button>
+        </div>
+
+        <form
+          className="mt-4 space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!canSubmit) return;
+            onSubmit(category, summary.trim());
+          }}
+        >
+          <label className="block space-y-1.5">
+            <span className="text-[13px] font-bold text-ink">
+              {t('loads:marketplace.disputeCategory')}
+            </span>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              disabled={busy}
+              className="w-full rounded-[12px] border border-line bg-surface-subtle px-3.5 py-2.5 text-[14px] text-ink focus:border-primary focus:outline-none"
+            >
+              {DISPUTE_CATEGORIES.map((code) => (
+                <option key={code} value={code}>
+                  {t(`loads:marketplace.disputeCategories.${code}`, code)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block space-y-1.5">
+            <span className="text-[13px] font-bold text-ink">
+              {t('loads:marketplace.disputeSummary')}
+            </span>
+            <textarea
+              rows={4}
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+              disabled={busy}
+              placeholder={t('loads:marketplace.disputeSummaryPlaceholder')}
+              className="w-full rounded-[12px] border border-line bg-surface-subtle px-3.5 py-2.5 text-[14px] text-ink focus:border-primary focus:outline-none"
+            />
+          </label>
+
+          <div className="flex items-center justify-end gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={busy}
+              className="min-h-[42px] cursor-pointer rounded-[12px] border border-line bg-surface px-4 text-[13.5px] font-bold text-ink hover:border-primary"
+            >
+              {t('common:actions.cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={!canSubmit}
+              className="min-h-[42px] cursor-pointer rounded-[12px] bg-danger px-4 text-[13.5px] font-bold text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {t('loads:marketplace.submitDisputeAction')}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

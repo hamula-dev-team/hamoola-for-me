@@ -94,6 +94,53 @@ internal static class FinanceWalletEndpoints
             .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status409Conflict)
             .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status422UnprocessableEntity);
 
+        group.MapPut("/my-financial-accounts/{accountId:guid}", async (
+            Guid accountId,
+            UpdateUserFinancialAccountRequest request,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.UpdateMyFinancialAccountAsync(accountId, request, ct), http, loc, shared))
+            .WithName("UpdateMyFinancialAccount")
+            .WithSummary("Updates alias and top-up/payout capabilities without altering immutable banking coordinates.")
+            .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status404NotFound)
+            .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapPatch("/my-financial-accounts/{accountId:guid}/set-default", async (
+            Guid accountId,
+            SetDefaultUserFinancialAccountRequest request,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.SetMyDefaultFinancialAccountAsync(accountId, request, ct), http, loc, shared))
+            .WithName("SetMyDefaultFinancialAccount")
+            .WithSummary("Atomically sets the default top-up and/or payout financial account for its currency.")
+            .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status404NotFound)
+            .Produces<ApiResponse<UserFinancialAccountDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapPatch("/my-financial-accounts/{accountId:guid}/deactivate", async (
+            Guid accountId,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.DeactivateMyFinancialAccountAsync(accountId, ct), http, loc, shared))
+            .WithName("DeactivateMyFinancialAccount")
+            .WithSummary("Deactivates a saved financial account if no pending top-up or payout references it.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<bool>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<bool>>(StatusCodes.Status404NotFound)
+            .Produces<ApiResponse<bool>>(StatusCodes.Status409Conflict);
+
         group.MapGet("/my-topups", async (
             TopUpsPayoutsService svc,
             HttpContext http,

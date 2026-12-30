@@ -26,7 +26,7 @@ This rule applies workspace-wide (`always_on`) across all **Hamoola (`hamoola-fo
   * Automated Testing: `Microsoft.NET.Test.Sdk` `18.13.0`, `xunit.v3` `4.0.4`, `xunit.runner.visualstudio` `4.0.2`.
 * **Web Portals (`AdminWeb`, `ShipperWeb`, `PartnerWeb`, `MainWeb`):**
   * Core & Build: `react` `^19.3.1`, `react-dom` `^19.3.1`, `react-router-dom` `^7.18.7`, `typescript` `~7.0.2`, `vite` `^8.4.0`, `@vitejs/plugin-react` `^6.3.0`.
-  * Styling & Icons: `tailwindcss` `^4.3.5`, `@tailwindcss/vite` `^4.3.5`, `clsx` `^2.1.1`, `tailwind-merge` `^3.7.3`, `flag-icons` `^7.8.0` (external icon libraries such as `lucide-react` are prohibited per `Rule 08`; use local 3-tier `AppIcon`).
+  * Styling & Icons: `tailwindcss` `^4.3.5`, `@tailwindcss/vite` `^4.3.5`, `clsx` `^2.1.1`, `tailwind-merge` `^3.7.3`, `flag-icons` `^7.8.0`, `@codavaio/codava-payment-icons-react` `^1.2.2` (Tier 2 official payment brand marks only; external Tier 1 UI icon libraries such as `lucide-react` remain prohibited per `Rule 08` — use local `AppIcon`).
   * i18n, GIS & PWA: `i18next` `^27.2.12`, `react-i18next` `^18.0.3`, `maplibre-gl` `^6.22.0`, `workbox-window` `^7.4.1`, `vite-plugin-pwa` `^2.0.0`.
   * Linting & Testing: `oxlint` `^1.94.0`, `vitest` `^4.1.12`, `@testing-library/react` `^16.3.3`, `@testing-library/jest-dom` `^6.9.1`, `jsdom` `^29.1.1`, `@playwright/test` `^1.66.1`, `@types/node` `^26.6.6`, `@types/react` `^19.3.0`, `@types/react-dom` `^19.3.0`.
 * **Mobile Apps (`ShipperApp`, `DriverApp`):**

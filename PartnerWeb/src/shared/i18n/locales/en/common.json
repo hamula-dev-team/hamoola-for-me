@@ -134,7 +134,8 @@
   "nav": {
     "groups": {
       "marketplace": "Marketplace & Bids",
-      "operations": "Fleet & Account",
+      "finance": "Finance",
+      "operations": "Fleet & Operations",
       "account": "Account & Security"
     },
     "items": {
@@ -142,7 +143,8 @@
       "myBids": "My Bids",
       "fleet": "Fleet & Drivers",
       "outboundLoads": "Client Loads",
-      "wallet": "Wallet",
+      "wallet": "Wallet & Balances",
+      "financialAccounts": "Financial Accounts",
       "dashboard": "Account Dashboard",
       "accountSecurity": "Security & Sessions"
     }

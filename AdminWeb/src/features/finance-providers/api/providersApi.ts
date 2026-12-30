@@ -12,12 +12,12 @@ import type {
 const requestFinanceJson = createApiClient('/api/v1/admin/finance');
 
 export const providersApi = {
-  getVersion(): Promise<ProviderVersionsPayload> {
-    return requestFinanceJson<ProviderVersionsPayload>('/providers/version');
+  getVersion(signal?: AbortSignal): Promise<ProviderVersionsPayload> {
+    return requestFinanceJson<ProviderVersionsPayload>('/providers/version', { signal });
   },
 
-  listProviders(): Promise<FinancialProviderDto[]> {
-    return requestFinanceJson<FinancialProviderDto[]>('/providers');
+  listProviders(signal?: AbortSignal): Promise<FinancialProviderDto[]> {
+    return requestFinanceJson<FinancialProviderDto[]>('/providers', { signal });
   },
 
   createProvider(input: ProviderFormInput): Promise<FinancialProviderDto> {

@@ -1,3 +1,4 @@
+using Hamoola.Modules.Finance.Domain.Escrow;
 using Hamoola.Modules.Finance.Domain.Ledger;
 using Hamoola.Modules.Finance.Domain.Providers;
 using Hamoola.Modules.Finance.Domain.Transfers;
@@ -12,6 +13,12 @@ internal interface IFinanceDbContext
     DbSet<LedgerAccount> LedgerAccounts { get; }
     DbSet<LedgerCommit> LedgerCommits { get; }
     DbSet<LedgerEntry> LedgerEntries { get; }
+    DbSet<EscrowOperation> EscrowOperations { get; }
+    DbSet<EscrowDispositionOperation> EscrowDispositionOperations { get; }
+    DbSet<EscrowDispositionAllocation> EscrowDispositionAllocations { get; }
+    DbSet<CompensationSaga> CompensationSagas { get; }
+    DbSet<SagaExecutionAttempt> SagaExecutionAttempts { get; }
+    DbSet<FinanceOutboxMessage> OutboxMessages { get; }
     DbSet<FinancialProvider> FinancialProviders { get; }
     DbSet<FinancialProviderConfiguration> FinancialProviderConfigurations { get; }
     DbSet<PlatformFinancialAccount> PlatformFinancialAccounts { get; }

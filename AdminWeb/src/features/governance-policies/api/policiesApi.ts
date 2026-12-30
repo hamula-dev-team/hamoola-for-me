@@ -19,20 +19,20 @@ const TAB_ENDPOINT: Record<PoliciesTabKey, string> = {
 };
 
 export const policiesApi = {
-  getVersion(): Promise<PolicyVersionsPayload> {
-    return requestPolicyJson<PolicyVersionsPayload>('/version');
+  getVersion(signal?: AbortSignal): Promise<PolicyVersionsPayload> {
+    return requestPolicyJson<PolicyVersionsPayload>('/version', { signal });
   },
 
-  listAudiencePolicies(): Promise<PublishingPolicyMatrixDto[]> {
-    return requestPolicyJson<PublishingPolicyMatrixDto[]>('/audience');
+  listAudiencePolicies(signal?: AbortSignal): Promise<PublishingPolicyMatrixDto[]> {
+    return requestPolicyJson<PublishingPolicyMatrixDto[]>('/audience', { signal });
   },
 
-  listDistributionPolicies(): Promise<PublishingPolicyMatrixDto[]> {
-    return requestPolicyJson<PublishingPolicyMatrixDto[]>('/distribution');
+  listDistributionPolicies(signal?: AbortSignal): Promise<PublishingPolicyMatrixDto[]> {
+    return requestPolicyJson<PublishingPolicyMatrixDto[]>('/distribution', { signal });
   },
 
-  listPricingPolicies(): Promise<PublishingPolicyMatrixDto[]> {
-    return requestPolicyJson<PublishingPolicyMatrixDto[]>('/pricing');
+  listPricingPolicies(signal?: AbortSignal): Promise<PublishingPolicyMatrixDto[]> {
+    return requestPolicyJson<PublishingPolicyMatrixDto[]>('/pricing', { signal });
   },
 
   listActorPolicies(): Promise<ActorOperationPolicyDto[]> {

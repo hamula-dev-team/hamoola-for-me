@@ -250,5 +250,38 @@
       "forbiddenTitle": "الوصول غير متاح لهذا الدور",
       "forbiddenDescription": "حسابك الحالي غير مخوّل لاستعراض عروض الناقل."
     }
+  },
+  "awards": {
+    "tabBids": "عروضي",
+    "tabAwards": "ترسياتي",
+    "instantBookBtn": "حجز فوري بسعر ثابت",
+    "instantBookConfirmTitle": "تأكيد الحجز الفوري للحمولة",
+    "instantBookConfirmDesc": "سيتم ترسية الحمولة {{loadNumber}} لحسابك فوراً بالسعر الثابت {{amount}} مع حجز 100% من الضمان المالي من محفظة الشاحن.",
+    "instantBookConfirmAction": "تأكيد الحجز الفوري",
+    "instantBookSuccess": "تم الحجز الفوري وترسية الحمولة بنجاح.",
+    "agreedFreight": "الأجرة المتفق عليها",
+    "estimatedCommission": "عمولة المنصة التقديرية",
+    "estimatedNetPayout": "صافي العائد المتوقع",
+    "awardedAt": "تاريخ الترسية",
+    "awardSource": "المصدر",
+    "sources": {
+      "BidAcceptance": "قبول عرض سعر",
+      "InstantBook": "حجز فوري"
+    },
+    "statuses": {
+      "ActiveEscrowFunded": "نشطة ومموّلة بالضمان",
+      "ReversalRequested": "طلب إلغاء قيد المراجعة",
+      "Disputed": "قيد النزاع",
+      "Cancelled": "ملغاة",
+      "Completed": "مكتملة"
+    },
+    "requestReversal": "طلب إلغاء الترسية",
+    "openDispute": "فتح نزاع",
+    "reversalPrompt": "اكتب سبب طلب إلغاء الترسية (5 أحرف على الأقل):",
+    "disputePrompt": "اكتب ملخص النزاع (5 أحرف على الأقل):",
+    "reversalSuccess": "تم إرسال طلب إلغاء الترسية بنجاح.",
+    "disputeSuccess": "تم تسجيل النزاع بنجاح ({{code}}).",
+    "emptyTitle": "لا توجد ترسيات حالياً",
+    "emptyDesc": "ستظهر هنا الحمولات التي تم قبول عروضك عليها أو حجزها فورياً."
   }
 }

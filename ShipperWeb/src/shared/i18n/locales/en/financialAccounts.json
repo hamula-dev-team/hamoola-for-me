@@ -1,0 +1,102 @@
+{
+  "title": "Financial Accounts Management",
+  "subtitle": "Add and verify your bank accounts, e-wallets, and remittance profiles for faster top-up matching and safe refunds.",
+  "stats": {
+    "total": "Total Accounts",
+    "verified": "Verified",
+    "pending": "Pending Review",
+    "rejected": "Rejected"
+  },
+  "filters": {
+    "allCurrencies": "All Currencies",
+    "allStatuses": "All Statuses",
+    "searchPlaceholder": "Search by provider, alias, or last digits..."
+  },
+  "actions": {
+    "refresh": "Refresh",
+    "addAccount": "Add Financial Account",
+    "goToWallet": "Open Wallet",
+    "edit": "Edit Alias & Capabilities",
+    "deactivate": "Deactivate Account",
+    "setDefaultTopUp": "Set Default for Top-Up",
+    "setDefaultPayout": "Set Default for Payout",
+    "revealNumber": "Reveal Number",
+    "hideNumber": "Hide Number",
+    "copyNumber": "Copy Number",
+    "copied": "Account number copied",
+    "save": "Save Account",
+    "saveChanges": "Save Changes",
+    "saving": "Saving...",
+    "cancel": "Cancel"
+  },
+  "badges": {
+    "supportsTopup": "Top-Up",
+    "supportsPayout": "Payout",
+    "defaultTopup": "Default Top-Up",
+    "defaultPayout": "Default Payout"
+  },
+  "categories": {
+    "Bank": "Bank",
+    "MobileEWallet": "E-Wallet",
+    "PaymentGateway": "Gateway",
+    "RemittanceNetwork": "Remittance"
+  },
+  "statuses": {
+    "PendingVerification": "Pending Verification",
+    "Verified": "Verified",
+    "Rejected": "Rejected",
+    "Disabled": "Disabled"
+  },
+  "identifierTypes": {
+    "BankAccountNumber": "Bank Account Number",
+    "WalletMobileNumber": "Wallet Mobile Number (up to 9 digits)",
+    "AlternativeAlias": "Alternative Alias (up to 9 digits)",
+    "CustomerHasibId": "Customer Hasib ID",
+    "RemittanceRecipient": "Remittance Recipient (4-part full name)",
+    "IBAN": "IBAN"
+  },
+  "drawer": {
+    "addTitle": "Add Bank Account or E-Wallet",
+    "editTitle": "Edit Alias & Capabilities",
+    "immutableNote": "For financial audit integrity, account numbers and providers cannot be edited in place. Add a new account and deactivate the old one to change banking coordinates.",
+    "provider": "Select Bank, E-Wallet, or Remittance Provider",
+    "providerSearch": "Search provider (Al-Kuraimi, Jaib, Jawali...)",
+    "currency": "Account Currency",
+    "identifierType": "Identifier Type",
+    "holderName": "Account Holder Full Name (Matching KYC)",
+    "holderNameRemittanceHint": "Remittance recipients require at least a 4-word full legal name.",
+    "accountNumber": "Account / Wallet Number / IBAN",
+    "aliasName": "Friendly Alias (Optional)",
+    "aliasPlaceholder": "e.g., Personal Al-Kuraimi Account",
+    "capabilities": "Allowed Operations on This Account",
+    "supportsTopup": "Use as sender account for wallet top-ups",
+    "supportsPayout": "Use as beneficiary account for balance withdrawals/refunds (after verification)",
+    "setDefaultTopup": "Set as default top-up account for this currency"
+  },
+  "confirmDeactivate": {
+    "title": "Confirm Account Deactivation",
+    "message": "This account will be archived and removed from defaults. Accounts linked to active pending top-ups or payouts cannot be deactivated.",
+    "confirmLabel": "Confirm Deactivate"
+  },
+  "rejectionLabel": "Rejection Reason",
+  "validation": {
+    "providerRequired": "Please select a financial provider first.",
+    "holderRequired": "Please enter the account holder name.",
+    "numberRequired": "Please enter the account number or identifier.",
+    "capabilityRequired": "Select top-up, payout, or both capabilities."
+  },
+  "toasts": {
+    "created": "Financial account added and queued for Finance verification.",
+    "updated": "Financial account details updated.",
+    "defaultUpdated": "Default account updated for this currency.",
+    "deactivated": "Financial account deactivated."
+  },
+  "errors": {
+    "loadFailed": "Failed to load financial accounts.",
+    "actionFailed": "Failed to complete the requested action."
+  },
+  "empty": {
+    "title": "No Financial Accounts Linked Yet",
+    "desc": "Add your bank account or e-wallet for faster top-up matching and smooth refund withdrawals."
+  }
+}

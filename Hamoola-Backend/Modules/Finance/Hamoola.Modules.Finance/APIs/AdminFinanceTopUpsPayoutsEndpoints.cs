@@ -140,6 +140,55 @@ internal static class AdminFinanceTopUpsPayoutsEndpoints
             .Produces<ApiResponse<PayoutRequestDto>>(StatusCodes.Status404NotFound)
             .Produces<ApiResponse<PayoutRequestDto>>(StatusCodes.Status409Conflict);
 
+        group.MapGet("/user-accounts", async (
+            string? verificationStatus,
+            string? currencyCode,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await svc.ListUserFinancialAccountsForAdminAsync(verificationStatus, currencyCode, ct),
+                http,
+                loc,
+                shared))
+            .WithName("AdminListUserFinancialAccounts")
+            .WithSummary("Lists customer bank, e-wallet, and remittance accounts for KYC/name-match verification.")
+            .Produces<ApiResponse<IReadOnlyList<AdminUserFinancialAccountDto>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<IReadOnlyList<AdminUserFinancialAccountDto>>>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiResponse<IReadOnlyList<AdminUserFinancialAccountDto>>>(StatusCodes.Status403Forbidden);
+
+        group.MapPost("/user-accounts/{accountId:guid}/verify", async (
+            Guid accountId,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.VerifyUserFinancialAccountAsync(accountId, ct), http, loc, shared))
+            .WithName("AdminVerifyUserFinancialAccount")
+            .WithSummary("Marks a customer financial account as Verified for payouts (Maker-Checker enforced).")
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status404NotFound);
+
+        group.MapPost("/user-accounts/{accountId:guid}/reject", async (
+            Guid accountId,
+            RejectUserFinancialAccountRequest request,
+            TopUpsPayoutsService svc,
+            HttpContext http,
+            IStringLocalizer<FinanceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.RejectUserFinancialAccountAsync(accountId, request, ct), http, loc, shared))
+            .WithName("AdminRejectUserFinancialAccount")
+            .WithSummary("Rejects a customer financial account with a mandatory reason.")
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status404NotFound)
+            .Produces<ApiResponse<AdminUserFinancialAccountDto>>(StatusCodes.Status422UnprocessableEntity);
+
         return endpoints;
     }
 }

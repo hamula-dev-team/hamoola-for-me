@@ -69,6 +69,8 @@ export interface PlatformFinancialAccountDto {
   isAllowedForTopup: boolean;
   isAllowedForPayoutSource: boolean;
   dailyCollectionLimit: number | null;
+  ledgerBalance?: number;
+  todayCollectionTotal?: number;
   sortOrder: number;
   isActive: boolean;
   updatedAtUtc?: string | null;

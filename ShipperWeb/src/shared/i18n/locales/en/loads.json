@@ -299,6 +299,52 @@
       "colVehicle": "Vehicle & Notes",
       "colStatus": "Status",
       "colUpdated": "Revision & Timestamp",
+      "colActions": "Action",
+      "acceptBidBtn": "Accept Bid & Award",
+      "acceptBidConfirmTitle": "Confirm Bid Acceptance & 100% Escrow Hold",
+      "acceptBidConfirmDesc": "This load will be awarded to {{bidder}} for {{amount}} {{currency}} and 100% of total escrow (freight + platform fee) will be held immediately from your wallet.",
+      "awardSectionTitle": "Active Award & Escrow Summary",
+      "awardSource": "Award Source",
+      "awardSources": {
+        "BidAcceptance": "Bid Acceptance",
+        "InstantBook": "Fixed-Price Instant Book"
+      },
+      "awardStatuses": {
+        "ActiveEscrowFunded": "Active (Escrow Funded)",
+        "ReversalRequested": "Reversal Requested",
+        "Disputed": "Disputed",
+        "Cancelled": "Cancelled",
+        "Completed": "Completed"
+      },
+      "agreedFreight": "Agreed Freight",
+      "ownerFee": "Shipper Fee",
+      "totalEscrowHeld": "Total Escrow Held (100%)",
+      "awardedAt": "Awarded At",
+      "requestReversalBtn": "Request Award Reversal",
+      "openDisputeBtn": "Open Dispute",
+      "reversalModalTitle": "Request Post-Award Reversal",
+      "reversalReasonCode": "Reason Code",
+      "reversalReasons": {
+        "CargoNotReady": "Cargo Not Ready",
+        "ScheduleConflict": "Schedule Conflict",
+        "CarrierNoShow": "Carrier No-Show / Delay",
+        "MutualAgreement": "Mutual Agreement",
+        "Other": "Other"
+      },
+      "reversalDetails": "Reason Details",
+      "reversalDetailsPlaceholder": "Explain the reversal reason clearly for review...",
+      "submitReversalAction": "Submit Reversal Request",
+      "disputeModalTitle": "Open Load Dispute",
+      "disputeCategory": "Dispute Category",
+      "disputeCategories": {
+        "AwardValidity": "Award Validity",
+        "ExecutionException": "Execution Exception",
+        "DeliveryProof": "Delivery Proof",
+        "FinancialClaim": "Financial Claim"
+      },
+      "disputeSummary": "Claim Summary",
+      "disputeSummaryPlaceholder": "Describe the facts and claim clearly...",
+      "submitDisputeAction": "Submit Dispute",
       "bidEditedBadge": "Edited Bid",
       "lastRevisedAt": "Last revised: {{date}}",
       "submittedAt": "Submitted: {{date}}",
@@ -317,7 +363,10 @@
       },
       "toasts": {
       "biddingClosed": "Bidding closed for cycle #{{cycleNumber}}.",
-      "republished": "Load republished in cycle #{{cycleNumber}}."
+      "republished": "Load republished in cycle #{{cycleNumber}}.",
+      "bidAccepted": "Bid accepted and 100% escrow hold secured.",
+      "reversalSubmitted": "Award reversal request submitted.",
+      "disputeOpened": "Dispute opened successfully ({{code}})."
     }
   }
 }

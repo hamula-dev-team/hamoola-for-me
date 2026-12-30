@@ -1,20 +1,30 @@
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { useShipperSession } from '../../auth/shipperSessionContext.ts';
+import { useShipperSession as useShipperProfileSession } from '../../auth/shipperSessionContext.ts';
 import { SHIPPER_NAVIGATION_GROUPS } from '../../config/navigationMap.ts';
 import { useEscapeLayer } from '../../keyboard/useEscapeLayer.ts';
 import { usePortalShortcuts } from '../../keyboard/usePortalShortcuts.ts';
+import { ShipperSessionContext } from '../../session/shipperSession.ts';
+import {
+  buildVerificationEventKey,
+  dismissSidebarPulse,
+  isSidebarPulseDismissed,
+} from '../../session/verificationPulseState.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
 import { LanguageSwitcherPill } from '../LanguageSwitcherPill.tsx';
 import { ThemeSwitcherPill } from '../ThemeSwitcherPill.tsx';
 import { KeyboardShortcutsModal } from './KeyboardShortcutsModal.tsx';
 import { QuickJumpModal } from './QuickJumpModal.tsx';
-import { ShipperSidebar } from './ShipperSidebar.tsx';
+import {
+  ShipperSidebar,
+  type ShipperSidebarUserCard,
+} from './ShipperSidebar.tsx';
 
 export interface ShipperShellProps {
   breadcrumb: string[];
   statusBadge?: string;
+  banner?: ReactNode;
   children: ReactNode;
 }
 
@@ -31,10 +41,12 @@ function readInitialPinned(): boolean {
 export function ShipperShell({
   breadcrumb,
   statusBadge,
+  banner,
   children,
 }: ShipperShellProps) {
   const { t } = useTranslation('common');
-  const { profileType, setProfileType } = useShipperSession();
+  const { profileType, setProfileType } = useShipperProfileSession();
+  const authSession = useContext(ShipperSessionContext);
   const navigate = useNavigate();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -43,6 +55,54 @@ export function ShipperShell({
   const [quickQuery, setQuickQuery] = useState('');
   const [isPinned, setIsPinned] = useState<boolean>(readInitialPinned);
   const [isHovered, setIsHovered] = useState(false);
+
+  const authUser = authSession?.user ?? null;
+  const pulseEventKey = buildVerificationEventKey(authUser);
+  const [dismissedKey, setDismissedKey] = useState<string | null>(() =>
+    pulseEventKey && isSidebarPulseDismissed(pulseEventKey)
+      ? pulseEventKey
+      : null,
+  );
+  const activeSidebarPulseStatus: 'APPROVED' | 'REJECTED' | null =
+    authUser &&
+    pulseEventKey &&
+    dismissedKey !== pulseEventKey &&
+    !isSidebarPulseDismissed(pulseEventKey) &&
+    (authUser.identity.status === 'REJECTED' ||
+      authUser.identity.status === 'APPROVED')
+      ? authUser.identity.status
+      : null;
+
+  const authenticatedUserCard = useMemo<ShipperSidebarUserCard | null>(() => {
+    if (!authUser) return null;
+    const fullName = [
+      authUser.firstName,
+      authUser.secondName,
+      authUser.thirdName,
+      authUser.lastName,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return {
+      customerCode: authUser.customerCode ?? null,
+      fullName: fullName || t('brand.portalTitle'),
+      phoneDisplay: `${authUser.countryCode} ${authUser.phoneNumber}`.trim(),
+    };
+  }, [authUser, t]);
+
+  const handleDismissDocumentsPulse = () => {
+    if (pulseEventKey) {
+      dismissSidebarPulse(pulseEventKey);
+      setDismissedKey(pulseEventKey);
+    }
+  };
+
+  const handleSignOut = authSession
+    ? () => {
+        authSession.signOut();
+        navigate('/login', { replace: true });
+      }
+    : undefined;
 
   const isExpanded = isPinned || isHovered;
 
@@ -123,12 +183,16 @@ export function ShipperShell({
         <ShipperSidebar
           visibleGroups={visibleGroups}
           profileType={profileType}
+          authenticatedUser={authenticatedUserCard}
+          documentsPulseStatus={activeSidebarPulseStatus}
           isExpanded={isExpanded}
           isPinned={isPinned}
           isOverlayHover={!isPinned && isHovered}
           onTogglePin={handleTogglePin}
           onOpenQuickJump={openQuickJump}
           onChangeProfile={setProfileType}
+          onDismissDocumentsPulse={handleDismissDocumentsPulse}
+          onSignOut={handleSignOut}
         />
       </aside>
 
@@ -142,6 +206,8 @@ export function ShipperShell({
             <ShipperSidebar
               visibleGroups={visibleGroups}
               profileType={profileType}
+              authenticatedUser={authenticatedUserCard}
+              documentsPulseStatus={activeSidebarPulseStatus}
               isExpanded
               isPinned
               isOverlayHover={false}
@@ -151,6 +217,8 @@ export function ShipperShell({
                 openQuickJump();
               }}
               onChangeProfile={setProfileType}
+              onDismissDocumentsPulse={handleDismissDocumentsPulse}
+              onSignOut={handleSignOut}
               onCloseMobile={() => setMobileMenuOpen(false)}
             />
           </aside>
@@ -216,7 +284,8 @@ export function ShipperShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-6">
+        <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-5 sm:px-6 sm:py-6">
+          {banner}
           {children}
         </main>
       </div>

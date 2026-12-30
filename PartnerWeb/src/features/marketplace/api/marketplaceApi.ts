@@ -5,11 +5,17 @@ import {
 } from '../../../shared/api/httpClient.ts';
 import type {
   BidDto,
+  InstantBookRequest,
+  LoadAwardDto,
+  LoadDisputeDto,
+  LoadReversalRequestDto,
   MarketplaceLoadSummaryDto,
   MarketplaceSearchFilters,
   MarketplaceSearchResult,
+  OpenDisputeRequest,
   ReviseBidRequest,
   SubmitBidRequest,
+  SubmitReversalRequest,
   WithdrawBidRequest,
 } from '../types/marketplace.types.ts';
 
@@ -187,4 +193,76 @@ export async function listMyMarketplaceBids(
     actor,
   );
   return Array.isArray(data) ? data : [];
+}
+
+/** Executes a fixed-price instant booking on an active FixedPriceInstantBook cycle. */
+export async function instantBookMarketplaceCycle(
+  publishingCycleId: string,
+  request: InstantBookRequest,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<LoadAwardDto> {
+  return await requestPartnerApi<LoadAwardDto>(
+    `/api/v1/marketplace/cycles/${encodeURIComponent(publishingCycleId)}/instant-book`,
+    {
+      method: 'POST',
+      body: JSON.stringify(request),
+      signal,
+    },
+    actor,
+  );
+}
+
+/** Lists all load awards won by the current TransportPartner account. */
+export async function listMyMarketplaceAwards(
+  status: string | undefined,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<LoadAwardDto[]> {
+  const params = new URLSearchParams();
+  if (status && status.trim().length > 0) {
+    params.set('status', status.trim());
+  }
+  const query = params.toString();
+  const data = await requestPartnerApi<LoadAwardDto[]>(
+    `/api/v1/marketplace/awards${query ? `?${query}` : ''}`,
+    { method: 'GET', signal },
+    actor,
+  );
+  return Array.isArray(data) ? data : [];
+}
+
+/** Submits a post-award reversal request as the winning provider. */
+export async function submitAwardReversal(
+  awardId: string,
+  request: SubmitReversalRequest,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<LoadReversalRequestDto> {
+  return await requestPartnerApi<LoadReversalRequestDto>(
+    `/api/v1/marketplace/awards/${encodeURIComponent(awardId)}/reversals`,
+    {
+      method: 'POST',
+      body: JSON.stringify(request),
+      signal,
+    },
+    actor,
+  );
+}
+
+/** Opens a formal dispute on an awarded load. */
+export async function openAwardDispute(
+  request: OpenDisputeRequest,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<LoadDisputeDto> {
+  return await requestPartnerApi<LoadDisputeDto>(
+    '/api/v1/marketplace/disputes',
+    {
+      method: 'POST',
+      body: JSON.stringify(request),
+      signal,
+    },
+    actor,
+  );
 }

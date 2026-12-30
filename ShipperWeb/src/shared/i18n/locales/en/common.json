@@ -24,7 +24,8 @@
     "closeMenu": "Close menu",
     "groups": {
       "loads": "Loads",
-      "workspace": "Account",
+      "finance": "Finance",
+      "workspace": "Workspace",
       "account": "Account & Verification"
     },
     "items": {
@@ -32,7 +33,8 @@
       "newLoad": "New Load",
       "activeLoads": "Published Loads",
       "savedLocations": "Saved Locations",
-      "wallet": "Wallet",
+      "wallet": "Wallet & Escrow",
+      "financialAccounts": "Financial Accounts",
       "dashboard": "Account Dashboard",
       "verifyIdentity": "Verify Identity",
       "profileDocuments": "Profile & Documents",

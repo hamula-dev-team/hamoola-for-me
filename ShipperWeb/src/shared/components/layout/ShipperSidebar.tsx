@@ -6,26 +6,40 @@ import { getModKeySymbol } from '../../keyboard/keyboardUtils.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
 import { SearchableSelect } from '../ui/SearchableSelect.tsx';
 
+export interface ShipperSidebarUserCard {
+  customerCode: string | null;
+  fullName: string;
+  phoneDisplay: string;
+}
+
 export interface ShipperSidebarProps {
   visibleGroups: ShipperNavGroup[];
   profileType: ShipperProfileType;
+  authenticatedUser?: ShipperSidebarUserCard | null;
+  documentsPulseStatus?: 'APPROVED' | 'REJECTED' | null;
   isExpanded: boolean;
   isPinned: boolean;
   isOverlayHover: boolean;
   onTogglePin: () => void;
   onOpenQuickJump: () => void;
   onChangeProfile: (next: ShipperProfileType) => void;
+  onDismissDocumentsPulse?: () => void;
+  onSignOut?: () => void;
   onCloseMobile?: () => void;
 }
 
 export function ShipperSidebar({
   visibleGroups,
   profileType,
+  authenticatedUser,
+  documentsPulseStatus = null,
   isExpanded,
   isPinned,
   onTogglePin,
   onOpenQuickJump,
   onChangeProfile,
+  onDismissDocumentsPulse,
+  onSignOut,
   onCloseMobile,
 }: ShipperSidebarProps) {
   const { t } = useTranslation('common');
@@ -79,10 +93,10 @@ export function ShipperSidebar({
               title={
                 isPinned ? t('shell.unpinSidebar') : t('shell.pinSidebar')
               }
-              className={`shipper-btn-press inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[9px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+              className={`shipper-btn-press inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[9px] border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                 isPinned
-                  ? 'bg-primary-soft text-primary-text hover:bg-primary/15'
-                  : 'text-ink-muted hover:bg-canvas hover:text-ink'
+                  ? 'border-primary-border bg-primary-soft text-primary-text hover:bg-primary/15'
+                  : 'border-line-subtle bg-surface-subtle text-ink-muted hover:border-line hover:text-ink'
               }`}
             >
               <AppIcon
@@ -99,8 +113,9 @@ export function ShipperSidebar({
         {isExpanded ? (
           <button
             type="button"
+            data-testid="sidebar-quick-jump-trigger"
             onClick={onOpenQuickJump}
-            className="shipper-btn-press flex min-h-[40px] w-full cursor-pointer items-center justify-between gap-2 rounded-[12px] border border-line-subtle bg-surface-subtle px-3 text-[13px] whitespace-nowrap text-ink-muted hover:border-primary/50 hover:text-ink"
+            className="shipper-btn-press flex min-h-[40px] w-full cursor-pointer items-center justify-between gap-2 rounded-[12px] border border-line-subtle bg-surface-subtle px-3 text-[13px] whitespace-nowrap text-ink-muted transition-colors hover:border-primary/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <span className="flex items-center gap-2">
               <AppIcon name="search" size="sm" />
@@ -116,10 +131,11 @@ export function ShipperSidebar({
         ) : (
           <button
             type="button"
+            data-testid="sidebar-quick-jump-trigger"
             onClick={onOpenQuickJump}
             aria-label={t('shell.quickSearchTitle')}
             title={`${t('shell.quickSearchTitle')} (${getModKeySymbol()}+K)`}
-            className="shipper-btn-press mx-auto flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-[12px] border border-line-subtle bg-surface-subtle text-ink-muted hover:border-primary/50 hover:text-ink"
+            className="shipper-btn-press mx-auto flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-[12px] border border-line-subtle bg-surface-subtle text-ink-muted transition-colors hover:border-primary/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <AppIcon name="search" size="sm" />
           </button>
@@ -148,11 +164,21 @@ export function ShipperSidebar({
             <ul className={isExpanded ? 'mt-1.5 space-y-1' : 'space-y-1.5'}>
               {group.items.map((item) => {
                 const label = t(item.labelKey);
+                const showPulseDot =
+                  item.path === '/profile/documents' &&
+                  documentsPulseStatus !== null;
+                const isRejectedPulse = documentsPulseStatus === 'REJECTED';
+
                 return (
                   <li key={item.id}>
                     <NavLink
                       to={item.path}
-                      onClick={() => onCloseMobile?.()}
+                      onClick={() => {
+                        onCloseMobile?.();
+                        if (item.path === '/profile/documents') {
+                          onDismissDocumentsPulse?.();
+                        }
+                      }}
                       title={isExpanded ? undefined : label}
                       aria-label={label}
                       className={({ isActive }) => {
@@ -161,7 +187,7 @@ export function ShipperSidebar({
                           : 'text-ink-body hover:bg-surface-subtle hover:text-ink';
                         return isExpanded
                           ? `shipper-btn-press flex min-h-[42px] items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-[13.5px] font-semibold ${tone}`
-                          : `shipper-btn-press mx-auto flex h-[42px] w-[42px] items-center justify-center rounded-[12px] ${tone}`;
+                          : `shipper-btn-press relative mx-auto flex h-[42px] w-[42px] items-center justify-center rounded-[12px] ${tone}`;
                       }}
                     >
                       {({ isActive }) =>
@@ -171,7 +197,27 @@ export function ShipperSidebar({
                               <AppIcon name={item.icon} size="sm" />
                               <span className="truncate">{label}</span>
                             </span>
-                            {item.badge === 'planned' ? (
+                            {showPulseDot ? (
+                              <span
+                                className="relative flex h-2.5 w-2.5 shrink-0"
+                                aria-hidden="true"
+                              >
+                                <span
+                                  className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
+                                    isRejectedPulse
+                                      ? 'bg-danger-strong'
+                                      : 'bg-success-strong'
+                                  }`}
+                                />
+                                <span
+                                  className={`relative inline-flex h-2.5 w-2.5 rounded-full ${
+                                    isRejectedPulse
+                                      ? 'bg-danger-strong'
+                                      : 'bg-success-strong'
+                                  }`}
+                                />
+                              </span>
+                            ) : item.badge === 'planned' ? (
                               <span
                                 className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
                                   isActive
@@ -191,7 +237,19 @@ export function ShipperSidebar({
                             )}
                           </>
                         ) : (
-                          <AppIcon name={item.icon} size="sm" />
+                          <>
+                            <AppIcon name={item.icon} size="sm" />
+                            {showPulseDot && (
+                              <span
+                                aria-hidden="true"
+                                className={`absolute top-2 end-2 h-2 w-2 rounded-full ${
+                                  isRejectedPulse
+                                    ? 'bg-danger-strong'
+                                    : 'bg-success-strong'
+                                }`}
+                              />
+                            )}
+                          </>
                         )
                       }
                     </NavLink>
@@ -203,10 +261,75 @@ export function ShipperSidebar({
         ))}
       </nav>
 
+      {/* Footer: Authenticated identity card + Sign Out (or dev profile switcher fallback) */}
       <div
-        className={`border-t border-line-subtle ${isExpanded ? 'p-3' : 'px-2 py-3'}`}
+        className={`border-t border-line-subtle ${isExpanded ? 'space-y-2 p-3' : 'flex flex-col items-center gap-2 px-2 py-3'}`}
       >
-        {isExpanded ? (
+        {authenticatedUser ? (
+          isExpanded ? (
+            <>
+              <div className="flex items-center gap-2.5 rounded-[12px] border border-line-subtle bg-surface-subtle px-3 py-2.5">
+                <AppIcon
+                  name="userCircle"
+                  size="md"
+                  className="shrink-0 text-primary-text"
+                />
+                <div className="min-w-0 flex-1 text-start">
+                  {authenticatedUser.customerCode && (
+                    <p
+                      dir="ltr"
+                      className="truncate text-start text-[11px] font-bold tracking-wide text-primary-text tabular-nums"
+                    >
+                      {authenticatedUser.customerCode}
+                    </p>
+                  )}
+                  <p className="truncate text-[13px] font-bold text-ink">
+                    {authenticatedUser.fullName}
+                  </p>
+                  {authenticatedUser.phoneDisplay && (
+                    <p
+                      dir="ltr"
+                      className="truncate text-start text-[11px] font-semibold text-ink-muted tabular-nums"
+                    >
+                      {authenticatedUser.phoneDisplay}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {onSignOut && (
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="shipper-btn-press flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-line-subtle bg-surface px-3 text-[13px] font-semibold whitespace-nowrap text-ink-secondary transition-colors hover:border-danger-border hover:bg-danger-soft hover:text-danger-strong"
+                >
+                  <AppIcon name="logOut" size="sm" />
+                  <span>{t('nav.signOut')}</span>
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <div
+                title={`${authenticatedUser.fullName}${authenticatedUser.customerCode ? ` (${authenticatedUser.customerCode})` : ''}`}
+                className="flex h-[38px] w-[38px] items-center justify-center rounded-[10px] border border-line-subtle bg-surface-subtle text-primary-text"
+              >
+                <AppIcon name="userCircle" size="sm" />
+              </div>
+              {onSignOut && (
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  aria-label={t('nav.signOut')}
+                  title={t('nav.signOut')}
+                  className="shipper-btn-press flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-[10px] border border-line-subtle bg-surface text-ink-secondary transition-colors hover:border-danger-border hover:bg-danger-soft hover:text-danger-strong"
+                >
+                  <AppIcon name="logOut" size="sm" />
+                </button>
+              )}
+            </>
+          )
+        ) : isExpanded ? (
           <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-2.5">
             <label
               htmlFor="shipper-profile-switcher"

@@ -1,0 +1,60 @@
+{
+  "title": "Customer Financial Accounts",
+  "subtitle": "Review and verify bank accounts, e-wallets, and remittance profiles added by Shippers and Partners before enabling payouts.",
+  "stats": {
+    "total": "Total Accounts",
+    "pending": "Pending Verification",
+    "verified": "Verified",
+    "rejected": "Rejected"
+  },
+  "filters": {
+    "allStatuses": "All Statuses",
+    "allCurrencies": "All Currencies",
+    "searchPlaceholder": "Search by platform owner, account holder, provider, or number..."
+  },
+  "columns": {
+    "owner": "Platform Owner",
+    "provider": "Provider & Currency",
+    "holderAndNumber": "Holder Name & Identifier",
+    "capabilities": "Capabilities",
+    "status": "Verification",
+    "actions": "Actions"
+  },
+  "actions": {
+    "refresh": "Refresh",
+    "verify": "Verify Account",
+    "reject": "Reject",
+    "confirmReject": "Confirm Rejection",
+    "cancel": "Cancel",
+    "selfOwnedLocked": "Self-review forbidden"
+  },
+  "badges": {
+    "supportsTopup": "Top-Up",
+    "supportsPayout": "Payout"
+  },
+  "statuses": {
+    "PendingVerification": "Pending Verification",
+    "Verified": "Verified",
+    "Rejected": "Rejected",
+    "Disabled": "Disabled"
+  },
+  "rejectModal": {
+    "title": "Reject Financial Account Verification",
+    "subtitle": "Provide a clear reason visible to the user on their Financial Accounts screen.",
+    "reasonLabel": "Mandatory Rejection Reason",
+    "reasonPlaceholder": "e.g., Bank account holder name does not match verified KYC identity.",
+    "reasonRequired": "Please enter a rejection reason first."
+  },
+  "toasts": {
+    "verified": "Financial account verified and enabled for payouts.",
+    "rejected": "Financial account rejected with reason recorded."
+  },
+  "errors": {
+    "loadFailed": "Failed to load customer financial accounts.",
+    "actionFailed": "Failed to execute the requested action."
+  },
+  "empty": {
+    "title": "No Matching Financial Accounts",
+    "desc": "Bank accounts and e-wallets added by Shippers and Partners will appear here automatically."
+  }
+}

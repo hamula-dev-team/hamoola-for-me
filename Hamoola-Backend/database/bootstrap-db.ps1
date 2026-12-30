@@ -22,7 +22,10 @@ param(
     [string]$ConnectionString,
 
     [Parameter(Mandatory = $false)]
-    [switch]$ApplyEfMigrations
+    [switch]$ApplyEfMigrations,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$SeedDevAccounts
 )
 
 $ErrorActionPreference = 'Stop'
@@ -71,6 +74,18 @@ foreach ($file in $sqlFiles) {
 }
 
 Write-Host 'All SQL-First scripts applied successfully.' -ForegroundColor Green
+
+if ($SeedDevAccounts) {
+    $devSeedPath = Join-Path $scriptDir 'dev-seed-accounts.sql'
+    if (Test-Path $devSeedPath) {
+        Write-Host 'Applying local development login accounts (dev-seed-accounts.sql) ...' -ForegroundColor Yellow
+        & $psqlPath $ConnectionString -v ON_ERROR_STOP=1 -f $devSeedPath
+        if ($LASTEXITCODE -ne 0) {
+            throw "Dev account seeder failed with exit code $LASTEXITCODE."
+        }
+        Write-Host 'Development login accounts seeded successfully.' -ForegroundColor Green
+    }
+}
 
 if ($ApplyEfMigrations) {
     $backendRoot = Split-Path -Parent $scriptDir

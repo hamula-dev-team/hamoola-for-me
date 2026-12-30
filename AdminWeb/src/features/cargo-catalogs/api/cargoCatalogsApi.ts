@@ -24,12 +24,12 @@ const TAB_ENDPOINT: Record<CargoTabKey, string> = {
 };
 
 export const cargoCatalogsApi = {
-  getVersions(): Promise<CatalogVersionsMap> {
-    return requestJson<CatalogVersionsMap>('/versions');
+  getVersions(signal?: AbortSignal): Promise<CatalogVersionsMap> {
+    return requestJson<CatalogVersionsMap>('/versions', { signal });
   },
 
-  listCargoCategories(): Promise<CargoCategoryDto[]> {
-    return requestJson<CargoCategoryDto[]>(`/${TAB_ENDPOINT.cargo}`);
+  listCargoCategories(signal?: AbortSignal): Promise<CargoCategoryDto[]> {
+    return requestJson<CargoCategoryDto[]>(`/${TAB_ENDPOINT.cargo}`, { signal });
   },
   createCargoCategory(
     payload: CargoCategoryFormInput,

@@ -17,6 +17,7 @@ internal sealed class FinancialProviderConfigurationMap : IEntityTypeConfigurati
         builder.Property(p => p.CountryIso2).HasColumnType("char(2)").HasMaxLength(2).IsRequired();
         builder.Property(p => p.NameAr).IsRequired();
         builder.Property(p => p.NameEn).IsRequired();
+        builder.Property(p => p.LogoUrl).HasMaxLength(512);
         builder.Property(p => p.SupportedCurrencies).HasColumnType("text[]").IsRequired();
         builder.Property(p => p.SupportsManualReceiptTopup).IsRequired();
         builder.Property(p => p.SupportsApiTopup).IsRequired();

@@ -25,15 +25,15 @@ const TAB_ENDPOINT: Record<VehiclesTabKey, string> = {
 };
 
 export const vehiclesApi = {
-  getVersions(): Promise<VehicleVersionsMap> {
-    return requestVehiclesJson<VehicleVersionsMap>('/versions');
+  getVersions(signal?: AbortSignal): Promise<VehicleVersionsMap> {
+    return requestVehiclesJson<VehicleVersionsMap>('/versions', { signal });
   },
 
-  listPresets(): Promise<VehiclePresetDto[]> {
-    return requestVehiclesJson<VehiclePresetDto[]>('/presets');
+  listPresets(signal?: AbortSignal): Promise<VehiclePresetDto[]> {
+    return requestVehiclesJson<VehiclePresetDto[]>('/presets', { signal });
   },
-  listTruckTypes(): Promise<TruckTypeDto[]> {
-    return requestVehiclesJson<TruckTypeDto[]>('/truck-types');
+  listTruckTypes(signal?: AbortSignal): Promise<TruckTypeDto[]> {
+    return requestVehiclesJson<TruckTypeDto[]>('/truck-types', { signal });
   },
   listBodyTypes(): Promise<BodyTypeDto[]> {
     return requestVehiclesJson<BodyTypeDto[]>('/body-types');

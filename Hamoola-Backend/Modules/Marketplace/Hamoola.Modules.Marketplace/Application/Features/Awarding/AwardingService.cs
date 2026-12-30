@@ -1,0 +1,469 @@
+using System.Text.Json;
+using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Finance;
+using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Results;
+using Hamoola.BuildingBlocks.TransportRequests;
+using Hamoola.Modules.Marketplace.Application.Abstractions;
+using Hamoola.Modules.Marketplace.Domain.Awarding;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hamoola.Modules.Marketplace.Application.Features.Awarding;
+
+/// <summary>
+/// Orchestrates instant-funded load awarding (<c>BidAcceptance</c> and <c>InstantBook</c>),
+/// coordinating 100% escrow holds via <see cref="IFinanceEscrowGateway"/> and compensating on failure.
+/// </summary>
+internal sealed class AwardingService(
+    IMarketplaceDbContext db,
+    ICurrentActorContext actor,
+    IFinanceEscrowGateway escrowGateway,
+    ITransportLoadOperationsGateway transportGateway,
+    IProviderEligibilityGate eligibilityGate,
+    INetworkMembershipReader networkMembershipReader,
+    TimeProvider timeProvider)
+{
+    public async Task<Result<LoadAwardDto>> AcceptBidAsync(
+        Guid publishingCycleId,
+        Guid bidId,
+        AcceptBidRequest request,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || !actor.ActorUserId.HasValue || !actor.AccountId.HasValue
+            || !actor.IsInAnyRole(HamoolaActorRoles.ShipperOwner, HamoolaActorRoles.PartnerDispatcher))
+        {
+            return Result<LoadAwardDto>.Failure(new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        var actorUserId = actor.ActorUserId.Value;
+        var actorAccountId = actor.AccountId.Value;
+
+        var idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            ? $"accept-bid:{publishingCycleId:N}:{bidId:N}"
+            : request.IdempotencyKey.Trim();
+
+        var existingAward = await db.LoadAwards
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.AwardedByActorUserId == actorUserId && x.IdempotencyKey == idempotencyKey, ct);
+        if (existingAward is not null)
+        {
+            return Result<LoadAwardDto>.Success(MapAward(existingAward));
+        }
+
+        var cycle = await db.LoadPublishingCycles
+            .FirstOrDefaultAsync(x => x.PublishingCycleId == publishingCycleId, ct);
+        if (cycle is null)
+        {
+            return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.Cycles.NotFound", ErrorKind.NotFound));
+        }
+
+        if (cycle.OwnerAccountId != actorAccountId)
+        {
+            return Result<LoadAwardDto>.Failure(new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        if (cycle.PricingMode != "OpenBidding")
+        {
+            return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.Awards.OpenBiddingOnly", ErrorKind.Unprocessable));
+        }
+
+        var hasActiveAward = await db.LoadAwards
+            .AnyAsync(x => x.LoadId == cycle.LoadId && x.AwardStatus == "ActiveEscrowFunded", ct);
+        if (hasActiveAward)
+        {
+            return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.Awards.AlreadyAwarded", ErrorKind.Conflict));
+        }
+
+        var bid = await db.Bids
+            .FirstOrDefaultAsync(x => x.BidId == bidId && x.PublishingCycleId == publishingCycleId, ct);
+        if (bid is null)
+        {
+            return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.Bids.NotFound", ErrorKind.NotFound));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var cycleAwardRes = cycle.MarkAwarded(request.ExpectedCycleVersion, nowUtc);
+        if (!cycleAwardRes.IsSuccess)
+        {
+            return Result<LoadAwardDto>.Failure(cycleAwardRes.Error!);
+        }
+
+        var acceptBidRes = bid.AcceptForAward(request.ExpectedBidVersion, actorUserId, nowUtc);
+        if (!acceptBidRes.IsSuccess)
+        {
+            return Result<LoadAwardDto>.Failure(acceptBidRes.Error!);
+        }
+
+        var awardId = Guid.CreateVersion7();
+        var ownerFee = decimal.Round(bid.OfferedAmount * cycle.OwnerCommissionRateSnapshot, 2, MidpointRounding.AwayFromZero);
+        var providerCommission = decimal.Round(bid.OfferedAmount * cycle.ProviderCommissionRateSnapshot, 2, MidpointRounding.AwayFromZero);
+
+        var escrowRes = await escrowGateway.ExecuteAwardEscrowHoldAsync(new ExecuteAwardEscrowHoldCommand(
+            LoadId: cycle.LoadId,
+            PublishingCycleId: cycle.PublishingCycleId,
+            LoadAwardId: awardId,
+            OwnerAccountId: cycle.OwnerAccountId,
+            ConfirmedByActorUserId: actorUserId,
+            CurrencyCode: bid.LoadCurrency,
+            FreightAmount: bid.OfferedAmount,
+            OwnerFeeAmount: ownerFee,
+            ProviderCommissionAmount: providerCommission,
+            SettingsSnapshotVersion: cycle.SettingsVersionSnapshot,
+            OwnerCommissionRateSnapshot: cycle.OwnerCommissionRateSnapshot,
+            ProviderCommissionRateSnapshot: cycle.ProviderCommissionRateSnapshot,
+            ExistingPreHoldOperationId: null,
+            IdempotencyKey: idempotencyKey), ct);
+
+        if (!escrowRes.IsSuccess)
+        {
+            return Result<LoadAwardDto>.Failure(escrowRes.Error!);
+        }
+
+        var commitmentJson = JsonSerializer.Serialize(new
+        {
+            awardSource = "BidAcceptance",
+            publishingCycleId = cycle.PublishingCycleId,
+            winningBidId = bid.BidId,
+            agreedFreightAmount = bid.OfferedAmount,
+            loadCurrency = bid.LoadCurrency,
+            awardedAtUtc = nowUtc,
+        });
+
+        var awardRes = LoadAward.CreateActiveFunded(
+            awardId: awardId,
+            loadId: cycle.LoadId,
+            publishingCycleId: cycle.PublishingCycleId,
+            awardSource: "BidAcceptance",
+            winningBidId: bid.BidId,
+            ownerAccountId: cycle.OwnerAccountId,
+            awardedByActorUserId: actorUserId,
+            winningProviderAccountId: bid.BidderAccountId,
+            winningProviderType: bid.BidderType,
+            winningVehicleId: bid.ProposedVehicleId,
+            agreedFreightAmount: bid.OfferedAmount,
+            loadCurrency: bid.LoadCurrency,
+            settingsVersionSnapshot: cycle.SettingsVersionSnapshot,
+            ownerCommissionRateSnapshot: cycle.OwnerCommissionRateSnapshot,
+            providerCommissionRateSnapshot: cycle.ProviderCommissionRateSnapshot,
+            escrowOperationId: escrowRes.Value!.EscrowOperationId,
+            escrowFundedAtUtc: escrowRes.Value.HeldAtUtc,
+            operationalCommitmentSnapshotJson: commitmentJson,
+            idempotencyKey: idempotencyKey,
+            nowUtc: nowUtc);
+
+        if (!awardRes.IsSuccess)
+        {
+            await escrowGateway.TriggerEscrowCompensationAsync(new TriggerEscrowCompensationCommand(
+                escrowRes.Value!.EscrowOperationId,
+                actorUserId,
+                awardRes.Error!.Code,
+                "LoadAward domain validation failed after escrow hold."), ct);
+            return Result<LoadAwardDto>.Failure(awardRes.Error!);
+        }
+
+        // Auto-reject all other competing pending bids in the same cycle.
+        var competingBids = await db.Bids
+            .Where(x => x.PublishingCycleId == publishingCycleId && x.BidId != bid.BidId && x.BidStatus == "Pending")
+            .ToListAsync(ct);
+        foreach (var other in competingBids)
+        {
+            other.MarkRejectedByAnotherAward(actorUserId, nowUtc);
+        }
+
+        db.LoadAwards.Add(awardRes.Value!);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (Exception)
+        {
+            await escrowGateway.TriggerEscrowCompensationAsync(new TriggerEscrowCompensationCommand(
+                escrowRes.Value!.EscrowOperationId,
+                actorUserId,
+                "AWARD_PERSISTENCE_CONFLICT",
+                "Failed to persist LoadAward after escrow hold; triggering automatic compensation."), ct);
+            return Result<LoadAwardDto>.Failure(new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
+            LoadId: cycle.LoadId,
+            TargetLoadStatus: "EscrowFunded",
+            ExpectedDraftVersion: null,
+            ActorUserId: actorUserId,
+            ActorRole: actor.ActorRole ?? HamoolaActorRoles.ShipperOwner,
+            ReasonCode: "BID_ACCEPTED_ESCROW_FUNDED",
+            ReasonNotes: $"Bid {bid.BidId} accepted and escrow {escrowRes.Value!.EscrowOperationId} funded."), ct);
+
+        return Result<LoadAwardDto>.Success(MapAward(awardRes.Value!));
+    }
+
+    public async Task<Result<LoadAwardDto>> InstantBookAsync(
+        Guid publishingCycleId,
+        InstantBookRequest request,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || !actor.ActorUserId.HasValue || !actor.AccountId.HasValue
+            || !actor.IsInAnyRole(HamoolaActorRoles.PartnerDispatcher, HamoolaActorRoles.IndependentDriver))
+        {
+            return Result<LoadAwardDto>.Failure(new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        var actorUserId = actor.ActorUserId.Value;
+        var actorAccountId = actor.AccountId.Value;
+
+        var idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            ? $"instant-book:{publishingCycleId:N}:{actorAccountId:N}"
+            : request.IdempotencyKey.Trim();
+
+        var existingAward = await db.LoadAwards
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.AwardedByActorUserId == actorUserId && x.IdempotencyKey == idempotencyKey, ct);
+        if (existingAward is not null)
+        {
+            return Result<LoadAwardDto>.Success(MapAward(existingAward));
+        }
+
+        var cycle = await db.LoadPublishingCycles
+            .FirstOrDefaultAsync(x => x.PublishingCycleId == publishingCycleId, ct);
+        if (cycle is null)
+        {
+            return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.Cycles.NotFound", ErrorKind.NotFound));
+        }
+
+        if (cycle.PricingMode != "FixedPriceInstantBook")
+        {
+            return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.Awards.InstantBookOnly", ErrorKind.Unprocessable));
+        }
+
+        if (cycle.OwnerAccountId == actorAccountId)
+        {
+            return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.Awards.CannotBookOwnLoad", ErrorKind.Forbidden));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        cycle.TryTransitionPhaseToOpenMarketIfDue(nowUtc);
+
+        var providerType = actor.IsInRole(HamoolaActorRoles.IndependentDriver) ? "IndependentDriver" : "TransportPartner";
+        var vehicleId = providerType == "IndependentDriver" ? request.VehicleId : null;
+
+        var eligibility = await eligibilityGate.EnsureCanSubmitBidAsync(
+            actorUserId,
+            actorAccountId,
+            providerType,
+            vehicleId,
+            cycle.DistributionScope,
+            cycle.CurrentDistributionPhase,
+            cycle.NetworkOwnerAccountId,
+            ct);
+        if (!eligibility.IsSuccess)
+        {
+            return Result<LoadAwardDto>.Failure(eligibility.Error!);
+        }
+
+        if (cycle.CurrentDistributionPhase == "PrivateNetwork")
+        {
+            var isMember = cycle.NetworkOwnerAccountId.HasValue
+                && await networkMembershipReader.IsNetworkMemberAsync(actorAccountId, cycle.NetworkOwnerAccountId.Value, ct);
+            if (!isMember)
+            {
+                return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.PrivateNetwork.AccessDenied", ErrorKind.Forbidden));
+            }
+        }
+
+        var snapshot = await db.LoadPublishingSnapshots
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.PublishingCycleId == publishingCycleId, ct);
+        if (snapshot is null || !snapshot.FreightPriceAmount.HasValue || snapshot.FreightPriceAmount.Value <= 0m)
+        {
+            return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.Awards.FixedPriceMissing", ErrorKind.Unprocessable));
+        }
+
+        var hasActiveAward = await db.LoadAwards
+            .AnyAsync(x => x.LoadId == cycle.LoadId && x.AwardStatus == "ActiveEscrowFunded", ct);
+        if (hasActiveAward)
+        {
+            return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.Awards.AlreadyAwarded", ErrorKind.Conflict));
+        }
+
+        var cycleAwardRes = cycle.MarkAwarded(request.ExpectedCycleVersion, nowUtc);
+        if (!cycleAwardRes.IsSuccess)
+        {
+            return Result<LoadAwardDto>.Failure(cycleAwardRes.Error!);
+        }
+
+        var awardId = Guid.CreateVersion7();
+        var freight = snapshot.FreightPriceAmount.Value;
+        var ownerFee = decimal.Round(freight * cycle.OwnerCommissionRateSnapshot, 2, MidpointRounding.AwayFromZero);
+        var providerCommission = decimal.Round(freight * cycle.ProviderCommissionRateSnapshot, 2, MidpointRounding.AwayFromZero);
+
+        var escrowRes = await escrowGateway.ExecuteAwardEscrowHoldAsync(new ExecuteAwardEscrowHoldCommand(
+            LoadId: cycle.LoadId,
+            PublishingCycleId: cycle.PublishingCycleId,
+            LoadAwardId: awardId,
+            OwnerAccountId: cycle.OwnerAccountId,
+            ConfirmedByActorUserId: actorUserId,
+            CurrencyCode: snapshot.LoadCurrency,
+            FreightAmount: freight,
+            OwnerFeeAmount: ownerFee,
+            ProviderCommissionAmount: providerCommission,
+            SettingsSnapshotVersion: cycle.SettingsVersionSnapshot,
+            OwnerCommissionRateSnapshot: cycle.OwnerCommissionRateSnapshot,
+            ProviderCommissionRateSnapshot: cycle.ProviderCommissionRateSnapshot,
+            ExistingPreHoldOperationId: cycle.PreHoldOperationId,
+            IdempotencyKey: idempotencyKey), ct);
+
+        if (!escrowRes.IsSuccess)
+        {
+            return Result<LoadAwardDto>.Failure(escrowRes.Error!);
+        }
+
+        var commitmentJson = JsonSerializer.Serialize(new
+        {
+            awardSource = "InstantBook",
+            publishingCycleId = cycle.PublishingCycleId,
+            agreedFreightAmount = freight,
+            loadCurrency = snapshot.LoadCurrency,
+            awardedAtUtc = nowUtc,
+        });
+
+        var awardRes = LoadAward.CreateActiveFunded(
+            awardId: awardId,
+            loadId: cycle.LoadId,
+            publishingCycleId: cycle.PublishingCycleId,
+            awardSource: "InstantBook",
+            winningBidId: null,
+            ownerAccountId: cycle.OwnerAccountId,
+            awardedByActorUserId: actorUserId,
+            winningProviderAccountId: actorAccountId,
+            winningProviderType: providerType,
+            winningVehicleId: vehicleId,
+            agreedFreightAmount: freight,
+            loadCurrency: snapshot.LoadCurrency,
+            settingsVersionSnapshot: cycle.SettingsVersionSnapshot,
+            ownerCommissionRateSnapshot: cycle.OwnerCommissionRateSnapshot,
+            providerCommissionRateSnapshot: cycle.ProviderCommissionRateSnapshot,
+            escrowOperationId: escrowRes.Value!.EscrowOperationId,
+            escrowFundedAtUtc: escrowRes.Value.HeldAtUtc,
+            operationalCommitmentSnapshotJson: commitmentJson,
+            idempotencyKey: idempotencyKey,
+            nowUtc: nowUtc);
+
+        if (!awardRes.IsSuccess)
+        {
+            await escrowGateway.TriggerEscrowCompensationAsync(new TriggerEscrowCompensationCommand(
+                escrowRes.Value!.EscrowOperationId,
+                actorUserId,
+                awardRes.Error!.Code,
+                "InstantBook LoadAward validation failed after escrow hold."), ct);
+            return Result<LoadAwardDto>.Failure(awardRes.Error!);
+        }
+
+        db.LoadAwards.Add(awardRes.Value!);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (Exception)
+        {
+            await escrowGateway.TriggerEscrowCompensationAsync(new TriggerEscrowCompensationCommand(
+                escrowRes.Value!.EscrowOperationId,
+                actorUserId,
+                "INSTANT_BOOK_CONFLICT",
+                "Failed to persist InstantBook LoadAward after escrow hold."), ct);
+            return Result<LoadAwardDto>.Failure(new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
+            LoadId: cycle.LoadId,
+            TargetLoadStatus: "EscrowFunded",
+            ExpectedDraftVersion: null,
+            ActorUserId: actorUserId,
+            ActorRole: actor.ActorRole ?? providerType,
+            ReasonCode: "INSTANT_BOOK_ESCROW_FUNDED",
+            ReasonNotes: $"InstantBook confirmed by {actorAccountId} with escrow {escrowRes.Value!.EscrowOperationId}."), ct);
+
+        return Result<LoadAwardDto>.Success(MapAward(awardRes.Value!));
+    }
+
+    public async Task<Result<LoadAwardDto>> GetActiveAwardByLoadAsync(Guid loadId, CancellationToken ct = default)
+    {
+        var award = await db.LoadAwards
+            .AsNoTracking()
+            .OrderByDescending(x => x.AwardedAtUtc)
+            .FirstOrDefaultAsync(x => x.LoadId == loadId, ct);
+
+        if (award is null)
+        {
+            return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.Awards.NotFound", ErrorKind.NotFound));
+        }
+
+        var isAdmin = actor.IsInAnyRole(HamoolaActorRoles.Admin, HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.FinanceAdmin);
+        if (!isAdmin && award.OwnerAccountId != actor.AccountId && award.WinningProviderAccountId != actor.AccountId)
+        {
+            return Result<LoadAwardDto>.Failure(new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        return Result<LoadAwardDto>.Success(MapAward(award));
+    }
+
+    public async Task<Result<(IReadOnlyList<LoadAwardDto> Items, PaginationMeta Meta)>> ListMyAwardsAsync(
+        string? status,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        var safePage = Math.Max(1, page);
+        var safeSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = db.LoadAwards.AsNoTracking();
+        var isAdmin = actor.IsInAnyRole(HamoolaActorRoles.Admin, HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.FinanceAdmin);
+        if (!isAdmin)
+        {
+            query = query.Where(x => x.OwnerAccountId == actor.AccountId || x.WinningProviderAccountId == actor.AccountId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var trimmed = status.Trim();
+            query = query.Where(x => x.AwardStatus == trimmed);
+        }
+
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .OrderByDescending(x => x.AwardedAtUtc)
+            .Skip((safePage - 1) * safeSize)
+            .Take(safeSize)
+            .ToListAsync(ct);
+
+        return Result<(IReadOnlyList<LoadAwardDto>, PaginationMeta)>.Success(
+            (items.Select(MapAward).ToList(), new PaginationMeta(safePage, safeSize, total, (safePage * safeSize) < total)));
+    }
+
+    internal static LoadAwardDto MapAward(LoadAward x) => new(
+        x.AwardId,
+        x.LoadId,
+        x.PublishingCycleId,
+        x.AwardSource,
+        x.WinningBidId,
+        x.OwnerAccountId,
+        x.WinningProviderAccountId,
+        x.WinningProviderType,
+        x.WinningVehicleId,
+        x.AwardStatus,
+        x.AgreedFreightAmount,
+        x.LoadCurrency,
+        x.OwnerFeeAmount,
+        x.TotalOwnerEscrowAmount,
+        x.EstimatedProviderCommissionAmount,
+        x.EstimatedNetPayoutAmount,
+        x.EscrowOperationId,
+        x.EscrowFundedAtUtc,
+        x.AwardedAtUtc,
+        x.ExpiredOrCancelledAtUtc,
+        x.CancellationReason,
+        x.ReversalRequestId,
+        x.CompletedAtUtc,
+        x.AwardVersion);
+}
