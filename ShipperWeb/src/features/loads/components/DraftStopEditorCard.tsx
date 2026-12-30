@@ -13,6 +13,7 @@ import { useStopLocationResolver } from '../hooks/useStopLocationResolver.ts';
 import type { ShipperMapStyleMode } from '../services/shipperMapStyleService.ts';
 import type { ShipperCatalogBundle } from '../types/loads.types.ts';
 import { formatHubKindLabel } from '../utils/draftFormatting.ts';
+import { findMatchingSavedLocation } from '../utils/savedLocationMatching.ts';
 import { FullscreenStopMapModal } from './FullscreenStopMapModal.tsx';
 import { StopLocationFields } from './StopLocationFields.tsx';
 import {
@@ -48,7 +49,6 @@ export function DraftStopEditorCard({
   const { i18n, t } = useTranslation(['loads', 'savedLocations', 'common']);
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const uid = useId();
-  const [appliedSavedLabel, setAppliedSavedLabel] = useState<string | null>(null);
   const [savePromptOpen, setSavePromptOpen] = useState(false);
   const [saveLabel, setSaveLabel] = useState('');
   const [savingFacility, setSavingFacility] = useState(false);
@@ -181,10 +181,15 @@ export function DraftStopEditorCard({
     [savedLocations, stop.locationType],
   );
 
+  const matchedSavedLocation = useMemo(
+    () => findMatchingSavedLocation(stop, savedLocations),
+    [savedLocations, stop],
+  );
+
   const handleApplySavedLocation = (savedId: string) => {
     const picked = matchingSavedLocations.find((x) => x.savedLocationId === savedId);
     if (!picked) return;
-    setAppliedSavedLabel(picked.label);
+    setSavePromptOpen(false);
     const mergedLandmark = [picked.locationLandmarkNotes, picked.gateInstructions]
       .filter(Boolean)
       .join(' • ') || null;
@@ -475,7 +480,7 @@ export function DraftStopEditorCard({
             <div className="min-w-[165px] max-w-[260px]">
               <SearchableSelect
                 aria-label={t('savedLocations:picker.title')}
-                value=""
+                value={matchedSavedLocation?.savedLocationId ?? ''}
                 onValueChange={handleApplySavedLocation}
                 className="rounded-[10px] border border-primary-border bg-primary-soft px-2.5 py-1.5 text-[12.5px] font-bold text-primary-text outline-none focus:border-primary"
               >
@@ -520,11 +525,11 @@ export function DraftStopEditorCard({
       </div>
 
       {/* Map-First Full-Width Hero Canvas */}
-      {appliedSavedLabel && (
+      {matchedSavedLocation && (
         <div className="flex items-center gap-2 rounded-[10px] border border-primary-border bg-primary-soft px-3 py-2 text-[12px] font-semibold text-primary-text">
           <AppIcon name="shieldCheck" size="xs" className="shrink-0" />
           <span>
-            {t('savedLocations:picker.appliedBadge', { label: appliedSavedLabel })}
+            {t('savedLocations:picker.appliedBadge', { label: matchedSavedLocation.label })}
           </span>
         </div>
       )}
@@ -652,7 +657,7 @@ export function DraftStopEditorCard({
       </div>
 
       {/* Collapsible Auto-Filled Administrative Fields & Contacts */}
-      {!readOnly && onQuickSaveLocation && (stop.cityId || stop.logisticsHubId || stop.latitude !== null) && (
+      {!readOnly && onQuickSaveLocation && !matchedSavedLocation && (stop.cityId || stop.logisticsHubId || stop.latitude !== null) && (
         <div className="rounded-[12px] border border-line-subtle bg-surface-subtle px-3.5 py-2.5">
           <label className="flex cursor-pointer items-center gap-2 text-[12.5px] font-semibold text-ink-secondary">
             <input

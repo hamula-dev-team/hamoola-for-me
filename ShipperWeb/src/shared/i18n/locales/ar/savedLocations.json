@@ -102,8 +102,13 @@
   "picker": {
     "title": "اختر من مواقعي المحفوظة",
     "placeholder": "مواقعي المحفوظة",
+    "defaultRouteTitle": "المسار الافتراضي",
+    "defaultRoutePickupLabel": "التحميل:",
+    "defaultRouteDropoffLabel": "التفريغ:",
+    "defaultRouteFillBtn": "تعبئة المسار الافتراضي",
     "quickRouteBtn": "تعبئة المسار الافتراضي ({{pickup}} ← {{dropoff}})",
     "appliedBadge": "تمت التعبئة من «{{label}}» • أي تعديل هنا يخص هذه الحمولة فقط ولا يغيّر السجل المحفوظ.",
+    "sameLocationWarning": "تنبيه: تم اختيار نفس الموقع لمحطتي التحميل والتفريغ.",
     "saveCheckbox": "حفظ هذا الموقع في «مواقعي المحفوظة» لاستخدامه بضغطة واحدة لاحقاً",
     "saveLabelPrompt": "اسم مختصر لحفظ هذا الموقع",
     "saveNowBtn": "حفظ الآن في مواقعي",

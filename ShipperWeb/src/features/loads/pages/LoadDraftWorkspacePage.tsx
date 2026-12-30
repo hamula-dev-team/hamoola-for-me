@@ -23,6 +23,7 @@ import { useLoadDraftWorkspace } from '../hooks/useLoadDraftWorkspace.ts';
 import { formatCompactDateTime } from '../utils/draftFormatting.ts';
 import { createDefaultStop } from '../utils/draftMappers.ts';
 import { evaluateDocumentSuggestions } from '../utils/documentRulesEvaluator.ts';
+import { hasDuplicatePickupDropoff } from '../utils/savedLocationMatching.ts';
 
 type EditorStepKey = 'locations' | 'cargo' | 'vehicle' | 'pricing' | 'attachments';
 const STEP_KEYS: readonly EditorStepKey[] = [
@@ -94,16 +95,35 @@ export function LoadDraftWorkspacePage() {
       contactPhone: saved.contactPhone,
     });
     setSelectedPickupFacility(defaultPair.pickup);
-    ws.updatePayload((prev) => ({
-      ...prev,
-      locations: [
-        mapToStop(defaultPair.pickup, 'Pickup', 1),
-        mapToStop(defaultPair.dropoff, 'Dropoff', 2),
-      ],
-    }));
+    ws.updatePayload((prev) => {
+      const nextPickup = mapToStop(defaultPair.pickup, 'Pickup', 1);
+      if (prev.locations.length <= 2) {
+        return {
+          ...prev,
+          locations: [
+            nextPickup,
+            mapToStop(defaultPair.dropoff, 'Dropoff', 2),
+          ],
+        };
+      }
+      const lastIdx = prev.locations.length - 1;
+      return {
+        ...prev,
+        locations: prev.locations.map((existing, idx) => {
+          if (idx === 0) return nextPickup;
+          if (idx === lastIdx) return mapToStop(defaultPair.dropoff, 'Dropoff', idx + 1);
+          return existing;
+        }),
+      };
+    });
     void savedLocationsApi.recordUse(defaultPair.pickup.savedLocationId, savedActor).catch(() => undefined);
     void savedLocationsApi.recordUse(defaultPair.dropoff.savedLocationId, savedActor).catch(() => undefined);
   };
+
+  const duplicatePickupDropoff = useMemo(
+    () => hasDuplicatePickupDropoff(ws.payload.locations, savedLocations),
+    [savedLocations, ws.payload.locations],
+  );
 
   const pickupOffHours = useMemo(
     () =>
@@ -423,27 +443,48 @@ export function LoadDraftWorkspacePage() {
               </div>
             )}
             {ws.isEditing && defaultPair && (
-              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[14px] border border-primary-border bg-primary-soft px-4 py-2.5">
-                <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-primary-border bg-primary-soft px-4 py-3">
+                <div className="min-w-0 space-y-1">
                   <p className="text-[12.5px] font-extrabold text-primary-text">
-                    {t('savedLocations:picker.title')}
+                    {t('savedLocations:picker.defaultRouteTitle')}
                   </p>
-                  <p className="truncate text-[12px] font-medium text-ink-secondary">
-                    {defaultPair.pickup.label}{' '}
-                    {lang === 'en' ? '→' : '←'}{' '}
-                    {defaultPair.dropoff.label}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <span className="shrink-0 font-bold text-ink">
+                        {t('savedLocations:picker.defaultRoutePickupLabel')}
+                      </span>
+                      <span className="truncate font-medium text-ink-secondary">
+                        {defaultPair.pickup.label}
+                      </span>
+                    </span>
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <span className="shrink-0 font-bold text-ink">
+                        {t('savedLocations:picker.defaultRouteDropoffLabel')}
+                      </span>
+                      <span className="truncate font-medium text-ink-secondary">
+                        {defaultPair.dropoff.label}
+                      </span>
+                    </span>
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={applySavedPair}
-                  className="shipper-btn-press inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12px] font-bold text-on-accent hover:bg-primary-hover"
+                  className="shipper-btn-press inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12px] font-bold text-on-accent hover:bg-primary-hover"
                 >
                   <AppIcon name="mapPin" size="xs" />
-                  <span>
-                    {lang === 'en' ? 'Fill default route' : 'تعبئة المسار الافتراضي'}
-                  </span>
+                  <span>{t('savedLocations:picker.defaultRouteFillBtn')}</span>
                 </button>
+              </div>
+            )}
+
+            {ws.isEditing && duplicatePickupDropoff && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-[12px] border border-warning-border bg-notice-soft px-4 py-2.5 text-[12.5px] font-bold text-notice-strong"
+              >
+                <AppIcon name="alertTriangle" size="xs" className="shrink-0" />
+                <span>{t('savedLocations:picker.sameLocationWarning')}</span>
               </div>
             )}
 

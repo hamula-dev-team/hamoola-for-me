@@ -99,8 +99,13 @@
   "picker": {
     "title": "Pick from Saved Locations",
     "placeholder": "Saved locations",
+    "defaultRouteTitle": "Default route",
+    "defaultRoutePickupLabel": "Pickup:",
+    "defaultRouteDropoffLabel": "Dropoff:",
+    "defaultRouteFillBtn": "Fill default route",
     "quickRouteBtn": "Quick-Fill Default Route ({{pickup}} → {{dropoff}})",
     "appliedBadge": "Filled from \"{{label}}\" • Edits here apply only to this load and won't alter your saved facility.",
+    "sameLocationWarning": "Notice: The same site is selected for both pickup and dropoff.",
     "saveCheckbox": "Save this site to \"Saved Locations\" for one-click reuse later",
     "saveLabelPrompt": "Short name for this saved site",
     "saveNowBtn": "Save to My Locations",
