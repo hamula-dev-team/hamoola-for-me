@@ -80,7 +80,9 @@ public static class IdentityModuleExtensions
         services.AddSingleton<IPhoneNumberValidator, PhoneNumberValidator>();
         services.AddSingleton<IOtpCodeGenerator, HmacOtpCodeService>();
         services.AddSingleton<IPasswordHashingService, AspNetPasswordHashingService>();
-        services.AddScoped<IOtpDeliverySender, CompositeOtpDeliverySender>();
+        services.AddScoped<CompositeOtpDeliverySender>();
+        services.AddScoped<IOtpDeliverySender>(sp => sp.GetRequiredService<CompositeOtpDeliverySender>());
+        services.AddScoped<ISmsGatewayTestService, SmsGatewayTestService>();
         services.AddSingleton<JwtSetupTokenIssuer>();
         services.AddSingleton<ISetupTokenIssuer>(sp => sp.GetRequiredService<JwtSetupTokenIssuer>());
         services.AddSingleton<ISetupTokenValidator>(sp => sp.GetRequiredService<JwtSetupTokenIssuer>());

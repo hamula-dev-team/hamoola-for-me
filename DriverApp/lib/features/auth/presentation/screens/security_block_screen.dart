@@ -94,16 +94,18 @@ class _SecurityBlockScreenState extends State<SecurityBlockScreen> {
 
     final secs = _remainingSeconds();
     final remainingMinutes = secs > 0 ? (secs / 60).ceil() : 0;
+    final sem = Theme.of(context).extension<HamoulaDriverSemanticTheme>() ??
+        HamoulaDriverSemanticTheme.light;
 
     return PopScope(
-      canPop: false,
+      canPop: true,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) {
+        if (!didPop && context.mounted) {
           context.go('/login');
         }
       },
       child: Scaffold(
-        backgroundColor: DriverColors.background,
+        backgroundColor: sem.canvas,
         body: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsetsDirectional.symmetric(
@@ -129,14 +131,14 @@ class _SecurityBlockScreenState extends State<SecurityBlockScreen> {
                         width: 56,
                         height: 56,
                         decoration: BoxDecoration(
-                          color: DriverColors.orangeBadgeBg,
+                          color: sem.primarySoft,
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: const Center(
+                        child: Center(
                           child: AppIcon(
                             AppIconName.shieldAlert,
                             size: AppIconSize.lg,
-                            color: DriverColors.primary,
+                            color: sem.primary,
                           ),
                         ),
                       ),
@@ -146,14 +148,14 @@ class _SecurityBlockScreenState extends State<SecurityBlockScreen> {
                       title,
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w800,
-                            color: DriverColors.textPrimary,
+                            color: sem.textPrimary,
                           ),
                     ),
                     const SizedBox(height: 10),
                     Text(
                       subtitle,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: DriverColors.textSecondary,
+                            color: sem.textSecondary,
                             height: 1.5,
                           ),
                     ),

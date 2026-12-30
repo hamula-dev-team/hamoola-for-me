@@ -21,7 +21,8 @@ public sealed record SystemSettingDto(
     bool IsEditable,
     int Version,
     DateTimeOffset UpdatedAt,
-    string? RowVersion = null);
+    string? RowVersion = null,
+    bool IsSensitive = false);
 
 public sealed class GetSystemSettingsHandler(ISystemSettingsRepository repository)
 {
@@ -29,7 +30,7 @@ public sealed class GetSystemSettingsHandler(ISystemSettingsRepository repositor
         string? category,
         CancellationToken cancellationToken)
     {
-        var items = await repository.GetAllAsync(category, includeSensitive: false, cancellationToken);
+        var items = await repository.GetAllAsync(category, includeSensitive: true, cancellationToken);
         return Result.Success(items);
     }
 

@@ -42,6 +42,7 @@ class _ProfileDocumentsScreenState extends State<ProfileDocumentsScreen> {
 
   ({String label, Color fg, Color bg})? _resolveConciseBadge(
     AppLocalizations l10n,
+    HamoulaSemanticTheme sem,
     VerificationSectionStatus? section, {
     ShipperAccountStatus? fallbackAccountStatus,
   }) {
@@ -49,29 +50,29 @@ class _ProfileDocumentsScreenState extends State<ProfileDocumentsScreen> {
       if (section.isRejected) {
         return (
           label: l10n.screenProfileDocsStatusRejected,
-          fg: ShipperColors.error,
-          bg: ShipperColors.dangerSurfaceBg,
+          fg: sem.danger,
+          bg: sem.dangerBg,
         );
       }
       if (section.isApproved) {
         if (section.isExpired) {
           return (
             label: l10n.screenProfileDocsStatusExpired,
-            fg: ShipperColors.error,
-            bg: ShipperColors.dangerSurfaceBg,
+            fg: sem.danger,
+            bg: sem.dangerBg,
           );
         }
         if (section.isExpiringSoon) {
           return (
             label: l10n.screenProfileDocsStatusExpiringSoon,
-            fg: ShipperColors.amberDark,
-            bg: ShipperColors.amberBadgeBg,
+            fg: sem.warning,
+            bg: sem.warningBg,
           );
         }
         return (
           label: l10n.screenProfileDocsStatusVerified,
-          fg: ShipperColors.success,
-          bg: ShipperColors.successPillBg,
+          fg: sem.success,
+          bg: sem.successBg,
         );
       }
       return null;
@@ -80,15 +81,15 @@ class _ProfileDocumentsScreenState extends State<ProfileDocumentsScreen> {
     if (fallbackAccountStatus == ShipperAccountStatus.active) {
       return (
         label: l10n.screenProfileDocsStatusVerified,
-        fg: ShipperColors.success,
-        bg: ShipperColors.successPillBg,
+        fg: sem.success,
+        bg: sem.successBg,
       );
     }
     if (fallbackAccountStatus == ShipperAccountStatus.rejected) {
       return (
         label: l10n.screenProfileDocsStatusRejected,
-        fg: ShipperColors.error,
-        bg: ShipperColors.dangerSurfaceBg,
+        fg: sem.danger,
+        bg: sem.dangerBg,
       );
     }
     return null;
@@ -97,6 +98,9 @@ class _ProfileDocumentsScreenState extends State<ProfileDocumentsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
     final sessionController = widget.sessionController;
     return ListenableBuilder(
       listenable: sessionController,
@@ -108,10 +112,11 @@ class _ProfileDocumentsScreenState extends State<ProfileDocumentsScreen> {
 
         final pidBadge = _resolveConciseBadge(
           l10n,
+          sem,
           pidSec,
           fallbackAccountStatus: status,
         );
-        final cmpBadge = _resolveConciseBadge(l10n, cmpSec);
+        final cmpBadge = _resolveConciseBadge(l10n, sem, cmpSec);
 
         final bool showPidUpdateBtn = pidSec != null
             ? pidSec.showUpdateButton
@@ -131,7 +136,7 @@ class _ProfileDocumentsScreenState extends State<ProfileDocumentsScreen> {
                 : null);
 
         return Scaffold(
-          backgroundColor: ShipperColors.background,
+          backgroundColor: sem.canvas,
           appBar: AppBar(title: Text(l10n.screenProfileDocsTitle)),
           body: ListView(
             padding: const EdgeInsetsDirectional.all(16),
@@ -160,13 +165,13 @@ class _ProfileDocumentsScreenState extends State<ProfileDocumentsScreen> {
                 Container(
                   padding: const EdgeInsetsDirectional.all(14),
                   decoration: BoxDecoration(
-                    color: ShipperColors.surface,
+                    color: sem.surface,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: ShipperColors.borderSubtle),
+                    border: Border.all(color: sem.borderSubtle),
                   ),
                   child: Text(
                     l10n.screenProfileDocsUpgradeHint,
-                    style: const TextStyle(color: ShipperColors.textSecondary),
+                    style: TextStyle(color: sem.textSecondary),
                   ),
                 ),
             ],
@@ -198,22 +203,25 @@ class _DocumentStatusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsetsDirectional.all(16),
         decoration: BoxDecoration(
-          color: ShipperColors.surface,
+          color: sem.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: ShipperColors.borderSubtle),
+          border: Border.all(color: sem.borderSubtle),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                AppIcon(icon, size: AppIconSize.lg, color: ShipperColors.primary),
+                AppIcon(icon, size: AppIconSize.lg, color: sem.primary),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -231,7 +239,7 @@ class _DocumentStatusCard extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: badgeBgColor ?? ShipperColors.softBlueBadgeBg,
+                      color: badgeBgColor ?? sem.infoBg,
                       borderRadius: BorderRadius.circular(ShipperRadii.pill),
                     ),
                     child: Text(
@@ -239,7 +247,7 @@ class _DocumentStatusCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: badgeColor ?? ShipperColors.primary,
+                        color: badgeColor ?? sem.primary,
                       ),
                     ),
                   ),

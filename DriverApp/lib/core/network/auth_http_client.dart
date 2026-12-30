@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
 import 'package:driver_app/core/config/app_api_config.dart';
 import 'package:driver_app/features/verification/domain/driver_verification_models.dart';
+import 'package:driver_app/l10n/generated/app_localizations.dart';
 
 /// Exception indicating the server explicitly rejected the refresh/access credentials (401).
 class RevokeTokenException implements Exception {
@@ -92,11 +94,14 @@ class AuthHttpClient extends http.BaseClient {
   final Duration _requestTimeout;
   final DateTime Function() _nowUtc;
 
+  String get languageCode => _languageCodeProvider();
+
   /// Sends a standard request (GET/POST/PUT/DELETE with buffered body), handling 401 Single-Flight retry.
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     return _sendWithRetry(
-      buildRequest: () => _cloneRequest(request),
+      buildRequest: ({Future<void>? abortTrigger}) =>
+          _cloneRequest(request, abortTrigger: abortTrigger),
     );
   }
 
@@ -105,7 +110,8 @@ class AuthHttpClient extends http.BaseClient {
     MultipartRequestFactory requestFactory,
   ) async {
     return _sendWithRetry(
-      buildRequest: () async => await requestFactory(),
+      buildRequest: ({Future<void>? abortTrigger}) async =>
+          await requestFactory(),
     );
   }
 
@@ -113,16 +119,19 @@ class AuthHttpClient extends http.BaseClient {
   Future<http.Response> getBytes(Uri url) => get(url);
 
   Future<http.StreamedResponse> _sendWithRetry({
-    required Future<http.BaseRequest> Function() buildRequest,
+    required Future<http.BaseRequest> Function({Future<void>? abortTrigger})
+        buildRequest,
   }) async {
     await _ensureFreshTokenIfExpiring();
 
-    final attemptRequest = await buildRequest();
+    final attemptAbort = Completer<void>();
+    final attemptRequest = await buildRequest(abortTrigger: attemptAbort.future);
     final sentTokens = _tokenDelegate.currentTokens;
     final sentGeneration = _tokenDelegate.tokenSessionGeneration;
     _attachStandardHeaders(attemptRequest, sentTokens?.accessToken);
 
-    final response = await _sendSafely(attemptRequest);
+    final response =
+        await _sendSafely(attemptRequest, abortCompleter: attemptAbort);
     if (response.statusCode != HttpStatus.unauthorized) {
       return response;
     }
@@ -149,9 +158,10 @@ class AuthHttpClient extends http.BaseClient {
         return response;
       }
 
-      final retryRequest = await buildRequest();
+      final retryAbort = Completer<void>();
+      final retryRequest = await buildRequest(abortTrigger: retryAbort.future);
       _attachStandardHeaders(retryRequest, refreshedToken);
-      return await _sendSafely(retryRequest);
+      return await _sendSafely(retryRequest, abortCompleter: retryAbort);
     } on SecurityBlockException {
       return response;
     } on RevokeTokenException {
@@ -182,7 +192,18 @@ class AuthHttpClient extends http.BaseClient {
     }
   }
 
-  Future<http.StreamedResponse> _sendSafely(http.BaseRequest request) async {
+  Future<http.StreamedResponse> _sendSafely(
+    http.BaseRequest request, {
+    Completer<void>? abortCompleter,
+  }) async {
+    Timer? timer;
+    if (abortCompleter != null && !abortCompleter.isCompleted) {
+      timer = Timer(_requestTimeout, () {
+        if (!abortCompleter.isCompleted) {
+          abortCompleter.complete();
+        }
+      });
+    }
     try {
       return await _innerClient.send(request).timeout(_requestTimeout);
     } on SocketException catch (error) {
@@ -191,6 +212,8 @@ class AuthHttpClient extends http.BaseClient {
       throw TransientNetworkException(error.message ?? 'Request timed out');
     } on http.ClientException catch (error) {
       throw TransientNetworkException(error.message);
+    } finally {
+      timer?.cancel();
     }
   }
 
@@ -208,9 +231,16 @@ class AuthHttpClient extends http.BaseClient {
     }
   }
 
-  Future<http.BaseRequest> _cloneRequest(http.BaseRequest original) async {
+  Future<http.BaseRequest> _cloneRequest(
+    http.BaseRequest original, {
+    Future<void>? abortTrigger,
+  }) async {
     if (original is http.Request) {
-      final copy = http.Request(original.method, original.url)
+      final copy = http.AbortableRequest(
+        original.method,
+        original.url,
+        abortTrigger: abortTrigger,
+      )
         ..followRedirects = original.followRedirects
         ..maxRedirects = original.maxRedirects
         ..persistentConnection = original.persistentConnection
@@ -221,7 +251,11 @@ class AuthHttpClient extends http.BaseClient {
     }
 
     final bytes = await original.finalize().toBytes();
-    final copy = http.Request(original.method, original.url)
+    final copy = http.AbortableRequest(
+      original.method,
+      original.url,
+      abortTrigger: abortTrigger,
+    )
       ..followRedirects = original.followRedirects
       ..maxRedirects = original.maxRedirects
       ..persistentConnection = original.persistentConnection
@@ -409,4 +443,40 @@ String? extractApiMessage(String body) {
     }
   } catch (_) {}
   return null;
+}
+
+/// Parses the HTTP `Retry-After` header (integer seconds or HTTP-date) into positive seconds.
+int? parseRetryAfterSeconds(Map<String, String> headers) {
+  String? raw;
+  for (final entry in headers.entries) {
+    if (entry.key.toLowerCase() == 'retry-after') {
+      raw = entry.value.trim();
+      break;
+    }
+  }
+  if (raw == null || raw.isEmpty) return null;
+  final asInt = int.tryParse(raw);
+  if (asInt != null) {
+    return asInt > 0 ? asInt : 1;
+  }
+  try {
+    final targetUtc = HttpDate.parse(raw).toUtc();
+    final diff = targetUtc.difference(DateTime.now().toUtc()).inSeconds;
+    return diff > 0 ? diff : 1;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Formats localized rate-limit guidance for HTTP 429 responses using generated AppLocalizations.
+String resolveRateLimitMessage({
+  required String languageCode,
+  int? retryAfterSeconds,
+}) {
+  final normalized = languageCode.trim().toLowerCase() == 'en' ? 'en' : 'ar';
+  final l10n = lookupAppLocalizations(Locale(normalized));
+  if (retryAfterSeconds != null && retryAfterSeconds > 0) {
+    return l10n.errorRateLimitWithSeconds(retryAfterSeconds);
+  }
+  return l10n.errorRateLimitGeneric;
 }

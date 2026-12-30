@@ -133,9 +133,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     setState(() => _submitting = false);
 
     if (res is DriverAuthOk<void>) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(l10n.screenChangePasswordSuccess)));
+      await showDriverSuccessDialog(
+        context,
+        message: l10n.screenChangePasswordSuccess,
+        buttonLabel: l10n.dialogAcknowledgeBtn,
+      );
+      if (!mounted) return;
       context.pop();
       return;
     }
@@ -154,8 +157,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem = Theme.of(context).extension<HamoulaDriverSemanticTheme>() ??
+        HamoulaDriverSemanticTheme.light;
     return Scaffold(
-      backgroundColor: DriverColors.background,
+      backgroundColor: sem.canvas,
       appBar: AppBar(title: Text(l10n.screenChangePasswordTitle)),
       body: SafeArea(
         child: ListView(

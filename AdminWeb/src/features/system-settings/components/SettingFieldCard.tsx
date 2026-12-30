@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SystemSettingItemDto } from '../../../shared/api/systemSettingsApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -45,6 +45,7 @@ export function SettingFieldCard({
   const { t, i18n } = useTranslation(['admin']);
   const isAr = !i18n.language.startsWith('en');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [showSecret, setShowSecret] = useState(false);
 
   const label = isAr ? setting.nameAr : setting.nameEn;
   const description = isAr ? setting.descriptionAr : setting.descriptionEn;
@@ -59,6 +60,7 @@ export function SettingFieldCard({
   const isTemplate = isSmsTemplateKey(setting.key);
   const isGatewayUrl = setting.key === 'identity.sms_gateway.base_url';
   const isColorSetting = isHexColorSettingKey(setting.key);
+  const isSecretSaved = setting.isSensitive && setting.valueText === '••••••••';
   const normalizedHexColor = HEX_COLOR_PATTERN.test(draftValue.trim())
     ? draftValue.trim().toUpperCase()
     : '#4338CA';
@@ -275,6 +277,54 @@ export function SettingFieldCard({
       );
     }
 
+    if (setting.isSensitive) {
+      return (
+        <div
+          className={[
+            'flex min-h-[42px] items-stretch overflow-hidden rounded-[6px] border bg-[#FFFFFF] transition-colors focus-within:border-[#0054A6] focus-within:ring-2 focus-within:ring-[#0054A6]/20 dark:bg-[#0F172A] dark:focus-within:border-[#80ACE0]',
+            hasError ? 'border-[#DC2626]' : 'border-[#CBD5E1] dark:border-[#334155]',
+          ].join(' ')}
+        >
+          <input
+            id={inputId}
+            type={showSecret ? 'text' : 'password'}
+            dir="ltr"
+            autoComplete="new-password"
+            value={draftValue}
+            disabled={isReadOnly}
+            placeholder={
+              isSecretSaved
+                ? t('admin:systemSettings.sensitive.savedPlaceholder')
+                : t('admin:systemSettings.sensitive.emptyPlaceholder')
+            }
+            aria-invalid={hasError}
+            aria-describedby={hasError ? errorId : undefined}
+            onFocus={() => onFocusField(setting.key)}
+            onChange={(e) => onChange(setting.key, e.target.value)}
+            className="min-h-[40px] min-w-0 flex-1 bg-transparent px-3 font-mono text-[13.5px] font-semibold text-[#14213D] outline-none placeholder:font-sans placeholder:text-[12.5px] placeholder:font-normal placeholder:text-[#94A3B8] disabled:cursor-not-allowed disabled:opacity-60 dark:text-[#F1F5F9] dark:placeholder:text-[#64748B]"
+          />
+          <button
+            type="button"
+            disabled={isReadOnly}
+            aria-label={
+              showSecret
+                ? t('admin:systemSettings.sensitive.hideSecret')
+                : t('admin:systemSettings.sensitive.showSecret')
+            }
+            title={
+              showSecret
+                ? t('admin:systemSettings.sensitive.hideSecret')
+                : t('admin:systemSettings.sensitive.showSecret')
+            }
+            onClick={() => setShowSecret((prev) => !prev)}
+            className="flex shrink-0 cursor-pointer items-center justify-center border-s border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#14213D] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#94A3B8] dark:hover:bg-[#334155] dark:hover:text-[#F1F5F9]"
+          >
+            <AppIcon name={showSecret ? 'eyeOff' : 'eye'} size="sm" />
+          </button>
+        </div>
+      );
+    }
+
     return (
       <input
         id={inputId}
@@ -456,6 +506,23 @@ export function SettingFieldCard({
                 {t('admin:systemSettings.badges.modified')}
               </span>
             )}
+            {setting.isSensitive && (
+              <span
+                className={[
+                  'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold',
+                  isSecretSaved
+                    ? 'bg-[#DCFCE7] text-[#15803D] dark:bg-emerald-500/15 dark:text-emerald-300'
+                    : 'bg-[#F1F5F9] text-[#64748B] dark:bg-[#334155] dark:text-[#94A3B8]',
+                ].join(' ')}
+              >
+                <AppIcon name={isSecretSaved ? 'checkCircle' : 'lock'} size="xs" />
+                <span>
+                  {isSecretSaved
+                    ? t('admin:systemSettings.sensitive.savedBadge')
+                    : t('admin:systemSettings.sensitive.emptyBadge')}
+                </span>
+              </span>
+            )}
             {!setting.isEditable && (
               <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-semibold text-[#64748B] dark:bg-[#334155] dark:text-[#94A3B8]">
                 {t('admin:systemSettings.badges.protected')}
@@ -474,44 +541,54 @@ export function SettingFieldCard({
           <div className="w-full">{renderControl()}</div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#64748B] dark:text-[#94A3B8]">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {isNumeric &&
-                setting.minNumericValue !== null &&
-                setting.maxNumericValue !== null && (
+            {setting.isSensitive ? (
+              <span>
+                {isSecretSaved
+                  ? t('admin:systemSettings.sensitive.savedHint')
+                  : t('admin:systemSettings.sensitive.emptyHint')}
+              </span>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {isNumeric &&
+                    setting.minNumericValue !== null &&
+                    setting.maxNumericValue !== null && (
+                      <span>
+                        {t('admin:systemSettings.hints.allowedRange')}:{' '}
+                        <span dir="ltr" className="font-mono font-semibold tabular-nums text-[#14213D] dark:text-[#F1F5F9]">
+                          {setting.minNumericValue} – {setting.maxNumericValue}
+                        </span>
+                      </span>
+                    )}
                   <span>
-                    {t('admin:systemSettings.hints.allowedRange')}:{' '}
-                    <span dir="ltr" className="font-mono font-semibold tabular-nums text-[#14213D] dark:text-[#F1F5F9]">
-                      {setting.minNumericValue} – {setting.maxNumericValue}
+                    {t('admin:systemSettings.hints.defaultValue')}:{' '}
+                    <span
+                      dir={defaultDisplay.isNumericOrCode ? 'ltr' : undefined}
+                      className={
+                        defaultDisplay.isNumericOrCode
+                          ? 'font-mono font-semibold tabular-nums text-[#475569] dark:text-[#CBD5E1]'
+                          : 'font-semibold text-[#475569] dark:text-[#CBD5E1]'
+                      }
+                    >
+                      {defaultDisplay.text}
                     </span>
                   </span>
-                )}
-              <span>
-                {t('admin:systemSettings.hints.defaultValue')}:{' '}
-                <span
-                  dir={defaultDisplay.isNumericOrCode ? 'ltr' : undefined}
-                  className={
-                    defaultDisplay.isNumericOrCode
-                      ? 'font-mono font-semibold tabular-nums text-[#475569] dark:text-[#CBD5E1]'
-                      : 'font-semibold text-[#475569] dark:text-[#CBD5E1]'
-                  }
-                >
-                  {defaultDisplay.text}
-                </span>
-              </span>
-            </div>
+                </div>
 
-            {!isReadOnly && differsFromDefault && (
-              <button
-                type="button"
-                onClick={() => {
-                  onFocusField(setting.key);
-                  onResetToDefault(setting);
-                }}
-                className="inline-flex cursor-pointer items-center gap-1 text-[11.5px] font-bold text-[#0054A6] hover:underline dark:text-[#80ACE0]"
-              >
-                <AppIcon name="rotateCcw" size="xs" />
-                <span>{t('admin:systemSettings.actions.restoreDefault')}</span>
-              </button>
+                {!isReadOnly && differsFromDefault && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onFocusField(setting.key);
+                      onResetToDefault(setting);
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 text-[11.5px] font-bold text-[#0054A6] hover:underline dark:text-[#80ACE0]"
+                  >
+                    <AppIcon name="rotateCcw" size="xs" />
+                    <span>{t('admin:systemSettings.actions.restoreDefault')}</span>
+                  </button>
+                )}
+              </>
             )}
           </div>
 

@@ -90,7 +90,10 @@ public sealed class OtpChallengeDispatcher(
                 brand,
                 template,
                 policy.GatewayBaseUrl,
-                policy.GatewayTimeoutSeconds),
+                policy.GatewayTimeoutSeconds,
+                policy.GatewayUsername,
+                policy.GatewayPassword,
+                policy.GatewayDeviceId),
             cancellationToken);
 
         if (sendResult.IsFailure)

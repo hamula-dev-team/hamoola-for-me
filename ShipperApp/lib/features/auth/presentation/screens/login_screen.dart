@@ -51,6 +51,7 @@ class _LoginScreenState extends State<LoginScreen> {
   late final LoginController _controller;
   late final TapGestureRecognizer _registerLinkRecognizer;
   bool _isSubmitting = false;
+  bool _sessionExpiredDialogShown = false;
 
   @override
   void initState() {
@@ -63,6 +64,18 @@ class _LoginScreenState extends State<LoginScreen> {
         languageCode: widget.localeController.locale.languageCode,
       ),
     );
+    if (widget.sessionExpiredNotice) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _sessionExpiredDialogShown) return;
+        _sessionExpiredDialogShown = true;
+        unawaited(
+          showShipperSystemErrorDialog(
+            context,
+            message: context.l10n.screenLoginSessionExpiredNotice,
+          ),
+        );
+      });
+    }
   }
 
   Future<void> _hydrateRememberedPhone() async {
@@ -160,13 +173,6 @@ class _LoginScreenState extends State<LoginScreen> {
               Ok<PublicAuthPolicy>(:final value) => value,
               Failure<PublicAuthPolicy>() => const PublicAuthPolicy(),
             };
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(resolveAuthFailureMessage(context.l10n, failure)),
-                ),
-              );
             await context.push(
               '/otp',
               extra: OtpVerificationArgs(
@@ -237,9 +243,12 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
 
     return Scaffold(
-      backgroundColor: ShipperColors.background,
+      backgroundColor: sem.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -295,45 +304,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
-                          const SizedBox(height: 24),
-                          if (widget.sessionExpiredNotice) ...[
-                            Container(
-                              padding: const EdgeInsetsDirectional.all(12),
-                              decoration: BoxDecoration(
-                                color: ShipperColors.softBlueBadgeBg,
-                                borderRadius: BorderRadius.circular(
-                                  ShipperRadii.input,
-                                ),
-                                border: Border.all(
-                                  color: ShipperColors.blueCardBorder,
-                                  width: 1.2,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  const AppIcon(
-                                    AppIconName.lockShield,
-                                    size: AppIconSize.md,
-                                    color: ShipperColors.primary,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      l10n.screenLoginSessionExpiredNotice,
-                                      style: const TextStyle(
-                                        fontFamily: ShipperTheme.fontFamily,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: ShipperColors.textPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                          ] else
-                            const SizedBox(height: 8),
+                          const SizedBox(height: 32),
                           PhoneCountryRow(
                             phoneFieldKey: _fieldKeys[LoginField.phone]!,
                             phoneController: _controller.phoneController,
@@ -378,7 +349,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ? AppIconName.eye
                                         : AppIconName.eyeOff,
                                     size: AppIconSize.md,
-                                    color: ShipperColors.textSecondary,
+                                    color: sem.textSecondary,
                                   ),
                                 ),
                               ),
@@ -399,11 +370,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               child: Text(
                                 l10n.screenLoginForgotPassword,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: ShipperTheme.fontFamily,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: ShipperColors.primary,
+                                  color: sem.primary,
                                 ),
                               ),
                             ),
@@ -427,19 +398,19 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: Text.rich(
                               TextSpan(
                                 text: l10n.screenLoginRegisterPrompt,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: ShipperTheme.fontFamily,
                                   fontSize: 13.5,
-                                  color: ShipperColors.textSecondary,
+                                  color: sem.textSecondary,
                                 ),
                                 children: [
                                   TextSpan(
                                     text: l10n.screenLoginRegisterLink,
                                     recognizer: _registerLinkRecognizer,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: ShipperTheme.fontFamily,
                                       fontWeight: FontWeight.w700,
-                                      color: ShipperColors.primary,
+                                      color: sem.primary,
                                     ),
                                   ),
                                 ],

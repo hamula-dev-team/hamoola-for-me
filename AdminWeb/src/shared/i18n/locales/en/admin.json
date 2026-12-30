@@ -1121,6 +1121,37 @@
       "invalidUrl": "Please enter a valid HTTP or HTTPS URL for the SMS gateway.",
       "invalidHexColor": "Please enter a valid HEX color like #F59E0B or pick one from the palette.",
       "reasonRequired": "Please enter an audit reason of at least 3 characters."
+    },
+    "sensitive": {
+      "savedBadge": "Saved — type a new value to replace",
+      "emptyBadge": "Not set",
+      "savedPlaceholder": "Type a new value to replace...",
+      "emptyPlaceholder": "Enter secret value...",
+      "savedHint": "Saved — type a new value to replace (leave unchanged to keep current secret).",
+      "emptyHint": "Not set — enter a new secret value if required.",
+      "showSecret": "Show secret value",
+      "hideSecret": "Hide secret value"
+    },
+    "smsTest": {
+      "title": "Test SMS Gateway",
+      "subtitle": "Send a test SMS to verify gateway connectivity and active settings.",
+      "phoneLabel": "Test Phone Number",
+      "phonePlaceholder": "+967770000000",
+      "messageLabel": "Test Message (Optional)",
+      "messagePlaceholder": "Enter a custom message or leave default...",
+      "defaultMessage": "Hamoola Admin test message to verify SMS gateway connectivity.",
+      "sendButton": "Send Test SMS",
+      "sending": "Sending...",
+      "successToast": "Test SMS sent successfully via the SMS gateway.",
+      "failedToast": "Failed to send test SMS via the SMS gateway.",
+      "resultDelivered": "Test SMS delivered successfully",
+      "resultFailed": "Test SMS delivery failed",
+      "endpointLabel": "Endpoint",
+      "detailLabel": "Detail",
+      "validation": {
+        "phoneRequired": "Please enter a phone number to test.",
+        "invalidPhone": "Please enter a valid phone number (e.g. +967770000000)."
+      }
     }
   },
   "departments": {

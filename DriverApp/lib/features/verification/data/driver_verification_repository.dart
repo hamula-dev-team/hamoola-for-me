@@ -18,9 +18,14 @@ final class DriverApiOk<T> extends DriverApiResult<T> {
 }
 
 final class DriverApiFailure<T> extends DriverApiResult<T> {
-  const DriverApiFailure(this.message, {this.code});
+  const DriverApiFailure(
+    this.message, {
+    this.code,
+    this.retryAfterSeconds,
+  });
   final String message;
   final String? code;
+  final int? retryAfterSeconds;
 }
 
 abstract interface class DriverVerificationRepository {
@@ -59,7 +64,7 @@ class HttpDriverVerificationRepository implements DriverVerificationRepository {
       fetchNationalities() async {
     return _safeCall(() async {
       final response = await httpClient.get(AppApiConfig.nationalitiesUri());
-      return _decode(response.statusCode, response.body, (data) {
+      return _decode(response, (data) {
         if (data is! List) return const <DriverNationalityItem>[];
         return data
             .whereType<Map<String, dynamic>>()
@@ -77,7 +82,7 @@ class HttpDriverVerificationRepository implements DriverVerificationRepository {
       final response = await httpClient.get(
         AppApiConfig.verificationDriverMeUri(),
       );
-      return _decode(response.statusCode, response.body, (data) {
+      return _decode(response, (data) {
         if (data is! Map<String, dynamic>) {
           return const DriverVerificationState(status: 'NOT_SUBMITTED');
         }
@@ -95,19 +100,23 @@ class HttpDriverVerificationRepository implements DriverVerificationRepository {
       if (trimmed.isEmpty) {
         return const DriverApiFailure<Uint8List>('', code: 'http.400');
       }
-      final Uri uri;
-      if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-        uri = Uri.parse(trimmed);
-      } else if (trimmed.startsWith('/')) {
-        uri = Uri.parse('${AppApiConfig.baseUrl}$trimmed');
-      } else {
-        uri = Uri.parse(
-          '${AppApiConfig.baseUrl}/api/v1/verification/documents/$trimmed/stream',
-        );
-      }
+      final uri = trimmed.contains('/')
+          ? AppApiConfig.resolveUri(trimmed)
+          : AppApiConfig.verificationDocumentStreamUri(trimmed);
       final response = await httpClient.getBytes(uri);
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return DriverApiOk<Uint8List>(response.bodyBytes);
+      }
+      if (response.statusCode == 429) {
+        final retryAfter = parseRetryAfterSeconds(response.headers);
+        return DriverApiFailure<Uint8List>(
+          resolveRateLimitMessage(
+            languageCode: httpClient.languageCode,
+            retryAfterSeconds: retryAfter,
+          ),
+          code: 'http.429',
+          retryAfterSeconds: retryAfter,
+        );
       }
       return DriverApiFailure<Uint8List>(
         '',
@@ -175,7 +184,7 @@ class HttpDriverVerificationRepository implements DriverVerificationRepository {
       });
 
       final response = await http.Response.fromStream(streamed);
-      return _decode(response.statusCode, response.body, (data) {
+      return _decode(response, (data) {
         if (data is! Map<String, dynamic>) {
           return const DriverVerificationState(status: 'SUBMITTED');
         }
@@ -203,25 +212,40 @@ class HttpDriverVerificationRepository implements DriverVerificationRepository {
   }
 
   DriverApiResult<T> _decode<T>(
-    int statusCode,
-    String body,
+    http.Response response,
     T Function(dynamic data) parser,
   ) {
+    final statusCode = response.statusCode;
+    final body = response.body;
     final ok = statusCode >= 200 && statusCode < 300;
+    String? decodedCode;
+    String? decodedMessage;
     try {
       final decoded = body.trim().isEmpty ? null : jsonDecode(body);
       if (decoded is Map<String, dynamic>) {
         if (ok && decoded['success'] != false) {
           return DriverApiOk<T>(parser(decoded['data']));
         }
-        return DriverApiFailure<T>(
-          (decoded['message'] ?? '').toString(),
-          code: decoded['code']?.toString() ?? 'http.$statusCode',
-        );
+        decodedCode = decoded['code']?.toString();
+        decodedMessage = decoded['message']?.toString();
       }
     } catch (_) {
       // Fallback below.
     }
-    return DriverApiFailure<T>('', code: 'http.$statusCode');
+    if (statusCode == 429) {
+      final retryAfter = parseRetryAfterSeconds(response.headers);
+      return DriverApiFailure<T>(
+        resolveRateLimitMessage(
+          languageCode: httpClient.languageCode,
+          retryAfterSeconds: retryAfter,
+        ),
+        code: decodedCode ?? 'http.429',
+        retryAfterSeconds: retryAfter,
+      );
+    }
+    return DriverApiFailure<T>(
+      decodedMessage ?? '',
+      code: decodedCode ?? 'http.$statusCode',
+    );
   }
 }

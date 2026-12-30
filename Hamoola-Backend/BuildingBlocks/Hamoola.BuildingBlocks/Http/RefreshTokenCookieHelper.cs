@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Hamoola.BuildingBlocks.Security;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Hamoola.BuildingBlocks.Http;
 
@@ -117,15 +119,7 @@ public static class RefreshTokenCookieHelper
         httpContext.Response.Cookies.Append(
             cookieName,
             refreshToken,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = httpContext.Request.IsHttps,
-                SameSite = SameSiteMode.Lax,
-                Path = cookiePath,
-                Expires = expiresAt,
-                IsEssential = true
-            });
+            BuildRefreshCookieOptions(httpContext, cookiePath, expiresAt));
     }
 
     /// <summary>Deletes the refresh token cookie upon sign-out or revoked refresh.</summary>
@@ -136,13 +130,26 @@ public static class RefreshTokenCookieHelper
     {
         httpContext.Response.Cookies.Delete(
             cookieName,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = httpContext.Request.IsHttps,
-                SameSite = SameSiteMode.Lax,
-                Path = cookiePath,
-                IsEssential = true
-            });
+            BuildRefreshCookieOptions(httpContext, cookiePath));
+    }
+
+    private static CookieOptions BuildRefreshCookieOptions(
+        HttpContext httpContext,
+        string cookiePath,
+        DateTimeOffset? expiresAt = null)
+    {
+        var hostEnvironment = httpContext.RequestServices?.GetService<IHostEnvironment>();
+        var isDevelopment = hostEnvironment?.IsDevelopment() ?? false;
+        var useCrossSiteCookie = !isDevelopment;
+
+        return new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = useCrossSiteCookie || httpContext.Request.IsHttps,
+            SameSite = useCrossSiteCookie ? SameSiteMode.None : SameSiteMode.Lax,
+            Path = cookiePath,
+            Expires = expiresAt,
+            IsEssential = true
+        };
     }
 }

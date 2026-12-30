@@ -9,6 +9,8 @@ namespace Hamoola.Modules.Staff.Domain.Entities;
 /// </summary>
 public sealed class SystemSetting
 {
+    public const string MaskedSecretSentinel = "••••••••";
+
     private SystemSetting() { }
 
     public string Key { get; private set; } = string.Empty;
@@ -105,6 +107,11 @@ public sealed class SystemSetting
         UpdatedAt = updatedAt;
 
         return Result.Success(oldValue);
+    }
+
+    internal void ApplyProtectedValue(string protectedValueText)
+    {
+        ValueText = protectedValueText;
     }
 
     private bool IsWithinNumericBounds(decimal value)

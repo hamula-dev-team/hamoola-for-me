@@ -979,5 +979,18 @@
   "screenVerifyDriverPhotoLoadError": "Unable to load photo",
   "@screenVerifyDriverPhotoLoadError": { "description": "Fallback text when protected photo stream fails to load." },
   "commonCountryYemen": "Yemen",
-  "@commonCountryYemen": { "description": "Fallback country/nationality label for Yemen." }
+  "@commonCountryYemen": { "description": "Fallback country/nationality label for Yemen." },
+  "screenOtpDeviceVerificationHeading": "Verify Device",
+  "@screenOtpDeviceVerificationHeading": { "description": "Heading on OTP verification screen when verifying a new device." },
+  "screenOtpDeviceVerificationCta": "Verify & Sign In",
+  "@screenOtpDeviceVerificationCta": { "description": "Primary CTA button on OTP verification screen for device verification." },
+  "errorRateLimitWithSeconds": "Too many attempts. Please wait {seconds} seconds and try again.",
+  "@errorRateLimitWithSeconds": {
+    "description": "Rate limit message when HTTP 429 includes Retry-After seconds.",
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
+  "errorRateLimitGeneric": "Too many attempts. Please wait a moment and try again.",
+  "@errorRateLimitGeneric": { "description": "Rate limit message when HTTP 429 does not include a valid Retry-After header." }
 }

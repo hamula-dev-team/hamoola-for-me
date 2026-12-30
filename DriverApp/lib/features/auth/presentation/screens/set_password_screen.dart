@@ -150,14 +150,12 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
         return;
       }
 
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            backgroundColor: DriverColors.success,
-            content: Text(context.l10n.screenSetPasswordResetSuccess),
-          ),
-        );
+      await showDriverSuccessDialog(
+        context,
+        message: context.l10n.screenSetPasswordResetSuccess,
+        buttonLabel: context.l10n.dialogAcknowledgeBtn,
+      );
+      if (!mounted) return;
       context.go('/login');
     } finally {
       if (mounted) {

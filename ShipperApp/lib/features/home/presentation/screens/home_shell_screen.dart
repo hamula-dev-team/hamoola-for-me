@@ -8,6 +8,7 @@ import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/l10n/locale_controller.dart';
 import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
+import 'package:shipper_app/features/auth/data/auth_repository.dart';
 import 'package:shipper_app/features/home/presentation/widgets/home_tab_view.dart';
 import 'package:shipper_app/features/home/presentation/widgets/secondary_tab_views.dart';
 import 'package:shipper_app/features/shipments/presentation/screens/my_shipments_screen.dart';
@@ -20,10 +21,12 @@ class HomeShellScreen extends StatefulWidget {
     super.key,
     required this.localeController,
     required this.sessionController,
+    this.authRepository,
   });
 
   final LocaleController localeController;
   final ShipperSessionController sessionController;
+  final AuthRepository? authRepository;
 
   @override
   State<HomeShellScreen> createState() => _HomeShellScreenState();
@@ -103,10 +106,13 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     return ListenableBuilder(
       listenable: widget.sessionController,
       builder: (context, _) {
+        final sem =
+            Theme.of(context).extension<HamoulaSemanticTheme>() ??
+            HamoulaSemanticTheme.light;
         return PopScope(
           canPop: true,
           child: Scaffold(
-          backgroundColor: ShipperColors.background,
+          backgroundColor: sem.canvas,
           body: SafeArea(
             bottom: false,
             child: IndexedStack(
@@ -126,17 +132,18 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 AccountTabView(
                   localeController: widget.localeController,
                   sessionController: widget.sessionController,
+                  authRepository: widget.authRepository,
                   onSelectTab: _selectTab,
                 ),
               ],
             ),
           ),
           bottomNavigationBar: DecoratedBox(
-            decoration: const BoxDecoration(
-              color: ShipperColors.surface,
+            decoration: BoxDecoration(
+              color: sem.surface,
               border: Border(
                 top: BorderSide(
-                  color: ShipperColors.borderSubtle,
+                  color: sem.borderSubtle,
                   width: 1.0,
                 ),
               ),
@@ -153,8 +160,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                     final tab = tabs[index];
                     final isSelected = _selectedIndex == index;
                     final itemColor = isSelected
-                        ? ShipperColors.primary
-                        : ShipperColors.textSecondary;
+                        ? sem.primary
+                        : sem.textSecondary;
 
                     return Expanded(
                       child: Semantics(

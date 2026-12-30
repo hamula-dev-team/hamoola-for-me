@@ -18,6 +18,7 @@ import {
   type ModifiedSettingDiff,
 } from '../components/AuditConfirmModal.tsx';
 import { SettingFieldCard } from '../components/SettingFieldCard.tsx';
+import { SmsGatewayTestCard } from '../components/SmsGatewayTestCard.tsx';
 import {
   type SettingValidationError,
   type TemplatePreviewContext,
@@ -183,9 +184,16 @@ export function SystemSettingsPage() {
     const changes: ModifiedSettingDiff[] = [];
     for (const item of orderedSettings) {
       const draft = drafts[item.key];
-      if (draft !== undefined && draft !== item.valueText) {
-        changes.push({ setting: item, newValue: draft.trim() });
+      if (draft === undefined || draft === item.valueText) {
+        continue;
       }
+      if (item.isSensitive) {
+        const trimmed = draft.trim();
+        if (trimmed === '' || trimmed === '••••••••') {
+          continue;
+        }
+      }
+      changes.push({ setting: item, newValue: draft.trim() });
     }
     return changes;
   }, [orderedSettings, drafts]);
@@ -585,6 +593,13 @@ export function SystemSettingsPage() {
                     />
                   ))}
                 </div>
+
+                {section.code === 'SMS_GATEWAY' && canManage && accessToken && (
+                  <SmsGatewayTestCard
+                    accessToken={accessToken}
+                    language={i18n.language}
+                  />
+                )}
               </section>
             );
           })}

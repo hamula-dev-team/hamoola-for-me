@@ -858,6 +858,7 @@ String resolveAuthFailureMessage(
     'http.403' => l10n.errorHttpForbidden,
     'http.404' => l10n.errorHttpNotFound,
     'http.409' => l10n.errorHttpConflict,
+    'http.429' => l10n.errorRateLimited,
     _ when (failure.code ?? '').startsWith('http.5') =>
       l10n.errorHttpServerError,
     _ => l10n.errorUnknown,

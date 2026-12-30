@@ -507,6 +507,10 @@ void main() {
     await tester.tap(saveBtn);
     await tester.pumpAndSettle();
 
+    expect(find.text('تم حفظ كلمة المرور الجديدة بنجاح. يمكنك تسجيل الدخول الآن.'), findsOneWidget);
+    await tester.tap(find.text('حسنا'));
+    await tester.pumpAndSettle();
+
     expect(authRepo.lastResetSetupToken, 'reset-tok-xyz');
     expect(authRepo.lastResetPassword, 'NewPass1234');
     expect(find.byType(LoginScreen), findsOneWidget);

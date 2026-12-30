@@ -74,6 +74,20 @@ public sealed class UpdateSystemSettingHandler(
                 DomainError.Conflict(StaffErrors.SystemSettingsUpdateConcurrencyConflict));
         }
 
+        if (entity.IsSensitive && IsSensitiveSecretUnchanged(command.ValueText))
+        {
+            if (!entity.IsEditable)
+            {
+                return Result.Failure<SystemSettingDto>(
+                    DomainError.Forbidden(StaffErrors.SystemSettingsUpdateReadOnly));
+            }
+
+            var existingDto = await repository.GetByKeyAsync(normalizedKey, cancellationToken);
+            return existingDto is not null
+                ? Result.Success(existingDto)
+                : Result.Failure<SystemSettingDto>(DomainError.NotFound(StaffErrors.SystemSettingsUpdateNotFound));
+        }
+
         var updateResult = entity.TryUpdateValue(
             command.ValueText,
             command.ActorStaffId,
@@ -133,6 +147,7 @@ public sealed class UpdateSystemSettingHandler(
         var nowUtc = timeProvider.GetUtcNow();
         var seenKeys = new HashSet<string>(StringComparer.Ordinal);
         var prepared = new List<(SystemSetting Setting, int ExpectedVersion, string OldValue)>(command.Items.Count);
+        var orderedKeys = new List<string>(command.Items.Count);
         var hasVerificationQueueChange = false;
 
         foreach (var item in command.Items)
@@ -170,6 +185,19 @@ public sealed class UpdateSystemSettingHandler(
                     DomainError.Conflict(StaffErrors.SystemSettingsUpdateConcurrencyConflict));
             }
 
+            orderedKeys.Add(entity.Key);
+
+            if (entity.IsSensitive && IsSensitiveSecretUnchanged(item.ValueText))
+            {
+                if (!entity.IsEditable)
+                {
+                    return Result.Failure<IReadOnlyList<SystemSettingDto>>(
+                        DomainError.Forbidden(StaffErrors.SystemSettingsUpdateReadOnly));
+                }
+
+                continue;
+            }
+
             var updateResult = entity.TryUpdateValue(item.ValueText, command.ActorStaffId, nowUtc);
             if (updateResult.IsFailure)
             {
@@ -184,16 +212,19 @@ public sealed class UpdateSystemSettingHandler(
             prepared.Add((entity, item.ExpectedVersion, updateResult.Value));
         }
 
-        var saved = await repository.SaveBatchUpdatedSettingsAsync(
-            prepared,
-            command.ActorStaffId,
-            command.Reason,
-            cancellationToken);
-
-        if (!saved)
+        if (prepared.Count > 0)
         {
-            return Result.Failure<IReadOnlyList<SystemSettingDto>>(
-                DomainError.Conflict(StaffErrors.SystemSettingsUpdateConcurrencyConflict));
+            var saved = await repository.SaveBatchUpdatedSettingsAsync(
+                prepared,
+                command.ActorStaffId,
+                command.Reason,
+                cancellationToken);
+
+            if (!saved)
+            {
+                return Result.Failure<IReadOnlyList<SystemSettingDto>>(
+                    DomainError.Conflict(StaffErrors.SystemSettingsUpdateConcurrencyConflict));
+            }
         }
 
         if (hasVerificationQueueChange)
@@ -201,10 +232,10 @@ public sealed class UpdateSystemSettingHandler(
             queueNotifier?.NotifyQueueChanged("SETTINGS_UPDATED");
         }
 
-        var updatedDtos = new List<SystemSettingDto>(prepared.Count);
-        foreach (var (setting, _, _) in prepared)
+        var updatedDtos = new List<SystemSettingDto>(orderedKeys.Count);
+        foreach (var key in orderedKeys)
         {
-            var dto = await repository.GetByKeyAsync(setting.Key, cancellationToken);
+            var dto = await repository.GetByKeyAsync(key, cancellationToken);
             if (dto is not null)
             {
                 updatedDtos.Add(dto);
@@ -213,4 +244,8 @@ public sealed class UpdateSystemSettingHandler(
 
         return Result.Success<IReadOnlyList<SystemSettingDto>>(updatedDtos);
     }
+
+    private static bool IsSensitiveSecretUnchanged(string? valueText)
+        => string.IsNullOrWhiteSpace(valueText) ||
+           string.Equals(valueText.Trim(), SystemSetting.MaskedSecretSentinel, StringComparison.Ordinal);
 }

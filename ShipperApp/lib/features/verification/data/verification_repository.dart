@@ -249,8 +249,10 @@ class HttpVerificationRepository implements VerificationRepository {
       }
       return Failure<Uint8List>(
         extractApiMessage(response.body) ?? '',
-        code:
-            extractApiErrorCode(response.body) ?? 'http.${response.statusCode}',
+        code: response.statusCode == 429
+            ? 'http.429'
+            : (extractApiErrorCode(response.body) ??
+                'http.${response.statusCode}'),
       );
     });
   }
@@ -304,7 +306,9 @@ class HttpVerificationRepository implements VerificationRepository {
         }
         return Failure<T>(
           extractApiMessage(body) ?? '',
-          code: extractApiErrorCode(body) ?? 'http.$statusCode',
+          code: statusCode == 429
+              ? 'http.429'
+              : (extractApiErrorCode(body) ?? 'http.$statusCode'),
         );
       }
     } catch (_) {

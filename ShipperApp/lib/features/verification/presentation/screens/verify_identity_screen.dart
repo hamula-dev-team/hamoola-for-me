@@ -195,13 +195,19 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
             (code: 'OM', label: l10n.screenVerifyNationalityOman),
           ];
 
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
     final chosen = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: ShipperColors.surface,
+      backgroundColor: sem.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) {
+        final sheetSem =
+            Theme.of(sheetContext).extension<HamoulaSemanticTheme>() ??
+            HamoulaSemanticTheme.light;
         return SafeArea(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 420),
@@ -213,11 +219,11 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                 children: [
                   Text(
                     l10n.screenVerifyNationalityPlaceholder,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: ShipperTheme.fontFamily,
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: ShipperColors.textPrimary,
+                      color: sheetSem.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -227,18 +233,18 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                           const EdgeInsetsDirectional.symmetric(horizontal: 8),
                       title: Text(
                         item.label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: ShipperTheme.fontFamily,
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
-                          color: ShipperColors.textPrimary,
+                          color: sheetSem.textPrimary,
                         ),
                       ),
                       trailing: _controller.nationalityCode == item.code
-                          ? const AppIcon(
+                          ? AppIcon(
                               AppIconName.check,
                               size: AppIconSize.sm,
-                              color: ShipperColors.primary,
+                              color: sheetSem.primary,
                             )
                           : null,
                       onTap: () => Navigator.of(sheetContext).pop(item.code),
@@ -278,14 +284,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
       _controller.setCapturedPhoto(field, photo);
     } on PhotoCaptureException {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            backgroundColor: ShipperColors.error,
-            content: Text(context.l10n.screenVerifyPhotoPickError),
-          ),
-        );
+      await showShipperSystemErrorDialog(
+        context,
+        message: context.l10n.screenVerifyPhotoPickError,
+      );
     } finally {
       await _controller.clearPendingCameraContext();
       if (mounted) {
@@ -464,19 +466,22 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
 
     return PopScope(
       canPop: true,
       child: Scaffold(
-        backgroundColor: ShipperColors.background,
+        backgroundColor: sem.canvas,
         appBar: AppBar(
-          backgroundColor: ShipperColors.surface,
+          backgroundColor: sem.surface,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           centerTitle: true,
-          bottom: const PreferredSize(
-            preferredSize: Size.fromHeight(1.0),
-            child: Divider(height: 1.0, color: ShipperColors.borderDefault),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1.0),
+            child: Divider(height: 1.0, color: sem.borderDefault),
           ),
           leading: IconButton(
             onPressed: () {
@@ -486,20 +491,20 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                 context.go('/home');
               }
             },
-            icon: const AppIcon(
+            icon: AppIcon(
               AppIconName.arrowBack,
               size: AppIconSize.md,
-              color: ShipperColors.textPrimary,
+              color: sem.textPrimary,
               matchTextDirection: true,
             ),
           ),
           title: Text(
             l10n.screenVerifyAccountTitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: ShipperTheme.fontFamily,
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: ShipperColors.textPrimary,
+              color: sem.textPrimary,
             ),
           ),
         ),
@@ -537,11 +542,11 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                           children: [
                             Text(
                               l10n.screenVerifySectionHeading,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: ShipperTheme.fontFamily,
                                 fontSize: 22,
                                 fontWeight: FontWeight.w700,
-                                color: ShipperColors.textPrimary,
+                                color: sem.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 14),
@@ -740,20 +745,23 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                                     double.infinity,
                                     ShipperSizes.ctaHeight,
                                   ),
-                                  backgroundColor: ShipperColors.primary,
-                                  foregroundColor: Colors.white,
+                                  backgroundColor: sem.primary,
+                                  foregroundColor:
+                                      Theme.of(context).colorScheme.onPrimary,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   elevation: 0,
                                 ),
                                 child: _isSubmitting
-                                    ? const SizedBox(
+                                    ? SizedBox(
                                         width: 22,
                                         height: 22,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2.2,
-                                          color: Colors.white,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onPrimary,
                                         ),
                                       )
                                     : Text(
@@ -899,6 +907,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
     List<TextInputFormatter>? inputFormatters,
     bool forceLtr = false,
   }) {
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
     final errorText = _resolveErrorMessage(field);
     return TextField(
       key: _fieldKeys[field],
@@ -910,46 +922,46 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
       textInputAction: textInputAction,
       inputFormatters: inputFormatters,
       textDirection: forceLtr ? TextDirection.ltr : null,
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: ShipperTheme.fontFamily,
         fontSize: 14,
         fontWeight: FontWeight.w600,
-        color: ShipperColors.textPrimary,
+        color: sem.textPrimary,
       ),
       decoration: InputDecoration(
         hintText: hint,
         errorText: errorText,
         filled: true,
-        fillColor: ShipperColors.surface,
+        fillColor: sem.surface,
         contentPadding: const EdgeInsetsDirectional.symmetric(
           horizontal: 14,
           vertical: 14,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: ShipperColors.borderStrong,
+          borderSide: BorderSide(
+            color: sem.borderDefault,
             width: 1.2,
           ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: ShipperColors.primary,
+          borderSide: BorderSide(
+            color: sem.primary,
             width: 1.8,
           ),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: ShipperColors.error,
+          borderSide: BorderSide(
+            color: errorColor,
             width: 1.3,
           ),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: ShipperColors.error,
+          borderSide: BorderSide(
+            color: errorColor,
             width: 1.8,
           ),
         ),
@@ -959,16 +971,19 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
 
   Widget _buildReadOnlyDocType() {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
     return Container(
       padding: const EdgeInsetsDirectional.symmetric(
         horizontal: 14,
         vertical: 10,
       ),
       decoration: BoxDecoration(
-        color: ShipperColors.readOnlyPillBg,
+        color: sem.surfaceSubtle,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: ShipperColors.borderDefault,
+          color: sem.borderDefault,
           width: 1.2,
         ),
       ),
@@ -977,21 +992,21 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
         children: [
           Text(
             l10n.screenVerifyDocTypeLabel,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: ShipperTheme.fontFamily,
               fontSize: 11.5,
               fontWeight: FontWeight.w500,
-              color: ShipperColors.textSecondary,
+              color: sem.textSecondary,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             l10n.screenVerifyDocTypeValue,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: ShipperTheme.fontFamily,
               fontSize: 14.5,
               fontWeight: FontWeight.w700,
-              color: ShipperColors.textPrimary,
+              color: sem.textPrimary,
             ),
           ),
         ],
@@ -1001,6 +1016,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
 
   Widget _buildNationalityField() {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
     final selectedLabel =
         _resolveNationalityLabel(_controller.nationalityCode);
     final errorText = _resolveErrorMessage(VerifyIdentityField.nationality);
@@ -1019,12 +1038,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
               vertical: 8,
             ),
             decoration: BoxDecoration(
-              color: ShipperColors.surface,
+              color: sem.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: errorText != null
-                    ? ShipperColors.error
-                    : ShipperColors.borderStrong,
+                color: errorText != null ? errorColor : sem.borderDefault,
                 width: 1.2,
               ),
             ),
@@ -1037,11 +1054,11 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                     children: [
                       Text(
                         l10n.screenVerifyNationalityLabel,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: ShipperTheme.fontFamily,
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
-                          color: ShipperColors.textSecondary,
+                          color: sem.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1054,17 +1071,17 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                               ? FontWeight.w600
                               : FontWeight.w400,
                           color: selectedLabel != null
-                              ? ShipperColors.textPrimary
-                              : ShipperColors.placeholder,
+                              ? sem.textPrimary
+                              : sem.textMuted,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const AppIcon(
+                AppIcon(
                   AppIconName.chevronDown,
                   size: AppIconSize.sm,
-                  color: ShipperColors.textSecondary,
+                  color: sem.textSecondary,
                 ),
               ],
             ),
@@ -1076,11 +1093,11 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
             padding: const EdgeInsetsDirectional.only(start: 12),
             child: Text(
               errorText,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: ShipperTheme.fontFamily,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: ShipperColors.error,
+                color: sem.danger,
               ),
             ),
           ),
@@ -1095,6 +1112,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
     required DateTime? selectedDate,
     required VoidCallback onTap,
   }) {
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
     final errorText = _resolveErrorMessage(field);
     final formatted = selectedDate != null ? _formatDate(selectedDate) : null;
 
@@ -1112,12 +1133,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
               vertical: 8,
             ),
             decoration: BoxDecoration(
-              color: ShipperColors.surface,
+              color: sem.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: errorText != null
-                    ? ShipperColors.error
-                    : ShipperColors.borderStrong,
+                color: errorText != null ? errorColor : sem.borderDefault,
                 width: 1.2,
               ),
             ),
@@ -1132,11 +1151,11 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: ShipperTheme.fontFamily,
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
-                          color: ShipperColors.textSecondary,
+                          color: sem.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1153,8 +1172,8 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                                 ? FontWeight.w600
                                 : FontWeight.w400,
                             color: formatted != null
-                                ? ShipperColors.textPrimary
-                                : ShipperColors.placeholder,
+                                ? sem.textPrimary
+                                : sem.textMuted,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -1163,10 +1182,10 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const AppIcon(
+                AppIcon(
                   AppIconName.calendar,
                   size: AppIconSize.md,
-                  color: ShipperColors.primary,
+                  color: sem.primary,
                 ),
               ],
             ),
@@ -1178,11 +1197,11 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
             padding: const EdgeInsetsDirectional.only(start: 12),
             child: Text(
               errorText,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: ShipperTheme.fontFamily,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: ShipperColors.error,
+                color: sem.danger,
               ),
             ),
           ),

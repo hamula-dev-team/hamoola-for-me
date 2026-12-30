@@ -13,7 +13,10 @@ public sealed record OtpDeliveryMessage(
     string SmsBrand,
     string SmsTemplate,
     string? GatewayBaseUrl,
-    int GatewayTimeoutSeconds);
+    int GatewayTimeoutSeconds,
+    string? GatewayUsername = null,
+    string? GatewayPassword = null,
+    string? GatewayDeviceId = null);
 
 public sealed record OtpDeliveryResult(string? DevPreviewCode);
 

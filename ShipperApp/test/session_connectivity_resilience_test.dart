@@ -511,6 +511,8 @@ void main() {
         find.text('انتهت صلاحية جلستك. يرجى تسجيل الدخول مجدداً للمتابعة.'),
         findsOneWidget,
       );
+      await tester.tap(find.text('حسنا'));
+      await tester.pumpAndSettle();
 
       final fields = find.byType(TextField);
       await tester.enterText(fields.at(0), '771234567');

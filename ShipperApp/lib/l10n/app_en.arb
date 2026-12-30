@@ -540,6 +540,10 @@
   "@errorHttpConflict": {
     "description": "Centralized HTTP 409 conflict error message."
   },
+  "errorRateLimited": "Too many attempts. Please wait a moment and try again.",
+  "@errorRateLimited": {
+    "description": "Centralized HTTP 429 rate limit error message."
+  },
   "errorHttpServerError": "A server error occurred. Please try again shortly.",
   "@errorHttpServerError": {
     "description": "Centralized HTTP 500 server error message."
@@ -2433,6 +2437,18 @@
   "screenSessionsConfirmBtn": "Confirm",
   "@screenSessionsConfirmBtn": {
     "description": "Confirm button in SessionsScreen dialog."
+  },
+  "screenSessionsRevokedSuccess": "Session revoked successfully.",
+  "@screenSessionsRevokedSuccess": {
+    "description": "Success message after revoking a single secondary session."
+  },
+  "screenSessionsRevokeOthersSuccess": "All secondary sessions revoked successfully.",
+  "@screenSessionsRevokeOthersSuccess": {
+    "description": "Success message after revoking all secondary sessions."
+  },
+  "screenSessionsPromotedSuccess": "This device has been set as your primary device.",
+  "@screenSessionsPromotedSuccess": {
+    "description": "Success message after promoting the current device to primary."
   },
   "screenAccountDeletionTitle": "Request Account Deletion",
   "@screenAccountDeletionTitle": {

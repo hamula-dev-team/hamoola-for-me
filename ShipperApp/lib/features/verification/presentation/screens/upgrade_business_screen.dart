@@ -144,6 +144,8 @@ class _UpgradeBusinessScreenState extends State<UpgradeBusinessScreen> {
 
   Future<void> _pickExpiryDate() async {
     if (_controller.isLocked) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    _controller.clearErrorIfField(UpgradeBusinessField.crExpiryDate);
     final now = DateTime.now();
     final picked = await showShipperNumericWheelDatePicker(
       context: context,
@@ -231,6 +233,10 @@ class _UpgradeBusinessScreenState extends State<UpgradeBusinessScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
@@ -243,7 +249,7 @@ class _UpgradeBusinessScreenState extends State<UpgradeBusinessScreen> {
             _controller.isPersonalIdVerified;
 
         return Scaffold(
-          backgroundColor: ShipperColors.background,
+          backgroundColor: sem.canvas,
           appBar: AppBar(title: Text(l10n.screenUpgradeBusinessTitle)),
           body: SafeArea(
             child: _controller.isLoading
@@ -263,16 +269,22 @@ class _UpgradeBusinessScreenState extends State<UpgradeBusinessScreen> {
                                 Text(
                                   l10n.screenProfileDocsUpgradeHint,
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: ShipperTheme.fontFamily,
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
-                                    color: ShipperColors.textSecondary,
+                                    color: sem.textSecondary,
                                   ),
                                 ),
                                 const SizedBox(height: 16),
                                 OutlinedButton(
-                                  onPressed: () => context.pop(),
+                                  onPressed: () {
+                                    if (context.canPop()) {
+                                      context.pop();
+                                    } else {
+                                      context.go('/home');
+                                    }
+                                  },
                                   child: Text(l10n.dialogAcknowledgeBtn),
                                 ),
                               ],
@@ -403,8 +415,8 @@ class _UpgradeBusinessScreenState extends State<UpgradeBusinessScreen> {
                                       ? null
                                       : _handleSubmit,
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: ShipperColors.primary,
-                                    foregroundColor: Colors.white,
+                                    backgroundColor: sem.primary,
+                                    foregroundColor: onPrimary,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(
                                         ShipperRadii.button,
@@ -412,12 +424,12 @@ class _UpgradeBusinessScreenState extends State<UpgradeBusinessScreen> {
                                     ),
                                   ),
                                   child: _controller.isSubmitting
-                                      ? const SizedBox(
+                                      ? SizedBox(
                                           width: 22,
                                           height: 22,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2.2,
-                                            color: Colors.white,
+                                            color: onPrimary,
                                           ),
                                         )
                                       : Text(
@@ -470,27 +482,29 @@ class _DocRowTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
     return Column(
       key: fieldKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ListTile(
-          tileColor: ShipperColors.surface,
+          tileColor: sem.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(
-              color: errorText != null
-                  ? ShipperColors.error
-                  : ShipperColors.borderDefault,
+              color: errorText != null ? errorColor : sem.borderDefault,
             ),
           ),
           leading: isLoading
-              ? const SizedBox(
+              ? SizedBox(
                   width: 22,
                   height: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: ShipperColors.primary,
+                    color: sem.primary,
                   ),
                 )
               : ProtectedDocumentThumbnail(
@@ -500,8 +514,7 @@ class _DocRowTile extends StatelessWidget {
                   size: 40,
                   fallbackIcon:
                       attached ? AppIconName.checkCircle : AppIconName.camera,
-                  fallbackColor:
-                      attached ? ShipperColors.success : ShipperColors.primary,
+                  fallbackColor: attached ? sem.success : sem.primary,
                 ),
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: const AppIcon(AppIconName.paperclip),
@@ -512,7 +525,7 @@ class _DocRowTile extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(start: 12, top: 4),
             child: Text(
               errorText!,
-              style: const TextStyle(color: ShipperColors.error, fontSize: 12),
+              style: TextStyle(color: sem.danger, fontSize: 12),
             ),
           ),
       ],

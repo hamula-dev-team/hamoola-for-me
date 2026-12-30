@@ -40,11 +40,13 @@ class _AccountTabViewState extends State<AccountTabView> {
   bool _supportExpanded = true;
   bool _customizationExpanded = false;
 
-  void _showSnackBar(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  Future<void> _showInfoModal(String message) {
+    if (!mounted) return Future<void>.value();
+    return showDriverSuccessDialog(
+      context,
+      message: message,
+      buttonLabel: context.l10n.dialogAcknowledgeBtn,
+    );
   }
 
   Future<void> _copyPhone(String phone) async {
@@ -52,7 +54,7 @@ class _AccountTabViewState extends State<AccountTabView> {
     if (trimmed.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: trimmed));
     if (!mounted) return;
-    _showSnackBar(context.l10n.screenAccountPhoneCopied);
+    await _showInfoModal(context.l10n.screenAccountPhoneCopied);
   }
 
   Future<void> _launchExternalUri(Uri uri) async {
@@ -62,11 +64,13 @@ class _AccountTabViewState extends State<AccountTabView> {
         uri,
         mode: LaunchMode.externalApplication,
       );
-      if (!launched) {
-        _showSnackBar(fallbackMsg);
+      if (!launched && mounted) {
+        await showDriverSystemErrorDialog(context, message: fallbackMsg);
       }
     } catch (_) {
-      _showSnackBar(fallbackMsg);
+      if (mounted) {
+        await showDriverSystemErrorDialog(context, message: fallbackMsg);
+      }
     }
   }
 
@@ -341,7 +345,7 @@ class _AccountTabViewState extends State<AccountTabView> {
                             icon: AppIconName.share,
                             title: l10n.screenAccountSocialMedia,
                             onTap: () =>
-                                _showSnackBar(l10n.screenAccountFeatureSoon),
+                                _showInfoModal(l10n.screenAccountFeatureSoon),
                           ),
                           const _RowDivider(),
                           _AccountMenuRow(
@@ -354,7 +358,7 @@ class _AccountTabViewState extends State<AccountTabView> {
                             icon: AppIconName.mapPin,
                             title: l10n.screenAccountServicePoints,
                             onTap: () =>
-                                _showSnackBar(l10n.screenAccountFeatureSoon),
+                                _showInfoModal(l10n.screenAccountFeatureSoon),
                           ),
                         ],
                       ),
@@ -405,7 +409,7 @@ class _AccountTabViewState extends State<AccountTabView> {
                             icon: AppIconName.share,
                             title: l10n.screenAccountShareApp,
                             onTap: () =>
-                                _showSnackBar(l10n.screenAccountFeatureSoon),
+                                _showInfoModal(l10n.screenAccountFeatureSoon),
                           ),
                         ],
                       ),

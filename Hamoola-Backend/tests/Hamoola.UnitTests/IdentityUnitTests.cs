@@ -322,6 +322,122 @@ public sealed class IdentityUnitTests
         Assert.StartsWith("Basic ", handler.LastAuthorizationHeader);
         Assert.Contains("كود حمولة: 482910 ينتهي خلال 5 د", handler.LastBody);
         Assert.Contains("+967770123456", handler.LastBody);
+        Assert.DoesNotContain("deviceId", handler.LastBody);
+    }
+
+    [Fact]
+    public async Task CompositeOtpDeliverySender_CloudGatewayMode_UsesMessagesEndpointIncludesDeviceIdAndOverridesCredentials()
+    {
+        var handler = new RecordingHttpHandler();
+        var clientFactory = new SimpleHttpClientFactory(handler);
+
+        var sender = new CompositeOtpDeliverySender(
+            clientFactory,
+            Options.Create(new SmsGatewayOptions
+            {
+                BaseUrl = "http://fallback.invalid:8080",
+                Username = "fallback-user",
+                Password = "fallback-password",
+                DeviceId = "fallback-device",
+                TimeoutSeconds = 5
+            }),
+            new FakeHostEnvironment(Environments.Production),
+            NullLogger<CompositeOtpDeliverySender>.Instance);
+
+        var result = await sender.SendAsync(
+            new OtpDeliveryMessage(
+                "+967",
+                "770123456",
+                "991122",
+                300,
+                "en",
+                OtpDeliveryProviderNames.AndroidSmsGateway,
+                false,
+                "Hamoola",
+                "{brand} code: {code}",
+                "https://api.sms-gate.app/3rdparty/v1",
+                15,
+                "cloud-user",
+                "cloud-secret",
+                "device-abc-123"),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("https://api.sms-gate.app/3rdparty/v1/messages", handler.LastUri);
+        var expectedAuth = "Basic " + Convert.ToBase64String(System.Text.Encoding.ASCII.GetBytes("cloud-user:cloud-secret"));
+        Assert.Equal(expectedAuth, handler.LastAuthorizationHeader);
+        Assert.Contains("\"deviceId\":\"device-abc-123\"", handler.LastBody);
+        Assert.Contains("+967770123456", handler.LastBody);
+    }
+
+    [Fact]
+    public async Task SystemSettingsOtpPolicyProvider_ReadsCloudGatewayFieldsAndFallsBackToOptions()
+    {
+        var reader = new StubGatewaySettingsReader(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["identity.sms_gateway.base_url"] = "https://api.sms-gate.app/3rdparty/v1",
+            ["identity.sms_gateway.username"] = "db-user",
+            ["identity.sms_gateway.password"] = "db-pass",
+            ["identity.sms_gateway.device_id"] = "   "
+        });
+
+        var provider = new SystemSettingsOtpPolicyProvider(
+            reader,
+            Options.Create(new SmsGatewayOptions
+            {
+                BaseUrl = "http://fallback.local:8080",
+                Username = "opt-user",
+                Password = "opt-pass",
+                DeviceId = "opt-device"
+            }));
+
+        var policy = await provider.GetPolicyAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("https://api.sms-gate.app/3rdparty/v1", policy.GatewayBaseUrl);
+        Assert.Equal("db-user", policy.GatewayUsername);
+        Assert.Equal("db-pass", policy.GatewayPassword);
+        Assert.Equal("opt-device", policy.GatewayDeviceId);
+    }
+
+    [Fact]
+    public async Task SmsGatewayTestService_TestsCloudGatewayEvenWhenDeliveryProviderIsDevPreview()
+    {
+        var handler = new RecordingHttpHandler();
+        var clientFactory = new SimpleHttpClientFactory(handler);
+        var sender = new CompositeOtpDeliverySender(
+            clientFactory,
+            Options.Create(new SmsGatewayOptions()),
+            new FakeHostEnvironment(Environments.Development),
+            NullLogger<CompositeOtpDeliverySender>.Instance);
+
+        var policy = new OtpPolicy(
+            CodeLength: 6,
+            ExpirySeconds: 300,
+            MaxAttempts: 5,
+            ResendCooldownSeconds: 60,
+            MaxRequestsPerHour: 5,
+            SetupTokenMinutes: 15,
+            DeliveryProvider: OtpDeliveryProviderNames.DevPreview,
+            DevPreviewEnabled: true,
+            SmsBrandAr: "حمولة",
+            SmsBrandEn: "Hamoola",
+            SmsTemplateAr: "{code}",
+            SmsTemplateEn: "{code}",
+            GatewayBaseUrl: "https://api.sms-gate.app/3rdparty/v1",
+            GatewayTimeoutSeconds: 10,
+            GatewayUsername: "cloud-user",
+            GatewayPassword: "cloud-password",
+            GatewayDeviceId: "dev-01");
+
+        var testService = new SmsGatewayTestService(new StubOtpPolicyProvider(policy), sender);
+        var result = await testService.SendTestSmsAsync("+967770123456", "Ping!", TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.Delivered);
+        Assert.Equal(OtpDeliveryProviderNames.AndroidSmsGateway, result.Value.Provider);
+        Assert.Equal("https://api.sms-gate.app/3rdparty/v1/messages", result.Value.Endpoint);
+        Assert.Contains("Ping!", handler.LastBody);
+        Assert.Contains("\"deviceId\":\"dev-01\"", handler.LastBody);
     }
 
     [Theory]
@@ -1071,6 +1187,14 @@ public sealed class IdentityUnitTests
     private sealed class StubOtpPolicyProvider(OtpPolicy policy) : IOtpPolicyProvider
     {
         public Task<OtpPolicy> GetPolicyAsync(CancellationToken cancellationToken) => Task.FromResult(policy);
+    }
+
+    private sealed class StubGatewaySettingsReader(IReadOnlyDictionary<string, string> smsGatewayValues) : ISystemSettingsReader
+    {
+        public Task<string?> GetRawValueAsync(string key, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+        public Task<int> GetInt32Async(string key, int fallback, CancellationToken cancellationToken) => Task.FromResult(fallback);
+        public Task<IReadOnlyDictionary<string, string>> GetCategoryValuesAsync(string category, CancellationToken cancellationToken)
+            => Task.FromResult(category == "SMS_GATEWAY" ? smsGatewayValues : new Dictionary<string, string>());
     }
 
     private sealed class StubOtpCodeGenerator : IOtpCodeGenerator

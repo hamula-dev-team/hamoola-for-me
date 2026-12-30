@@ -257,9 +257,12 @@ class _RegisterScreenState extends State<RegisterScreen>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
 
     return Scaffold(
-      backgroundColor: ShipperColors.background,
+      backgroundColor: sem.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -310,10 +313,10 @@ class _RegisterScreenState extends State<RegisterScreen>
                           const SizedBox(height: 28),
                           Row(
                             children: [
-                              const AppIcon(
+                              AppIcon(
                                 AppIconName.idCard,
                                 size: AppIconSize.md,
-                                color: ShipperColors.primary,
+                                color: sem.primary,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -385,19 +388,19 @@ class _RegisterScreenState extends State<RegisterScreen>
                             child: Text.rich(
                               TextSpan(
                                 text: l10n.screenRegisterLoginPrompt,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: ShipperTheme.fontFamily,
                                   fontSize: 13.5,
-                                  color: ShipperColors.textSecondary,
+                                  color: sem.textSecondary,
                                 ),
                                 children: [
                                   TextSpan(
                                     text: l10n.screenRegisterLoginLink,
                                     recognizer: _loginLinkRecognizer,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: ShipperTheme.fontFamily,
                                       fontWeight: FontWeight.w700,
-                                      color: ShipperColors.primary,
+                                      color: sem.primary,
                                     ),
                                   ),
                                 ],
@@ -554,6 +557,10 @@ class _TermsAgreementRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final hasError = errorText != null;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -579,15 +586,13 @@ class _TermsAgreementRow extends StatelessWidget {
                     height: ShipperSizes.termsCircle,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: accepted
-                          ? ShipperColors.primary
-                          : ShipperColors.surface,
+                      color: accepted ? sem.primary : sem.surface,
                       border: Border.all(
                         color: hasError
-                            ? ShipperColors.error
+                            ? errorColor
                             : accepted
-                                ? ShipperColors.primary
-                                : ShipperColors.borderDefault,
+                                ? sem.primary
+                                : sem.borderDefault,
                         width: 1.5,
                       ),
                     ),
@@ -607,21 +612,21 @@ class _TermsAgreementRow extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   text: l10n.screenRegisterTermsPrefix,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: ShipperTheme.fontFamily,
                     fontSize: 13.5,
-                    color: ShipperColors.textPrimary,
+                    color: sem.textPrimary,
                   ),
                   children: [
                     TextSpan(
                       text: l10n.screenRegisterTermsLink,
                       recognizer: termsLinkRecognizer,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: ShipperTheme.fontFamily,
                         fontWeight: FontWeight.w700,
-                        color: ShipperColors.primary,
+                        color: sem.primary,
                         decoration: TextDecoration.underline,
-                        decorationColor: ShipperColors.primary,
+                        decorationColor: sem.primary,
                       ),
                     ),
                   ],
@@ -636,11 +641,11 @@ class _TermsAgreementRow extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(start: 32),
             child: Text(
               errorText!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: ShipperTheme.fontFamily,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: ShipperColors.error,
+                color: sem.danger,
               ),
             ),
           ),

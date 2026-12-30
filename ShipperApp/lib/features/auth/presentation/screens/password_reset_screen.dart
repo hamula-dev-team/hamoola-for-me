@@ -224,9 +224,12 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final hasPhone = _phoneController.text.trim().isNotEmpty;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
 
     return Scaffold(
-      backgroundColor: ShipperColors.background,
+      backgroundColor: sem.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -261,15 +264,15 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                         child: Container(
                           width: 64,
                           height: 64,
-                          decoration: const BoxDecoration(
-                            color: ShipperColors.softBlueBadgeBg,
+                          decoration: BoxDecoration(
+                            color: sem.infoBg,
                             shape: BoxShape.circle,
                           ),
                           alignment: AlignmentDirectional.center,
-                          child: const AppIcon(
+                          child: AppIcon(
                             AppIconName.lock,
                             size: AppIconSize.xl,
-                            color: ShipperColors.primary,
+                            color: sem.primary,
                           ),
                         ),
                       ),
@@ -290,12 +293,12 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                         Container(
                           padding: const EdgeInsetsDirectional.all(12),
                           decoration: BoxDecoration(
-                            color: ShipperColors.surface,
+                            color: sem.surface,
                             borderRadius: BorderRadius.circular(
                               ShipperRadii.input,
                             ),
                             border: Border.all(
-                              color: ShipperColors.borderSubtle,
+                              color: sem.borderSubtle,
                               width: 1.2,
                             ),
                           ),
@@ -304,11 +307,11 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                               '\u2066${_selectedCountry.dialCode}${_phoneController.text.trim()}\u2069',
                             ),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: ShipperTheme.fontFamily,
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: ShipperColors.textPrimary,
+                              color: sem.textPrimary,
                             ),
                           ),
                         ),
@@ -358,11 +361,11 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                           },
                           child: Text(
                             l10n.screenPasswordResetBackToLoginBtn,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: ShipperTheme.fontFamily,
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: ShipperColors.primary,
+                              color: sem.primary,
                             ),
                           ),
                         ),

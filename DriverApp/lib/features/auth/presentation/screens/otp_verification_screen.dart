@@ -225,16 +225,6 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
         }
       }
       _controller.resendCode(seconds: nextCooldown);
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              backgroundColor: DriverColors.primary,
-              content: Text(context.l10n.screenOtpResendSuccess),
-            ),
-          );
-      }
     } finally {
       if (mounted) {
         setState(() => _isResending = false);
@@ -245,16 +235,21 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final isRegistration = widget.args.purpose == OtpPurpose.registration;
-    final headingText = isRegistration
-        ? l10n.screenOtpRegistrationHeading
-        : l10n.screenOtpPasswordResetHeading;
-    final ctaText = isRegistration
-        ? l10n.screenOtpRegistrationCta
-        : l10n.screenOtpPasswordResetCta;
+    final sem = Theme.of(context).extension<HamoulaDriverSemanticTheme>() ??
+        HamoulaDriverSemanticTheme.light;
+    final headingText = switch (widget.args.purpose) {
+      OtpPurpose.registration => l10n.screenOtpRegistrationHeading,
+      OtpPurpose.passwordReset => l10n.screenOtpPasswordResetHeading,
+      OtpPurpose.deviceVerification => l10n.screenOtpDeviceVerificationHeading,
+    };
+    final ctaText = switch (widget.args.purpose) {
+      OtpPurpose.registration => l10n.screenOtpRegistrationCta,
+      OtpPurpose.passwordReset => l10n.screenOtpPasswordResetCta,
+      OtpPurpose.deviceVerification => l10n.screenOtpDeviceVerificationCta,
+    };
 
     return Scaffold(
-      backgroundColor: DriverColors.background,
+      backgroundColor: sem.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -289,15 +284,15 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                             child: Container(
                               width: 64,
                               height: 64,
-                              decoration: const BoxDecoration(
-                                color: DriverColors.orangeBadgeBg,
+                              decoration: BoxDecoration(
+                                color: sem.primarySoft,
                                 shape: BoxShape.circle,
                               ),
                               alignment: AlignmentDirectional.center,
-                              child: const AppIcon(
+                              child: AppIcon(
                                 AppIconName.shieldCheck,
                                 size: AppIconSize.xl,
-                                color: DriverColors.primary,
+                                color: sem.primary,
                               ),
                             ),
                           ),

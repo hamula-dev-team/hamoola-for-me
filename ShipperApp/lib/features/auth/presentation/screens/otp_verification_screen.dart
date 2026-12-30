@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -104,7 +106,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
         ctrl.clear();
       }
     }
-    setState(() => _serverError = message);
+    if (_serverError != null) {
+      setState(() => _serverError = null);
+    }
     await showShipperSystemErrorDialog(context, message: message);
   }
 
@@ -149,6 +153,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
             return;
           case Ok(value: final envelope):
             await widget.sessionController?.applyAuthenticatedEnvelope(envelope);
+            unawaited(widget.sessionController?.syncCurrentUserProfile());
             if (!mounted) return;
             context.go('/home');
             return;
@@ -245,14 +250,6 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
           setState(() {
             _devPreviewCode = challenge.devPreviewCode;
           });
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                backgroundColor: ShipperColors.primary,
-                content: Text(context.l10n.screenOtpResendSuccess),
-              ),
-            );
       }
     } finally {
       if (mounted) {
@@ -272,6 +269,10 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
     final isRegistration = widget.args.purpose == OtpPurpose.registration;
     final isDevice = widget.args.purpose == OtpPurpose.deviceVerification;
     final headingText = isDevice
@@ -284,7 +285,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
         : l10n.screenOtpPasswordResetCta;
 
     return Scaffold(
-      backgroundColor: ShipperColors.background,
+      backgroundColor: sem.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -319,15 +320,15 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                             child: Container(
                               width: 64,
                               height: 64,
-                              decoration: const BoxDecoration(
-                                color: ShipperColors.softBlueBadgeBg,
+                              decoration: BoxDecoration(
+                                color: sem.infoBg,
                                 shape: BoxShape.circle,
                               ),
                               alignment: AlignmentDirectional.center,
-                              child: const AppIcon(
+                              child: AppIcon(
                                 AppIconName.shieldCheck,
                                 size: AppIconSize.xl,
-                                color: ShipperColors.primary,
+                                color: sem.primary,
                               ),
                             ),
                           ),
@@ -351,19 +352,20 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                                 vertical: 8,
                               ),
                               decoration: BoxDecoration(
-                                color: ShipperColors.readOnlyPillBg,
+                                color: sem.surfaceSubtle,
                                 borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: sem.borderSubtle),
                               ),
                               child: Directionality(
                                 textDirection: TextDirection.ltr,
                                 child: Text(
                                   widget.args.formattedPhone,
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: ShipperTheme.fontFamily,
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
-                                    color: ShipperColors.textPrimary,
+                                    color: sem.textPrimary,
                                   ),
                                 ),
                               ),
@@ -379,10 +381,10 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                                   vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: ShipperColors.softBlueBadgeBg,
+                                  color: sem.infoBg,
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
-                                    color: ShipperColors.blueCardBorder,
+                                    color: sem.info.withValues(alpha: 0.3),
                                   ),
                                 ),
                                 child: Text(
@@ -390,11 +392,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                                     '\u2066$_devPreviewCode\u2069',
                                   ),
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: ShipperTheme.fontFamily,
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
-                                    color: ShipperColors.primary,
+                                    color: sem.primary,
                                   ),
                                 ),
                               ),
@@ -420,11 +422,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                                     _controller.otpLength,
                                   ),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: ShipperTheme.fontFamily,
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w500,
-                                color: ShipperColors.error,
+                                color: errorColor,
                               ),
                             ),
                           ],
@@ -444,11 +446,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                                     ),
                                     child: Text(
                                       l10n.screenOtpResendBtn,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontFamily: ShipperTheme.fontFamily,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
-                                        color: ShipperColors.primary,
+                                        color: sem.primary,
                                       ),
                                     ),
                                   )
@@ -457,11 +459,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                                       '\u2066${_controller.formattedRemainingTime}\u2069',
                                     ),
                                     textAlign: TextAlign.center,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: ShipperTheme.fontFamily,
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w500,
-                                      color: ShipperColors.textSecondary,
+                                      color: sem.textSecondary,
                                     ),
                                   ),
                           ),
@@ -507,6 +509,10 @@ class _OtpDigitsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
     final digitCount = controller.otpLength;
     return Directionality(
       textDirection: TextDirection.ltr,
@@ -525,10 +531,10 @@ class _OtpDigitsRow extends StatelessWidget {
               final isFocused = focusNode.hasFocus;
 
               final borderColor = isErrorBox
-                  ? ShipperColors.error
+                  ? errorColor
                   : isFocused
-                      ? ShipperColors.borderFocused
-                      : ShipperColors.borderDefault;
+                      ? sem.primary
+                      : sem.borderDefault;
               final borderWidth = (isErrorBox || isFocused) ? 1.8 : 1.2;
 
               return Padding(
@@ -543,7 +549,7 @@ class _OtpDigitsRow extends StatelessWidget {
                     label: l10n.screenOtpDigitSemantics(index + 1),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: ShipperColors.surface,
+                        color: sem.surface,
                         borderRadius: BorderRadius.circular(ShipperRadii.input),
                         border: Border.all(
                           color: borderColor,
@@ -571,11 +577,11 @@ class _OtpDigitsRow extends StatelessWidget {
                           inputFormatters: [
                             const AsciiDigitsInputFormatter(),
                           ],
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: ShipperTheme.fontFamily,
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
-                            color: ShipperColors.textPrimary,
+                            color: sem.textPrimary,
                           ),
                           decoration: const InputDecoration(
                             border: InputBorder.none,

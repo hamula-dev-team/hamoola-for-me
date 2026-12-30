@@ -17,6 +17,7 @@ export interface SystemSettingItemDto {
   unitAr: string | null;
   unitEn: string | null;
   isEditable: boolean;
+  isSensitive: boolean;
   version: number;
   updatedAt: string;
   rowVersion?: string | null;
@@ -35,6 +36,18 @@ export interface BatchUpdateSystemSettingItem {
   valueText: string;
   expectedVersion: number;
   rowVersion?: string | null;
+}
+
+export interface TestSmsGatewayRequestBody {
+  phoneNumber: string;
+  message?: string;
+}
+
+export interface TestSmsGatewayResultDto {
+  delivered: boolean;
+  provider: string;
+  endpoint: string;
+  detail: string;
 }
 
 export function fetchSystemSettingsApi(
@@ -81,4 +94,22 @@ export function batchUpdateSystemSettingsApi(
     token,
     body: { items, reason },
   });
+}
+
+export function testSmsGatewayApi(
+  token: string,
+  body: TestSmsGatewayRequestBody,
+  language: string,
+  signal?: AbortSignal,
+): Promise<AdminApiResult<TestSmsGatewayResultDto>> {
+  return requestAdminApi<TestSmsGatewayResultDto>(
+    '/api/v1/staff/system-settings/sms-gateway/test',
+    {
+      method: 'POST',
+      language,
+      token,
+      body,
+      signal,
+    },
+  );
 }

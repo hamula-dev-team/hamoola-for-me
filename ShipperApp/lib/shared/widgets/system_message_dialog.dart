@@ -42,6 +42,20 @@ Future<void> showShipperSystemErrorDialog(
   );
 }
 
+/// Rule 17 centered modal dialog for neutral/informational system notices.
+Future<void> showShipperInfoDialog(
+  BuildContext context, {
+  required String message,
+}) {
+  final l10n = context.l10n;
+  return _showCenteredRule20Dialog(
+    context: context,
+    icon: AppIconName.bell,
+    message: message,
+    acknowledgeLabel: l10n.dialogAcknowledgeBtn,
+  );
+}
+
 /// Rule 20 centered modal dialog for verification submission / update success.
 Future<void> showShipperSuccessDialog(
   BuildContext context, {

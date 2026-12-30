@@ -330,5 +330,9 @@
   "screenVerifyDriverPhotoReplaceBtn": "استبدال",
   "screenVerifyDriverPhotoDeleteBtn": "حذف",
   "screenVerifyDriverPhotoLoadError": "تعذر تحميل الصورة",
-  "commonCountryYemen": "اليمن"
+  "commonCountryYemen": "اليمن",
+  "screenOtpDeviceVerificationHeading": "التحقق من الجهاز",
+  "screenOtpDeviceVerificationCta": "تحقق وسجّل الدخول",
+  "errorRateLimitWithSeconds": "محاولات كثيرة جداً. يرجى الانتظار {seconds} ثانية والمحاولة مجدداً.",
+  "errorRateLimitGeneric": "محاولات كثيرة جداً. يرجى الانتظار قليلاً والمحاولة مجدداً."
 }

@@ -449,6 +449,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'A data conflict occurred. Please refresh and try again.';
 
   @override
+  String get errorRateLimited =>
+      'Too many attempts. Please wait a moment and try again.';
+
+  @override
   String get errorHttpServerError =>
       'A server error occurred. Please try again shortly.';
 
@@ -1859,6 +1863,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get screenSessionsConfirmBtn => 'Confirm';
+
+  @override
+  String get screenSessionsRevokedSuccess => 'Session revoked successfully.';
+
+  @override
+  String get screenSessionsRevokeOthersSuccess =>
+      'All secondary sessions revoked successfully.';
+
+  @override
+  String get screenSessionsPromotedSuccess =>
+      'This device has been set as your primary device.';
 
   @override
   String get screenAccountDeletionTitle => 'Request Account Deletion';

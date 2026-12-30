@@ -353,6 +353,8 @@ void main() {
       await tester.tap(find.text('حفظ كلمة المرور الجديدة'));
       await tester.pumpAndSettle();
       expect(authRepo.changePasswordCalled, isTrue);
+      await tester.tap(find.text('حسنا'));
+      await tester.pumpAndSettle();
 
       // Navigate to AccountDeletionScreen -> submits -> PendingDeletionScreen -> Cancel -> /home
       GoRouter.of(tester.element(find.byType(SessionsScreen)))
@@ -365,6 +367,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(authRepo.requestDeletionCalled, isTrue);
+      await tester.tap(find.text('حسنا'));
+      await tester.pumpAndSettle();
       expect(find.byType(PendingDeletionScreen), findsOneWidget);
       expect(find.text('بانتظار الحذف'), findsOneWidget);
 

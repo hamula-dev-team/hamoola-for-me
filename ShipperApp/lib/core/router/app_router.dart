@@ -169,6 +169,7 @@ GoRouter createAppRouter(
         builder: (context, state) => HomeShellScreen(
           localeController: localeController,
           sessionController: sessionController,
+          authRepository: authRepository,
         ),
       ),
       GoRoute(

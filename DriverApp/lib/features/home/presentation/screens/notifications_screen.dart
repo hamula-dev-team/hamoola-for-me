@@ -19,6 +19,8 @@ class NotificationsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem = Theme.of(context).extension<HamoulaDriverSemanticTheme>() ??
+        HamoulaDriverSemanticTheme.light;
     return ListenableBuilder(
       listenable: sessionController,
       builder: (context, _) {
@@ -34,7 +36,7 @@ class NotificationsScreen extends StatelessWidget {
             : l10n.screenHomeRejectedBodyFallback;
 
         return Scaffold(
-          backgroundColor: DriverColors.background,
+          backgroundColor: sem.canvas,
           appBar: AppBar(
             title: Text(l10n.screenHomeNotificationsSemantics),
           ),
@@ -46,10 +48,10 @@ class NotificationsScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsetsDirectional.all(16),
                     decoration: BoxDecoration(
-                      color: DriverColors.surface,
+                      color: sem.surface,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: DriverColors.successPillBorder,
+                        color: sem.success.withValues(alpha: 0.4),
                         width: 1.4,
                       ),
                     ),
@@ -59,25 +61,25 @@ class NotificationsScreen extends StatelessWidget {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE6F9EF),
+                            color: sem.successBg,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           alignment: AlignmentDirectional.center,
-                          child: const AppIcon(
+                          child: AppIcon(
                             AppIconName.shieldCheck,
                             size: AppIconSize.md,
-                            color: DriverColors.success,
+                            color: sem.success,
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             l10n.screenHomeApprovedGreeting(firstName),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: DriverTheme.fontFamily,
                               fontSize: 14.5,
                               fontWeight: FontWeight.w700,
-                              color: DriverColors.textPrimary,
+                              color: sem.textPrimary,
                             ),
                           ),
                         ),
@@ -113,11 +115,11 @@ class NotificationsScreen extends StatelessWidget {
                       return Padding(
                         padding: const EdgeInsetsDirectional.only(bottom: 12),
                         child: Material(
-                          color: DriverColors.surface,
+                          color: sem.surface,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
-                            side: const BorderSide(
-                              color: DriverColors.borderSubtle,
+                            side: BorderSide(
+                              color: sem.borderSubtle,
                               width: 1.2,
                             ),
                           ),
@@ -133,14 +135,14 @@ class NotificationsScreen extends StatelessWidget {
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFFFF5F5),
+                                      color: sem.dangerBg,
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     alignment: AlignmentDirectional.center,
-                                    child: const AppIcon(
+                                    child: AppIcon(
                                       AppIconName.shieldAlert,
                                       size: AppIconSize.md,
-                                      color: DriverColors.error,
+                                      color: sem.danger,
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -151,20 +153,20 @@ class NotificationsScreen extends StatelessWidget {
                                       children: [
                                         Text(
                                           secTitle,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontFamily: DriverTheme.fontFamily,
                                             fontSize: 15,
                                             fontWeight: FontWeight.w700,
-                                            color: DriverColors.error,
+                                            color: sem.danger,
                                           ),
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
                                           secReasonText,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontFamily: DriverTheme.fontFamily,
                                             fontSize: 13.5,
-                                            color: DriverColors.textPrimary,
+                                            color: sem.textPrimary,
                                             height: 1.45,
                                           ),
                                         ),
@@ -180,11 +182,11 @@ class NotificationsScreen extends StatelessWidget {
                     })
                   else
                     Material(
-                      color: DriverColors.surface,
+                      color: sem.surface,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
-                        side: const BorderSide(
-                          color: DriverColors.borderSubtle,
+                        side: BorderSide(
+                          color: sem.borderSubtle,
                           width: 1.2,
                         ),
                       ),
@@ -200,14 +202,14 @@ class NotificationsScreen extends StatelessWidget {
                                 width: 40,
                                 height: 40,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFFF5F5),
+                                  color: sem.dangerBg,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 alignment: AlignmentDirectional.center,
-                                child: const AppIcon(
+                                child: AppIcon(
                                   AppIconName.shieldAlert,
                                   size: AppIconSize.md,
-                                  color: DriverColors.error,
+                                  color: sem.danger,
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -217,20 +219,20 @@ class NotificationsScreen extends StatelessWidget {
                                   children: [
                                     Text(
                                       l10n.screenHomeRejectedTitle,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontFamily: DriverTheme.fontFamily,
                                         fontSize: 15,
                                         fontWeight: FontWeight.w700,
-                                        color: DriverColors.error,
+                                        color: sem.danger,
                                       ),
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
                                       reasonText,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontFamily: DriverTheme.fontFamily,
                                         fontSize: 13.5,
-                                        color: DriverColors.textPrimary,
+                                        color: sem.textPrimary,
                                         height: 1.45,
                                       ),
                                     ),
@@ -250,29 +252,29 @@ class NotificationsScreen extends StatelessWidget {
                       vertical: 32,
                     ),
                     decoration: BoxDecoration(
-                      color: DriverColors.surface,
+                      color: sem.surface,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: DriverColors.borderSubtle,
+                        color: sem.borderSubtle,
                         width: 1.2,
                       ),
                     ),
                     child: Column(
                       children: [
-                        const AppIcon(
+                        AppIcon(
                           AppIconName.bell,
                           size: AppIconSize.xxl,
-                          color: DriverColors.placeholder,
+                          color: sem.textMuted,
                         ),
                         const SizedBox(height: 12),
                         Text(
                           l10n.screenHomeNotificationsEmpty,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: DriverTheme.fontFamily,
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: DriverColors.textSecondary,
+                            color: sem.textSecondary,
                           ),
                         ),
                       ],

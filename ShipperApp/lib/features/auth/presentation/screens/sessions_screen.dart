@@ -76,11 +76,12 @@ class _SessionsScreenState extends State<SessionsScreen> {
     setState(() => _mutating = false);
     switch (result) {
       case Ok<void>():
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(content: Text(context.l10n.errorValidationActionSuccessFallback)),
-          );
+        await showShipperSuccessDialog(
+          context,
+          message: context.l10n.screenSessionsRevokedSuccess,
+          buttonLabel: context.l10n.dialogAcknowledgeBtn,
+        );
+        if (!mounted) return;
         _loadSessions();
       case final Failure<void> failure:
         if (failure.isNetworkError) {
@@ -104,11 +105,12 @@ class _SessionsScreenState extends State<SessionsScreen> {
     setState(() => _mutating = false);
     switch (result) {
       case Ok<void>():
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(content: Text(context.l10n.errorValidationActionSuccessFallback)),
-          );
+        await showShipperSuccessDialog(
+          context,
+          message: context.l10n.screenSessionsRevokeOthersSuccess,
+          buttonLabel: context.l10n.dialogAcknowledgeBtn,
+        );
+        if (!mounted) return;
         _loadSessions();
       case final Failure<void> failure:
         if (failure.isNetworkError) {
@@ -129,6 +131,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
     final passwordCtrl = TextEditingController();
     final passwordFocus = FocusNode();
     ValidationErrorKey? errorKey;
+    bool obscurePassword = true;
     StateSetter? dialogSetState;
     passwordFocus.addListener(() {
       if (passwordFocus.hasFocus && errorKey != null) {
@@ -144,10 +147,14 @@ class _SessionsScreenState extends State<SessionsScreen> {
             builder: (ctx, setDialogState) {
               dialogSetState = setDialogState;
               final l10n = ctx.l10n;
+              final sem =
+                  Theme.of(ctx).extension<HamoulaSemanticTheme>() ??
+                  HamoulaSemanticTheme.light;
               final errText = FormValidators.resolveValidationError(l10n, errorKey);
               return PopScope(
                 canPop: true,
                 child: AlertDialog(
+                  backgroundColor: sem.surface,
                   title: Text(l10n.screenSessionsPromoteTitle),
                   content: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -158,10 +165,26 @@ class _SessionsScreenState extends State<SessionsScreen> {
                       TextField(
                         controller: passwordCtrl,
                         focusNode: passwordFocus,
-                        obscureText: true,
+                        obscureText: obscurePassword,
+                        textDirection: TextDirection.ltr,
+                        textAlign: Directionality.of(ctx) == TextDirection.rtl
+                            ? TextAlign.right
+                            : TextAlign.left,
                         decoration: InputDecoration(
                           labelText: l10n.screenChangePasswordCurrentLabel,
                           errorText: errText,
+                          suffixIcon: IconButton(
+                            onPressed: () => setDialogState(
+                              () => obscurePassword = !obscurePassword,
+                            ),
+                            icon: AppIcon(
+                              obscurePassword
+                                  ? AppIconName.eye
+                                  : AppIconName.eyeOff,
+                              size: AppIconSize.sm,
+                              color: sem.textSecondary,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -202,11 +225,12 @@ class _SessionsScreenState extends State<SessionsScreen> {
         setState(() => _mutating = false);
         switch (result) {
           case Ok<void>():
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(content: Text(context.l10n.errorValidationActionSuccessFallback)),
-              );
+            await showShipperSuccessDialog(
+              context,
+              message: context.l10n.screenSessionsPromotedSuccess,
+              buttonLabel: context.l10n.dialogAcknowledgeBtn,
+            );
+            if (!mounted) return;
             _loadSessions();
           case final Failure<void> failure:
             if (failure.isNetworkError) {
@@ -229,6 +253,11 @@ class _SessionsScreenState extends State<SessionsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
     final currentIsPrimary =
         _sessions.any((s) => s.isCurrentSession && s.isPrimaryDevice);
     final hasSecondary =
@@ -237,24 +266,30 @@ class _SessionsScreenState extends State<SessionsScreen> {
     return PopScope(
       canPop: true,
       child: Scaffold(
-        backgroundColor: ShipperColors.background,
+        backgroundColor: sem.canvas,
         appBar: AppBar(
-          backgroundColor: ShipperColors.surface,
+          backgroundColor: sem.surface,
           elevation: 0,
           leading: IconButton(
-            onPressed: () => context.pop(),
-            icon: const AppIcon(
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/home');
+              }
+            },
+            icon: AppIcon(
               AppIconName.arrowBack,
               size: AppIconSize.md,
-              color: ShipperColors.textPrimary,
+              color: sem.textPrimary,
               matchTextDirection: true,
             ),
           ),
           title: Text(
             l10n.screenSessionsTitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w800,
-              color: ShipperColors.textPrimary,
+              color: sem.textPrimary,
             ),
           ),
         ),
@@ -269,7 +304,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
                       Text(
                         l10n.screenSessionsSubtitle,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: ShipperColors.textSecondary,
+                              color: sem.textSecondary,
                             ),
                       ),
                       const SizedBox(height: 14),
@@ -277,8 +312,8 @@ class _SessionsScreenState extends State<SessionsScreen> {
                         OutlinedButton(
                           onPressed: _mutating ? null : _showPromoteDialog,
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: ShipperColors.primary,
-                            side: const BorderSide(color: ShipperColors.primary),
+                            foregroundColor: sem.primary,
+                            side: BorderSide(color: sem.primary),
                           ),
                           child: Text(l10n.screenSessionsPromoteBtn),
                         ),
@@ -288,8 +323,8 @@ class _SessionsScreenState extends State<SessionsScreen> {
                         ElevatedButton(
                           onPressed: _mutating ? null : _revokeOthers,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: ShipperColors.error,
-                            foregroundColor: Colors.white,
+                            backgroundColor: errorColor,
+                            foregroundColor: onPrimary,
                           ),
                           child: Text(l10n.screenSessionsRevokeOthersBtn),
                         ),
@@ -308,10 +343,10 @@ class _SessionsScreenState extends State<SessionsScreen> {
                             margin: const EdgeInsetsDirectional.only(bottom: 12),
                             padding: const EdgeInsetsDirectional.all(16),
                             decoration: BoxDecoration(
-                              color: ShipperColors.surface,
+                              color: sem.surface,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: ShipperColors.borderSubtle,
+                                color: sem.borderSubtle,
                               ),
                             ),
                             child: Column(
@@ -323,9 +358,9 @@ class _SessionsScreenState extends State<SessionsScreen> {
                                   children: [
                                     Text(
                                       '${s.clientPlatform} • ${s.deviceId ?? '—'}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontWeight: FontWeight.w700,
-                                        color: ShipperColors.textPrimary,
+                                        color: sem.textPrimary,
                                       ),
                                     ),
                                     Container(
@@ -335,8 +370,8 @@ class _SessionsScreenState extends State<SessionsScreen> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: s.isPrimaryDevice
-                                            ? ShipperColors.primary
-                                            : ShipperColors.readOnlyPillBg,
+                                            ? sem.primary
+                                            : sem.surfaceSubtle,
                                         borderRadius: BorderRadius.circular(999),
                                       ),
                                       child: Text(
@@ -347,8 +382,8 @@ class _SessionsScreenState extends State<SessionsScreen> {
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
                                           color: s.isPrimaryDevice
-                                              ? Colors.white
-                                              : ShipperColors.textPrimary,
+                                              ? onPrimary
+                                              : sem.textPrimary,
                                         ),
                                       ),
                                     ),
@@ -360,27 +395,35 @@ class _SessionsScreenState extends State<SessionsScreen> {
                                           vertical: 3,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: ShipperColors.successPillBg,
+                                          color: sem.successBg,
                                           borderRadius:
                                               BorderRadius.circular(999),
                                         ),
                                         child: Text(
                                           l10n.screenSessionsCurrentBadge,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,
-                                            color: ShipperColors.success,
+                                            color: sem.success,
                                           ),
                                         ),
                                       ),
                                   ],
                                 ),
                                 const SizedBox(height: 8),
-                                Text(
-                                  'IP: ${s.clientIp ?? '—'}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: ShipperColors.textSecondary,
+                                Directionality(
+                                  textDirection: TextDirection.ltr,
+                                  child: Text(
+                                    'IP: ${s.clientIp ?? '—'}',
+                                    textAlign:
+                                        Directionality.of(context) ==
+                                                TextDirection.rtl
+                                            ? TextAlign.right
+                                            : TextAlign.left,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: sem.textSecondary,
+                                    ),
                                   ),
                                 ),
                                 if (!s.isCurrentSession && !s.isPrimaryDevice) ...[
@@ -392,7 +435,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
                                           ? null
                                           : () => _revokeSession(s.tokenFamilyId),
                                       style: TextButton.styleFrom(
-                                        foregroundColor: ShipperColors.error,
+                                        foregroundColor: errorColor,
                                       ),
                                       child: Text(l10n.screenSessionsRevokeBtn),
                                     ),

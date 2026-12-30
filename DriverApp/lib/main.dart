@@ -30,8 +30,8 @@ Future<void> main() async {
   await Future.wait<void>([
     CountryCodeOption.loadCachedOrDefault(),
     sessionController.restoreSession(),
-    connectivityService.start(),
   ]);
+  unawaited(connectivityService.start());
 
   runApp(
     DriverApp(
@@ -319,7 +319,8 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: _localeController,
       builder: (context, _) {
-        final theme = DriverTheme.light();
+        final lightTheme = DriverTheme.light();
+        final darkTheme = DriverTheme.dark();
         return MaterialApp.router(
           debugShowCheckedModeBanner: false,
           onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
@@ -329,8 +330,13 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
             AppLocalizations.delegate,
             ...GlobalMaterialLocalizations.delegates,
           ],
-          theme: theme.copyWith(
-            textTheme: theme.textTheme.apply(
+          theme: lightTheme.copyWith(
+            textTheme: lightTheme.textTheme.apply(
+              fontFamily: DriverTheme.fontFamily,
+            ),
+          ),
+          darkTheme: darkTheme.copyWith(
+            textTheme: darkTheme.textTheme.apply(
               fontFamily: DriverTheme.fontFamily,
             ),
           ),

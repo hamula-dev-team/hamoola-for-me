@@ -10,10 +10,11 @@ abstract final class AppApiConfig {
 
   /// Base HTTP URL targeting the Hamoola-Backend host for mobile clients.
   static String get baseUrl {
-    if (apiBaseUrlDefine.isNotEmpty) {
-      return apiBaseUrlDefine.endsWith('/')
-          ? apiBaseUrlDefine.substring(0, apiBaseUrlDefine.length - 1)
-          : apiBaseUrlDefine;
+    final defined = apiBaseUrlDefine.trim();
+    if (defined.isNotEmpty) {
+      return defined.endsWith('/')
+          ? defined.substring(0, defined.length - 1)
+          : defined;
     }
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
@@ -69,6 +70,28 @@ abstract final class AppApiConfig {
       Uri.parse('$baseUrl/api/v1/verification/driver/me');
   static Uri verificationDriverSubmitUri() =>
       Uri.parse('$baseUrl/api/v1/verification/driver/submit');
+  static Uri verificationDocumentStreamUri(String attachmentId) => Uri.parse(
+        '$baseUrl/api/v1/verification/documents/${Uri.encodeComponent(attachmentId)}/stream',
+      );
+
+  static Uri resolveUri(String pathOrUrl) {
+    final trimmed = pathOrUrl.trim();
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      final parsed = Uri.parse(trimmed);
+      final base = Uri.parse(baseUrl);
+      if (base.scheme == 'https' &&
+          parsed.scheme == 'http' &&
+          parsed.host == base.host) {
+        return parsed.replace(
+          scheme: 'https',
+          port: base.hasPort ? base.port : null,
+        );
+      }
+      return parsed;
+    }
+    final normalized = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+    return Uri.parse('$baseUrl$normalized');
+  }
 
   /// Canonical X-Client-Platform header expected by Hamoola-Backend RefreshTokenCrypto.
   static String get clientPlatformHeaderValue {

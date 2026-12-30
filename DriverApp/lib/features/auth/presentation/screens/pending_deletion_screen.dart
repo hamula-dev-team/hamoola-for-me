@@ -56,14 +56,12 @@ class _PendingDeletionScreenState extends State<PendingDeletionScreen> {
         widget.sessionController.clearPendingDeletion();
         await widget.sessionController.syncCurrentUserProfile();
         if (!mounted) return;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              backgroundColor: DriverColors.success,
-              content: Text(context.l10n.screenPendingDeletionCancelSuccess),
-            ),
-          );
+        await showDriverSuccessDialog(
+          context,
+          message: context.l10n.screenPendingDeletionCancelSuccess,
+          buttonLabel: context.l10n.dialogAcknowledgeBtn,
+        );
+        if (!mounted) return;
         context.go('/home');
         return;
       }
@@ -74,7 +72,9 @@ class _PendingDeletionScreenState extends State<PendingDeletionScreen> {
       } else {
         await showDriverSystemErrorDialog(
           context,
-          message: context.l10n.errorUnknown,
+          message: failure.message.trim().isNotEmpty
+              ? failure.message
+              : context.l10n.errorUnknown,
         );
       }
     } finally {
@@ -88,8 +88,10 @@ class _PendingDeletionScreenState extends State<PendingDeletionScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem = Theme.of(context).extension<HamoulaDriverSemanticTheme>() ??
+        HamoulaDriverSemanticTheme.light;
     return Scaffold(
-      backgroundColor: DriverColors.background,
+      backgroundColor: sem.canvas,
       appBar: AppBar(
         title: Text(l10n.screenPendingDeletionTitle),
         automaticallyImplyLeading: false,
@@ -101,11 +103,11 @@ class _PendingDeletionScreenState extends State<PendingDeletionScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Center(
+              Center(
                 child: AppIcon(
                   AppIconName.shieldAlert,
                   size: AppIconSize.lg,
-                  color: DriverColors.primary,
+                  color: sem.primary,
                 ),
               ),
               const SizedBox(height: 20),
@@ -114,7 +116,7 @@ class _PendingDeletionScreenState extends State<PendingDeletionScreen> {
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: DriverColors.textPrimary,
+                      color: sem.textPrimary,
                     ),
               ),
               const SizedBox(height: 12),
@@ -122,7 +124,7 @@ class _PendingDeletionScreenState extends State<PendingDeletionScreen> {
                 l10n.screenPendingDeletionBody,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: DriverColors.textSecondary,
+                      color: sem.textSecondary,
                       height: 1.5,
                     ),
               ),
@@ -130,7 +132,7 @@ class _PendingDeletionScreenState extends State<PendingDeletionScreen> {
               ElevatedButton(
                 onPressed: _submitting ? null : _handleCancelDeletion,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: DriverColors.primary,
+                  backgroundColor: sem.primary,
                   foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(48),
                 ),

@@ -1108,4 +1108,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commonCountryYemen => 'Yemen';
+
+  @override
+  String get screenOtpDeviceVerificationHeading => 'Verify Device';
+
+  @override
+  String get screenOtpDeviceVerificationCta => 'Verify & Sign In';
+
+  @override
+  String errorRateLimitWithSeconds(int seconds) {
+    return 'Too many attempts. Please wait $seconds seconds and try again.';
+  }
+
+  @override
+  String get errorRateLimitGeneric =>
+      'Too many attempts. Please wait a moment and try again.';
 }

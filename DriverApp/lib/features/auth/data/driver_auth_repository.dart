@@ -17,10 +17,16 @@ final class DriverAuthOk<T> extends DriverAuthResult<T> {
 }
 
 final class DriverAuthFailure<T> extends DriverAuthResult<T> {
-  const DriverAuthFailure(this.message, {this.code, this.isNetworkError = false});
+  const DriverAuthFailure(
+    this.message, {
+    this.code,
+    this.isNetworkError = false,
+    this.retryAfterSeconds,
+  });
   final String message;
   final String? code;
   final bool isNetworkError;
+  final int? retryAfterSeconds;
 }
 
 class DriverOtpChallenge {
@@ -168,7 +174,11 @@ class DriverAuthRepository {
           return DriverAuthOk(list);
         }
       }
-      return DriverAuthFailure(extractApiMessage(res.body) ?? 'Failed');
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Failed',
+        languageCode: languageCode,
+      );
     });
   }
 
@@ -223,9 +233,10 @@ class DriverAuthRepository {
           return DriverAuthOk(DriverLoginOutcome(envelope: env));
         }
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Login failed',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Login failed',
+        languageCode: languageCode,
       );
     });
   }
@@ -254,9 +265,10 @@ class DriverAuthRepository {
       if (res.statusCode >= 200 && res.statusCode < 300 && env != null) {
         return DriverAuthOk(env);
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'OTP verification failed',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'OTP verification failed',
+        languageCode: languageCode,
       );
     });
   }
@@ -292,9 +304,10 @@ class DriverAuthRepository {
           );
         }
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Failed to load terms',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Failed to load terms',
+        languageCode: languageCode,
       );
     });
   }
@@ -367,9 +380,10 @@ class DriverAuthRepository {
           ),
         );
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Registration failed',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Registration failed',
+        languageCode: languageCode,
       );
     });
   }
@@ -410,9 +424,10 @@ class DriverAuthRepository {
           ),
         );
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Failed to resend OTP',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Failed to resend OTP',
+        languageCode: languageCode,
       );
     });
   }
@@ -453,9 +468,10 @@ class DriverAuthRepository {
           ),
         );
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Invalid OTP code',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Invalid OTP code',
+        languageCode: languageCode,
       );
     });
   }
@@ -483,9 +499,10 @@ class DriverAuthRepository {
       if (res.statusCode >= 200 && res.statusCode < 300 && env != null) {
         return DriverAuthOk(env);
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Failed to set password',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Failed to set password',
+        languageCode: languageCode,
       );
     });
   }
@@ -523,9 +540,10 @@ class DriverAuthRepository {
           ),
         );
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Forgot password request failed',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Forgot password request failed',
+        languageCode: languageCode,
       );
     });
   }
@@ -564,9 +582,10 @@ class DriverAuthRepository {
           ),
         );
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Invalid OTP code',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Invalid OTP code',
+        languageCode: languageCode,
       );
     });
   }
@@ -596,9 +615,10 @@ class DriverAuthRepository {
           decoded?['success'] != false) {
         return const DriverAuthOk(null);
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Password reset failed',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Password reset failed',
+        languageCode: languageCode,
       );
     });
   }
@@ -633,9 +653,10 @@ class DriverAuthRepository {
               .toList(growable: false),
         );
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Failed to load sessions',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Failed to load sessions',
+        languageCode: languageCode,
       );
     });
   }
@@ -662,9 +683,10 @@ class DriverAuthRepository {
           decoded?['success'] != false) {
         return const DriverAuthOk(null);
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Failed to revoke session',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Failed to revoke session',
+        languageCode: languageCode,
       );
     });
   }
@@ -693,9 +715,10 @@ class DriverAuthRepository {
           decoded?['success'] != false) {
         return const DriverAuthOk(null);
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Failed to revoke other sessions',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Failed to revoke other sessions',
+        languageCode: languageCode,
       );
     });
   }
@@ -725,9 +748,10 @@ class DriverAuthRepository {
           decoded?['success'] != false) {
         return const DriverAuthOk(null);
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Failed to set primary device',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Failed to set primary device',
+        languageCode: languageCode,
       );
     });
   }
@@ -764,9 +788,10 @@ class DriverAuthRepository {
           decoded?['success'] != false) {
         return const DriverAuthOk(null);
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Password change failed',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Password change failed',
+        languageCode: languageCode,
       );
     });
   }
@@ -801,9 +826,10 @@ class DriverAuthRepository {
           decoded?['success'] != false) {
         return const DriverAuthOk(null);
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Deletion request failed',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Deletion request failed',
+        languageCode: languageCode,
       );
     });
   }
@@ -829,11 +855,36 @@ class DriverAuthRepository {
           decoded?['success'] != false) {
         return const DriverAuthOk(null);
       }
-      return DriverAuthFailure(
-        extractApiMessage(res.body) ?? 'Cancel deletion request failed',
-        code: _extractCode(res.body),
+      return _failureFromResponse(
+        res,
+        fallbackMessage: 'Cancel deletion request failed',
+        languageCode: languageCode,
       );
     });
+  }
+
+  DriverAuthFailure<T> _failureFromResponse<T>(
+    http.Response res, {
+    required String fallbackMessage,
+    required String languageCode,
+  }) {
+    final code = _extractCode(res.body) ??
+        (res.statusCode == 429 ? 'http.429' : null);
+    if (res.statusCode == 429) {
+      final retryAfter = parseRetryAfterSeconds(res.headers);
+      return DriverAuthFailure<T>(
+        resolveRateLimitMessage(
+          languageCode: languageCode,
+          retryAfterSeconds: retryAfter,
+        ),
+        code: code,
+        retryAfterSeconds: retryAfter,
+      );
+    }
+    return DriverAuthFailure<T>(
+      extractApiMessage(res.body) ?? fallbackMessage,
+      code: code,
+    );
   }
 
   String? _extractCode(String body) {

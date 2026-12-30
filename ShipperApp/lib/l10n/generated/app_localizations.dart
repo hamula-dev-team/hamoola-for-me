@@ -890,6 +890,12 @@ abstract class AppLocalizations {
   /// **'A data conflict occurred. Please refresh and try again.'**
   String get errorHttpConflict;
 
+  /// Centralized HTTP 429 rate limit error message.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Please wait a moment and try again.'**
+  String get errorRateLimited;
+
   /// Centralized HTTP 500 server error message.
   ///
   /// In en, this message translates to:
@@ -3355,6 +3361,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Confirm'**
   String get screenSessionsConfirmBtn;
+
+  /// Success message after revoking a single secondary session.
+  ///
+  /// In en, this message translates to:
+  /// **'Session revoked successfully.'**
+  String get screenSessionsRevokedSuccess;
+
+  /// Success message after revoking all secondary sessions.
+  ///
+  /// In en, this message translates to:
+  /// **'All secondary sessions revoked successfully.'**
+  String get screenSessionsRevokeOthersSuccess;
+
+  /// Success message after promoting the current device to primary.
+  ///
+  /// In en, this message translates to:
+  /// **'This device has been set as your primary device.'**
+  String get screenSessionsPromotedSuccess;
 
   /// Title on AccountDeletionScreen.
   ///

@@ -13,6 +13,7 @@ using Hamoola.Modules.Profiles.APIs;
 using Hamoola.Modules.Staff.APIs;
 using Hamoola.Modules.TransportRequests;
 using Hamoola.Modules.Verification.APIs;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -23,6 +24,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Shared infrastructure: TimeProvider, .resx localization (en default / ar), validated options, ICurrentActorContext, JWT issuer, file storage.
 builder.Services.AddBuildingBlocks(builder.Configuration);
+
+var dataProtectionKeysDirectory = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "dataprotection-keys");
+Directory.CreateDirectory(dataProtectionKeysDirectory);
+builder.Services.AddDataProtection()
+    .SetApplicationName("Hamoola.API")
+    .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysDirectory));
+
 builder.Services.AddHamoolaJwtAuthentication();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();

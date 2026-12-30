@@ -353,7 +353,7 @@ class DriverSessionController extends ChangeNotifier
     _hadAuthenticatedSession = true;
     notifyListeners();
 
-    await refreshIfExpiringOnResume();
+    unawaited(refreshIfExpiringOnResume());
   }
 
   /// Tracks active user forms or home workspaces so expiry triggers reauthRequired instead of wiping state.

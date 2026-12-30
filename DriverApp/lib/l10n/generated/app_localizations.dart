@@ -2083,6 +2083,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yemen'**
   String get commonCountryYemen;
+
+  /// Heading on OTP verification screen when verifying a new device.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify Device'**
+  String get screenOtpDeviceVerificationHeading;
+
+  /// Primary CTA button on OTP verification screen for device verification.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify & Sign In'**
+  String get screenOtpDeviceVerificationCta;
+
+  /// Rate limit message when HTTP 429 includes Retry-After seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Please wait {seconds} seconds and try again.'**
+  String errorRateLimitWithSeconds(int seconds);
+
+  /// Rate limit message when HTTP 429 does not include a valid Retry-After header.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Please wait a moment and try again.'**
+  String get errorRateLimitGeneric;
 }
 
 class _AppLocalizationsDelegate

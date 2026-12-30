@@ -92,11 +92,11 @@ class _SessionsScreenState extends State<SessionsScreen> {
             .where((s) => s.tokenFamilyId != session.tokenFamilyId)
             .toList(growable: false);
       });
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(context.l10n.screenSessionsRevokeSuccess)),
-        );
+      await showDriverSuccessDialog(
+        context,
+        message: context.l10n.screenSessionsRevokeSuccess,
+        buttonLabel: context.l10n.dialogAcknowledgeBtn,
+      );
     } else if (res is DriverAuthFailure<void>) {
       if (res.isNetworkError) {
         await showDriverOfflineDialog(context);
@@ -125,11 +125,12 @@ class _SessionsScreenState extends State<SessionsScreen> {
     setState(() => _busyAction = false);
 
     if (res is DriverAuthOk<void>) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(context.l10n.screenSessionsRevokeOthersSuccess)),
-        );
+      await showDriverSuccessDialog(
+        context,
+        message: context.l10n.screenSessionsRevokeOthersSuccess,
+        buttonLabel: context.l10n.dialogAcknowledgeBtn,
+      );
+      if (!mounted) return;
       await _loadSessions();
     } else if (res is DriverAuthFailure<void>) {
       if (res.isNetworkError) {
@@ -229,11 +230,12 @@ class _SessionsScreenState extends State<SessionsScreen> {
     setState(() => _busyAction = false);
 
     if (res is DriverAuthOk<void>) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(l10n.screenSessionsSetPrimarySuccess)),
-        );
+      await showDriverSuccessDialog(
+        context,
+        message: l10n.screenSessionsSetPrimarySuccess,
+        buttonLabel: l10n.dialogAcknowledgeBtn,
+      );
+      if (!mounted) return;
       await _loadSessions();
     } else if (res is DriverAuthFailure<void>) {
       if (res.isNetworkError) {
@@ -247,14 +249,16 @@ class _SessionsScreenState extends State<SessionsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem = Theme.of(context).extension<HamoulaDriverSemanticTheme>() ??
+        HamoulaDriverSemanticTheme.light;
     return Scaffold(
-      backgroundColor: DriverColors.background,
+      backgroundColor: sem.canvas,
       appBar: AppBar(title: Text(l10n.screenSessionsTitle)),
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : RefreshIndicator(
-                color: DriverColors.primary,
+                color: sem.primary,
                 onRefresh: _loadSessions,
                 child: _sessions.isEmpty
                     ? ListView(

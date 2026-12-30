@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:driver_app/core/icons/app_icon.dart';
 import 'package:driver_app/core/icons/app_icon_name.dart';
 import 'package:driver_app/core/l10n/l10n_extension.dart';
@@ -42,6 +43,7 @@ class _DriverPasswordResetScreenState extends State<DriverPasswordResetScreen> {
   final TextEditingController _phoneCtrl = TextEditingController();
   final FocusNode _phoneFocusNode = FocusNode();
   final TextEditingController _otpCtrl = TextEditingController();
+  final FocusNode _otpFocusNode = FocusNode();
   final TextEditingController _passCtrl = TextEditingController();
   final TextEditingController _confirmPassCtrl = TextEditingController();
   final FocusNode _passFocusNode = FocusNode();
@@ -71,6 +73,11 @@ class _DriverPasswordResetScreenState extends State<DriverPasswordResetScreen> {
     );
     _phoneFocusNode.addListener(() {
       if (_phoneFocusNode.hasFocus && _inlineError != null) {
+        setState(() => _inlineError = null);
+      }
+    });
+    _otpFocusNode.addListener(() {
+      if (_otpFocusNode.hasFocus && _inlineError != null) {
         setState(() => _inlineError = null);
       }
     });
@@ -115,6 +122,7 @@ class _DriverPasswordResetScreenState extends State<DriverPasswordResetScreen> {
     _resendTimer?.cancel();
     _phoneFocusNode.dispose();
     _phoneCtrl.dispose();
+    _otpFocusNode.dispose();
     _otpCtrl.dispose();
     _passCtrl.dispose();
     _confirmPassCtrl.dispose();
@@ -159,14 +167,6 @@ class _DriverPasswordResetScreenState extends State<DriverPasswordResetScreen> {
           _otpLength = value.otpLength > 0 ? value.otpLength : 6;
         });
         _startResendTimer(value.resendCooldownSeconds);
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              backgroundColor: DriverColors.primary,
-              content: Text(context.l10n.screenOtpResendSuccess),
-            ),
-          );
       case DriverAuthFailure<DriverOtpChallenge>(
           :final message,
           :final isNetworkError,
@@ -335,14 +335,12 @@ class _DriverPasswordResetScreenState extends State<DriverPasswordResetScreen> {
     setState(() => _busy = false);
     switch (res) {
       case DriverAuthOk<void>():
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              backgroundColor: DriverColors.success,
-              content: Text(l10n.screenSetPasswordResetSuccess),
-            ),
-          );
+        await showDriverSuccessDialog(
+          context,
+          message: l10n.screenSetPasswordResetSuccess,
+          buttonLabel: l10n.dialogAcknowledgeBtn,
+        );
+        if (!mounted) return;
         context.go('/login');
       case DriverAuthFailure<void>(:final message, :final isNetworkError):
         if (isNetworkError) {
@@ -359,8 +357,10 @@ class _DriverPasswordResetScreenState extends State<DriverPasswordResetScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem = Theme.of(context).extension<HamoulaDriverSemanticTheme>() ??
+        HamoulaDriverSemanticTheme.light;
     return Scaffold(
-      backgroundColor: DriverColors.background,
+      backgroundColor: sem.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -441,7 +441,13 @@ class _DriverPasswordResetScreenState extends State<DriverPasswordResetScreen> {
                           children: [
                             TextField(
                               controller: _otpCtrl,
+                              focusNode: _otpFocusNode,
                               keyboardType: TextInputType.number,
+                              textDirection: TextDirection.ltr,
+                              inputFormatters: [
+                                const AsciiDigitsInputFormatter(),
+                                LengthLimitingTextInputFormatter(_otpLength),
+                              ],
                               onTap: () => setState(() => _inlineError = null),
                               decoration: InputDecoration(
                                 labelText: l10n.screenOtpPasswordResetHeading,
@@ -455,10 +461,10 @@ class _DriverPasswordResetScreenState extends State<DriverPasswordResetScreen> {
                                       onPressed: _busy ? null : _resendOtp,
                                       child: Text(
                                         l10n.screenOtpResendBtn,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontFamily: DriverTheme.fontFamily,
                                           fontWeight: FontWeight.w700,
-                                          color: DriverColors.primary,
+                                          color: sem.primary,
                                         ),
                                       ),
                                     )
@@ -466,10 +472,10 @@ class _DriverPasswordResetScreenState extends State<DriverPasswordResetScreen> {
                                       l10n.screenOtpResendCountdown(
                                         '\u2066${(_resendSeconds ~/ 60).toString().padLeft(2, '0')}:${(_resendSeconds % 60).toString().padLeft(2, '0')}\u2069',
                                       ),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontFamily: DriverTheme.fontFamily,
                                         fontSize: 13,
-                                        color: DriverColors.textSecondary,
+                                        color: sem.textSecondary,
                                       ),
                                     ),
                             ),

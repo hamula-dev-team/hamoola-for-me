@@ -29,6 +29,10 @@ class AccountVerificationBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
     final hasApprovedSection = sections.any((s) => s.isApproved);
 
     switch (status) {
@@ -43,10 +47,10 @@ class AccountVerificationBanner extends StatelessWidget {
         return Container(
           padding: const EdgeInsetsDirectional.all(16),
           decoration: BoxDecoration(
-            color: ShipperColors.softBlueBadgeBg,
+            color: sem.infoBg,
             borderRadius: BorderRadius.circular(ShipperRadii.supportCard),
             border: Border.all(
-              color: ShipperColors.blueCardBorder,
+              color: sem.info.withValues(alpha: 0.35),
               width: 1.2,
             ),
           ),
@@ -57,14 +61,14 @@ class AccountVerificationBanner extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: ShipperColors.surface,
+                  color: sem.surface,
                   borderRadius: BorderRadius.circular(ShipperRadii.badge),
                 ),
                 alignment: AlignmentDirectional.center,
-                child: const AppIcon(
+                child: AppIcon(
                   AppIconName.lockShield,
                   size: AppIconSize.lg,
-                  color: ShipperColors.primary,
+                  color: sem.primary,
                 ),
               ),
               const SizedBox(width: 12),
@@ -74,21 +78,21 @@ class AccountVerificationBanner extends StatelessWidget {
                   children: [
                     Text(
                       l10n.screenHomeUnderReviewTitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: ShipperTheme.fontFamily,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: ShipperColors.textPrimary,
+                        color: sem.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       l10n.screenHomeUnderReviewBody,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: ShipperTheme.fontFamily,
                         fontSize: 13,
                         fontWeight: FontWeight.w400,
-                        color: ShipperColors.textSecondary,
+                        color: sem.textSecondary,
                         height: 1.45,
                       ),
                     ),
@@ -103,10 +107,10 @@ class AccountVerificationBanner extends StatelessWidget {
         return Container(
           padding: const EdgeInsetsDirectional.all(16),
           decoration: BoxDecoration(
-            color: ShipperColors.softBlueBadgeBg,
+            color: sem.infoBg,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: ShipperColors.primary,
+              color: sem.primary,
               width: 1.2,
             ),
           ),
@@ -120,14 +124,14 @@ class AccountVerificationBanner extends StatelessWidget {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: ShipperColors.softBlueIconBg,
+                      color: sem.primarySoft,
                       borderRadius: BorderRadius.circular(ShipperRadii.badge),
                     ),
                     alignment: AlignmentDirectional.center,
-                    child: const AppIcon(
+                    child: AppIcon(
                       AppIconName.shieldAlert,
                       size: AppIconSize.lg,
-                      color: ShipperColors.primary,
+                      color: sem.primary,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -137,21 +141,21 @@ class AccountVerificationBanner extends StatelessWidget {
                       children: [
                         Text(
                           l10n.screenHomeUnverifiedTitle,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: ShipperTheme.fontFamily,
                             fontSize: 15.5,
                             fontWeight: FontWeight.w700,
-                            color: ShipperColors.textPrimary,
+                            color: sem.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           l10n.screenHomeUnverifiedBody,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: ShipperTheme.fontFamily,
                             fontSize: 13,
                             fontWeight: FontWeight.w400,
-                            color: ShipperColors.textSecondary,
+                            color: sem.textSecondary,
                             height: 1.45,
                           ),
                         ),
@@ -164,8 +168,8 @@ class AccountVerificationBanner extends StatelessWidget {
               ElevatedButton(
                 onPressed: onVerifyTap,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: ShipperColors.primary,
-                  foregroundColor: Colors.white,
+                  backgroundColor: sem.primary,
+                  foregroundColor: onPrimary,
                   minimumSize: const Size(double.infinity, 46),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),

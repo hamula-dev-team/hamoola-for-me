@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:sqflite/sqflite.dart';
 
+import 'package:shipper_app/core/config/app_api_config.dart';
 import 'package:shipper_app/core/storage/database/shipper_local_db.dart';
 import 'package:shipper_app/features/shipments/domain/shipment_models.dart';
 
@@ -22,11 +22,6 @@ class GeographySyncRepository {
   final http.Client _httpClient;
   final String? baseUrlOverride;
 
-  static const String _envBaseUrl = String.fromEnvironment(
-    'HAMOOLA_API_BASE_URL',
-    defaultValue: '',
-  );
-
   static const List<String> _catalogKeys = <String>[
     'COUNTRIES',
     'REGIONS',
@@ -36,16 +31,13 @@ class GeographySyncRepository {
   ];
 
   String resolveBaseUrl() {
-    if (baseUrlOverride != null && baseUrlOverride!.trim().isNotEmpty) {
-      return baseUrlOverride!.trim();
+    final override = baseUrlOverride?.trim();
+    if (override != null && override.isNotEmpty) {
+      return override.endsWith('/')
+          ? override.substring(0, override.length - 1)
+          : override;
     }
-    if (_envBaseUrl.trim().isNotEmpty) {
-      return _envBaseUrl.trim();
-    }
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:5232';
-    }
-    return 'http://localhost:5232';
+    return AppApiConfig.baseUrl;
   }
 
   /// Loads active & verified countries, regions (L1/L2), cities, districts, and logistics hubs.

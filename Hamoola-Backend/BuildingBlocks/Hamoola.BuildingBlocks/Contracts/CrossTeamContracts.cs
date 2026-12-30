@@ -95,7 +95,8 @@ public interface IStaffAuthorizationReader
 }
 
 /// <summary>
-/// Cross-module read contract exposing non-sensitive authentication, OTP, and verification queue settings.
+/// Cross-module read contract exposing authentication, OTP, SMS gateway, and verification queue settings.
+/// Sensitive values are transparently unprotected for internal backend consumers.
 /// </summary>
 public interface ISystemSettingsReader
 {
@@ -105,8 +106,29 @@ public interface ISystemSettingsReader
     /// <summary>Returns a parsed integer setting value or <paramref name="fallback"/> if absent or invalid.</summary>
     Task<int> GetInt32Async(string key, int fallback, CancellationToken cancellationToken);
 
-    /// <summary>Returns all non-sensitive key/value pairs inside <paramref name="category"/>.</summary>
+    /// <summary>Returns all key/value pairs inside <paramref name="category"/>.</summary>
     Task<IReadOnlyDictionary<string, string>> GetCategoryValuesAsync(string category, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Diagnostic outcome returned when testing the configured Android SMS Gateway from the Admin portal.
+/// </summary>
+public sealed record SmsGatewayTestResult(
+    bool Delivered,
+    string Provider,
+    string Endpoint,
+    string Detail);
+
+/// <summary>
+/// Cross-module contract allowing Staff endpoints to test live Android SMS Gateway connectivity via Identity.
+/// </summary>
+public interface ISmsGatewayTestService
+{
+    /// <summary>Dispatches a test SMS through the configured Android SMS Gateway regardless of the active OTP provider toggle.</summary>
+    Task<Hamoola.BuildingBlocks.Results.Result<SmsGatewayTestResult>> SendTestSmsAsync(
+        string phoneNumber,
+        string? message,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>

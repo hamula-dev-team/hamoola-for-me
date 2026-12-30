@@ -90,18 +90,22 @@ export function AuditConfirmModal({
         <div className="mt-4 max-h-56 space-y-2 overflow-y-auto rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] p-3 dark:border-[#334155] dark:bg-[#0F172A]">
           {changes.map(({ setting, newValue }) => {
             const useArabicTags = !setting.key.endsWith('_en');
-            const oldDisplay = formatSettingDisplayValue(
-              setting,
-              setting.valueText,
-              t,
-              useArabicTags,
-            );
-            const newDisplay = formatSettingDisplayValue(
-              setting,
-              newValue,
-              t,
-              useArabicTags,
-            );
+            const oldDisplay = setting.isSensitive
+              ? { text: '••••••••', isNumericOrCode: true }
+              : formatSettingDisplayValue(
+                  setting,
+                  setting.valueText,
+                  t,
+                  useArabicTags,
+                );
+            const newDisplay = setting.isSensitive
+              ? { text: '••••••••', isNumericOrCode: true }
+              : formatSettingDisplayValue(
+                  setting,
+                  newValue,
+                  t,
+                  useArabicTags,
+                );
 
             return (
               <div

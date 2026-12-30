@@ -445,6 +445,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'حدث تعارض في البيانات. يرجى التحديث والمحاولة مرة أخرى.';
 
   @override
+  String get errorRateLimited =>
+      'تم تجاوز الحد المسموح من المحاولات. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.';
+
+  @override
   String get errorHttpServerError =>
       'حدث خطأ في الخادم. يرجى المحاولة بعد قليل.';
 
@@ -1838,6 +1842,17 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get screenSessionsConfirmBtn => 'تأكيد';
+
+  @override
+  String get screenSessionsRevokedSuccess => 'تم إنهاء الجلسة بنجاح.';
+
+  @override
+  String get screenSessionsRevokeOthersSuccess =>
+      'تم إنهاء جميع الجلسات الثانوية بنجاح.';
+
+  @override
+  String get screenSessionsPromotedSuccess =>
+      'تم تعيين هذا الجهاز كجهاز رئيسي بنجاح.';
 
   @override
   String get screenAccountDeletionTitle => 'طلب حذف الحساب';

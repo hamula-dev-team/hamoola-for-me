@@ -22,7 +22,6 @@ class HomeTabView extends StatelessWidget {
   final VoidCallback onOpenShipmentsTab;
 
   void _handleNewShipmentTap(BuildContext context) {
-    final l10n = context.l10n;
     if (!sessionController.isActive) {
       showUnverifiedShipmentGuardDialog(
         context: context,
@@ -31,14 +30,7 @@ class HomeTabView extends StatelessWidget {
       return;
     }
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: ShipperColors.primary,
-          content: Text(l10n.screenHomeVerifiedCreateReady),
-        ),
-      );
+    context.push('/shipments/create');
   }
 
   void _handleNotificationsTap(BuildContext context) {
@@ -48,6 +40,10 @@ class HomeTabView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
 
     return ListenableBuilder(
       listenable: sessionController,
@@ -62,7 +58,7 @@ class HomeTabView extends StatelessWidget {
         final horizontalPadding = constraints.maxWidth < 360 ? 16.0 : 20.0;
 
         return RefreshIndicator(
-          color: ShipperColors.primary,
+          color: sem.primary,
           onRefresh: sessionController.syncCurrentUserProfile,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -82,11 +78,11 @@ class HomeTabView extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const AppIcon(
+                      AppIcon(
                         AppIconName.hamoulaLogo,
                         size: AppIconSize.xl,
-                        color: ShipperColors.primary,
-                        accentColor: ShipperColors.secondary,
+                        color: sem.primary,
+                        accentColor: sem.copper,
                         matchTextDirection: true,
                       ),
                       const SizedBox(width: 10),
@@ -98,22 +94,22 @@ class HomeTabView extends StatelessWidget {
                               l10n.appBrandName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: ShipperTheme.fontFamily,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: ShipperColors.primary,
+                                color: sem.primary,
                               ),
                             ),
                             Text(
                               '${l10n.screenHomeGreetingPrefix}$shipperName',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: ShipperTheme.fontFamily,
                                 fontSize: 17.5,
                                 fontWeight: FontWeight.w700,
-                                color: ShipperColors.textPrimary,
+                                color: sem.textPrimary,
                               ),
                             ),
                           ],
@@ -124,11 +120,11 @@ class HomeTabView extends StatelessWidget {
                         button: true,
                         label: l10n.screenHomeNotificationsSemantics,
                         child: Material(
-                          color: ShipperColors.surface,
+                          color: sem.surface,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
-                            side: const BorderSide(
-                              color: ShipperColors.borderSubtle,
+                            side: BorderSide(
+                              color: sem.borderSubtle,
                               width: 1.2,
                             ),
                           ),
@@ -142,10 +138,10 @@ class HomeTabView extends StatelessWidget {
                                 child: Stack(
                                   clipBehavior: Clip.none,
                                   children: [
-                                    const AppIcon(
+                                    AppIcon(
                                       AppIconName.bell,
                                       size: AppIconSize.md,
-                                      color: ShipperColors.textPrimary,
+                                      color: sem.textPrimary,
                                     ),
                                     if (sessionController.accountStatus ==
                                             ShipperAccountStatus.rejected ||
@@ -158,8 +154,8 @@ class HomeTabView extends StatelessWidget {
                                         child: Container(
                                           width: 8,
                                           height: 8,
-                                          decoration: const BoxDecoration(
-                                            color: ShipperColors.error,
+                                          decoration: BoxDecoration(
+                                            color: errorColor,
                                             shape: BoxShape.circle,
                                           ),
                                         ),
@@ -218,8 +214,8 @@ class HomeTabView extends StatelessWidget {
                         Expanded(
                           child: _QuickActionCard(
                             iconName: AppIconName.packagePlus,
-                            iconColor: ShipperColors.primary,
-                            badgeColor: ShipperColors.softBlueBadgeBg,
+                            iconColor: sem.primary,
+                            badgeColor: sem.infoBg,
                             label: l10n.screenHomeActionNewShipment,
                             onTap: () => _handleNewShipmentTap(context),
                           ),
@@ -228,8 +224,8 @@ class HomeTabView extends StatelessWidget {
                         Expanded(
                           child: _QuickActionCard(
                             iconName: AppIconName.truckNav,
-                            iconColor: ShipperColors.primary,
-                            badgeColor: ShipperColors.tollFreeBadgeBg,
+                            iconColor: sem.primary,
+                            badgeColor: sem.surfaceSubtle,
                             label: l10n.screenHomeActionMyShipments,
                             matchTextDirection: true,
                             onTap: onOpenShipmentsTab,
@@ -242,11 +238,11 @@ class HomeTabView extends StatelessWidget {
                   Text(
                     l10n.screenHomeActivityTitle,
                     textAlign: TextAlign.start,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: ShipperTheme.fontFamily,
                       fontSize: 15.5,
                       fontWeight: FontWeight.w700,
-                      color: ShipperColors.textPrimary,
+                      color: sem.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -256,42 +252,42 @@ class HomeTabView extends StatelessWidget {
                       vertical: 28,
                     ),
                     decoration: BoxDecoration(
-                      color: ShipperColors.surface,
+                      color: sem.surface,
                       borderRadius:
                           BorderRadius.circular(ShipperRadii.supportCard),
                       border: Border.all(
-                        color: ShipperColors.borderSubtle,
+                        color: sem.borderSubtle,
                         width: 1.2,
                       ),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const AppIcon(
+                        AppIcon(
                           AppIconName.emptyBox,
                           size: AppIconSize.xxl,
-                          color: ShipperColors.placeholder,
+                          color: sem.textMuted,
                         ),
                         const SizedBox(height: 14),
                         Text(
                           l10n.screenHomeEmptyTitle,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: ShipperTheme.fontFamily,
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: ShipperColors.textPrimary,
+                            color: sem.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
                           l10n.screenHomeEmptySubtitle,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: ShipperTheme.fontFamily,
                             fontSize: 13,
                             fontWeight: FontWeight.w400,
-                            color: ShipperColors.textSecondary,
+                            color: sem.textSecondary,
                             height: 1.45,
                           ),
                         ),
@@ -330,13 +326,16 @@ class _QuickActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
     final borderRadius = BorderRadius.circular(ShipperRadii.supportCard);
     return Material(
-      color: ShipperColors.surface,
+      color: sem.surface,
       shape: RoundedRectangleBorder(
         borderRadius: borderRadius,
-        side: const BorderSide(
-          color: ShipperColors.borderSubtle,
+        side: BorderSide(
+          color: sem.borderSubtle,
           width: 1.2,
         ),
       ),
@@ -370,11 +369,11 @@ class _QuickActionCard extends StatelessWidget {
               Text(
                 label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: ShipperTheme.fontFamily,
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
-                  color: ShipperColors.textPrimary,
+                  color: sem.textPrimary,
                 ),
               ),
             ],

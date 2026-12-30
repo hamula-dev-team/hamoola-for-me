@@ -399,7 +399,7 @@ class ShipperSessionController extends ChangeNotifier
   String? get deviceId => _deviceId;
 
   /// Restores encrypted tokens and local Drift profile cache on app launch.
-  Future<void> restoreSession() async {
+  Future<void> restoreSession({bool awaitRemoteSync = true}) async {
     await _tokenStorage.ensureCleanInstallOnFirstRun();
     _deviceId = await _tokenStorage.loadOrCreateDeviceId();
 
@@ -439,8 +439,12 @@ class ShipperSessionController extends ChangeNotifier
     notifyListeners();
 
     unawaited(_saveRememberedPhoneIfPresent());
-    await refreshIfExpiringOnResume();
-    await syncCurrentUserProfile();
+    if (awaitRemoteSync) {
+      await refreshIfExpiringOnResume();
+      await syncCurrentUserProfile();
+    } else {
+      unawaited(refreshIfExpiringOnResume());
+    }
   }
 
   /// Loads the remembered returning phone number from Drift local preferences.

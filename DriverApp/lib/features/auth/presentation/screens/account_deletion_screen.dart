@@ -97,11 +97,12 @@ class _AccountDeletionScreenState extends State<AccountDeletionScreen> {
 
     if (res is DriverAuthOk<void>) {
       widget.sessionController.markPendingDeletion();
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(l10n.screenAccountDeletionSuccess)),
-        );
+      await showDriverSuccessDialog(
+        context,
+        message: l10n.screenAccountDeletionSuccess,
+        buttonLabel: l10n.dialogAcknowledgeBtn,
+      );
+      if (!mounted) return;
       context.go('/account/pending-deletion');
       return;
     }
@@ -112,7 +113,9 @@ class _AccountDeletionScreenState extends State<AccountDeletionScreen> {
     } else {
       await showDriverSystemErrorDialog(
         context,
-        message: l10n.errorUnknown,
+        message: failure.message.trim().isNotEmpty
+            ? failure.message
+            : l10n.errorUnknown,
       );
     }
   }
@@ -120,8 +123,10 @@ class _AccountDeletionScreenState extends State<AccountDeletionScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem = Theme.of(context).extension<HamoulaDriverSemanticTheme>() ??
+        HamoulaDriverSemanticTheme.light;
     return Scaffold(
-      backgroundColor: DriverColors.background,
+      backgroundColor: sem.canvas,
       appBar: AppBar(title: Text(l10n.screenAccountDeletionTitle)),
       body: SafeArea(
         child: ListView(
@@ -131,19 +136,19 @@ class _AccountDeletionScreenState extends State<AccountDeletionScreen> {
             Container(
               padding: const EdgeInsetsDirectional.all(14),
               decoration: BoxDecoration(
-                color: DriverColors.dangerSurfaceBg,
+                color: sem.dangerBg,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: DriverColors.dangerSurfaceBorder,
+                  color: sem.danger.withValues(alpha: 0.35),
                   width: 1.2,
                 ),
               ),
               child: Text(
                 l10n.screenAccountDeletionWarning,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: DriverTheme.fontFamily,
                   fontSize: 13.5,
-                  color: DriverColors.error,
+                  color: sem.danger,
                   height: 1.5,
                 ),
               ),

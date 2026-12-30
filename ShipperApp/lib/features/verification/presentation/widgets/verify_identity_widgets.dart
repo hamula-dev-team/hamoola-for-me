@@ -15,13 +15,19 @@ Future<PhotoCaptureSource?> showIdentityPhotoSourceSheet({
   required BuildContext context,
 }) {
   final l10n = context.l10n;
+  final sem =
+      Theme.of(context).extension<HamoulaSemanticTheme>() ??
+      HamoulaSemanticTheme.light;
   return showModalBottomSheet<PhotoCaptureSource>(
     context: context,
-    backgroundColor: ShipperColors.surface,
+    backgroundColor: sem.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (sheetContext) {
+      final sheetSem =
+          Theme.of(sheetContext).extension<HamoulaSemanticTheme>() ??
+          HamoulaSemanticTheme.light;
       return SafeArea(
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 16),
@@ -31,27 +37,27 @@ Future<PhotoCaptureSource?> showIdentityPhotoSourceSheet({
             children: [
               Text(
                 l10n.screenVerifyPhotoSourceTitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: ShipperTheme.fontFamily,
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: ShipperColors.textPrimary,
+                  color: sheetSem.textPrimary,
                 ),
               ),
               const SizedBox(height: 12),
               ListTile(
-                leading: const AppIcon(
+                leading: AppIcon(
                   AppIconName.camera,
                   size: AppIconSize.md,
-                  color: ShipperColors.primary,
+                  color: sheetSem.primary,
                 ),
                 title: Text(
                   l10n.screenVerifyPhotoSourceCamera,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: ShipperTheme.fontFamily,
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
-                    color: ShipperColors.textPrimary,
+                    color: sheetSem.textPrimary,
                   ),
                 ),
                 onTap: () => Navigator.of(sheetContext).pop(
@@ -59,18 +65,18 @@ Future<PhotoCaptureSource?> showIdentityPhotoSourceSheet({
                 ),
               ),
               ListTile(
-                leading: const AppIcon(
+                leading: AppIcon(
                   AppIconName.idCard,
                   size: AppIconSize.md,
-                  color: ShipperColors.primary,
+                  color: sheetSem.primary,
                 ),
                 title: Text(
                   l10n.screenVerifyPhotoSourceGallery,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: ShipperTheme.fontFamily,
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
-                    color: ShipperColors.textPrimary,
+                    color: sheetSem.textPrimary,
                   ),
                 ),
                 onTap: () => Navigator.of(sheetContext).pop(
@@ -98,13 +104,16 @@ class VerifySectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
     return Container(
       padding: const EdgeInsetsDirectional.all(16),
       decoration: BoxDecoration(
-        color: ShipperColors.surface,
+        color: sem.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: ShipperColors.borderDefault,
+          color: sem.borderDefault,
           width: 1.2,
         ),
       ),
@@ -113,11 +122,11 @@ class VerifySectionCard extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: ShipperTheme.fontFamily,
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: ShipperColors.textPrimary,
+              color: sem.textPrimary,
             ),
           ),
           const SizedBox(height: 12),
@@ -137,7 +146,7 @@ class ProtectedDocumentThumbnail extends StatefulWidget {
     this.repository,
     this.size = 44,
     this.fallbackIcon = AppIconName.camera,
-    this.fallbackColor = ShipperColors.primary,
+    this.fallbackColor,
   });
 
   final Uint8List? localBytes;
@@ -145,7 +154,7 @@ class ProtectedDocumentThumbnail extends StatefulWidget {
   final VerificationRepository? repository;
   final double size;
   final AppIconName fallbackIcon;
-  final Color fallbackColor;
+  final Color? fallbackColor;
 
   @override
   State<ProtectedDocumentThumbnail> createState() =>
@@ -203,39 +212,44 @@ class _ProtectedDocumentThumbnailState
 
   @override
   Widget build(BuildContext context) {
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final resolvedFallbackColor = widget.fallbackColor ?? sem.primary;
     final bytes = widget.localBytes ?? _remoteBytes;
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Container(
         width: widget.size,
         height: widget.size,
-        color: ShipperColors.softBlueBadgeBg,
+        color: sem.infoBg,
         alignment: AlignmentDirectional.center,
         child: bytes != null
             ? Image.memory(
                 bytes,
                 width: widget.size,
                 height: widget.size,
+                cacheWidth: (widget.size * 3).round().clamp(120, 200),
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => AppIcon(
                   widget.fallbackIcon,
                   size: AppIconSize.md,
-                  color: widget.fallbackColor,
+                  color: resolvedFallbackColor,
                 ),
               )
             : _loading
-                ? const SizedBox(
+                ? SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: ShipperColors.primary,
+                      color: sem.primary,
                     ),
                   )
                 : AppIcon(
                     widget.fallbackIcon,
                     size: AppIconSize.md,
-                    color: widget.fallbackColor,
+                    color: resolvedFallbackColor,
                   ),
       ),
     );
@@ -269,10 +283,14 @@ class VerifyPhotoUploadTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
     final hasAnyPhoto = attached || serverDoc != null;
     final borderColor = errorText != null
-        ? ShipperColors.error
-        : (hasAnyPhoto ? ShipperColors.primary : ShipperColors.borderStrong);
+        ? errorColor
+        : (hasAnyPhoto ? sem.primary : sem.borderDefault);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -287,9 +305,7 @@ class VerifyPhotoUploadTile extends StatelessWidget {
               vertical: 12,
             ),
             decoration: BoxDecoration(
-              color: hasAnyPhoto
-                  ? ShipperColors.softBlueBadgeBg
-                  : ShipperColors.surface,
+              color: hasAnyPhoto ? sem.infoBg : sem.surface,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: borderColor,
@@ -303,16 +319,16 @@ class VerifyPhotoUploadTile extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: ShipperColors.softBlueBadgeBg,
+                      color: sem.infoBg,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     alignment: AlignmentDirectional.center,
-                    child: const SizedBox(
+                    child: SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: ShipperColors.primary,
+                        color: sem.primary,
                       ),
                     ),
                   )
@@ -331,11 +347,11 @@ class VerifyPhotoUploadTile extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: ShipperTheme.fontFamily,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: ShipperColors.textPrimary,
+                          color: sem.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -345,9 +361,7 @@ class VerifyPhotoUploadTile extends StatelessWidget {
                           fontFamily: ShipperTheme.fontFamily,
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: attached
-                              ? ShipperColors.primary
-                              : ShipperColors.textSecondary,
+                          color: attached ? sem.primary : sem.textSecondary,
                         ),
                       ),
                     ],
@@ -363,11 +377,11 @@ class VerifyPhotoUploadTile extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(start: 12),
             child: Text(
               errorText!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: ShipperTheme.fontFamily,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: ShipperColors.error,
+                color: sem.danger,
               ),
             ),
           ),

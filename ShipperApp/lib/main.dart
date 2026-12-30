@@ -36,9 +36,9 @@ Future<void> main() async {
 
   await Future.wait<void>([
     CountryCodeOption.loadCachedOrDefault(),
-    sessionController.restoreSession(),
-    connectivityService.start(),
+    sessionController.restoreSession(awaitRemoteSync: false),
   ]);
+  unawaited(connectivityService.start());
 
   runApp(
     ShipperApp(

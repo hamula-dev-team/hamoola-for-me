@@ -17,6 +17,9 @@ using Hamoola.Modules.Verification.Application.Abstractions;
 using Hamoola.Modules.Verification.Application.Features.AdminQueue;
 using Hamoola.Modules.Verification.Domain;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -52,6 +55,62 @@ public sealed class RemediationRegressionUnitTests
 
         Assert.False(movedMobile);
         Assert.True(string.IsNullOrEmpty(mobileContext.Response.Headers.SetCookie.ToString()));
+    }
+
+    [Theory]
+    [InlineData("Production", false, "SameSite=None", true)]
+    [InlineData("Production", true, "SameSite=None", true)]
+    [InlineData("Development", false, "SameSite=Lax", false)]
+    [InlineData("Development", true, "SameSite=Lax", true)]
+    public void RefreshTokenCookieHelper_UsesEnvironmentAndSchemeAwareCookieAttributes(
+        string environmentName,
+        bool isHttps,
+        string expectedSameSite,
+        bool expectSecure)
+    {
+        var services = new ServiceCollection()
+            .AddSingleton<IHostEnvironment>(new TestHostEnvironment(environmentName))
+            .BuildServiceProvider();
+
+        var context = new DefaultHttpContext
+        {
+            RequestServices = services
+        };
+        context.Request.IsHttps = isHttps;
+
+        RefreshTokenCookieHelper.SetRefreshCookie(
+            context,
+            "hamoola_rt",
+            "/api/v1/staff/auth",
+            "refresh-token-value",
+            DateTimeOffset.UtcNow.AddDays(7));
+
+        var setCookie = context.Response.Headers.SetCookie.ToString();
+        Assert.Contains(expectedSameSite, setCookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(expectSecure, setCookie.Contains("; Secure", StringComparison.OrdinalIgnoreCase));
+
+        var clearContext = new DefaultHttpContext
+        {
+            RequestServices = services
+        };
+        clearContext.Request.IsHttps = isHttps;
+
+        RefreshTokenCookieHelper.ClearRefreshCookie(
+            clearContext,
+            "hamoola_rt",
+            "/api/v1/staff/auth");
+
+        var deleteCookie = clearContext.Response.Headers.SetCookie.ToString();
+        Assert.Contains(expectedSameSite, deleteCookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(expectSecure, deleteCookie.Contains("; Secure", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private sealed class TestHostEnvironment(string environmentName) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = environmentName;
+        public string ApplicationName { get; set; } = "Hamoola.UnitTests";
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 
     [Fact]

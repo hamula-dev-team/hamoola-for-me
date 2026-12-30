@@ -203,6 +203,8 @@ class AuthHttpClient extends http.BaseClient {
       throw TransientNetworkException(error.message);
     } on TimeoutException catch (error) {
       throw TransientNetworkException(error.message ?? 'Request timed out');
+    } on http.RequestAbortedException {
+      rethrow;
     } on http.ClientException catch (error) {
       throw TransientNetworkException(error.message);
     }
@@ -223,8 +225,17 @@ class AuthHttpClient extends http.BaseClient {
   }
 
   Future<http.BaseRequest> _cloneRequest(http.BaseRequest original) async {
+    final abortTrigger =
+        original is http.Abortable ? original.abortTrigger : null;
     if (original is http.Request) {
-      final copy = http.Request(original.method, original.url)
+      final copy = abortTrigger != null
+          ? http.AbortableRequest(
+              original.method,
+              original.url,
+              abortTrigger: abortTrigger,
+            )
+          : http.Request(original.method, original.url);
+      copy
         ..followRedirects = original.followRedirects
         ..maxRedirects = original.maxRedirects
         ..persistentConnection = original.persistentConnection
@@ -235,7 +246,14 @@ class AuthHttpClient extends http.BaseClient {
     }
 
     final bytes = await original.finalize().toBytes();
-    final copy = http.Request(original.method, original.url)
+    final copy = abortTrigger != null
+        ? http.AbortableRequest(
+            original.method,
+            original.url,
+            abortTrigger: abortTrigger,
+          )
+        : http.Request(original.method, original.url);
+    copy
       ..followRedirects = original.followRedirects
       ..maxRedirects = original.maxRedirects
       ..persistentConnection = original.persistentConnection

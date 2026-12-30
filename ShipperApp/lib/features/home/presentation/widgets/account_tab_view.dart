@@ -9,6 +9,8 @@ import 'package:shipper_app/core/l10n/l10n_extension.dart';
 import 'package:shipper_app/core/l10n/locale_controller.dart';
 import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
+import 'package:shipper_app/core/utils/command.dart';
+import 'package:shipper_app/features/auth/data/auth_repository.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/terms_conditions_modal.dart';
 import 'package:shipper_app/shared/widgets/language_switcher_pill.dart';
 import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
@@ -19,11 +21,13 @@ class AccountTabView extends StatefulWidget {
     super.key,
     required this.localeController,
     required this.sessionController,
+    this.authRepository,
     this.onSelectTab,
   });
 
   final LocaleController localeController;
   final ShipperSessionController sessionController;
+  final AuthRepository? authRepository;
   final ValueChanged<int>? onSelectTab;
 
   @override
@@ -67,6 +71,41 @@ class _AccountTabViewState extends State<AccountTabView> {
     } catch (_) {
       _showSnackBar(fallbackMsg);
     }
+  }
+
+  Future<void> _openTermsModal() async {
+    final repo = widget.authRepository;
+    ActiveTermsVersion? terms;
+    if (repo != null) {
+      final res = await repo.fetchActiveTerms(
+        targetRole: 'SHIPPER',
+        languageCode: widget.localeController.locale.languageCode,
+      );
+      if (!mounted) return;
+      switch (res) {
+        case Ok<ActiveTermsVersion>(:final value):
+          terms = value;
+        case final Failure<ActiveTermsVersion> failure:
+          if (failure.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, failure),
+            );
+          }
+          return;
+      }
+    }
+    if (!mounted) return;
+    final lang = widget.localeController.locale.languageCode;
+    await showTermsConditionsModal(
+      context: context,
+      onAccept: () {},
+      titleOverride: terms?.localizedTitle(lang),
+      bodyOverride: terms?.localizedContent(lang),
+      versionCode: terms?.versionCode,
+    );
   }
 
   Future<void> _showPrivacyPolicySheet() {
@@ -348,10 +387,7 @@ class _AccountTabViewState extends State<AccountTabView> {
                       _AccountMenuRow(
                         icon: AppIconName.fileText,
                         title: l10n.screenAccountTerms,
-                        onTap: () => showTermsConditionsModal(
-                          context: context,
-                          onAccept: () {},
-                        ),
+                        onTap: _openTermsModal,
                       ),
                       const _RowDivider(),
                       _AccountMenuRow(
@@ -387,7 +423,10 @@ class _AccountTabViewState extends State<AccountTabView> {
                       _AccountMenuRow(
                         icon: AppIconName.share,
                         title: l10n.screenAccountSocialMedia,
-                        onTap: () => _showSnackBar(l10n.screenAccountFeatureSoon),
+                        onTap: () => showShipperInfoDialog(
+                          context,
+                          message: l10n.screenAccountFeatureSoon,
+                        ),
                       ),
                       const _RowDivider(),
                       _AccountMenuRow(
@@ -399,7 +438,10 @@ class _AccountTabViewState extends State<AccountTabView> {
                       _AccountMenuRow(
                         icon: AppIconName.mapPin,
                         title: l10n.screenAccountServicePoints,
-                        onTap: () => _showSnackBar(l10n.screenAccountFeatureSoon),
+                        onTap: () => showShipperInfoDialog(
+                          context,
+                          message: l10n.screenAccountFeatureSoon,
+                        ),
                       ),
                     ],
                   ),
@@ -448,7 +490,10 @@ class _AccountTabViewState extends State<AccountTabView> {
                       _AccountMenuRow(
                         icon: AppIconName.share,
                         title: l10n.screenAccountShareApp,
-                        onTap: () => _showSnackBar(l10n.screenAccountFeatureSoon),
+                        onTap: () => showShipperInfoDialog(
+                          context,
+                          message: l10n.screenAccountFeatureSoon,
+                        ),
                       ),
                     ],
                   ),

@@ -9,6 +9,7 @@ import 'package:driver_app/core/theme/driver_theme.dart';
 import 'package:driver_app/features/home/presentation/widgets/account_verification_banner.dart';
 import 'package:driver_app/features/home/presentation/widgets/unverified_orders_dialog.dart';
 import 'package:driver_app/shared/widgets/approval_toast_overlay.dart';
+import 'package:driver_app/shared/widgets/system_message_dialog.dart';
 
 /// Primary Driver Home tab body displaying greeting, verification card, quick actions, and activity.
 class HomeTabView extends StatelessWidget {
@@ -31,14 +32,11 @@ class HomeTabView extends StatelessWidget {
       return;
     }
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: DriverColors.primary,
-          content: Text(l10n.screenHomeVerifiedOrdersReady),
-        ),
-      );
+    showDriverSuccessDialog(
+      context,
+      message: l10n.screenHomeVerifiedOrdersReady,
+      buttonLabel: l10n.dialogAcknowledgeBtn,
+    );
   }
 
   void _handleNotificationsTap(BuildContext context) {

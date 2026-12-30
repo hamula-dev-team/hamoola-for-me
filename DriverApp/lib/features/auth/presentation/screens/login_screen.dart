@@ -137,14 +137,10 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!isValid || _isSubmitting || !mounted) return;
 
     if (widget.sessionController == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            backgroundColor: DriverColors.success,
-            content: Text(context.l10n.screenLoginValidationReadyMessage),
-          ),
-        );
+      await showDriverSystemErrorDialog(
+        context,
+        message: context.l10n.screenLoginValidationReadyMessage,
+      );
       return;
     }
 
@@ -232,9 +228,11 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final sem = Theme.of(context).extension<HamoulaDriverSemanticTheme>() ??
+        HamoulaDriverSemanticTheme.light;
 
     return Scaffold(
-      backgroundColor: DriverColors.background,
+      backgroundColor: sem.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -355,38 +353,47 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               child: Text(
                                 l10n.screenLoginForgotPassword,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: DriverTheme.fontFamily,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
-                                  color: DriverColors.primary,
+                                  color: sem.primary,
                                 ),
                               ),
                             ),
                           ),
                           const SizedBox(height: 22),
                           ElevatedButton(
-                            onPressed: _handleSubmit,
-                            child: Text(l10n.screenLoginSubmitBtn),
+                            onPressed: _isSubmitting ? null : _handleSubmit,
+                            child: _isSubmitting
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(l10n.screenLoginSubmitBtn),
                           ),
                           const SizedBox(height: 16),
                           Center(
                             child: Text.rich(
                               TextSpan(
                                 text: l10n.screenLoginRegisterPrompt,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: DriverTheme.fontFamily,
                                   fontSize: 13.5,
-                                  color: DriverColors.textSecondary,
+                                  color: sem.textSecondary,
                                 ),
                                 children: [
                                   TextSpan(
                                     text: l10n.screenLoginRegisterLink,
                                     recognizer: _registerLinkRecognizer,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: DriverTheme.fontFamily,
                                       fontWeight: FontWeight.w700,
-                                      color: DriverColors.primary,
+                                      color: sem.primary,
                                     ),
                                   ),
                                 ],
