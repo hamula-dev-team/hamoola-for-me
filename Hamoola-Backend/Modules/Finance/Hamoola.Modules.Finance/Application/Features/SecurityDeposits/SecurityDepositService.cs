@@ -2,6 +2,7 @@ using System.Text.Json;
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Notifications;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Finance.Application.Abstractions;
 using Hamoola.Modules.Finance.Application.Features.Ledger;
@@ -26,7 +27,8 @@ internal sealed class SecurityDepositService(
     IFinanceTransactionRunner transactionRunner,
     TimeProvider timeProvider,
     ISecurityDepositEligibilityReader? eligibilityReader = null,
-    ILogger<SecurityDepositService>? logger = null)
+    ILogger<SecurityDepositService>? logger = null,
+    INotificationPublisher? notifications = null)
 {
     private readonly ISecurityDepositEligibilityReader _eligibilityReader =
         eligibilityReader ?? new SecurityDepositEligibilityReader(db, resolver);
@@ -780,6 +782,30 @@ internal sealed class SecurityDepositService(
         if (!settleRes.IsSuccess) return Result<SecurityDepositCaseDto>.Failure(settleRes.Error!);
 
         await db.SaveChangesAsync(ct);
+
+        if (notifications is not null && triggerEdgeAlert)
+        {
+            var roleHint = snapshot.ActorRoleCode ?? string.Empty;
+            var isPartnerViolator = roleHint.Contains("Partner", StringComparison.OrdinalIgnoreCase)
+                || roleHint.Contains("Driver", StringComparison.OrdinalIgnoreCase);
+            await notifications.PublishAsync(new NotificationPublishRequest(
+                PortalScope: isPartnerViolator ? NotificationPortalScopes.PartnerWeb : NotificationPortalScopes.ShipperWeb,
+                RecipientAccountId: entity.ViolatorOwnerAccountId,
+                RecipientStaffId: null,
+                TargetStaffRole: null,
+                Category: NotificationCategories.Finance,
+                Severity: NotificationSeverities.Critical,
+                EventCode: "Finance.SecurityDepositShortfall",
+                TitleAr: "عجز في الضمان المالي — يرجى الاستكمال",
+                TitleEn: "Security Deposit Shortfall — Replenishment Required",
+                BodyAr: "انخفض رصيد الضمان المالي عن الحد المطلوب وبدأت مهلة الاستكمال. يرجى استكمال الضمان للحفاظ على أهليتك التشغيلية.",
+                BodyEn: "Your security deposit dropped below the required minimum and a replenishment grace window has started.",
+                ActionRoute: "/wallet",
+                EntityType: "SecurityDeposit",
+                EntityId: entity.CaseId,
+                DedupeKey: $"deposit-shortfall:{entity.CaseId:N}"), ct);
+        }
+
         var settledDtos = await MapCasesAsync([entity], guard.Value, ct);
         return Result<SecurityDepositCaseDto>.Success(settledDtos[0]);
     }
@@ -1071,6 +1097,30 @@ internal sealed class SecurityDepositService(
                 if (meetsRequirement && ensured.Value.Wallet.ClearReplenishmentWindow(nowUtc))
                 {
                     await db.SaveChangesAsync(ct);
+
+                    if (notifications is not null)
+                    {
+                        var isPartnerActor = actor.IsInAnyRole(
+                            HamoolaActorRoles.PartnerDispatcher,
+                            HamoolaActorRoles.IndependentDriver,
+                            HamoolaActorRoles.FleetDriver);
+                        await notifications.PublishAsync(new NotificationPublishRequest(
+                            PortalScope: isPartnerActor ? NotificationPortalScopes.PartnerWeb : NotificationPortalScopes.ShipperWeb,
+                            RecipientAccountId: guard.Value.AccountId,
+                            RecipientStaffId: null,
+                            TargetStaffRole: null,
+                            Category: NotificationCategories.Finance,
+                            Severity: NotificationSeverities.Success,
+                            EventCode: "Finance.SecurityDepositReplenished",
+                            TitleAr: "تم استكمال الضمان المالي بنجاح",
+                            TitleEn: "Security Deposit Replenished",
+                            BodyAr: "أصبح ضمانك المالي مستوفياً للحد المطلوب واستُعيدت أهليتك للمنافسة والتشغيل.",
+                            BodyEn: "Your security deposit now meets the required threshold and full operational eligibility is restored.",
+                            ActionRoute: "/wallet",
+                            EntityType: "SecurityDeposit",
+                            EntityId: ensured.Value.Wallet.WalletId,
+                            DedupeKey: $"deposit-replenished:{ensured.Value.Wallet.WalletId:N}:{nowUtc.ToUnixTimeSeconds()}"), ct);
+                    }
                 }
             }
         }

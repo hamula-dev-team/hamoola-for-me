@@ -131,6 +131,10 @@ const ExecutionControlTowerPage = lazyFeaturePage(
   () => import('../features/operations-execution/index.ts'),
   'ExecutionControlTowerPage',
 );
+const NotificationsInboxPage = lazyFeaturePage(
+  () => import('../features/notifications/index.ts'),
+  'NotificationsInboxPage',
+);
 const CurrenciesPricingPage = lazyFeaturePage(
   () => import('../features/currencies-pricing/index.ts'),
   'CurrenciesPricingPage',
@@ -552,6 +556,14 @@ export function AppRouter() {
             element={
               <ProtectedModule withShell={false}>
                 <ExecutionControlTowerPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <ProtectedModule withShell={false}>
+                <NotificationsInboxPage />
               </ProtectedModule>
             }
           />

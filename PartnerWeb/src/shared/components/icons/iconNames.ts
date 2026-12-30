@@ -55,7 +55,9 @@ export type AppIconName =
   | 'layout-dashboard'
   | 'file-text'
   | 'wifi-off'
-  | 'arrow-left-right';
+  | 'arrow-left-right'
+  | 'bell'
+  | 'checkDouble';
 
 export type AppIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 

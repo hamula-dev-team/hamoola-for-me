@@ -117,6 +117,14 @@ const ICON_PATHS: Partial<Record<AppIconName, readonly string[]>> = {
     'M16 17H8',
     'M10 9H8',
   ],
+  bell: [
+    'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9',
+    'M13.73 21a2 2 0 0 1-3.46 0',
+  ],
+  checkDouble: [
+    'M18 6 7 17l-5-5',
+    'm22 10-7.5 7.5L13 16',
+  ],
   'wifi-off': [
     'M2 2l20 20',
     'M8.5 16.5a5 5 0 0 1 7 0',

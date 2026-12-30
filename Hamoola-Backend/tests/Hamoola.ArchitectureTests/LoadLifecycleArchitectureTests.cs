@@ -12,6 +12,8 @@ using Hamoola.Modules.Finance;
 using Hamoola.Modules.Finance.Resources;
 using Hamoola.Modules.Marketplace;
 using Hamoola.Modules.Marketplace.Resources;
+using Hamoola.Modules.Notifications;
+using Hamoola.Modules.Notifications.Resources;
 using Hamoola.Modules.TransportRequests;
 using Hamoola.Modules.TransportRequests.Resources;
 using Xunit;
@@ -26,6 +28,7 @@ public sealed class LoadLifecycleArchitectureTests
     private static readonly Assembly MarketplaceAssembly = typeof(MarketplaceModuleExtensions).Assembly;
     private static readonly Assembly ExecutionAssembly = typeof(ExecutionModuleExtensions).Assembly;
     private static readonly Assembly FinanceAssembly = typeof(FinanceModuleExtensions).Assembly;
+    private static readonly Assembly NotificationsAssembly = typeof(NotificationsModuleExtensions).Assembly;
     private static readonly Assembly ApiAssembly = Assembly.Load("Hamoola.API");
 
     [Fact]
@@ -50,6 +53,7 @@ public sealed class LoadLifecycleArchitectureTests
             MarketplaceAssembly,
             ExecutionAssembly,
             FinanceAssembly,
+            NotificationsAssembly,
         ];
 
         foreach (var module in moduleAssemblies)
@@ -72,6 +76,7 @@ public sealed class LoadLifecycleArchitectureTests
             (MarketplaceAssembly, "Hamoola.Modules.Marketplace"),
             (ExecutionAssembly, "Hamoola.Modules.Execution"),
             (FinanceAssembly, "Hamoola.Modules.Finance"),
+            (NotificationsAssembly, "Hamoola.Modules.Notifications"),
         ];
 
         foreach (var (assembly, rootNs) in modules)
@@ -115,6 +120,7 @@ public sealed class LoadLifecycleArchitectureTests
             (MarketplaceAssembly, "Hamoola.Modules.Marketplace"),
             (ExecutionAssembly, "Hamoola.Modules.Execution"),
             (FinanceAssembly, "Hamoola.Modules.Finance"),
+            (NotificationsAssembly, "Hamoola.Modules.Notifications"),
         ];
 
         foreach (var (assembly, rootNs) in modules)
@@ -173,6 +179,7 @@ public sealed class LoadLifecycleArchitectureTests
         AssertResourceParity(typeof(MarketplaceResource));
         AssertResourceParity(typeof(ExecutionResource));
         AssertResourceParity(typeof(FinanceResource));
+        AssertResourceParity(typeof(NotificationsResource));
     }
 
     private static void AssertResourceParity(Type resourceMarkerType)

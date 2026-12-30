@@ -4,6 +4,7 @@ using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Notifications;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.TransportRequests;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
@@ -33,7 +34,8 @@ internal sealed class AwardingService(
     IGovernancePolicyReader? governanceReader = null,
     ILogger<AwardingService>? logger = null,
     ICatalogDisplayReader? catalogDisplay = null,
-    IAccountDisplayReader? accountDisplay = null)
+    IAccountDisplayReader? accountDisplay = null,
+    INotificationPublisher? notifications = null)
 {
     public async Task<Result<LoadAwardDto>> AcceptBidAsync(
         Guid publishingCycleId,
@@ -246,6 +248,52 @@ internal sealed class AwardingService(
             await db.SaveChangesAsync(ct);
         }
 
+        if (notifications is not null)
+        {
+            var award = awardRes.Value!;
+            var batch = new List<NotificationPublishRequest>
+            {
+                new(
+                    PortalScope: NotificationPortalScopes.PartnerWeb,
+                    RecipientAccountId: award.WinningProviderAccountId,
+                    RecipientStaffId: null,
+                    TargetStaffRole: null,
+                    Category: NotificationCategories.Marketplace,
+                    Severity: NotificationSeverities.Success,
+                    EventCode: "Marketplace.BidAccepted",
+                    TitleAr: "تم قبول عرضك وترسية الحمولة",
+                    TitleEn: "Your Bid Was Accepted & Awarded",
+                    BodyAr: "مبروك! تم تثبيت الترسية وحجز أجرة النقل بالكامل. يرجى تعيين السائق والمركبة لبدء التنفيذ.",
+                    BodyEn: "Congratulations! The load award is funded and confirmed. Assign a driver and vehicle to begin dispatch.",
+                    ActionRoute: $"/execution/{award.LoadId}",
+                    EntityType: "Award",
+                    EntityId: award.AwardId,
+                    DedupeKey: $"bid-accepted:{award.AwardId:N}:{award.WinningProviderAccountId:N}"),
+            };
+
+            foreach (var other in competingBids)
+            {
+                batch.Add(new NotificationPublishRequest(
+                    PortalScope: NotificationPortalScopes.PartnerWeb,
+                    RecipientAccountId: other.BidderAccountId,
+                    RecipientStaffId: null,
+                    TargetStaffRole: null,
+                    Category: NotificationCategories.Marketplace,
+                    Severity: NotificationSeverities.Info,
+                    EventCode: "Marketplace.BidNotSelected",
+                    TitleAr: "تم ترسية الحمولة لناقل آخر",
+                    TitleEn: "Load Awarded to Another Carrier",
+                    BodyAr: "تم إغلاق دورة المزايدة على إحدى الحمولات التي قدمت عليها عرضاً. تصفح حمولات أخرى متاحة في السوق.",
+                    BodyEn: "Bidding closed on a load you bid on. Browse other available loads in the marketplace.",
+                    ActionRoute: "/marketplace/my-bids",
+                    EntityType: "Bid",
+                    EntityId: other.BidId,
+                    DedupeKey: $"bid-not-selected:{award.AwardId:N}:{other.BidId:N}"));
+            }
+
+            await notifications.PublishBatchAsync(batch, ct);
+        }
+
         return Result<LoadAwardDto>.Success(MapAward(awardRes.Value!));
     }
 
@@ -315,6 +363,26 @@ internal sealed class AwardingService(
         catch (DbUpdateConcurrencyException)
         {
             return Result<bool>.Failure(new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        if (notifications is not null)
+        {
+            await notifications.PublishAsync(new NotificationPublishRequest(
+                PortalScope: NotificationPortalScopes.PartnerWeb,
+                RecipientAccountId: bid.BidderAccountId,
+                RecipientStaffId: null,
+                TargetStaffRole: null,
+                Category: NotificationCategories.Marketplace,
+                Severity: NotificationSeverities.Info,
+                EventCode: "Marketplace.BidRejected",
+                TitleAr: "لم يتم قبول عرضك",
+                TitleEn: "Bid Was Not Accepted",
+                BodyAr: "رفض صاحب الحمولة عرضك المقدم. يمكنك مراجعة حالة عروضك وتقديم عروض على حمولات أخرى.",
+                BodyEn: "The load owner declined your submitted bid. Review your bids or explore other marketplace loads.",
+                ActionRoute: "/marketplace/my-bids",
+                EntityType: "Bid",
+                EntityId: bid.BidId,
+                DedupeKey: $"bid-rejected:{bid.BidId:N}:v{bid.BidVersion}"), ct);
         }
 
         return Result<bool>.Success(true);
@@ -606,6 +674,27 @@ internal sealed class AwardingService(
         {
             instantOutbox.MarkPublished(timeProvider.GetUtcNow());
             await db.SaveChangesAsync(ct);
+        }
+
+        if (notifications is not null)
+        {
+            var award = awardRes.Value!;
+            await notifications.PublishAsync(new NotificationPublishRequest(
+                PortalScope: NotificationPortalScopes.ShipperWeb,
+                RecipientAccountId: award.OwnerAccountId,
+                RecipientStaffId: null,
+                TargetStaffRole: null,
+                Category: NotificationCategories.Marketplace,
+                Severity: NotificationSeverities.Success,
+                EventCode: "Marketplace.InstantBookConfirmed",
+                TitleAr: "تم الحجز الفوري لحمولتك",
+                TitleEn: "Instant Book Confirmed on Your Load",
+                BodyAr: "قام شريك نقل بحجز حمولتك فوراً وتم تثبيت أجرة النقل المحجوزة. يمكنك متابعة التعيين والتنفيذ الآن.",
+                BodyEn: "A transport partner instant-booked your load and escrow is funded. Track dispatch and execution now.",
+                ActionRoute: $"/loads/active/{award.LoadId}",
+                EntityType: "Award",
+                EntityId: award.AwardId,
+                DedupeKey: $"instant-book:{award.AwardId:N}:{award.OwnerAccountId:N}"), ct);
         }
 
         return Result<LoadAwardDto>.Success(MapAward(awardRes.Value!));

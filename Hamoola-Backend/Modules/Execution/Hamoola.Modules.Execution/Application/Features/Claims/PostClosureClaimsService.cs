@@ -3,6 +3,7 @@ using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
+using Hamoola.BuildingBlocks.Notifications;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.Storage;
 using Hamoola.BuildingBlocks.TransportRequests;
@@ -27,7 +28,8 @@ internal sealed class PostClosureClaimsService(
     IGovernancePolicyReader governancePolicyReader,
     IAccountDisplayReader accountDisplayReader,
     IFileStorageService fileStorage,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    INotificationPublisher? notifications = null)
 {
     public async Task<Result<PostClosureClaimDto>> FileClaimAsync(
         Guid loadId,
@@ -135,6 +137,52 @@ internal sealed class PostClosureClaimsService(
             actorUserId: actor.ActorUserId.Value,
             reason: $"Post-closure claim {claim.ClaimCode} ({claim.ClaimCategory})",
             ct);
+
+        if (notifications is not null)
+        {
+            var cpPortal = againstAccount == assignment.OwnerAccountId
+                ? NotificationPortalScopes.ShipperWeb
+                : NotificationPortalScopes.PartnerWeb;
+            var cpRoute = cpPortal == NotificationPortalScopes.ShipperWeb
+                ? $"/loads/active/{assignment.LoadId}"
+                : $"/execution/{assignment.LoadId}";
+
+            await notifications.PublishBatchAsync(
+            [
+                new NotificationPublishRequest(
+                    PortalScope: cpPortal,
+                    RecipientAccountId: againstAccount,
+                    RecipientStaffId: null,
+                    TargetStaffRole: null,
+                    Category: NotificationCategories.Disputes,
+                    Severity: NotificationSeverities.Critical,
+                    EventCode: "Execution.PostClosureClaimFiled",
+                    TitleAr: $"مطالبة ما بعد الإغلاق ({claim.ClaimCode})",
+                    TitleEn: $"Post-Closure Claim Filed ({claim.ClaimCode})",
+                    BodyAr: "تم تسجيل مطالبة ما بعد الإغلاق وتطبيق الحفظ القانوني على مستندات الرحلة لحين المراجعة الإدارية.",
+                    BodyEn: "A post-closure claim was filed and a legal hold was applied to trip attachments pending admin review.",
+                    ActionRoute: cpRoute,
+                    EntityType: "PostClosureClaim",
+                    EntityId: claim.ClaimId,
+                    DedupeKey: $"claim-filed:{claim.ClaimId:N}:counterparty"),
+                new NotificationPublishRequest(
+                    PortalScope: NotificationPortalScopes.AdminWeb,
+                    RecipientAccountId: null,
+                    RecipientStaffId: null,
+                    TargetStaffRole: NotificationStaffRoles.SuperAdmin,
+                    Category: NotificationCategories.Disputes,
+                    Severity: NotificationSeverities.Critical,
+                    EventCode: "Execution.PostClosureClaimFiled",
+                    TitleAr: $"مطالبة جديدة بعد الإغلاق ({claim.ClaimCode})",
+                    TitleEn: $"New Post-Closure Claim ({claim.ClaimCode})",
+                    BodyAr: "تم فتح مطالبة ما بعد الإغلاق وتفعيل الحفظ القانوني للمرفقات. افتح برج متابعة التنفيذ للتحقيق.",
+                    BodyEn: "A post-closure claim was filed with LegalHold enabled. Open Execution Control Tower to investigate.",
+                    ActionRoute: "/operations/execution",
+                    EntityType: "PostClosureClaim",
+                    EntityId: claim.ClaimId,
+                    DedupeKey: $"claim-filed:{claim.ClaimId:N}:admin"),
+            ], ct);
+        }
 
         return Result<PostClosureClaimDto>.Success(await MapClaimAsync(claim, ct));
     }
@@ -371,6 +419,54 @@ internal sealed class PostClosureClaimsService(
             eventNotes: $"{claim.ClaimStatus} ({claim.LiableParty}): {request.DecisionNotes}"));
 
         await db.SaveChangesAsync(ct);
+
+        if (notifications is not null)
+        {
+            var ownerAndProvider = await db.LoadAssignments.AsNoTracking()
+                .Where(a => a.AssignmentId == claim.AssignmentId)
+                .Select(a => new { a.OwnerAccountId, a.ProviderAccountId })
+                .FirstOrDefaultAsync(ct);
+
+            if (ownerAndProvider is not null)
+            {
+                await notifications.PublishBatchAsync(
+                [
+                    new NotificationPublishRequest(
+                        PortalScope: NotificationPortalScopes.ShipperWeb,
+                        RecipientAccountId: ownerAndProvider.OwnerAccountId,
+                        RecipientStaffId: null,
+                        TargetStaffRole: null,
+                        Category: NotificationCategories.Disputes,
+                        Severity: NotificationSeverities.Info,
+                        EventCode: "Execution.PostClosureClaimDecided",
+                        TitleAr: $"قرار المطالبة ({claim.ClaimCode})",
+                        TitleEn: $"Claim Decision Issued ({claim.ClaimCode})",
+                        BodyAr: "أصدرت الإدارة العليا القرار النهائي بشأن مطالبة ما بعد الإغلاق على حمولتك.",
+                        BodyEn: "SuperAdmin issued a final decision on the post-closure claim for your shipment.",
+                        ActionRoute: $"/loads/active/{claim.LoadId}",
+                        EntityType: "PostClosureClaim",
+                        EntityId: claim.ClaimId,
+                        DedupeKey: $"claim-decided:{claim.ClaimId:N}:owner"),
+                    new NotificationPublishRequest(
+                        PortalScope: NotificationPortalScopes.PartnerWeb,
+                        RecipientAccountId: ownerAndProvider.ProviderAccountId,
+                        RecipientStaffId: null,
+                        TargetStaffRole: null,
+                        Category: NotificationCategories.Disputes,
+                        Severity: NotificationSeverities.Info,
+                        EventCode: "Execution.PostClosureClaimDecided",
+                        TitleAr: $"قرار المطالبة ({claim.ClaimCode})",
+                        TitleEn: $"Claim Decision Issued ({claim.ClaimCode})",
+                        BodyAr: "أصدرت الإدارة العليا القرار النهائي بشأن مطالبة ما بعد الإغلاق على الرحلة.",
+                        BodyEn: "SuperAdmin issued a final decision on the post-closure claim for this trip.",
+                        ActionRoute: $"/execution/{claim.LoadId}",
+                        EntityType: "PostClosureClaim",
+                        EntityId: claim.ClaimId,
+                        DedupeKey: $"claim-decided:{claim.ClaimId:N}:provider"),
+                ], ct);
+            }
+        }
+
         return Result<PostClosureClaimDto>.Success(await MapClaimAsync(claim, ct));
     }
 

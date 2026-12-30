@@ -33,6 +33,7 @@
     <ProjectReference Include="..\Modules\Marketplace\Hamoola.Modules.Marketplace\Hamoola.Modules.Marketplace.csproj" />
     <ProjectReference Include="..\Modules\Execution\Hamoola.Modules.Execution\Hamoola.Modules.Execution.csproj" />
     <ProjectReference Include="..\Modules\Finance\Hamoola.Modules.Finance\Hamoola.Modules.Finance.csproj" />
+    <ProjectReference Include="..\Modules\Notifications\Hamoola.Modules.Notifications\Hamoola.Modules.Notifications.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Notifications;
 using Hamoola.BuildingBlocks.Options;
 using Hamoola.BuildingBlocks.Security;
 using Hamoola.BuildingBlocks.Storage;
@@ -37,6 +38,7 @@ public static class BuildingBlocksExtensions
         services.AddSingleton<IHamoolaJwtIssuer, HamoolaJwtIssuer>();
         services.AddSingleton<IFileStorageService, LocalDiskFileStorageService>();
         services.TryAddSingleton<IVerificationQueueRealtimeNotifier, NullVerificationQueueRealtimeNotifier>();
+        services.TryAddScoped<INotificationPublisher, NullNotificationPublisher>();
 
         services.AddOptions<FileStorageOptions>()
             .Bind(configuration.GetSection(FileStorageOptions.SectionName))

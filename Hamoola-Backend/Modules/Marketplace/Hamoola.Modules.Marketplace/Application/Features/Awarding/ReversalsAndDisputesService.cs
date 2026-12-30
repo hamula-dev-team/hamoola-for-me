@@ -2,6 +2,7 @@ using System.Text.Json;
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Notifications;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.TransportRequests;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
@@ -22,7 +23,8 @@ internal sealed class ReversalsAndDisputesService(
     IFinanceEscrowGateway escrowGateway,
     ITransportLoadOperationsGateway transportGateway,
     TimeProvider timeProvider,
-    IAccountDisplayReader? accountDisplay = null)
+    IAccountDisplayReader? accountDisplay = null,
+    INotificationPublisher? notifications = null)
 {
     private const int DefaultReversalResponseWindowMinutes = 120;
 
@@ -97,6 +99,53 @@ internal sealed class ReversalsAndDisputesService(
 
         db.LoadReversalRequests.Add(createdRes.Value!);
         await db.SaveChangesAsync(ct);
+
+        if (notifications is not null)
+        {
+            var rev = createdRes.Value!;
+            var counterpartyPortal = counterpartyAccountId == award.OwnerAccountId
+                ? NotificationPortalScopes.ShipperWeb
+                : NotificationPortalScopes.PartnerWeb;
+            var counterpartyRoute = counterpartyPortal == NotificationPortalScopes.ShipperWeb
+                ? $"/loads/active/{award.LoadId}"
+                : $"/execution/{award.LoadId}";
+
+            await notifications.PublishBatchAsync(
+            [
+                new NotificationPublishRequest(
+                    PortalScope: counterpartyPortal,
+                    RecipientAccountId: counterpartyAccountId,
+                    RecipientStaffId: null,
+                    TargetStaffRole: null,
+                    Category: NotificationCategories.Disputes,
+                    Severity: NotificationSeverities.Warning,
+                    EventCode: "Marketplace.ReversalSubmitted",
+                    TitleAr: "طلب إلغاء ترسية بانتظار ردك",
+                    TitleEn: "Award Reversal Request Awaiting Response",
+                    BodyAr: "تم تقديم طلب إلغاء ترسية على إحدى الحمولات النشطة. يرجى مراجعة التفاصيل والرد قبل انتهاء المهلة.",
+                    BodyEn: "An award reversal request was submitted on an active load. Review details and respond before the deadline.",
+                    ActionRoute: counterpartyRoute,
+                    EntityType: "Reversal",
+                    EntityId: rev.ReversalRequestId,
+                    DedupeKey: $"reversal-submitted:{rev.ReversalRequestId:N}:counterparty"),
+                new NotificationPublishRequest(
+                    PortalScope: NotificationPortalScopes.AdminWeb,
+                    RecipientAccountId: null,
+                    RecipientStaffId: null,
+                    TargetStaffRole: NotificationStaffRoles.Admin,
+                    Category: NotificationCategories.Disputes,
+                    Severity: NotificationSeverities.Warning,
+                    EventCode: "Marketplace.ReversalSubmitted",
+                    TitleAr: "طلب إلغاء ترسية جديد للمتابعة",
+                    TitleEn: "New Award Reversal Request",
+                    BodyAr: "تم تسجيل طلب إلغاء ترسية جديد يتطلب المتابعة التشغيلية في برج التحكم.",
+                    BodyEn: "A new award reversal request requires operational triage in the control tower.",
+                    ActionRoute: $"/operations/loads-marketplace/reversals/{rev.ReversalRequestId}",
+                    EntityType: "Reversal",
+                    EntityId: rev.ReversalRequestId,
+                    DedupeKey: $"reversal-submitted:{rev.ReversalRequestId:N}:admin"),
+            ], ct);
+        }
 
         return Result<LoadReversalRequestDto>.Success(MapReversal(createdRes.Value!));
     }
@@ -269,6 +318,47 @@ internal sealed class ReversalsAndDisputesService(
             {
                 return Result<LoadReversalRequestDto>.Failure(syncRes.Error!);
             }
+        }
+
+        if (notifications is not null)
+        {
+            var revStatusAr = request.ApproveCancellation ? "تمت الموافقة على إلغاء الترسية" : "تم رفض طلب إلغاء الترسية";
+            var revStatusEn = request.ApproveCancellation ? "Award Reversal Approved" : "Award Reversal Declined";
+            await notifications.PublishBatchAsync(
+            [
+                new NotificationPublishRequest(
+                    PortalScope: NotificationPortalScopes.ShipperWeb,
+                    RecipientAccountId: award.OwnerAccountId,
+                    RecipientStaffId: null,
+                    TargetStaffRole: null,
+                    Category: NotificationCategories.Disputes,
+                    Severity: request.ApproveCancellation ? NotificationSeverities.Warning : NotificationSeverities.Info,
+                    EventCode: "Marketplace.ReversalDecided",
+                    TitleAr: revStatusAr,
+                    TitleEn: revStatusEn,
+                    BodyAr: "صدر القرار النهائي بشأن طلب إلغاء الترسية على حمولتك. راجع التفاصيل المالية والتشغيلية.",
+                    BodyEn: "A final decision was issued on the award reversal request for your load. Review the outcome.",
+                    ActionRoute: $"/loads/active/{award.LoadId}",
+                    EntityType: "Reversal",
+                    EntityId: entity.ReversalRequestId,
+                    DedupeKey: $"reversal-decided:{entity.ReversalRequestId:N}:owner"),
+                new NotificationPublishRequest(
+                    PortalScope: NotificationPortalScopes.PartnerWeb,
+                    RecipientAccountId: award.WinningProviderAccountId,
+                    RecipientStaffId: null,
+                    TargetStaffRole: null,
+                    Category: NotificationCategories.Disputes,
+                    Severity: request.ApproveCancellation ? NotificationSeverities.Warning : NotificationSeverities.Info,
+                    EventCode: "Marketplace.ReversalDecided",
+                    TitleAr: revStatusAr,
+                    TitleEn: revStatusEn,
+                    BodyAr: "صدر القرار النهائي بشأن طلب إلغاء الترسية على الرحلة المسندة إليك.",
+                    BodyEn: "A final decision was issued on the award reversal request for your assigned load.",
+                    ActionRoute: $"/execution/{award.LoadId}",
+                    EntityType: "Reversal",
+                    EntityId: entity.ReversalRequestId,
+                    DedupeKey: $"reversal-decided:{entity.ReversalRequestId:N}:provider"),
+            ], ct);
         }
 
         return Result<LoadReversalRequestDto>.Success(await EnrichSingleReversalAsync(entity, award, ct));
@@ -452,6 +542,52 @@ internal sealed class ReversalsAndDisputesService(
             await db.SaveChangesAsync(ct);
         }
 
+        if (notifications is not null)
+        {
+            var cpPortal = dispute.AgainstAccountId == award.OwnerAccountId
+                ? NotificationPortalScopes.ShipperWeb
+                : NotificationPortalScopes.PartnerWeb;
+            var cpRoute = cpPortal == NotificationPortalScopes.ShipperWeb
+                ? $"/loads/active/{award.LoadId}"
+                : $"/execution/{award.LoadId}";
+
+            await notifications.PublishBatchAsync(
+            [
+                new NotificationPublishRequest(
+                    PortalScope: cpPortal,
+                    RecipientAccountId: dispute.AgainstAccountId,
+                    RecipientStaffId: null,
+                    TargetStaffRole: null,
+                    Category: NotificationCategories.Disputes,
+                    Severity: NotificationSeverities.Critical,
+                    EventCode: "Marketplace.DisputeOpened",
+                    TitleAr: "تم فتح نزاع على حمولة نشطة",
+                    TitleEn: "Dispute Opened on Active Load",
+                    BodyAr: "تم تجميد صرف أجرة النقل المحجوزة مؤقتاً لحين مراجعة النزاع والبت فيه من الإدارة.",
+                    BodyEn: "Escrow settlement is temporarily locked while operations reviews the opened dispute.",
+                    ActionRoute: cpRoute,
+                    EntityType: "Dispute",
+                    EntityId: dispute.DisputeId,
+                    DedupeKey: $"dispute-opened:{dispute.DisputeId:N}:counterparty"),
+                new NotificationPublishRequest(
+                    PortalScope: NotificationPortalScopes.AdminWeb,
+                    RecipientAccountId: null,
+                    RecipientStaffId: null,
+                    TargetStaffRole: NotificationStaffRoles.SuperAdmin,
+                    Category: NotificationCategories.Disputes,
+                    Severity: NotificationSeverities.Critical,
+                    EventCode: "Marketplace.DisputeOpened",
+                    TitleAr: "نزاع جديد يتطلب التحقيق وحماية الضمان",
+                    TitleEn: "New Load Dispute Opened",
+                    BodyAr: "تم فتح نزاع تشغيلي/مالي جديد وتطبيق القفل القانوني على المرفقات وأجرة النقل المحجوزة.",
+                    BodyEn: "A new load dispute has been opened with automatic escrow lock and attachment legal hold.",
+                    ActionRoute: $"/operations/loads-marketplace/disputes/{dispute.DisputeId}",
+                    EntityType: "Dispute",
+                    EntityId: dispute.DisputeId,
+                    DedupeKey: $"dispute-opened:{dispute.DisputeId:N}:admin"),
+            ], ct);
+        }
+
         return Result<LoadDisputeDto>.Success(MapDispute(dispute));
     }
 
@@ -581,6 +717,45 @@ internal sealed class ReversalsAndDisputesService(
             actorUserId: superAdminUserId,
             reason: null,
             ct: ct);
+
+        if (notifications is not null)
+        {
+            await notifications.PublishBatchAsync(
+            [
+                new NotificationPublishRequest(
+                    PortalScope: NotificationPortalScopes.ShipperWeb,
+                    RecipientAccountId: award.OwnerAccountId,
+                    RecipientStaffId: null,
+                    TargetStaffRole: null,
+                    Category: NotificationCategories.Disputes,
+                    Severity: NotificationSeverities.Success,
+                    EventCode: "Marketplace.DisputeResolved",
+                    TitleAr: "تم حسم النزاع على حمولتك",
+                    TitleEn: "Load Dispute Resolved",
+                    BodyAr: "أصدرت الإدارة القرار النهائي للنزاع وتحديث التسوية المالية للحمولة.",
+                    BodyEn: "Administration issued the final dispute decision and updated load settlement.",
+                    ActionRoute: $"/loads/active/{award.LoadId}",
+                    EntityType: "Dispute",
+                    EntityId: dispute.DisputeId,
+                    DedupeKey: $"dispute-resolved:{dispute.DisputeId:N}:owner"),
+                new NotificationPublishRequest(
+                    PortalScope: NotificationPortalScopes.PartnerWeb,
+                    RecipientAccountId: award.WinningProviderAccountId,
+                    RecipientStaffId: null,
+                    TargetStaffRole: null,
+                    Category: NotificationCategories.Disputes,
+                    Severity: NotificationSeverities.Success,
+                    EventCode: "Marketplace.DisputeResolved",
+                    TitleAr: "تم حسم النزاع على الرحلة",
+                    TitleEn: "Trip Dispute Resolved",
+                    BodyAr: "أصدرت الإدارة القرار النهائي للنزاع وتحديث حالة التسوية.",
+                    BodyEn: "Administration issued the final dispute decision and updated settlement status.",
+                    ActionRoute: $"/execution/{award.LoadId}",
+                    EntityType: "Dispute",
+                    EntityId: dispute.DisputeId,
+                    DedupeKey: $"dispute-resolved:{dispute.DisputeId:N}:provider"),
+            ], ct);
+        }
 
         return Result<LoadDisputeDto>.Success(MapDispute(dispute));
     }

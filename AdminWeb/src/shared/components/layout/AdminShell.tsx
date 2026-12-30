@@ -11,6 +11,7 @@ import { useEscapeLayer } from '../../keyboard/useEscapeLayer.ts';
 import { usePortalShortcuts } from '../../keyboard/usePortalShortcuts.ts';
 import { LanguageSwitcherPill } from '../LanguageSwitcherPill.tsx';
 import { ThemeSwitcherPill } from '../ThemeSwitcherPill.tsx';
+import { NotificationBellMenu } from '../../../features/notifications/index.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
 import { EmptyState } from '../ui/EmptyState.tsx';
 import { StatusBadge } from '../ui/StatusBadge.tsx';
@@ -277,6 +278,7 @@ export function AdminShell({
                 <StatusBadge label={syncVersionLabel} tone="info" showDot />
               )}
               <StatusBadge label={t(`roles.${role}`)} tone="neutral" />
+              <NotificationBellMenu />
               <ThemeSwitcherPill />
               <LanguageSwitcherPill />
             </div>

@@ -1,5 +1,6 @@
 using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Notifications;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Finance.Application.Abstractions;
 using Hamoola.Modules.Finance.Application.Features.Ledger;
@@ -21,7 +22,8 @@ internal sealed class TopUpsPayoutsService(
     TimeProvider timeProvider,
     IFinanceTransactionRunner? transactionRunner = null,
     TransferReceiptStorageService? receiptStorage = null,
-    IGovernancePolicyReader? governanceReader = null)
+    IGovernancePolicyReader? governanceReader = null,
+    INotificationPublisher? notifications = null)
 {
     private Task<T> RunInTransactionAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken ct)
         => transactionRunner is not null ? transactionRunner.ExecuteAsync(action, ct) : action(ct);
@@ -1135,6 +1137,18 @@ internal sealed class TopUpsPayoutsService(
 
         if (!txRes.IsSuccess) return Result<WalletTopUpRequestDto>.Failure(txRes.Error!);
         var dtos = await MapTopUpsAsync([topup], guard.Value, ct);
+        await PublishFinanceAccountNotificationAsync(
+            topup.OwnerAccountId,
+            NotificationSeverities.Success,
+            "Finance.TopUpApproved",
+            "تمت الموافقة على طلب شحن المحفظة",
+            "Wallet Top-Up Request Approved",
+            "تمت مراجعة طلب شحن محفظتك وإضافة المبلغ إلى الرصيد المتاح. افتح صفحة المحفظة لعرض التفاصيل.",
+            "Your wallet top-up request was approved and credited. Open your wallet page to review details.",
+            "TopUp",
+            topup.TopupRequestId,
+            $"topup-approved:{topup.TopupRequestId:N}",
+            ct);
         return Result<WalletTopUpRequestDto>.Success(dtos[0]);
     }
 
@@ -1164,6 +1178,18 @@ internal sealed class TopUpsPayoutsService(
 
         await db.SaveChangesAsync(ct);
         var dtos = await MapTopUpsAsync([topup], guard.Value, ct);
+        await PublishFinanceAccountNotificationAsync(
+            topup.OwnerAccountId,
+            NotificationSeverities.Warning,
+            "Finance.TopUpRejected",
+            "تم رفض طلب شحن المحفظة",
+            "Wallet Top-Up Request Declined",
+            "تعذر اعتماد طلب شحن المحفظة. افتح صفحة المحفظة لمراجعة سبب الرفض وإعادة التقديم عند الحاجة.",
+            "Your wallet top-up request could not be approved. Open your wallet page to review the reason.",
+            "TopUp",
+            topup.TopupRequestId,
+            $"topup-rejected:{topup.TopupRequestId:N}",
+            ct);
         return Result<WalletTopUpRequestDto>.Success(dtos[0]);
     }
 
@@ -1537,7 +1563,56 @@ internal sealed class TopUpsPayoutsService(
 
         if (!txRes.IsSuccess) return Result<PayoutRequestDto>.Failure(txRes.Error!);
         var dtos = await MapPayoutsAsync([payout], guard.Value, ct);
+        await PublishFinanceAccountNotificationAsync(
+            payout.OwnerAccountId,
+            NotificationSeverities.Success,
+            "Finance.PayoutDisbursed",
+            "تم صرف طلب السحب المالي",
+            "Payout Request Disbursed",
+            "تم تنفيذ التحويل المالي لطلب السحب الخاص بك. افتح صفحة المحفظة لمراجعة الإيصال والمرجع.",
+            "Your payout transfer has been completed. Open your wallet page to review the receipt and reference.",
+            "Payout",
+            payout.PayoutRequestId,
+            $"payout-disbursed:{payout.PayoutRequestId:N}",
+            ct);
         return Result<PayoutRequestDto>.Success(dtos[0]);
+    }
+
+    private async Task PublishFinanceAccountNotificationAsync(
+        Guid ownerAccountId,
+        string severity,
+        string eventCode,
+        string titleAr,
+        string titleEn,
+        string bodyAr,
+        string bodyEn,
+        string entityType,
+        Guid entityId,
+        string dedupeKey,
+        CancellationToken ct)
+    {
+        if (notifications is null) return;
+        var summaries = await accountDisplayReader.GetAccountSummariesAsync([ownerAccountId], ct);
+        var roleLabel = summaries.GetValueOrDefault(ownerAccountId)?.RoleLabel ?? string.Empty;
+        var isPartner = roleLabel.Contains("Partner", StringComparison.OrdinalIgnoreCase)
+                        || roleLabel.Contains("Driver", StringComparison.OrdinalIgnoreCase);
+
+        await notifications.PublishAsync(new NotificationPublishRequest(
+            PortalScope: isPartner ? NotificationPortalScopes.PartnerWeb : NotificationPortalScopes.ShipperWeb,
+            RecipientAccountId: ownerAccountId,
+            RecipientStaffId: null,
+            TargetStaffRole: null,
+            Category: NotificationCategories.Finance,
+            Severity: severity,
+            EventCode: eventCode,
+            TitleAr: titleAr,
+            TitleEn: titleEn,
+            BodyAr: bodyAr,
+            BodyEn: bodyEn,
+            ActionRoute: "/wallet",
+            EntityType: entityType,
+            EntityId: entityId,
+            DedupeKey: dedupeKey), ct);
     }
 
     public Task<Result<PayoutRequestDto>> RejectPayoutAsync(

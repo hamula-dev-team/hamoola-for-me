@@ -11,6 +11,7 @@ import arGeography from './locales/ar/geography.json';
 import arIdentity from './locales/ar/identity.json';
 import arLedgerSagas from './locales/ar/ledgerSagas.json';
 import arLoadsMarketplace from './locales/ar/loadsMarketplace.json';
+import arNotifications from './locales/ar/notifications.json';
 import arPolicies from './locales/ar/policies.json';
 import arProviders from './locales/ar/providers.json';
 import arSecurityDeposits from './locales/ar/securityDeposits.json';
@@ -29,6 +30,7 @@ import enGeography from './locales/en/geography.json';
 import enIdentity from './locales/en/identity.json';
 import enLedgerSagas from './locales/en/ledgerSagas.json';
 import enLoadsMarketplace from './locales/en/loadsMarketplace.json';
+import enNotifications from './locales/en/notifications.json';
 import enPolicies from './locales/en/policies.json';
 import enProviders from './locales/en/providers.json';
 import enSecurityDeposits from './locales/en/securityDeposits.json';
@@ -78,6 +80,7 @@ void i18n.use(initReactI18next).init({
       geography: arGeography,
       ledgerSagas: arLedgerSagas,
       loadsMarketplace: arLoadsMarketplace,
+      notifications: arNotifications,
       policies: arPolicies,
       providers: arProviders,
       securityDeposits: arSecurityDeposits,
@@ -98,6 +101,7 @@ void i18n.use(initReactI18next).init({
       geography: enGeography,
       ledgerSagas: enLedgerSagas,
       loadsMarketplace: enLoadsMarketplace,
+      notifications: enNotifications,
       policies: enPolicies,
       providers: enProviders,
       securityDeposits: enSecurityDeposits,
@@ -122,6 +126,7 @@ void i18n.use(initReactI18next).init({
     'geography',
     'ledgerSagas',
     'loadsMarketplace',
+    'notifications',
     'policies',
     'providers',
     'securityDeposits',

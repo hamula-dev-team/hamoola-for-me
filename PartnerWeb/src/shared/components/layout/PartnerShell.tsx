@@ -10,6 +10,7 @@ import { PartnerSessionContext } from '../../session/partnerSession.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
 import { LanguageSwitcherPill } from '../LanguageSwitcherPill.tsx';
 import { ThemeSwitcherPill } from '../ThemeSwitcherPill.tsx';
+import { NotificationBellMenu } from '../../../features/notifications/index.ts';
 import { KeyboardShortcutsModal } from './KeyboardShortcutsModal.tsx';
 import {
   PartnerSidebar,
@@ -247,6 +248,7 @@ export function PartnerShell({
                 ? `${t('accounts.roleBadge')} • ${authenticatedUserCard.fullName}`
                 : `${t('accounts.roleBadge')} • ${t(`accounts.${accountKey}`)}`}
             </span>
+            <NotificationBellMenu />
             <ThemeSwitcherPill />
             <LanguageSwitcherPill />
           </div>

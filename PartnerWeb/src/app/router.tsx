@@ -67,6 +67,10 @@ const PartnerFinancialAccountsPage = lazy(async () => {
   const m = await import('../features/financial-accounts/index.ts');
   return { default: m.PartnerFinancialAccountsPage };
 });
+const NotificationsInboxPage = lazy(async () => {
+  const m = await import('../features/notifications/index.ts');
+  return { default: m.NotificationsInboxPage };
+});
 
 function RouteFallback() {
   return (
@@ -283,6 +287,14 @@ export function AppRouter() {
             element={
               <RequireAuth>
                 <PartnerFinancialAccountsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <RequireAuth>
+                <NotificationsInboxPage />
               </RequireAuth>
             }
           />

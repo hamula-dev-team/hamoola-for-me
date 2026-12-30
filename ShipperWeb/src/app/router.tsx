@@ -78,6 +78,10 @@ const ShipperFinancialAccountsPage = lazy(async () => {
   const m = await import('../features/financial-accounts/index.ts');
   return { default: m.ShipperFinancialAccountsPage };
 });
+const NotificationsInboxPage = lazy(async () => {
+  const m = await import('../features/notifications/index.ts');
+  return { default: m.NotificationsInboxPage };
+});
 
 function RouteFallback() {
   return (
@@ -331,6 +335,14 @@ export function AppRouter() {
             element={
               <RequireAuth>
                 <ShipperFinancialAccountsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <RequireAuth>
+                <NotificationsInboxPage />
               </RequireAuth>
             }
           />

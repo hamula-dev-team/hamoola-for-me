@@ -6,6 +6,7 @@ using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
+using Hamoola.BuildingBlocks.Notifications;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.Storage;
 using Hamoola.BuildingBlocks.TransportRequests;
@@ -34,7 +35,8 @@ internal sealed class TripExecutionService(
     IFleetResourceReader fleetResourceReader,
     IFileStorageService fileStorage,
     IOtpSecretProtector otpProtector,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    INotificationPublisher? notifications = null)
 {
     public const int MinimumTripsForReliability = 5;
 
@@ -295,6 +297,26 @@ internal sealed class TripExecutionService(
 
         await db.SaveChangesAsync(ct);
 
+        if (notifications is not null)
+        {
+            await notifications.PublishAsync(new NotificationPublishRequest(
+                PortalScope: NotificationPortalScopes.ShipperWeb,
+                RecipientAccountId: assignment.OwnerAccountId,
+                RecipientStaffId: null,
+                TargetStaffRole: null,
+                Category: NotificationCategories.Execution,
+                Severity: NotificationSeverities.Info,
+                EventCode: "Execution.DriverAssigned",
+                TitleAr: isReassignment ? "تم تحديث بيانات السائق والمركبة" : "تم تعيين سائق ومركبة لحمولتك",
+                TitleEn: isReassignment ? "Driver & Vehicle Updated" : "Driver & Vehicle Assigned",
+                BodyAr: $"السائق: {assignment.AssignedDriverName} • اللوحة: {assignment.AssignedVehiclePlate}. يمكنك متابعة مراحل التنفيذ الآن.",
+                BodyEn: $"Driver: {assignment.AssignedDriverName} • Plate: {assignment.AssignedVehiclePlate}. Track execution live now.",
+                ActionRoute: $"/loads/active/{assignment.LoadId}",
+                EntityType: "Trip",
+                EntityId: assignment.AssignmentId,
+                DedupeKey: $"exec-driver-assigned:{assignment.AssignmentId:N}:{(isReassignment ? nowUtc.ToUnixTimeSeconds() : 0)}"), ct);
+        }
+
         return Result<TripExecutionDetailDto>.Success(
             await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: false, ct));
     }
@@ -411,6 +433,49 @@ internal sealed class TripExecutionService(
                 "Carrier confirmed cargo loaded and departed pickup."), ct);
         }
 
+        if (notifications is not null)
+        {
+            if (target == "InTransit")
+            {
+                await notifications.PublishAsync(new NotificationPublishRequest(
+                    PortalScope: NotificationPortalScopes.ShipperWeb,
+                    RecipientAccountId: assignment.OwnerAccountId,
+                    RecipientStaffId: null,
+                    TargetStaffRole: null,
+                    Category: NotificationCategories.Execution,
+                    Severity: NotificationSeverities.Info,
+                    EventCode: "Execution.InTransit",
+                    TitleAr: "انطلقت شحنتك في الطريق",
+                    TitleEn: "Your Shipment Is Now In Transit",
+                    BodyAr: "أكد الناقل إتمام التحميل وانطلاق الشاحنة نحو وجهة التفريغ.",
+                    BodyEn: "The carrier confirmed cargo loading and departed toward the destination.",
+                    ActionRoute: $"/loads/active/{assignment.LoadId}",
+                    EntityType: "Trip",
+                    EntityId: assignment.AssignmentId,
+                    DedupeKey: $"exec-intransit-notif:{assignment.AssignmentId:N}"), ct);
+            }
+            else if (target == "ArrivedAtDropoff")
+            {
+                // Security invariant: NEVER embed raw 6-digit OTP digits inside notification text.
+                await notifications.PublishAsync(new NotificationPublishRequest(
+                    PortalScope: NotificationPortalScopes.ShipperWeb,
+                    RecipientAccountId: assignment.OwnerAccountId,
+                    RecipientStaffId: null,
+                    TargetStaffRole: null,
+                    Category: NotificationCategories.Execution,
+                    Severity: NotificationSeverities.Critical,
+                    EventCode: "Execution.ArrivedAtDropoffOtpReady",
+                    TitleAr: "وصلت الشحنة — رمز تأكيد التسليم جاهز",
+                    TitleEn: "Shipment Arrived — Delivery OTP Ready",
+                    BodyAr: "وصلت الشاحنة إلى نقطة التفريغ. افتح صفحة الحمولة لعرض رمز التسليم المؤقت وتزويد المستلم به بعد المعاينة.",
+                    BodyEn: "The truck arrived at dropoff. Open the load page to view the temporary delivery code once cargo is inspected.",
+                    ActionRoute: $"/loads/active/{assignment.LoadId}",
+                    EntityType: "Trip",
+                    EntityId: assignment.AssignmentId,
+                    DedupeKey: $"exec-dropoff-otp-ready:{assignment.AssignmentId:N}"), ct);
+            }
+        }
+
         var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, ct);
         return Result<TripExecutionDetailDto>.Success(
             await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: false, ct));
@@ -478,6 +543,45 @@ internal sealed class TripExecutionService(
             longitude: request.Longitude));
 
         await db.SaveChangesAsync(ct);
+
+        if (notifications is not null)
+        {
+            await notifications.PublishBatchAsync(
+            [
+                new NotificationPublishRequest(
+                    PortalScope: NotificationPortalScopes.ShipperWeb,
+                    RecipientAccountId: assignment.OwnerAccountId,
+                    RecipientStaffId: null,
+                    TargetStaffRole: null,
+                    Category: NotificationCategories.Execution,
+                    Severity: NotificationSeverities.Critical,
+                    EventCode: "Execution.ExceptionReported",
+                    TitleAr: "تنبيه عارض تشغيلي على الرحلة",
+                    TitleEn: "Operational Exception Reported on Trip",
+                    BodyAr: "أبلغ الناقل عن عارض تشغيلي أثناء تنفيذ الرحلة. راجع سجل الرحلة والتفاصيل الآن.",
+                    BodyEn: "The carrier reported an operational exception during transit. Review the trip timeline now.",
+                    ActionRoute: $"/loads/active/{assignment.LoadId}",
+                    EntityType: "Trip",
+                    EntityId: assignment.AssignmentId,
+                    DedupeKey: $"exec-exception:{assignment.AssignmentId:N}:{nowUtc.ToUnixTimeSeconds()}:owner"),
+                new NotificationPublishRequest(
+                    PortalScope: NotificationPortalScopes.AdminWeb,
+                    RecipientAccountId: null,
+                    RecipientStaffId: null,
+                    TargetStaffRole: NotificationStaffRoles.Admin,
+                    Category: NotificationCategories.Execution,
+                    Severity: NotificationSeverities.Critical,
+                    EventCode: "Execution.ExceptionReported",
+                    TitleAr: "عارض تشغيلي عاجل يتطلب متابعة برج التحكم",
+                    TitleEn: "Urgent Trip Exception Requires Control Tower Review",
+                    BodyAr: "تم تسجيل عارض تشغيلي على رحلة نشطة. افتح برج متابعة التنفيذ للمعالجة.",
+                    BodyEn: "An operational exception was logged on an active trip. Open the execution control tower to review.",
+                    ActionRoute: $"/operations/loads-marketplace/{assignment.LoadId}",
+                    EntityType: "Trip",
+                    EntityId: assignment.AssignmentId,
+                    DedupeKey: $"exec-exception:{assignment.AssignmentId:N}:{nowUtc.ToUnixTimeSeconds()}:admin"),
+            ], ct);
+        }
 
         var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, ct);
         return Result<TripExecutionDetailDto>.Success(
@@ -897,6 +1001,65 @@ internal sealed class TripExecutionService(
                 {
                     assignment.MarkDeliveryProofPending(nowUtc);
                     await db.SaveChangesAsync(token);
+
+                    if (notifications is not null)
+                    {
+                        await notifications.PublishAsync(new NotificationPublishRequest(
+                            PortalScope: NotificationPortalScopes.ShipperWeb,
+                            RecipientAccountId: assignment.OwnerAccountId,
+                            RecipientStaffId: null,
+                            TargetStaffRole: null,
+                            Category: NotificationCategories.Execution,
+                            Severity: NotificationSeverities.Warning,
+                            EventCode: "Execution.EpodSubmitted",
+                            TitleAr: "تم رفع إثبات التسليم بانتظار تأكيدك",
+                            TitleEn: "Delivery Proof Uploaded — Confirmation Needed",
+                            BodyAr: "رفع شريك النقل مستندات إثبات التسليم (ePOD). يرجى مراجعتها وتأكيد الاستلام لتحرير أجرة النقل.",
+                            BodyEn: "The carrier uploaded delivery proof (ePOD). Review the files and confirm receipt to release freight payout.",
+                            ActionRoute: $"/loads/active/{assignment.LoadId}",
+                            EntityType: "Trip",
+                            EntityId: assignment.AssignmentId,
+                            DedupeKey: $"exec-epod-pending:{assignment.AssignmentId:N}"), token);
+                    }
+                }
+
+                if (assignment.ExecutionStatus == "Completed" && notifications is not null)
+                {
+                    await notifications.PublishBatchAsync(
+                    [
+                        new NotificationPublishRequest(
+                            PortalScope: NotificationPortalScopes.PartnerWeb,
+                            RecipientAccountId: assignment.ProviderAccountId,
+                            RecipientStaffId: null,
+                            TargetStaffRole: null,
+                            Category: NotificationCategories.Execution,
+                            Severity: NotificationSeverities.Success,
+                            EventCode: "Execution.DeliveryConfirmedAndSettled",
+                            TitleAr: "تم توثيق التسليم وتحويل أجرة النقل",
+                            TitleEn: "Delivery Verified & Freight Payout Released",
+                            BodyAr: "تم التحقق من رمز التسليم وإثبات التسليم وتحويل أجرة النقل بالكامل إلى محفظتك.",
+                            BodyEn: "Delivery code and ePOD were verified and the freight payout has been released to your wallet.",
+                            ActionRoute: $"/execution/{assignment.LoadId}",
+                            EntityType: "Trip",
+                            EntityId: assignment.AssignmentId,
+                            DedupeKey: $"exec-settled:{assignment.AssignmentId:N}:provider"),
+                        new NotificationPublishRequest(
+                            PortalScope: NotificationPortalScopes.ShipperWeb,
+                            RecipientAccountId: assignment.OwnerAccountId,
+                            RecipientStaffId: null,
+                            TargetStaffRole: null,
+                            Category: NotificationCategories.Execution,
+                            Severity: NotificationSeverities.Success,
+                            EventCode: "Execution.DeliveryConfirmedAndSettled",
+                            TitleAr: "اكتمل تسليم حمولتك بنجاح",
+                            TitleEn: "Shipment Delivery Completed",
+                            BodyAr: "تم توثيق استلام الشحنة وإتمام التسوية المالية للرحلة بنجاح.",
+                            BodyEn: "Shipment delivery was verified and the trip financial settlement is complete.",
+                            ActionRoute: $"/loads/active/{assignment.LoadId}",
+                            EntityType: "Trip",
+                            EntityId: assignment.AssignmentId,
+                            DedupeKey: $"exec-settled:{assignment.AssignmentId:N}:owner"),
+                    ], token);
                 }
 
                 return Result<TripExecutionDetailDto>.Success(
@@ -999,6 +1162,26 @@ internal sealed class TripExecutionService(
                     return Result<TripExecutionDetailDto>.Failure(releaseRes.Error!);
                 }
 
+                if (notifications is not null)
+                {
+                    await notifications.PublishAsync(new NotificationPublishRequest(
+                        PortalScope: NotificationPortalScopes.PartnerWeb,
+                        RecipientAccountId: assignment.ProviderAccountId,
+                        RecipientStaffId: null,
+                        TargetStaffRole: null,
+                        Category: NotificationCategories.Execution,
+                        Severity: NotificationSeverities.Success,
+                        EventCode: "Execution.DeliveryConfirmedAndSettled",
+                        TitleAr: "أكد الشاحن الاستلام وتم تحويل الأجرة",
+                        TitleEn: "Shipper Confirmed Delivery & Payout Released",
+                        BodyAr: "أكد الشاحن استلام الشحنة وتم تحويل أجرة النقل إلى محفظتك بنجاح.",
+                        BodyEn: "The shipper confirmed delivery and the freight payout was released to your wallet.",
+                        ActionRoute: $"/execution/{assignment.LoadId}",
+                        EntityType: "Trip",
+                        EntityId: assignment.AssignmentId,
+                        DedupeKey: $"exec-settled:{assignment.AssignmentId:N}:provider"), token);
+                }
+
                 return Result<TripExecutionDetailDto>.Success(
                     await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: false, token));
             },
@@ -1091,6 +1274,45 @@ internal sealed class TripExecutionService(
                 if (!releaseRes.IsSuccess)
                 {
                     return Result<TripExecutionDetailDto>.Failure(releaseRes.Error!);
+                }
+
+                if (notifications is not null)
+                {
+                    await notifications.PublishBatchAsync(
+                    [
+                        new NotificationPublishRequest(
+                            PortalScope: NotificationPortalScopes.PartnerWeb,
+                            RecipientAccountId: assignment.ProviderAccountId,
+                            RecipientStaffId: null,
+                            TargetStaffRole: null,
+                            Category: NotificationCategories.Execution,
+                            Severity: NotificationSeverities.Success,
+                            EventCode: "Execution.DeliveryConfirmedAndSettled",
+                            TitleAr: "تم اعتماد التسليم إدارياً وتحويل الأجرة",
+                            TitleEn: "Delivery Approved by Admin & Payout Released",
+                            BodyAr: "اعتمدت الإدارة العليا تسليم الرحلة وتم تحويل أجرة النقل إلى محفظتك.",
+                            BodyEn: "SuperAdmin finalized delivery verification and released the freight payout to your wallet.",
+                            ActionRoute: $"/execution/{assignment.LoadId}",
+                            EntityType: "Trip",
+                            EntityId: assignment.AssignmentId,
+                            DedupeKey: $"exec-settled:{assignment.AssignmentId:N}:provider"),
+                        new NotificationPublishRequest(
+                            PortalScope: NotificationPortalScopes.ShipperWeb,
+                            RecipientAccountId: assignment.OwnerAccountId,
+                            RecipientStaffId: null,
+                            TargetStaffRole: null,
+                            Category: NotificationCategories.Execution,
+                            Severity: NotificationSeverities.Info,
+                            EventCode: "Execution.DeliveryConfirmedAndSettled",
+                            TitleAr: "تم اعتماد إغلاق تسليم الحمولة إدارياً",
+                            TitleEn: "Shipment Delivery Finalized by Admin",
+                            BodyAr: "أكملت الإدارة العليا مراجعة إثبات التسليم وأغلقت الرحلة.",
+                            BodyEn: "SuperAdmin completed delivery proof review and finalized the shipment.",
+                            ActionRoute: $"/loads/active/{assignment.LoadId}",
+                            EntityType: "Trip",
+                            EntityId: assignment.AssignmentId,
+                            DedupeKey: $"exec-settled:{assignment.AssignmentId:N}:owner"),
+                    ], token);
                 }
 
                 return Result<TripExecutionDetailDto>.Success(

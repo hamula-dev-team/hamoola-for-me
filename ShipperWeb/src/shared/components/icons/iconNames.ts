@@ -100,7 +100,9 @@ export type AppIconName =
   | 'idFrontPlaceholder'
   | 'idBackPlaceholder'
   | 'selfieWithIdPlaceholder'
-  | 'height';
+  | 'height'
+  | 'bell'
+  | 'checkDouble';
 
 export type AppIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 

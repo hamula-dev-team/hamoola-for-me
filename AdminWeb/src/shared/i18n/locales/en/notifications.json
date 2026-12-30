@@ -1,0 +1,59 @@
+{
+  "title": "Control Tower Notifications",
+  "subtitle": "Monitor live operational exceptions, escrow reviews, disputes, and post-closure claims.",
+  "bellAria": "Control tower notifications — {{unread}} unread",
+  "bellAriaUrgent": "Control tower notifications — {{unread}} unread ({{urgent}} urgent)",
+  "tabs": {
+    "all": "All",
+    "unread": "Unread",
+    "urgent": "Urgent",
+    "preferences": "Preferences"
+  },
+  "categories": {
+    "all": "All Categories",
+    "Marketplace": "Marketplace & Loads",
+    "Execution": "Execution & Trips",
+    "Finance": "Finance & Deposits",
+    "Disputes": "Disputes & Claims",
+    "System": "System"
+  },
+  "actions": {
+    "markAllRead": "Mark all as read",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "viewAll": "View all notifications",
+    "preferences": "Preferences",
+    "retry": "Retry",
+    "resetFilters": "Reset filters",
+    "prev": "Previous",
+    "next": "Next"
+  },
+  "searchPlaceholder": "Search by load code, claim, or text...",
+  "offlineBanner": "Offline — automatic notification sync will resume once connected.",
+  "loadError": "Unable to load control tower notifications right now.",
+  "empty": {
+    "caughtUpTitle": "All caught up",
+    "caughtUpDesc": "No unread control tower notifications right now.",
+    "filteredTitle": "No matching notifications",
+    "filteredDesc": "Try selecting another category or clearing your search."
+  },
+  "preferences": {
+    "title": "Staff Notification Preferences",
+    "description": "Choose which routine categories to receive. Critical and dispute alerts remain locked on for operational safety.",
+    "mandatoryBadge": "Mandatory for safety",
+    "enabled": "Enabled",
+    "muted": "Muted",
+    "saved": "Notification preference saved.",
+    "saveError": "Unable to update preference right now."
+  },
+  "toasts": {
+    "markedAll": "Marked {{count}} notifications as read.",
+    "actionFailed": "Unable to update notification status."
+  },
+  "time": {
+    "justNow": "Just now",
+    "minutesAgo": "{{count}}m ago",
+    "hoursAgo": "{{count}}h ago",
+    "daysAgo": "{{count}}d ago"
+  }
+}

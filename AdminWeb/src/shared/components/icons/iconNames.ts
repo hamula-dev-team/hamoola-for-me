@@ -99,7 +99,9 @@ export type AppIconName =
   | 'pencil'
   | 'ban'
   | 'playCircle'
-  | 'pauseCircle';
+  | 'pauseCircle'
+  | 'bell'
+  | 'checkDouble';
 
 export type AppIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 

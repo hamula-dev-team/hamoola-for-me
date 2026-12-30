@@ -3,6 +3,7 @@ using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Notifications;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
 using Hamoola.Modules.Marketplace.Application.Features.Eligibility;
@@ -27,7 +28,8 @@ internal sealed class BiddingService(
     TimeProvider timeProvider,
     ISecurityDepositEligibilityReader securityDepositReader,
     ICatalogDisplayReader? catalogDisplay = null,
-    ILogger<BiddingService>? logger = null)
+    ILogger<BiddingService>? logger = null,
+    INotificationPublisher? notifications = null)
 {
     public async Task<Result<BidDto>> SubmitBidAsync(
         Guid publishingCycleId,
@@ -419,6 +421,26 @@ internal sealed class BiddingService(
                     throw;
                 }
 
+                if (notifications is not null)
+                {
+                    await notifications.PublishAsync(new NotificationPublishRequest(
+                        PortalScope: NotificationPortalScopes.ShipperWeb,
+                        RecipientAccountId: cycle.OwnerAccountId,
+                        RecipientStaffId: null,
+                        TargetStaffRole: null,
+                        Category: NotificationCategories.Marketplace,
+                        Severity: NotificationSeverities.Info,
+                        EventCode: "Marketplace.BidSubmitted",
+                        TitleAr: "عرض سعر جديد على حمولتك",
+                        TitleEn: "New Bid Received on Your Load",
+                        BodyAr: "تم تقديم عرض نقل جديد على إحدى حمولاتك المنشورة. راجع العروض المتاحة لاتخاذ القرار.",
+                        BodyEn: "A transport partner submitted a new bid on your published load. Review available bids to decide.",
+                        ActionRoute: $"/loads/active/{cycle.LoadId}",
+                        EntityType: "Bid",
+                        EntityId: bidRes.Value!.BidId,
+                        DedupeKey: $"bid-submitted:{bidRes.Value!.BidId:N}"), innerCt);
+                }
+
                 return Result<BidDto>.Success(MapDto(bidRes.Value!, []));
             },
             shouldCommit: static res => res.IsSuccess,
@@ -551,6 +573,34 @@ internal sealed class BiddingService(
         {
             return Result<BidDto>.Failure(
                 new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        if (notifications is not null)
+        {
+            var ownerAccountId = await db.LoadPublishingCycles.AsNoTracking()
+                .Where(c => c.PublishingCycleId == bid.PublishingCycleId)
+                .Select(c => new { c.OwnerAccountId, c.LoadId })
+                .FirstOrDefaultAsync(ct);
+
+            if (ownerAccountId is not null)
+            {
+                await notifications.PublishAsync(new NotificationPublishRequest(
+                    PortalScope: NotificationPortalScopes.ShipperWeb,
+                    RecipientAccountId: ownerAccountId.OwnerAccountId,
+                    RecipientStaffId: null,
+                    TargetStaffRole: null,
+                    Category: NotificationCategories.Marketplace,
+                    Severity: NotificationSeverities.Info,
+                    EventCode: "Marketplace.BidRevised",
+                    TitleAr: "تحديث عرض سعر قائم",
+                    TitleEn: "Existing Bid Revised",
+                    BodyAr: "قام أحد شركاء النقل بتعديل عرضه على حمولتك المنشورة. يمكنك مقارنة التفاصيل الآن.",
+                    BodyEn: "A transport partner revised their bid on your published load. Review the updated terms.",
+                    ActionRoute: $"/loads/active/{ownerAccountId.LoadId}",
+                    EntityType: "Bid",
+                    EntityId: bid.BidId,
+                    DedupeKey: $"bid-revised:{bid.BidId:N}:v{bid.BidVersion}"), ct);
+            }
         }
 
         return Result<BidDto>.Success(await ToDtoWithRevisionsAsync(bid, ct));
