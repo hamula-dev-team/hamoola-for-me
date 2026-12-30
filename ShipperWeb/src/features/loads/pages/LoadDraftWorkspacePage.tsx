@@ -423,21 +423,25 @@ export function LoadDraftWorkspacePage() {
               </div>
             )}
             {ws.isEditing && defaultPair && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-primary-border bg-primary-soft px-4 py-2.5">
-                <span className="text-[12.5px] font-bold text-primary-text">
-                  {t('savedLocations:picker.title')}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[14px] border border-primary-border bg-primary-soft px-4 py-2.5">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-[12.5px] font-extrabold text-primary-text">
+                    {t('savedLocations:picker.title')}
+                  </p>
+                  <p className="truncate text-[12px] font-medium text-ink-secondary">
+                    {defaultPair.pickup.label}{' '}
+                    {lang === 'en' ? '→' : '←'}{' '}
+                    {defaultPair.dropoff.label}
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={applySavedPair}
-                  className="shipper-btn-press inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12px] font-bold text-on-accent hover:bg-primary-hover"
+                  className="shipper-btn-press inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12px] font-bold text-on-accent hover:bg-primary-hover"
                 >
                   <AppIcon name="mapPin" size="xs" />
                   <span>
-                    {t('savedLocations:picker.quickRouteBtn', {
-                      pickup: defaultPair.pickup.label,
-                      dropoff: defaultPair.dropoff.label,
-                    })}
+                    {lang === 'en' ? 'Fill default route' : 'تعبئة المسار الافتراضي'}
                   </span>
                 </button>
               </div>
