@@ -45,20 +45,34 @@ public sealed class AdminLoginHandler(
             return loginResult;
         }
 
+        var authContext = await repository.GetStaffAuthContextReadOnlyAsync(loginResult.Value.Staff.StaffId, cancellationToken);
+        if (authContext is null)
+        {
+            return Result.Failure<AdminLoginResponse>(DomainError.Unauthorized(StaffErrors.AuthLoginInvalidCredentials));
+        }
+
         var meta = command.ClientMetadata ?? new StaffRefreshMetadata("WEB", null, null, null);
         var refreshExpiresAt = now.AddHours(policy.RefreshTokenHours);
         var refresh = await refreshTokenRepository.CreateAsync(
-            loginResult.Value.Staff.StaffId,
+            authContext.Staff.Id,
             meta,
             refreshExpiresAt,
             now,
             cancellationToken);
 
-        return Result.Success(loginResult.Value with
-        {
-            RefreshToken = refresh.RawToken,
-            RefreshExpiresAt = refresh.ExpiresAt
-        });
+        var token = tokenIssuer.IssueAccessToken(
+            authContext.Staff,
+            authContext.ActiveRoles,
+            policy.AccessTokenMinutes,
+            refresh.TokenFamilyId);
+
+        return Result.Success(new AdminLoginResponse(
+            token.Token,
+            "Bearer",
+            token.ExpiresAt,
+            AdminStaffProfileDto.FromContext(authContext),
+            refresh.RawToken,
+            refresh.ExpiresAt));
     }
 
     private AdminLoginEvaluationOutcome<AdminLoginResponse> EvaluateLogin(
@@ -129,13 +143,12 @@ public sealed class AdminLoginHandler(
         }
 
         staff.RecordSuccessfulLogin(now);
-        var token = tokenIssuer.IssueAccessToken(staff, ctx.ActiveRoles, policy.AccessTokenMinutes);
 
         return new AdminLoginEvaluationOutcome<AdminLoginResponse>(
             Result.Success(new AdminLoginResponse(
-                token.Token,
+                string.Empty,
                 "Bearer",
-                token.ExpiresAt,
+                now,
                 AdminStaffProfileDto.FromContext(ctx))),
             PersistStaffChanges: true,
             new AdminAuditEntry(

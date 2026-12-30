@@ -6,5 +6,10 @@ public sealed record AccessTokenResult(string Token, DateTimeOffset ExpiresAt);
 
 public interface IAccessTokenIssuer
 {
-    AccessTokenResult IssueAccessToken(User user, UserPortalAccount account, int lifetimeMinutes);
+    AccessTokenResult IssueAccessToken(
+        User user,
+        UserPortalAccount account,
+        int lifetimeMinutes,
+        Guid? tokenFamilyId = null,
+        Guid? trustedDeviceId = null);
 }

@@ -10,6 +10,7 @@ import {
   useEscapeLayer,
   useFocusRestore,
 } from '../../../shared/keyboard/useEscapeLayer.ts';
+import { useActiveWorkScope } from '../../../shared/session/sessionManager.ts';
 import { reviseMarketplaceBid } from '../api/marketplaceApi.ts';
 import type { PartnerCatalogBundle } from '../types/catalogs.types.ts';
 import type { BidDto } from '../types/marketplace.types.ts';
@@ -61,6 +62,7 @@ export function ReviseBidModal({
   const [formError, setFormError] = useState<ReviseFormError>(null);
 
   const open = Boolean(bid);
+  useActiveWorkScope(open, 'partner-revise-bid');
   useEscapeLayer({
     active: open,
     canDismiss: !submitting,

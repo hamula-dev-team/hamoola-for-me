@@ -30,6 +30,7 @@ public sealed class User
     public DateTimeOffset? LockedUntil { get; private set; }
     public DateTimeOffset? LastLoginAt { get; private set; }
     public DateTimeOffset? OtpRateLimitResetAt { get; private set; }
+    public long TokenVersion { get; private set; } = 1;
     public uint RowVersion { get; private set; }
 
     public bool HasPassword => !string.IsNullOrWhiteSpace(PasswordHash);
@@ -93,6 +94,8 @@ public sealed class User
     {
         GlobalStatus = UserGlobalStatus.Active;
     }
+
+    public long IncrementTokenVersion() => ++TokenVersion;
 
     public void LockAdmin(DateTimeOffset? lockedUntil)
     {

@@ -9,6 +9,7 @@ import 'package:driver_app/core/device/device_info_service.dart';
 import 'package:driver_app/core/l10n/locale_controller.dart';
 import 'package:driver_app/core/network/auth_http_client.dart';
 import 'package:driver_app/core/network/connectivity_service.dart';
+import 'package:driver_app/core/realtime/portal_realtime_service.dart';
 import 'package:driver_app/core/router/app_router.dart';
 import 'package:driver_app/core/session/driver_session_controller.dart';
 import 'package:driver_app/core/theme/driver_theme.dart';
@@ -54,6 +55,7 @@ class DriverApp extends StatefulWidget {
     this.localeController,
     this.sessionController,
     this.connectivityService,
+    this.realtimeService,
     this.ownsControllers = false,
   });
 
@@ -62,6 +64,7 @@ class DriverApp extends StatefulWidget {
   final LocaleController? localeController;
   final DriverSessionController? sessionController;
   final ConnectivityService? connectivityService;
+  final PortalRealtimeService? realtimeService;
   final bool ownsControllers;
 
   @override
@@ -76,11 +79,13 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
   late final DriverSessionController _sessionController;
   late final ConnectivityService _connectivityService;
   late final AuthHttpClient _authHttpClient;
+  late final PortalRealtimeService _realtimeService;
   late final GoRouter _router;
 
   late final bool _ownsLocale;
   late final bool _ownsSession;
   late final bool _ownsConnectivity;
+  late final bool _ownsRealtime;
   bool _isReauthSheetOpen = false;
   bool _wasOffline = false;
 
@@ -92,6 +97,7 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
     _ownsLocale = widget.localeController == null;
     _ownsSession = widget.sessionController == null;
     _ownsConnectivity = widget.connectivityService == null;
+    _ownsRealtime = widget.realtimeService == null;
 
     _localeController = widget.localeController ??
         LocaleController(initialLocale: widget.initialLocale);
@@ -106,11 +112,23 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
       tokenDelegate: _sessionController,
       languageCodeProvider: () => _localeController.locale.languageCode,
     );
+    _realtimeService = widget.realtimeService ??
+        PortalRealtimeService(sessionController: _sessionController);
+
+    setDriverRule17SuppressionPredicate(
+      () =>
+          _sessionController.authStatus == SessionAuthStatus.reauthRequired ||
+          _sessionController.isSecurityBlocked ||
+          _isReauthSheetOpen ||
+          _router.routerDelegate.currentConfiguration.uri.path ==
+              '/security-block',
+    );
 
     _router = createAppRouter(
       _localeController,
       _sessionController,
       httpClient: _authHttpClient,
+      realtimeService: _realtimeService,
       initialLocation: widget.initialLocation,
       navigatorKey: _rootNavigatorKey,
     );
@@ -124,39 +142,13 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
     if (_sessionController.authStatus == SessionAuthStatus.authenticated &&
         _sessionController.currentTokens != null &&
         !_connectivityService.isOffline) {
+      unawaited(_realtimeService.start());
       unawaited(_sessionController.syncCurrentUserProfile());
     }
   }
 
   Future<DriverIdentityUserSnapshot?> _fetchCurrentUserProfile() async {
     final response = await _authHttpClient.get(AppApiConfig.meUri());
-    if (response.statusCode == 403) {
-      String? serverMsg;
-      try {
-        final decoded = jsonDecode(response.body);
-        if (decoded is Map<String, dynamic>) {
-          serverMsg = decoded['message']?.toString().trim();
-        }
-      } catch (_) {}
-      await _sessionController.signOut();
-      if (mounted) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          final navContext = _rootNavigatorKey.currentContext;
-          if (navContext != null &&
-              navContext.mounted &&
-              serverMsg != null &&
-              serverMsg.isNotEmpty) {
-            unawaited(
-              showDriverSystemErrorDialog(
-                navContext,
-                message: serverMsg,
-              ),
-            );
-          }
-        });
-      }
-      return null;
-    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       return null;
     }
@@ -256,19 +248,36 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_connectivityService.refreshNow());
-      if (!_connectivityService.isOffline) {
-        unawaited(_refreshAndSyncOnResume());
+      if (_sessionController.authStatus == SessionAuthStatus.authenticated &&
+          _sessionController.currentTokens != null) {
+        unawaited(_realtimeService.syncOnResume());
       }
     }
   }
 
-  Future<void> _refreshAndSyncOnResume() async {
-    await _sessionController.refreshIfExpiringOnResume();
-    await _sessionController.syncCurrentUserProfile();
-  }
-
   void _onSessionStateChanged() {
     if (!mounted) return;
+    final pendingBlock = _sessionController.pendingSecurityBlock;
+    if (pendingBlock != null) {
+      unawaited(_realtimeService.stop());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _router.go(
+          '/security-block?reason=${Uri.encodeComponent(pendingBlock.reason)}&minutes=${pendingBlock.minutes}',
+        );
+        _sessionController.clearPendingSecurityBlock();
+      });
+      return;
+    }
+
+    if (_sessionController.authStatus == SessionAuthStatus.authenticated &&
+        _sessionController.currentTokens != null &&
+        !_connectivityService.isOffline) {
+      unawaited(_realtimeService.start());
+    } else {
+      unawaited(_realtimeService.stop());
+    }
+
     if (_sessionController.authStatus == SessionAuthStatus.reauthRequired &&
         !_isReauthSheetOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openReauthSheet());
@@ -302,11 +311,15 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _connectivityService.removeListener(_onConnectivityChanged);
     _sessionController.removeListener(_onSessionStateChanged);
-    _authHttpClient.close();
-    _router.dispose();
+    if (_ownsRealtime || widget.ownsControllers) {
+      unawaited(_realtimeService.dispose());
+    }
     if (_ownsSession || widget.ownsControllers) {
+      setDriverRule17SuppressionPredicate(() => false);
       _sessionController.dispose();
     }
+    _authHttpClient.close();
+    _router.dispose();
     if (_ownsConnectivity || widget.ownsControllers) {
       _connectivityService.dispose();
     }

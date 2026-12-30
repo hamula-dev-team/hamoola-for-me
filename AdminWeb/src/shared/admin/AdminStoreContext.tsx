@@ -14,6 +14,7 @@ import {
   logoutAdminStaffApi,
 } from '../api/adminAuthApi.ts';
 import {
+  AdminSseForbiddenError,
   AdminSseUnauthorizedError,
   type AdminApiResult,
   consumeAdminSseStream,
@@ -43,9 +44,15 @@ import {
   broadcastAdminSignedOut,
   configureAdminSessionHandlers,
   getActiveAdminToken,
+  hasDirtyAdminWorkScope,
+  notifyAdminPermissionSync,
+  notifyTerminalAdminUnauthorized,
   setActiveAdminToken,
+  setReauthSuppressed,
+  subscribeDirtyWorkScope,
   tryRefreshAdminSession,
 } from '../auth/sessionManager.ts';
+import { adminRealtimeBus } from '../realtime/realtimeBus.ts';
 import {
   getConnectivityOnline,
   subscribeConnectivity,
@@ -105,6 +112,7 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(() => getActiveAdminToken());
   const [authProfile, setAuthProfile] = useState<ServerAdminStaffProfile | null>(null);
   const [reauthRequired, setReauthRequired] = useState<boolean>(false);
+  const [hasPendingLiveUpdate, setHasPendingLiveUpdate] = useState<boolean>(false);
   const [isOnline, setIsOnline] = useState<boolean>(() => getConnectivityOnline());
   const wasOnlineRef = useRef<boolean>(isOnline);
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(() => !getActiveAdminToken());
@@ -178,6 +186,8 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     setAccessToken(null);
     setAuthProfile(null);
     setReauthRequired(false);
+    setReauthSuppressed(false);
+    setHasPendingLiveUpdate(false);
     setRequests([]);
     setQueueSummary(null);
     setEntities([]);
@@ -194,6 +204,28 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    setReauthSuppressed(reauthRequired);
+  }, [reauthRequired]);
+
+  const syncCurrentStaffProfile = useCallback(async () => {
+    const token = getActiveAdminToken();
+    if (!token || !getConnectivityOnline()) {
+      return;
+    }
+    const res = await fetchCurrentAdminStaffApi(token, i18n.language);
+    if (res.ok && res.data) {
+      setAuthProfile(res.data);
+    } else if (res.status === 401) {
+      notifyTerminalAdminUnauthorized();
+    } else if (
+      res.status === 403 &&
+      (res.code === 'ACCOUNT_LOCKED' || res.code === 'PORTAL_SUSPENDED')
+    ) {
+      resetLocalSessionState();
+    }
+  }, [i18n.language, resetLocalSessionState]);
+
+  useEffect(() => {
     return subscribeConnectivity(setIsOnline);
   }, []);
 
@@ -204,20 +236,26 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
         setAccessToken(payload.accessToken);
         setAuthProfile(payload.staff);
         setReauthRequired(false);
+        setReauthSuppressed(false);
         setIsAuthChecking(false);
       },
       onRemoteSignOut: () => {
         resetLocalSessionState();
       },
       onRequireReauthModal: () => {
+        setReauthSuppressed(true);
         setReauthRequired(true);
       },
       onRedirectToLogin: () => {
         resetLocalSessionState();
       },
+      onAccountBlocked: () => {
+        resetLocalSessionState();
+      },
+      onSyncStaffProfile: syncCurrentStaffProfile,
     });
     return () => configureAdminSessionHandlers(null);
-  }, [resetLocalSessionState]);
+  }, [resetLocalSessionState, syncCurrentStaffProfile]);
 
   useEffect(() => {
     if (bootstrapAttemptedRef.current) {
@@ -413,11 +451,32 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     };
   }, [accessToken, applyAuditSnapshot, applyVerificationSnapshot, authProfile]);
 
+  const applyPendingLiveUpdate = useCallback(async () => {
+    setHasPendingLiveUpdate(false);
+    await Promise.all([refreshVerificationData(), refreshAuditLogs()]);
+  }, [refreshAuditLogs, refreshVerificationData]);
+
+  const dismissPendingLiveUpdate = useCallback(() => {
+    setHasPendingLiveUpdate(false);
+  }, []);
+
+  useEffect(() => {
+    return subscribeDirtyWorkScope(() => {
+      if (!hasDirtyAdminWorkScope() && hasPendingLiveUpdate) {
+        void applyPendingLiveUpdate();
+      }
+    });
+  }, [applyPendingLiveUpdate, hasPendingLiveUpdate]);
+
   useEffect(() => {
     const previouslyOnline = wasOnlineRef.current;
     wasOnlineRef.current = isOnline;
     if (!previouslyOnline && isOnline && accessToken && authProfile && !reauthRequired) {
-      void Promise.all([refreshVerificationData(), refreshAuditLogs()]);
+      void Promise.all([
+        notifyAdminPermissionSync(),
+        refreshVerificationData(),
+        refreshAuditLogs(),
+      ]);
     }
   }, [accessToken, authProfile, isOnline, reauthRequired, refreshAuditLogs, refreshVerificationData]);
 
@@ -425,11 +484,15 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     let lastSync = Date.now();
     const onFocusOrShow = () => {
       if (document.visibilityState === 'hidden') return;
-      if (!getConnectivityOnline() || reauthRequired) return;
+      if (!getConnectivityOnline() || reauthRequired || !accessToken) return;
       const now = Date.now();
       if (now - lastSync < 2500) return;
       lastSync = now;
-      void Promise.all([refreshVerificationData(), refreshAuditLogs()]);
+      void Promise.all([
+        notifyAdminPermissionSync(),
+        refreshVerificationData(),
+        refreshAuditLogs(),
+      ]);
     };
     window.addEventListener('focus', onFocusOrShow);
     document.addEventListener('visibilitychange', onFocusOrShow);
@@ -437,7 +500,60 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', onFocusOrShow);
       document.removeEventListener('visibilitychange', onFocusOrShow);
     };
-  }, [reauthRequired, refreshAuditLogs, refreshVerificationData]);
+  }, [accessToken, reauthRequired, refreshAuditLogs, refreshVerificationData]);
+
+  useEffect(() => {
+    if (!accessToken || !authProfile || !isOnline || reauthRequired) {
+      void adminRealtimeBus.stop();
+      return;
+    }
+
+    const unsubscribe = adminRealtimeBus.subscribe((events) => {
+      let shouldRefreshQueue = false;
+      for (const evt of events) {
+        if (
+          evt.eventType === 'SessionRevoked' ||
+          evt.eventType === 'ForceLogout' ||
+          evt.eventType === 'session.revoked' ||
+          evt.eventType === 'staff.session.revoked' ||
+          evt.eventType === 'force_logout'
+        ) {
+          notifyTerminalAdminUnauthorized();
+          return;
+        }
+        if (
+          evt.eventType === 'staff.access.changed' ||
+          evt.eventType === 'staff.permissions.changed' ||
+          evt.eventType === 'staff.role.changed' ||
+          evt.eventType === 'PermissionsUpdated' ||
+          evt.eventType === 'StaffAccessUpdated'
+        ) {
+          void notifyAdminPermissionSync(true);
+        }
+        if (
+          evt.eventType === 'verification.queue.changed' ||
+          evt.eventType === 'queue_changed'
+        ) {
+          shouldRefreshQueue = true;
+        }
+      }
+
+      if (shouldRefreshQueue) {
+        if (hasDirtyAdminWorkScope()) {
+          setHasPendingLiveUpdate(true);
+        } else {
+          void refreshVerificationData();
+        }
+      }
+    });
+
+    void adminRealtimeBus.start(i18n.language);
+
+    return () => {
+      unsubscribe();
+      void adminRealtimeBus.stop();
+    };
+  }, [accessToken, authProfile, i18n.language, isOnline, reauthRequired, refreshVerificationData]);
 
   useEffect(() => {
     if (!accessToken || !authProfile || !hasPermission('verification.view') || !isOnline || reauthRequired) {
@@ -462,12 +578,19 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
             },
             onEvent: (msg) => {
               if (msg.event === 'queue_changed') {
-                void refreshVerificationData();
+                if (hasDirtyAdminWorkScope()) {
+                  setHasPendingLiveUpdate(true);
+                } else {
+                  void refreshVerificationData();
+                }
               }
             },
           });
         } catch (err) {
-          if (err instanceof AdminSseUnauthorizedError) {
+          if (
+            err instanceof AdminSseUnauthorizedError ||
+            err instanceof AdminSseForbiddenError
+          ) {
             disposed = true;
             break;
           }
@@ -831,6 +954,9 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     isAuthenticated,
     isAuthChecking,
     reauthRequired,
+    hasPendingLiveUpdate,
+    applyPendingLiveUpdate,
+    dismissPendingLiveUpdate,
     accessToken,
     effectivePermissions,
     hasPermission,

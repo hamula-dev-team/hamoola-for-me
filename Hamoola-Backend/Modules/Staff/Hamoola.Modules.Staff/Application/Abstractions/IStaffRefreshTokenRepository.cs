@@ -8,7 +8,8 @@ public sealed record StaffRefreshMetadata(
 
 public sealed record IssuedStaffRefreshToken(
     string RawToken,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    Guid TokenFamilyId = default);
 
 public enum StaffRefreshRotationStatus
 {
@@ -22,7 +23,17 @@ public enum StaffRefreshRotationStatus
 public sealed record StaffRefreshRotationResult(
     StaffRefreshRotationStatus Status,
     AdminStaffAuthContext? AuthContext = null,
-    IssuedStaffRefreshToken? NewRefreshToken = null);
+    IssuedStaffRefreshToken? NewRefreshToken = null,
+    Guid? RevokedTokenFamilyId = null);
+
+public sealed record ActiveStaffSessionSnapshot(
+    Guid TokenFamilyId,
+    string ClientPlatform,
+    string? DeviceId,
+    string? ClientIp,
+    string? UserAgent,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset ExpiresAt);
 
 /// <summary>Persistence port for rotating and revoking staff refresh token families.</summary>
 public interface IStaffRefreshTokenRepository
@@ -41,8 +52,34 @@ public interface IStaffRefreshTokenRepository
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);
 
-    Task RevokeByTokenHashAsync(
+    Task<Guid?> RevokeByTokenHashAsync(
         string tokenHash,
+        string reason,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ActiveStaffSessionSnapshot>> ListActiveSessionsAsync(
+        Guid staffId,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
+    Task<bool> RevokeSessionAsync(
+        Guid staffId,
+        Guid tokenFamilyId,
+        string reason,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Guid>> RevokeOtherSessionsAsync(
+        Guid staffId,
+        Guid? currentTokenFamilyId,
+        string? currentDeviceId,
+        string reason,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Guid>> RevokeAllForStaffAsync(
+        Guid staffId,
         string reason,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);

@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isReauthSuppressed } from '../auth/sessionManager.ts';
 import { AppIcon } from '../components/icons/AppIcon.tsx';
 import type { AppIconName } from '../components/icons/iconNames.ts';
 import { ToastContext, type ToastVariant } from './toastContext.ts';
@@ -131,7 +132,13 @@ function ToastItemCard({
   );
 }
 
-export function ToastProvider({ children }: { children: ReactNode }) {
+export function ToastProvider({
+  children,
+  reauthSuppressed = false,
+}: {
+  children: ReactNode;
+  reauthSuppressed?: boolean;
+}) {
   const [toasts, setToasts] = useState<ToastRecord[]>([]);
   const nextIdRef = useRef(1);
 
@@ -149,17 +156,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [removeToast],
   );
 
-  const showToast = useCallback((message: string, variant: ToastVariant = 'info') => {
-    const trimmed = message.trim();
-    if (!trimmed) return;
-    const id = nextIdRef.current++;
-    const durationMs = DURATION_BY_VARIANT[variant];
+  const showToast = useCallback(
+    (message: string, variant: ToastVariant = 'info') => {
+      if (variant === 'error' && (reauthSuppressed || isReauthSuppressed())) {
+        return;
+      }
+      const trimmed = message.trim();
+      if (!trimmed) return;
+      const id = nextIdRef.current++;
+      const durationMs = DURATION_BY_VARIANT[variant];
 
-    setToasts((prev) => {
-      const next = [...prev, { id, message: trimmed, variant, durationMs, exiting: false }];
-      return next.slice(-3);
-    });
-  }, []);
+      setToasts((prev) => {
+        const next = [...prev, { id, message: trimmed, variant, durationMs, exiting: false }];
+        return next.slice(-3);
+      });
+    },
+    [reauthSuppressed],
+  );
 
   return (
     <ToastContext.Provider value={{ showToast }}>

@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Staff.Application.Abstractions;
@@ -14,7 +15,9 @@ public sealed class AdminRefreshTokenHandler(
     IStaffRefreshTokenRepository refreshTokenRepository,
     IAdminAuthPolicyProvider policyProvider,
     IAdminAccessTokenIssuer tokenIssuer,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IRealtimeTokenSecurityCache? securityCache = null,
+    IRealtimeHubConnectionRegistry? hubConnectionRegistry = null)
 {
     public async Task<Result<AdminLoginResponse>> HandleAsync(
         AdminRefreshTokenCommand command,
@@ -35,6 +38,28 @@ public sealed class AdminRefreshTokenHandler(
             now,
             cancellationToken);
 
+        if (rotation.Status is StaffRefreshRotationStatus.ReuseDetected
+            or StaffRefreshRotationStatus.AccountInactive
+            or StaffRefreshRotationStatus.NoActivePermissions)
+        {
+            if (rotation.RevokedTokenFamilyId.HasValue)
+            {
+                securityCache?.EvictFamily(rotation.RevokedTokenFamilyId.Value);
+                if (hubConnectionRegistry is not null)
+                {
+                    await hubConnectionRegistry.AbortFamilyConnectionsAsync(
+                        rotation.RevokedTokenFamilyId.Value,
+                        HamoolaAuthConstants.ErrorCodeSessionRevoked,
+                        cancellationToken);
+                }
+            }
+
+            if (rotation.AuthContext is not null)
+            {
+                securityCache?.EvictStaff(rotation.AuthContext.Staff.Id);
+            }
+        }
+
         return rotation.Status switch
         {
             StaffRefreshRotationStatus.Succeeded when rotation.AuthContext is not null && rotation.NewRefreshToken is not null =>
@@ -51,7 +76,11 @@ public sealed class AdminRefreshTokenHandler(
         IssuedStaffRefreshToken refreshToken,
         int accessTokenMinutes)
     {
-        var accessToken = tokenIssuer.IssueAccessToken(authContext.Staff, authContext.ActiveRoles, accessTokenMinutes);
+        var accessToken = tokenIssuer.IssueAccessToken(
+            authContext.Staff,
+            authContext.ActiveRoles,
+            accessTokenMinutes,
+            refreshToken.TokenFamilyId);
         return Result.Success(new AdminLoginResponse(
             accessToken.Token,
             "Bearer",

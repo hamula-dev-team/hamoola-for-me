@@ -1,6 +1,9 @@
 import {
   getActiveAdminToken,
   isAccessTokenExpiringSoon,
+  notifyAccountLockedOrSuspended,
+  notifyAdminPermissionSync,
+  notifyTerminalAdminUnauthorized,
   tryRefreshAdminSession,
 } from '../auth/sessionManager.ts';
 import {
@@ -31,6 +34,13 @@ export class AdminSseUnauthorizedError extends Error {
   }
 }
 
+export class AdminSseForbiddenError extends Error {
+  constructor() {
+    super('SSE HTTP 403');
+    this.name = 'AdminSseForbiddenError';
+  }
+}
+
 const API_BASE_URL =
   (import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim().replace(/\/$/, '') ?? '';
 
@@ -50,66 +60,129 @@ export function cloneMultipartBody(formData: FormData): FormData {
   return cloned;
 }
 
+function isAuthBypassPath(pathOrUrl: string): boolean {
+  return (
+    pathOrUrl.includes('/api/v1/staff/auth/login') ||
+    pathOrUrl.includes('/api/v1/staff/auth/refresh') ||
+    pathOrUrl.includes('/api/v1/staff/auth/logout')
+  );
+}
+
+function handleAdminForbiddenCode(code?: string | null): void {
+  if (code === 'ACCOUNT_LOCKED' || code === 'PORTAL_SUSPENDED') {
+    notifyAccountLockedOrSuspended(code);
+    return;
+  }
+  if (code === 'DEVICE_UNTRUSTED') {
+    notifyTerminalAdminUnauthorized();
+    return;
+  }
+  void notifyAdminPermissionSync();
+}
+
 async function resolveOutboundToken(
   explicitToken: string | null | undefined,
   language: string,
   skipAuthRetry: boolean,
 ): Promise<string | null> {
-  const token = explicitToken ?? getActiveAdminToken();
+  const token =
+    explicitToken !== undefined
+      ? normalizeToken(explicitToken)
+      : (normalizeToken(authBridge?.getAccessToken()) ?? getActiveAdminToken());
+
   if (!token || skipAuthRetry) {
     return token ?? null;
   }
 
   if (isAccessTokenExpiringSoon(token)) {
-    const refreshed = await tryRefreshAdminSession(language, token);
-    if (refreshed.outcome === 'refreshed') {
-      return refreshed.accessToken;
+    if (authBridge?.refreshSession) {
+      const refreshed = normalizeToken(await authBridge.refreshSession());
+      if (refreshed) {
+        return refreshed;
+      }
+    } else {
+      const refreshed = await tryRefreshAdminSession(language, token);
+      if (refreshed.outcome === 'refreshed') {
+        return refreshed.accessToken;
+      }
     }
   }
 
-  return getActiveAdminToken() ?? token;
+  return normalizeToken(authBridge?.getAccessToken()) ?? getActiveAdminToken() ?? token;
 }
 
-export async function requestAdminApi<T>(
-  path: string,
+interface UnifiedTransportResponse<T> {
+  ok: boolean;
+  status: number;
+  contentType: string;
+  rawBody: unknown;
+  envelope: Partial<ApiResponseEnvelope<T>> | null;
+  networkError?: 'offline' | 'timeout' | 'abort' | 'unknown';
+}
+
+async function executeUnifiedHttpRequest<T>(
+  url: string,
   options: {
-    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    method: string;
     language: string;
     token?: string | null;
-    body?: unknown;
+    body?: BodyInit | unknown;
+    headers?: HeadersInit;
     skipAuthRetry?: boolean;
+    keepalive?: boolean;
     signal?: AbortSignal;
+    defaultJsonContentType?: boolean;
+    timeoutMs?: number;
   },
-): Promise<AdminApiResult<T>> {
+): Promise<UnifiedTransportResponse<T>> {
+  const targetUrl = resolveApiUrl(url);
   const lang = options.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     reportConnectivityOffline(true);
-    return { ok: false, status: 0, fallbackKey: 'common:errors.network.offline' };
+    return {
+      ok: false,
+      status: 0,
+      contentType: '',
+      rawBody: null,
+      envelope: null,
+      networkError: 'offline',
+    };
   }
 
-  const skipAuthRetry =
-    Boolean(options.skipAuthRetry) ||
-    path.startsWith('/api/v1/staff/auth/login') ||
-    path.startsWith('/api/v1/staff/auth/refresh') ||
-    path.startsWith('/api/v1/staff/auth/logout');
+  const skipAuthRetry = Boolean(options.skipAuthRetry) || isAuthBypassPath(url);
+  const bodyIsFormData = isFormDataBody(options.body);
+  const originalFormData = bodyIsFormData ? (options.body as FormData) : null;
 
-  const performFetch = async (bearerToken: string | null): Promise<AdminApiResult<T>> => {
-    const headers: Record<string, string> = {
-      'Accept-Language': lang,
-      Accept: 'application/json',
-    };
-
+  const performFetch = async (
+    bearerToken: string | null,
+  ): Promise<UnifiedTransportResponse<T>> => {
+    const headers = new Headers();
+    if (!bodyIsFormData && (options.defaultJsonContentType || options.body !== undefined)) {
+      headers.set('Content-Type', 'application/json');
+    }
+    headers.set('Accept-Language', lang);
+    headers.set('Accept', 'application/json');
     if (bearerToken) {
-      headers.Authorization = `Bearer ${bearerToken}`;
+      headers.set('Authorization', `Bearer ${bearerToken}`);
+    }
+    if (options.headers) {
+      new Headers(options.headers).forEach((value, key) => {
+        headers.set(key, value);
+      });
     }
 
-    const bodyIsFormData = isFormDataBody(options.body);
     let requestBody: BodyInit | undefined;
-    if (bodyIsFormData) {
-      requestBody = cloneMultipartBody(options.body as FormData);
+    if (originalFormData) {
+      requestBody = cloneMultipartBody(originalFormData);
+    } else if (
+      typeof options.body === 'string' ||
+      options.body instanceof Blob ||
+      options.body instanceof ArrayBuffer ||
+      options.body instanceof URLSearchParams
+    ) {
+      requestBody = options.body as BodyInit;
     } else if (options.body !== undefined) {
-      headers['Content-Type'] = 'application/json';
       requestBody = JSON.stringify(options.body);
     }
 
@@ -123,52 +196,72 @@ export async function requestAdminApi<T>(
         externalSignal.addEventListener('abort', onExternalAbort, { once: true });
       }
     }
-    const timeoutId = globalThis.setTimeout(() => controller.abort(), 15000);
+    const timeoutId = globalThis.setTimeout(
+      () => controller.abort(),
+      options.timeoutMs ?? 15000,
+    );
 
     try {
-      const response = await fetch(`${API_BASE_URL}${path}`, {
+      const response = await fetch(targetUrl, {
         method: options.method,
         credentials: 'include',
+        keepalive: options.keepalive,
         headers,
         body: requestBody,
         signal: controller.signal,
       });
 
       reportConnectivityOnline();
-
-      let parsed: Partial<ApiResponseEnvelope<T>> | null = null;
+      const contentType = response.headers.get('content-type') ?? '';
+      let rawBody: unknown = null;
       try {
-        parsed = (await response.json()) as Partial<ApiResponseEnvelope<T>>;
+        rawBody = await response.json();
       } catch {
-        parsed = null;
+        rawBody = null;
       }
 
-      if (response.ok && parsed?.success && parsed.data !== undefined) {
-        return {
-          ok: true,
-          status: response.status,
-          data: parsed.data,
-          code: parsed.code,
-          message: parsed.message,
-        };
-      }
+      const envelope =
+        rawBody && typeof rawBody === 'object'
+          ? (rawBody as Partial<ApiResponseEnvelope<T>>)
+          : null;
 
       return {
-        ok: false,
+        ok: response.ok,
         status: response.status,
-        code: parsed?.code,
-        message: parsed?.message,
-        fallbackKey: mapHttpFallbackKey(response.status),
+        contentType,
+        rawBody,
+        envelope,
       };
     } catch (err) {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         reportConnectivityOffline(true);
-        return { ok: false, status: 0, fallbackKey: 'common:errors.network.offline' };
+        return {
+          ok: false,
+          status: 0,
+          contentType: '',
+          rawBody: null,
+          envelope: null,
+          networkError: 'offline',
+        };
       }
       if (err instanceof DOMException && err.name === 'AbortError') {
-        return { ok: false, status: 0, fallbackKey: 'common:errors.network.timeout' };
+        return {
+          ok: false,
+          status: 0,
+          contentType: '',
+          rawBody: null,
+          envelope: null,
+          networkError: externalSignal?.aborted ? 'abort' : 'timeout',
+        };
       }
-      return { ok: false, status: 0, fallbackKey: 'common:errors.unknown' };
+      return {
+        ok: false,
+        status: 0,
+        contentType: '',
+        rawBody: null,
+        envelope: null,
+        networkError: 'unknown',
+      };
     } finally {
       globalThis.clearTimeout(timeoutId);
       if (externalSignal) {
@@ -177,20 +270,99 @@ export async function requestAdminApi<T>(
     }
   };
 
-  const token = await resolveOutboundToken(options.token, lang, skipAuthRetry);
-  const firstResult = await performFetch(token);
+  const usedToken = await resolveOutboundToken(options.token, lang, skipAuthRetry);
+  let result = await performFetch(usedToken);
 
-  if (firstResult.status === 401 && !skipAuthRetry && token) {
-    const refresh = await tryRefreshAdminSession(lang, token);
-    if (refresh.outcome === 'refreshed') {
-      return performFetch(refresh.accessToken);
+  if (result.status === 401 && !skipAuthRetry) {
+    const serverCode = result.envelope?.code;
+    if (serverCode === 'SESSION_REVOKED') {
+      notifyTerminalAdminUnauthorized();
+      return result;
     }
-    if (refresh.outcome === 'network_error') {
-      return { ok: false, status: 0, fallbackKey: 'common:errors.network.offline' };
+
+    if (authBridge?.refreshSession) {
+      const nextToken = normalizeToken(await authBridge.refreshSession());
+      if (nextToken) {
+        result = await performFetch(nextToken);
+        if (result.status === 401) {
+          notifyTerminalAdminUnauthorized();
+        }
+      } else {
+        notifyTerminalAdminUnauthorized();
+      }
+    } else if (usedToken) {
+      const refresh = await tryRefreshAdminSession(lang, usedToken);
+      if (refresh.outcome === 'refreshed') {
+        result = await performFetch(refresh.accessToken);
+        if (result.status === 401) {
+          notifyTerminalAdminUnauthorized();
+        }
+      } else if (refresh.outcome === 'network_error') {
+        return {
+          ok: false,
+          status: 0,
+          contentType: '',
+          rawBody: null,
+          envelope: null,
+          networkError: 'offline',
+        };
+      }
+    } else {
+      notifyTerminalAdminUnauthorized();
     }
   }
 
-  return firstResult;
+  if (result.status === 403 && !skipAuthRetry) {
+    handleAdminForbiddenCode(result.envelope?.code);
+  }
+
+  return result;
+}
+
+export async function requestAdminApi<T>(
+  path: string,
+  options: {
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    language: string;
+    token?: string | null;
+    body?: unknown;
+    skipAuthRetry?: boolean;
+    keepalive?: boolean;
+    signal?: AbortSignal;
+  },
+): Promise<AdminApiResult<T>> {
+  const res = await executeUnifiedHttpRequest<T>(path, options);
+
+  if (res.networkError) {
+    return {
+      ok: false,
+      status: 0,
+      fallbackKey:
+        res.networkError === 'offline'
+          ? 'common:errors.network.offline'
+          : res.networkError === 'timeout' || res.networkError === 'abort'
+            ? 'common:errors.network.timeout'
+            : 'common:errors.unknown',
+    };
+  }
+
+  if (res.ok && res.envelope?.success && res.envelope.data !== undefined) {
+    return {
+      ok: true,
+      status: res.status,
+      data: res.envelope.data,
+      code: res.envelope.code,
+      message: res.envelope.message,
+    };
+  }
+
+  return {
+    ok: false,
+    status: res.status,
+    code: res.envelope?.code,
+    message: res.envelope?.message,
+    fallbackKey: mapHttpFallbackKey(res.status),
+  };
 }
 
 /**
@@ -358,6 +530,19 @@ export async function consumeAdminSseStream(
 
   let response = await openStream(activeToken);
   if (response.status === 401) {
+    let serverCode: string | undefined;
+    try {
+      const errBody = (await response.clone().json()) as { code?: string };
+      serverCode = errBody?.code;
+    } catch {
+      serverCode = undefined;
+    }
+
+    if (serverCode === 'SESSION_REVOKED') {
+      notifyTerminalAdminUnauthorized();
+      throw new AdminSseUnauthorizedError();
+    }
+
     const refresh = await tryRefreshAdminSession(lang, activeToken);
     if (refresh.outcome === 'refreshed') {
       activeToken = refresh.accessToken;
@@ -368,7 +553,20 @@ export async function consumeAdminSseStream(
   }
 
   if (response.status === 401) {
+    notifyTerminalAdminUnauthorized();
     throw new AdminSseUnauthorizedError();
+  }
+
+  if (response.status === 403) {
+    let serverCode: string | undefined;
+    try {
+      const errBody = (await response.clone().json()) as { code?: string };
+      serverCode = errBody?.code;
+    } catch {
+      serverCode = undefined;
+    }
+    handleAdminForbiddenCode(serverCode);
+    throw new AdminSseForbiddenError();
   }
 
   if (!response.ok || !response.body) {
@@ -478,38 +676,6 @@ function resolveApiUrl(url: string): string {
   return `${API_BASE_URL}${url}`;
 }
 
-function cloneFormData(formData: FormData): FormData {
-  const cloned = new FormData();
-  formData.forEach((value, key) => {
-    cloned.append(key, value);
-  });
-  return cloned;
-}
-
-function buildRequestHeaders(
-  initHeaders: HeadersInit | undefined,
-  isMultipart: boolean,
-  accessToken: string | null,
-): Headers {
-  const headers = new Headers();
-  if (!isMultipart) {
-    headers.set('Content-Type', 'application/json');
-  }
-  headers.set('Accept-Language', resolveLanguageHeader());
-
-  if (accessToken) {
-    headers.set('Authorization', `Bearer ${accessToken}`);
-  }
-
-  if (initHeaders) {
-    new Headers(initHeaders).forEach((value, key) => {
-      headers.set(key, value);
-    });
-  }
-
-  return headers;
-}
-
 function normalizeToken(raw: string | null | undefined): string | null {
   const trimmed = raw?.trim();
   return trimmed ? trimmed : null;
@@ -517,63 +683,46 @@ function normalizeToken(raw: string | null | undefined): string | null {
 
 /**
  * Shared JSON/Multipart request transport for all AdminWeb API modules.
- * Sends credentials for HttpOnly refresh cookies, prefers Bearer auth over DEV headers,
- * and replays once after an auth-bridge refresh on HTTP 401.
+ * Routes through the unified transport core (`executeUnifiedHttpRequest`),
+ * sending credentials for HttpOnly refresh cookies, proactive/reactive refresh,
+ * and machine-readable 401/403 enforcement.
  */
 export async function requestApiJson<T>(
   url: string,
   init: RequestInit = {},
 ): Promise<T> {
-  const targetUrl = resolveApiUrl(url);
-  const isMultipart = typeof FormData !== 'undefined' && init.body instanceof FormData;
-  const originalFormData = isMultipart ? (init.body as FormData) : null;
+  const res = await executeUnifiedHttpRequest<T>(url, {
+    method: init.method ?? 'GET',
+    language: resolveLanguageHeader(),
+    body: init.body,
+    headers: init.headers,
+    keepalive: init.keepalive,
+    signal: init.signal ?? undefined,
+    defaultJsonContentType: true,
+  });
 
-  const performFetch = async (accessToken: string | null): Promise<Response> => {
-    try {
-      return await fetch(targetUrl, {
-        ...init,
-        credentials: 'include',
-        body: originalFormData ? cloneFormData(originalFormData) : init.body,
-        headers: buildRequestHeaders(init.headers, isMultipart, accessToken),
-      });
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') {
-        throw err;
-      }
-      throw new CatalogApiError('apiUnavailable');
-    }
-  };
-
-  let response = await performFetch(normalizeToken(authBridge?.getAccessToken()));
-
-  if (response.status === 401 && authBridge?.refreshSession) {
-    const refreshedToken = normalizeToken(await authBridge.refreshSession());
-    if (refreshedToken) {
-      response = await performFetch(refreshedToken);
-    }
+  if (res.networkError === 'abort') {
+    throw new DOMException('The operation was aborted.', 'AbortError');
   }
-
-  const contentType = response.headers.get('content-type') ?? '';
-  if (!contentType.includes('application/json')) {
+  if (res.networkError) {
     throw new CatalogApiError('apiUnavailable');
   }
 
-  let body: ApiEnvelope<T> | T;
-  try {
-    body = (await response.json()) as ApiEnvelope<T> | T;
-  } catch {
+  if (!res.contentType.includes('application/json') || res.rawBody === null) {
     throw new CatalogApiError('apiUnavailable');
   }
 
-  if (!response.ok) {
+  const body = res.rawBody as ApiEnvelope<T> | T;
+
+  if (!res.ok) {
     const serverMsg =
       typeof body === 'object' && body && 'message' in body && body.message
         ? body.message
         : undefined;
-    if (response.status === 401) throw new CatalogApiError('unauthorized', serverMsg);
-    if (response.status === 403) throw new CatalogApiError('forbidden', serverMsg);
-    if (response.status === 409) throw new CatalogApiError('conflict', serverMsg);
-    if (response.status === 400 || response.status === 422) {
+    if (res.status === 401) throw new CatalogApiError('unauthorized', serverMsg);
+    if (res.status === 403) throw new CatalogApiError('forbidden', serverMsg);
+    if (res.status === 409) throw new CatalogApiError('conflict', serverMsg);
+    if (res.status === 400 || res.status === 422) {
       throw new CatalogApiError('validation', serverMsg);
     }
     throw new CatalogApiError('serverError', serverMsg);

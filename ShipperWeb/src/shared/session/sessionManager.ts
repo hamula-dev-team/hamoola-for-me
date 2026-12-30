@@ -6,6 +6,8 @@ import {
   reportConnectivityOnline,
 } from '../connectivity/connectivityState.ts';
 
+import { getShipperDeviceMetadataHeaders } from './deviceMetadata.ts';
+
 export const SHIPPER_TOKEN_STORAGE_KEY = 'hamoola_shipperweb_access_token';
 export const SHIPPER_RETURN_TO_STORAGE_KEY = 'hamoola_shipperweb_return_to';
 export const SHIPPER_EXPIRED_NOTICE_KEY = 'hamoola_shipperweb_expired_notice';
@@ -13,16 +15,26 @@ const AUTH_CHANNEL_NAME = 'hamoola-shipperweb-session';
 const REFRESH_LOCK_NAME = 'hamoola_shipperweb_refresh_lock';
 const PROACTIVE_REFRESH_BUFFER_MS = 60_000;
 
+export type ShipperAuthMachineCode =
+  | 'TOKEN_EXPIRED'
+  | 'SESSION_REVOKED'
+  | 'DEVICE_UNTRUSTED'
+  | 'ACCOUNT_LOCKED'
+  | 'PORTAL_SUSPENDED'
+  | 'PERMISSION_DENIED';
+
 export type RefreshAttemptResult =
   | { outcome: 'refreshed'; accessToken: string }
-  | { outcome: 'unauthorized' }
+  | { outcome: 'unauthorized'; code?: string }
   | { outcome: 'network_error' };
 
 interface ShipperSessionHandlers {
   onSessionSynced: (payload: AuthSessionPayload) => void;
   onRemoteSignOut: () => void;
-  onRequireReauthModal: () => void;
+  onRequireReauthModal: (options?: { requiresDeviceOtp?: boolean }) => void;
   onRedirectToLogin: (returnToPath: string) => void;
+  onSecurityBlock: (reason: 'locked' | 'suspended', minutes?: number) => void;
+  onPermissionDeniedSync: () => void;
 }
 
 interface BroadcastAuthMessage {
@@ -38,8 +50,18 @@ let unauthorizedHandledForGeneration = 0;
 let inFlightRefresh: Promise<RefreshAttemptResult> | null = null;
 let broadcastChannel: BroadcastChannel | null = null;
 let syncInitialized = false;
+let reauthSuppressed = false;
+let permissionSyncInFlight = false;
 
 const activeWorkScopes = new Set<string>();
+
+export function isReauthToastSuppressed(): boolean {
+  return reauthSuppressed;
+}
+
+export function setReauthToastSuppressed(suppressed: boolean): void {
+  reauthSuppressed = suppressed;
+}
 
 export function parseJwtExpiryMs(token: string | null | undefined): number | null {
   if (!token) return null;
@@ -119,7 +141,23 @@ export function registerShipperWorkScope(scopeId: string): () => void {
   };
 }
 
-export function useActiveWorkScope(active: boolean, explicitId?: string): void {
+export function useBeforeUnloadGuard(active: boolean): void {
+  useEffect(() => {
+    if (!active || typeof window === 'undefined') return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [active]);
+}
+
+export function useActiveWorkScope(
+  active: boolean,
+  explicitId?: string,
+  options?: { warnOnUnload?: boolean },
+): void {
   const generatedId = useId();
   const scopeId = explicitId ?? generatedId;
 
@@ -127,6 +165,8 @@ export function useActiveWorkScope(active: boolean, explicitId?: string): void {
     if (!active) return;
     return registerShipperWorkScope(scopeId);
   }, [active, scopeId]);
+
+  useBeforeUnloadGuard(Boolean(active && options?.warnOnUnload));
 }
 
 function ensureCrossTabSync() {
@@ -191,14 +231,112 @@ export function broadcastShipperSignedOut(): void {
   } satisfies BroadcastAuthMessage);
 }
 
-export function notifyTerminalShipperUnauthorized(): void {
+export function extractLockMinutesFromPayload(
+  payload?: { data?: unknown; message?: string } | null,
+): number | undefined {
+  if (!payload) return undefined;
+  const dataObj =
+    payload.data && typeof payload.data === 'object'
+      ? (payload.data as Record<string, unknown>)
+      : null;
+  if (dataObj) {
+    const rawMin = dataObj.minutes ?? dataObj.remainingMinutes ?? dataObj.lockedMinutes;
+    if (typeof rawMin === 'number' && Number.isFinite(rawMin) && rawMin > 0) {
+      return Math.ceil(rawMin);
+    }
+  }
+  if (payload.message) {
+    const match = payload.message.match(/(\d+)\s*(?:دقيقة|دقائق|minute|minutes|min)/i);
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        return parsed;
+      }
+    }
+  }
+  return undefined;
+}
+
+export function handleShipperAuthMachineCode(
+  status: number,
+  code?: string | null,
+  details?: { data?: unknown; message?: string } | null,
+): boolean {
+  if (status !== 401 && status !== 403) return false;
+  const normalizedCode = code?.trim().toUpperCase();
+
+  if (normalizedCode === 'ACCOUNT_LOCKED' || normalizedCode === 'PORTAL_SUSPENDED') {
+    const minutes = extractLockMinutesFromPayload(details);
+    notifyTerminalShipperUnauthorized({
+      code: normalizedCode,
+      minutes,
+    });
+    return true;
+  }
+
+  if (normalizedCode === 'DEVICE_UNTRUSTED') {
+    notifyTerminalShipperUnauthorized({ code: 'DEVICE_UNTRUSTED' });
+    return true;
+  }
+
+  if (normalizedCode === 'SESSION_REVOKED') {
+    notifyTerminalShipperUnauthorized({ code: 'SESSION_REVOKED' });
+    return true;
+  }
+
+  if (status === 403) {
+    if (!permissionSyncInFlight) {
+      permissionSyncInFlight = true;
+      Promise.resolve(handlers?.onPermissionDeniedSync()).finally(() => {
+        permissionSyncInFlight = false;
+      });
+    }
+    return true;
+  }
+
+  return false;
+}
+
+export function notifyTerminalShipperUnauthorized(options?: {
+  code?: string;
+  minutes?: number;
+}): void {
+  const code = options?.code?.trim().toUpperCase();
+
+  if (code === 'ACCOUNT_LOCKED' || code === 'PORTAL_SUSPENDED') {
+    if (unauthorizedHandledForGeneration === sessionGeneration) {
+      return;
+    }
+    unauthorizedHandledForGeneration = sessionGeneration;
+    setReauthToastSuppressed(false);
+    broadcastShipperSignedOut();
+    handlers?.onSecurityBlock(
+      code === 'PORTAL_SUSPENDED' ? 'suspended' : 'locked',
+      options?.minutes,
+    );
+    return;
+  }
+
+  if (code === 'DEVICE_UNTRUSTED') {
+    setReauthToastSuppressed(true);
+    handlers?.onRequireReauthModal({ requiresDeviceOtp: true });
+    return;
+  }
+
+  if (code === 'SESSION_REVOKED') {
+    setReauthToastSuppressed(true);
+    handlers?.onRequireReauthModal({ requiresDeviceOtp: false });
+    return;
+  }
+
   if (unauthorizedHandledForGeneration === sessionGeneration) {
     return;
   }
   unauthorizedHandledForGeneration = sessionGeneration;
 
   if (hasActiveShipperWorkScope()) {
-    handlers?.onRequireReauthModal();
+    setReauthToastSuppressed(true);
+    handlers?.onRequireReauthModal({ requiresDeviceOtp: false });
     return;
   }
 
@@ -273,6 +411,7 @@ export async function tryRefreshShipperSession(
             headers: {
               Accept: 'application/json',
               'Accept-Language': normalizedLang,
+              ...getShipperDeviceMetadataHeaders(),
             },
             signal: controller.signal,
           });
@@ -282,10 +421,38 @@ export async function tryRefreshShipperSession(
           }
 
           if (response.status === 401 || response.status === 403) {
-            if (captureGeneration === sessionGeneration) {
-              notifyTerminalShipperUnauthorized();
+            let errorPayload: {
+              code?: string;
+              message?: string;
+              data?: unknown;
+            } | null = null;
+            try {
+              errorPayload = (await response.json()) as {
+                code?: string;
+                message?: string;
+                data?: unknown;
+              };
+            } catch {
+              errorPayload = null;
             }
-            return { outcome: 'unauthorized' };
+
+            if (captureGeneration === sessionGeneration) {
+              const machineCode = errorPayload?.code?.trim().toUpperCase();
+              if (
+                machineCode === 'ACCOUNT_LOCKED' ||
+                machineCode === 'PORTAL_SUSPENDED' ||
+                machineCode === 'DEVICE_UNTRUSTED' ||
+                machineCode === 'SESSION_REVOKED'
+              ) {
+                notifyTerminalShipperUnauthorized({
+                  code: machineCode,
+                  minutes: extractLockMinutesFromPayload(errorPayload),
+                });
+              } else {
+                notifyTerminalShipperUnauthorized();
+              }
+            }
+            return { outcome: 'unauthorized', code: errorPayload?.code };
           }
 
           if (!response.ok) {
@@ -309,6 +476,7 @@ export async function tryRefreshShipperSession(
           }
 
           reportConnectivityOnline();
+          setReauthToastSuppressed(false);
           broadcastShipperSessionRefreshed(parsed.data);
           handlers?.onSessionSynced(parsed.data);
           return { outcome: 'refreshed', accessToken: parsed.data.accessToken };

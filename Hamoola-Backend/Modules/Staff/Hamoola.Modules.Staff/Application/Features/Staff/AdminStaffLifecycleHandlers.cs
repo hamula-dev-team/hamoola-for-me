@@ -1,5 +1,7 @@
 using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.BuildingBlocks.Results;
+using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Staff.Application.Abstractions;
 using Hamoola.Modules.Staff.Domain;
 using Hamoola.Modules.Staff.Domain.Enums;
@@ -32,7 +34,10 @@ public sealed record UnlockAdminStaffCommand(
 
 public sealed class ChangeAdminStaffStatusHandler(
     IAdminStaffWriteRepository writeRepository,
-    IEnumerable<IVerificationAssignmentCoordinator>? verificationCoordinators = null)
+    IEnumerable<IVerificationAssignmentCoordinator>? verificationCoordinators = null,
+    IRealtimeTokenSecurityCache? securityCache = null,
+    IRealtimeEventPublisher? realtimePublisher = null,
+    IRealtimeHubConnectionRegistry? hubConnectionRegistry = null)
 {
     public async Task<Result<AdminStaffDetailDto>> HandleAsync(
         ChangeAdminStaffStatusCommand command,
@@ -82,11 +87,27 @@ public sealed class ChangeAdminStaffStatusHandler(
                 command.RowVersion),
             cancellationToken);
 
-        if (result.IsSuccess && targetStatus != AdminEmploymentStatus.Active && verificationCoordinators is not null)
+        if (result.IsSuccess)
         {
-            foreach (var coordinator in verificationCoordinators)
+            if (targetStatus != AdminEmploymentStatus.Active && verificationCoordinators is not null)
             {
-                await coordinator.ReleaseAssignmentsForStaffAsync(command.StaffId, cancellationToken);
+                foreach (var coordinator in verificationCoordinators)
+                {
+                    await coordinator.ReleaseAssignmentsForStaffAsync(command.StaffId, cancellationToken);
+                }
+            }
+
+            securityCache?.EvictStaff(command.StaffId);
+            if (realtimePublisher is not null)
+            {
+                await realtimePublisher.SignalOutboxWakeupAsync("staff", cancellationToken);
+            }
+            if (targetStatus != AdminEmploymentStatus.Active && hubConnectionRegistry is not null)
+            {
+                await hubConnectionRegistry.AbortStaffConnectionsAsync(
+                    command.StaffId,
+                    HamoolaAuthConstants.ErrorCodeAccountLocked,
+                    cancellationToken);
             }
         }
 
@@ -97,7 +118,10 @@ public sealed class ChangeAdminStaffStatusHandler(
 public sealed class ResetAdminStaffPasswordHandler(
     IAdminStaffWriteRepository writeRepository,
     IAdminAuthPolicyProvider authPolicyProvider,
-    IAdminPasswordHasher passwordHasher)
+    IAdminPasswordHasher passwordHasher,
+    IRealtimeTokenSecurityCache? securityCache = null,
+    IRealtimeEventPublisher? realtimePublisher = null,
+    IRealtimeHubConnectionRegistry? hubConnectionRegistry = null)
 {
     public async Task<Result<AdminStaffDetailDto>> HandleAsync(
         ResetAdminStaffPasswordCommand command,
@@ -129,7 +153,7 @@ public sealed class ResetAdminStaffPasswordHandler(
 
         var hash = passwordHasher.Hash(password);
 
-        return await writeRepository.ResetStaffPasswordAsync(
+        var result = await writeRepository.ResetStaffPasswordAsync(
             new ResetAdminStaffPasswordPersistenceRequest(
                 command.StaffId,
                 hash,
@@ -138,10 +162,30 @@ public sealed class ResetAdminStaffPasswordHandler(
                 auditReason,
                 command.RowVersion),
             cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            securityCache?.EvictStaff(command.StaffId);
+            if (realtimePublisher is not null)
+            {
+                await realtimePublisher.SignalOutboxWakeupAsync("staff", cancellationToken);
+            }
+            if (hubConnectionRegistry is not null)
+            {
+                await hubConnectionRegistry.AbortStaffConnectionsAsync(
+                    command.StaffId,
+                    HamoolaAuthConstants.ErrorCodeSessionRevoked,
+                    cancellationToken);
+            }
+        }
+
+        return result;
     }
 }
 
-public sealed class UnlockAdminStaffHandler(IAdminStaffWriteRepository writeRepository)
+public sealed class UnlockAdminStaffHandler(
+    IAdminStaffWriteRepository writeRepository,
+    IRealtimeTokenSecurityCache? securityCache = null)
 {
     public async Task<Result<AdminStaffDetailDto>> HandleAsync(
         UnlockAdminStaffCommand command,
@@ -163,7 +207,7 @@ public sealed class UnlockAdminStaffHandler(IAdminStaffWriteRepository writeRepo
             return Result.Failure<AdminStaffDetailDto>(DomainError.Validation(StaffErrors.StaffUnlockAuditReasonRequired));
         }
 
-        return await writeRepository.UnlockStaffAsync(
+        var result = await writeRepository.UnlockStaffAsync(
             new UnlockAdminStaffPersistenceRequest(
                 command.StaffId,
                 command.ExpectedUpdatedAt,
@@ -171,5 +215,12 @@ public sealed class UnlockAdminStaffHandler(IAdminStaffWriteRepository writeRepo
                 auditReason,
                 command.RowVersion),
             cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            securityCache?.EvictStaff(command.StaffId);
+        }
+
+        return result;
     }
 }

@@ -2148,4 +2148,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get screenAccountBusinessDocs => 'وثائق النشاط التجاري';
+
+  @override
+  String get screenReauthDeviceOtpTitle => 'التحقق من الجهاز';
+
+  @override
+  String get screenReauthDeviceOtpSubtitle =>
+      'تم إلغاء توثيق هذا الجهاز أو انتهت صلاحية الثقة به. أدخل رمز التحقق المرسل إلى رقم جوالك للمتابعة.';
 }

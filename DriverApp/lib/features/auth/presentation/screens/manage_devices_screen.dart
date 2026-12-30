@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:driver_app/core/l10n/l10n_extension.dart';
 import 'package:driver_app/core/l10n/locale_controller.dart';
+import 'package:driver_app/core/network/auth_http_client.dart';
+import 'package:driver_app/core/realtime/portal_realtime_service.dart';
 import 'package:driver_app/core/session/driver_session_controller.dart';
 import 'package:driver_app/core/theme/driver_theme.dart';
 import 'package:driver_app/features/auth/data/driver_auth_repository.dart';
@@ -18,11 +20,15 @@ class ManageDevicesScreen extends StatefulWidget {
     super.key,
     required this.localeController,
     required this.sessionController,
+    this.httpClient,
+    this.realtimeService,
     this.authRepository,
   });
 
   final LocaleController localeController;
   final DriverSessionController sessionController;
+  final AuthHttpClient? httpClient;
+  final PortalRealtimeService? realtimeService;
   final DriverAuthRepository? authRepository;
 
   @override
@@ -30,9 +36,19 @@ class ManageDevicesScreen extends StatefulWidget {
 }
 
 class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
-  late final DriverAuthRepository _repo =
-      widget.authRepository ?? DriverAuthRepository();
+  AuthHttpClient? _ownedHttpClient;
+  late final DriverAuthRepository _repo = widget.authRepository ??
+      DriverAuthRepository(
+        client: widget.httpClient ??
+            (_ownedHttpClient = AuthHttpClient(
+              tokenDelegate: widget.sessionController,
+              languageCodeProvider: () =>
+                  widget.localeController.locale.languageCode,
+            )),
+      );
 
+  AppLifecycleListener? _lifecycleListener;
+  StreamSubscription<PortalSystemEvent>? _realtimeSub;
   List<DriverTrustedDevice> _devices = const [];
   bool _loading = true;
   bool _busyAction = false;
@@ -40,29 +56,52 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
   @override
   void initState() {
     super.initState();
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () => unawaited(_loadDevices(silent: true)),
+    );
+    _realtimeSub = widget.realtimeService?.events.listen((event) {
+      final type = event.normalizedType;
+      if (type == 'PRIMARYDEVICECHANGED' ||
+          type == 'PRIMARY_DEVICE_CHANGED' ||
+          type == 'DEVICEUNTRUSTED' ||
+          type == 'DEVICE_UNTRUSTED') {
+        unawaited(_loadDevices(silent: true));
+      }
+    });
     unawaited(_loadDevices());
   }
 
-  Future<void> _loadDevices() async {
-    final token = widget.sessionController.currentTokens?.accessToken;
-    if (token == null || token.isEmpty) {
-      if (mounted) setState(() => _loading = false);
+  @override
+  void dispose() {
+    _lifecycleListener?.dispose();
+    unawaited(_realtimeSub?.cancel() ?? Future<void>.value());
+    _ownedHttpClient?.close();
+    super.dispose();
+  }
+
+  Future<void> _loadDevices({bool silent = false}) async {
+    if (widget.sessionController.currentTokens == null &&
+        widget.authRepository == null) {
+      if (mounted && !silent) setState(() => _loading = false);
       return;
     }
 
     final res = await _repo.listTrustedDevices(
-      accessToken: token,
+      accessToken: widget.sessionController.currentTokens?.accessToken ?? '',
       languageCode: widget.localeController.locale.languageCode,
       deviceId: widget.sessionController.deviceId,
     );
     if (!mounted) return;
-    setState(() => _loading = false);
+    if (!silent) {
+      setState(() => _loading = false);
+    }
 
     if (res is DriverAuthOk<List<DriverTrustedDevice>>) {
       final sorted = List<DriverTrustedDevice>.of(res.value)
         ..sort(_compareDevices);
       setState(() => _devices = sorted);
-    } else if (res is DriverAuthFailure<List<DriverTrustedDevice>>) {
+    } else if (!silent && res is DriverAuthFailure<List<DriverTrustedDevice>>) {
+      if (res.code == 'reauth.required') return;
       if (res.isNetworkError) {
         await showDriverDataFetchErrorDialog(context);
       } else {
@@ -104,12 +143,9 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
     );
     if (password == null || !mounted) return;
 
-    final token = widget.sessionController.currentTokens?.accessToken;
-    if (token == null || token.isEmpty) return;
-
     setState(() => _busyAction = true);
     final res = await _repo.removeTrustedDevice(
-      accessToken: token,
+      accessToken: widget.sessionController.currentTokens?.accessToken ?? '',
       deviceRecordId: device.deviceRecordId,
       currentPassword: password,
       languageCode: widget.localeController.locale.languageCode,
@@ -130,6 +166,7 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
         buttonLabel: l10n.dialogAcknowledgeBtn,
       );
     } else if (res is DriverAuthFailure<void>) {
+      if (res.code == 'reauth.required') return;
       if (res.isNetworkError) {
         await showDriverOfflineDialog(context);
       } else {
@@ -142,12 +179,11 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
   }
 
   Future<void> _logoutOtherDevices() async {
-    final token = widget.sessionController.currentTokens?.accessToken;
-    if (token == null || token.isEmpty || _busyAction) return;
+    if (_busyAction) return;
 
     setState(() => _busyAction = true);
     final res = await _repo.logoutOtherDevices(
-      accessToken: token,
+      accessToken: widget.sessionController.currentTokens?.accessToken ?? '',
       languageCode: widget.localeController.locale.languageCode,
       deviceId: widget.sessionController.deviceId,
     );
@@ -163,6 +199,7 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
       if (!mounted) return;
       await _loadDevices();
     } else if (res is DriverAuthFailure<void>) {
+      if (res.code == 'reauth.required') return;
       if (res.isNetworkError) {
         await showDriverOfflineDialog(context);
       } else {
@@ -182,12 +219,9 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
     );
     if (password == null || !mounted) return;
 
-    final token = widget.sessionController.currentTokens?.accessToken;
-    if (token == null || token.isEmpty) return;
-
     setState(() => _busyAction = true);
     final res = await _repo.promotePrimaryDevice(
-      accessToken: token,
+      accessToken: widget.sessionController.currentTokens?.accessToken ?? '',
       deviceRecordId: device.deviceRecordId,
       currentPassword: password,
       languageCode: widget.localeController.locale.languageCode,
@@ -205,6 +239,7 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
       if (!mounted) return;
       await _loadDevices();
     } else if (res is DriverAuthFailure<void>) {
+      if (res.code == 'reauth.required') return;
       if (res.isNetworkError) {
         await showDriverOfflineDialog(context);
       } else {

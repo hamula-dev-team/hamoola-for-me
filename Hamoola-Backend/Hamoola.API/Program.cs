@@ -1,10 +1,12 @@
 using Hamoola.API.Infrastructure;
 using Hamoola.API.Integration;
+using Hamoola.API.Realtime;
 using Hamoola.API.Security;
 using Hamoola.API.Swagger;
 using Hamoola.BuildingBlocks;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Options;
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.Modules.Administration;
 using Hamoola.Modules.Finance;
 using Hamoola.Modules.Identity.APIs;
@@ -15,6 +17,7 @@ using Hamoola.Modules.TransportRequests;
 using Hamoola.Modules.Verification.APIs;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
@@ -30,6 +33,15 @@ Directory.CreateDirectory(dataProtectionKeysDirectory);
 builder.Services.AddDataProtection()
     .SetApplicationName("Hamoola.API")
     .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysDirectory));
+
+builder.Services.AddMemoryCache(options => options.SizeLimit = 10_000);
+builder.Services.AddSignalR(options => options.AddFilter<RealtimeSessionHubFilter>());
+builder.Services.AddSingleton<IRealtimeTokenSecurityCache, RealtimeTokenSecurityCache>();
+builder.Services.AddScoped<RealtimeTokenSecurityValidator>();
+builder.Services.AddSingleton<IRealtimeHubConnectionRegistry, RealtimeHubConnectionRegistry>();
+builder.Services.AddSingleton<IOutboxWakeupChannel, OutboxWakeupChannel>();
+builder.Services.AddSingleton<IRealtimeEventPublisher, SignalRRealtimeEventPublisher>();
+builder.Services.AddHostedService<OutboxChannelListenerWorker>();
 
 builder.Services.AddHamoolaJwtAuthentication();
 builder.Services.AddProblemDetails();
@@ -159,6 +171,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health");
+app.MapHub<AdminEventsHub>("/hubs/admin-events");
+app.MapHub<PortalEventsHub>("/hubs/portal-events");
 app.MapStaffModuleEndpoints();
 app.MapIdentityModuleEndpoints();
 app.MapProfilesModuleEndpoints();

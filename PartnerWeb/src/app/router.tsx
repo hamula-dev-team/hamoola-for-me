@@ -1,4 +1,4 @@
-import { type ReactNode, lazy, Suspense } from 'react';
+import { type ReactNode, lazy, Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BrowserRouter,
@@ -6,7 +6,9 @@ import {
   Route,
   Routes,
   useLocation,
+  useNavigate,
 } from 'react-router-dom';
+import { AppIcon } from '../shared/components/icons/AppIcon.tsx';
 import { PlannedFeaturePage } from '../shared/pages/PlannedFeaturePage.tsx';
 import { usePartnerSession } from '../shared/session/partnerSession.ts';
 import { PARTNER_EXPIRED_NOTICE_KEY } from '../shared/session/sessionManager.ts';
@@ -42,6 +44,14 @@ const VerifyPartnerPage = lazy(async () => {
 const AccountSecurityPage = lazy(async () => {
   const m = await import('../features/portal/index.ts');
   return { default: m.AccountSecurityPage };
+});
+const PartnerProfilePage = lazy(async () => {
+  const m = await import('../features/portal/index.ts');
+  return { default: m.PartnerProfilePage };
+});
+const NotificationsPage = lazy(async () => {
+  const m = await import('../features/portal/index.ts');
+  return { default: m.NotificationsPage };
 });
 const MarketplaceLoadsPage = lazy(async () => {
   const m = await import('../features/marketplace/index.ts');
@@ -149,9 +159,60 @@ function RootRedirect() {
   return <Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />;
 }
 
+function PartnerSessionEffects() {
+  const { t } = useTranslation('common');
+  const navigate = useNavigate();
+  const {
+    securityBlockReason,
+    clearSecurityBlock,
+    pendingReloadNotice,
+    applyReloadNoticeRefresh,
+    dismissReloadNotice,
+  } = usePartnerSession();
+
+  useEffect(() => {
+    if (!securityBlockReason) return;
+    const targetReason = securityBlockReason;
+    clearSecurityBlock();
+    navigate(`/security-block?reason=${targetReason}`, { replace: true });
+  }, [securityBlockReason, clearSecurityBlock, navigate]);
+
+  if (!pendingReloadNotice) return null;
+
+  return (
+    <div
+      role="status"
+      className="fixed inset-x-0 bottom-4 z-[85] mx-auto flex w-[calc(100%-2rem)] max-w-xl items-center justify-between gap-3 rounded-2xl border border-info-border bg-info-soft px-4 py-3 text-[13px] font-bold text-info-strong shadow-lg backdrop-blur-xs"
+    >
+      <div className="flex items-center gap-2.5">
+        <AppIcon name="info" size="sm" className="shrink-0" />
+        <span>{t('session.reloadNoticeMessage')}</span>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void applyReloadNoticeRefresh()}
+          className="rounded-xl bg-primary px-3 py-1.5 text-[12px] font-bold text-on-accent hover:bg-primary-hover"
+        >
+          {t('actions.refresh')}
+        </button>
+        <button
+          type="button"
+          onClick={dismissReloadNotice}
+          aria-label={t('actions.close')}
+          className="rounded-lg p-1 opacity-75 hover:opacity-100"
+        >
+          <AppIcon name="x" size="sm" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
+      <PartnerSessionEffects />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<RootRedirect />} />
@@ -195,6 +256,22 @@ export function AppRouter() {
             element={
               <RequireAuth>
                 <AccountSecurityPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/account/profile"
+            element={
+              <RequireAuth>
+                <PartnerProfilePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <RequireAuth>
+                <NotificationsPage />
               </RequireAuth>
             }
           />

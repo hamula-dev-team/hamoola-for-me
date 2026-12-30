@@ -27,7 +27,19 @@ class _FakeTokenDelegate implements SessionTokenDelegate {
   String? get deviceId => 'dev-uuid-999';
 
   @override
-  void handleTerminalUnauthorized() {}
+  bool get isReauthRequired => false;
+
+  @override
+  void handleTerminalUnauthorized({bool requiresDeviceOtp = false}) {}
+
+  @override
+  Future<bool> waitForReauthResolution() async => false;
+
+  @override
+  Future<void> handleSecurityBlockFromCode(
+    String? code, {
+    int minutes = 0,
+  }) async {}
 
   @override
   Future<String?> refreshAccessTokenSingleFlight({

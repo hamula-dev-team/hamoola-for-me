@@ -4,6 +4,7 @@ import { useAdminStore } from '../../../shared/admin/adminStore.ts';
 import {
   notifyTerminalAdminUnauthorized,
   useActiveWorkScope,
+  useDirtyWorkScope,
 } from '../../../shared/auth/sessionManager.ts';
 import {
   type SystemSettingItemDto,
@@ -202,6 +203,8 @@ export function SystemSettingsPage() {
     () => new Set(dirtyChanges.map((d) => d.setting.key)),
     [dirtyChanges],
   );
+
+  useDirtyWorkScope(dirtyChanges.length > 0, 'system-settings-dirty');
 
   const visibleSections = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

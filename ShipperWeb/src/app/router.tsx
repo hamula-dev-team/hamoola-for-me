@@ -50,6 +50,10 @@ const UpgradeBusinessPage = lazy(async () => {
   const m = await import('../features/portal/index.ts');
   return { default: m.UpgradeBusinessPage };
 });
+const NotificationsPage = lazy(async () => {
+  const m = await import('../features/portal/index.ts');
+  return { default: m.NotificationsPage };
+});
 const DraftsListPage = lazy(async () => {
   const m = await import('../features/loads/index.ts');
   return { default: m.DraftsListPage };
@@ -192,14 +196,7 @@ export function AppRouter() {
               </GuestOnly>
             }
           />
-          <Route
-            path="/security-block"
-            element={
-              <GuestOnly>
-                <SecurityBlockPage />
-              </GuestOnly>
-            }
-          />
+          <Route path="/security-block" element={<SecurityBlockPage />} />
 
           <Route
             path="/account/pending-deletion"
@@ -246,6 +243,14 @@ export function AppRouter() {
             element={
               <RequireAuth>
                 <UpgradeBusinessPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <RequireAuth>
+                <NotificationsPage />
               </RequireAuth>
             }
           />

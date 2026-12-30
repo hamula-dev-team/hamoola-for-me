@@ -4,7 +4,13 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AuthSplitShell } from '../components/AuthSplitShell.tsx';
 
-type BlockReasonKey = 'locked' | 'banned' | 'suspended' | 'revoked' | 'deleted';
+type BlockReasonKey =
+  | 'locked'
+  | 'banned'
+  | 'suspended'
+  | 'revoked'
+  | 'deleted'
+  | 'pending_deletion';
 
 function normalizeReason(raw: string | null): BlockReasonKey {
   switch (raw) {
@@ -13,6 +19,7 @@ function normalizeReason(raw: string | null): BlockReasonKey {
     case 'suspended':
     case 'revoked':
     case 'deleted':
+    case 'pending_deletion':
       return raw;
     default:
       return 'locked';
@@ -88,6 +95,30 @@ export function SecurityBlockPage() {
           >
             {t('screens.SecurityBlockScreen.backToLogin')}
           </Link>
+        </div>
+
+        <div className="space-y-2 border-t border-[#E2E8F0] pt-4 dark:border-[#293548]">
+          <p className="text-[12px] font-bold text-[#64748B] dark:text-[#94A3B8]">
+            {t('screens.SecurityBlockScreen.supportTitle')}
+          </p>
+          <div className="flex flex-wrap gap-2.5">
+            <a
+              href="tel:8000000"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[12.5px] font-bold text-[#0F4C81] hover:border-[#0F4C81] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#60A5FA]"
+            >
+              <AppIcon name="phone" size="xs" />
+              <span>{t('screens.SecurityBlockScreen.tollFreeLabel')}</span>
+            </a>
+            <a
+              href="https://wa.me/967770000000"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[12.5px] font-bold text-[#15803D] hover:border-[#15803D] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#4ADE80]"
+            >
+              <AppIcon name="messageCircle" size="xs" />
+              <span>{t('screens.SecurityBlockScreen.whatsappLabel')}</span>
+            </a>
+          </div>
         </div>
       </div>
     </AuthSplitShell>

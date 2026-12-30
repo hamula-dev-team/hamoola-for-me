@@ -63,6 +63,26 @@ export function AppIcon({
 
 function renderIconPaths(name: AppIconName) {
   switch (name) {
+    case 'bell':
+      return (
+        <path
+          d="M18 8A6 6 0 0 0 6 8C6 15 3 17 3 17H21C21 17 18 15 18 8ZM13.73 21A2 2 0 0 1 10.27 21"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      );
+    case 'messageCircle':
+      return (
+        <path
+          d="M21 11.5A8.38 8.38 0 0 1 12.5 20A8.5 8.5 0 0 1 8.7 19.1L3 21L4.9 15.3A8.5 8.5 0 0 1 4 11.5A8.38 8.38 0 0 1 12.5 3H13A8.48 8.48 0 0 1 21 11V11.5Z"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      );
     case 'truckDyna':
       return (
         <>

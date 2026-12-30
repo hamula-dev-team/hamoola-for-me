@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SystemSettingItemDto } from '../../../shared/api/systemSettingsApi.ts';
+import { useActiveWorkScope } from '../../../shared/auth/sessionManager.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { useEscapeLayer } from '../../../shared/keyboard/useEscapeLayer.ts';
 import {
@@ -43,6 +44,7 @@ export function AuditConfirmModal({
     canDismiss: !isSaving,
     onDismiss: onClose,
   });
+  useActiveWorkScope(open);
 
   if (!open) {
     return null;

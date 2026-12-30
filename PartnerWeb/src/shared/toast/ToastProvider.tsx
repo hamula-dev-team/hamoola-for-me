@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { AppIcon } from '../components/icons/AppIcon.tsx';
+import { isReauthSuppressed } from '../session/sessionManager.ts';
 import { ToastContext, type ToastItem, type ToastTone } from './toastContext.ts';
 
 const TONE_STYLES: Record<ToastTone, string> = {
@@ -28,6 +29,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const showToast = useCallback(
     (message: string, tone: ToastTone = 'info') => {
+      if (tone === 'error' && isReauthSuppressed()) {
+        return;
+      }
       const trimmed = message.trim();
       if (!trimmed) return;
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;

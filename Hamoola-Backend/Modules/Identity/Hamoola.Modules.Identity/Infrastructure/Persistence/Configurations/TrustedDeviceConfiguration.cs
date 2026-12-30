@@ -32,7 +32,7 @@ internal sealed class TrustedDeviceConfiguration : IEntityTypeConfiguration<Trus
 
         builder.HasKey(x => x.Id).HasName("pk_identity_trusted_devices");
 
-        builder.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()").IsRequired();
+        builder.Property(x => x.Id).ValueGeneratedNever().IsRequired();
         builder.Property(x => x.UserId).IsRequired();
         builder.Property(x => x.DeviceId).HasMaxLength(128).IsRequired();
         builder.Property(x => x.DeviceName).HasMaxLength(120).IsRequired();

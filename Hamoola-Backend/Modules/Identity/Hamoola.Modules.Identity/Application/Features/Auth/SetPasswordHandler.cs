@@ -125,7 +125,6 @@ public sealed class SetPasswordHandler(
             }
         }
 
-        var token = accessTokenIssuer.IssueAccessToken(user, account, policy.AccessTokenMinutes);
         var slidingExpiresAt = now.AddDays(policy.RefreshTokenDays);
         var absoluteExpiresAt = now.AddDays(Math.Clamp(policy.RefreshTokenDays * 2, policy.RefreshTokenDays, 90));
         var refresh = await refreshTokenRepository.CreateWithCapAsync(
@@ -139,6 +138,13 @@ public sealed class SetPasswordHandler(
             cancellationToken,
             trustedDeviceId,
             resolved.DeviceName);
+
+        var token = accessTokenIssuer.IssueAccessToken(
+            user,
+            account,
+            policy.AccessTokenMinutes,
+            refresh.TokenFamilyId,
+            trustedDeviceId);
 
         return Result.Success(new AuthSessionResponse(
             token.Token,

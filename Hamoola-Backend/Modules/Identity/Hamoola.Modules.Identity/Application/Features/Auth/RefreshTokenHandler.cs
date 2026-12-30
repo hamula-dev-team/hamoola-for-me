@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.Application.Abstractions;
@@ -15,7 +16,9 @@ public sealed class RefreshTokenHandler(
     IIdentityRefreshTokenRepository refreshTokenRepository,
     IAuthPolicyProvider policyProvider,
     IAccessTokenIssuer accessTokenIssuer,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IRealtimeTokenSecurityCache? securityCache = null,
+    IRealtimeHubConnectionRegistry? hubConnectionRegistry = null)
 {
     public async Task<Result<AuthSessionResponse>> HandleAsync(
         RefreshTokenCommand command,
@@ -36,6 +39,18 @@ public sealed class RefreshTokenHandler(
             now,
             cancellationToken);
 
+        if (rotation.Status == IdentityRefreshRotationStatus.DeviceUntrusted)
+        {
+            await EvictAndAbortAsync(rotation, HamoolaAuthConstants.ErrorCodeDeviceUntrusted, cancellationToken);
+            return Result.Failure<AuthSessionResponse>(
+                DomainError.Forbidden(HamoolaAuthConstants.ErrorCodeDeviceUntrusted));
+        }
+
+        if (rotation.Status is IdentityRefreshRotationStatus.ReuseDetected or IdentityRefreshRotationStatus.AccountInactive)
+        {
+            await EvictAndAbortAsync(rotation, HamoolaAuthConstants.ErrorCodeSessionRevoked, cancellationToken);
+        }
+
         return rotation.Status switch
         {
             IdentityRefreshRotationStatus.Succeeded when rotation.User is not null &&
@@ -49,13 +64,49 @@ public sealed class RefreshTokenHandler(
         };
     }
 
+    private async Task EvictAndAbortAsync(
+        IdentityRefreshRotationResult rotation,
+        string reasonCode,
+        CancellationToken cancellationToken)
+    {
+        if (rotation.RevokedTokenFamilyId.HasValue)
+        {
+            securityCache?.EvictFamily(rotation.RevokedTokenFamilyId.Value);
+            if (hubConnectionRegistry is not null)
+            {
+                await hubConnectionRegistry.AbortFamilyConnectionsAsync(
+                    rotation.RevokedTokenFamilyId.Value,
+                    reasonCode,
+                    cancellationToken);
+            }
+        }
+
+        if (rotation.TrustedDeviceId.HasValue)
+        {
+            securityCache?.EvictDevice(rotation.TrustedDeviceId.Value);
+            if (hubConnectionRegistry is not null &&
+                string.Equals(reasonCode, HamoolaAuthConstants.ErrorCodeDeviceUntrusted, StringComparison.Ordinal))
+            {
+                await hubConnectionRegistry.AbortDeviceConnectionsAsync(
+                    rotation.TrustedDeviceId.Value,
+                    reasonCode,
+                    cancellationToken);
+            }
+        }
+    }
+
     private Result<AuthSessionResponse> BuildSuccessResponse(
         User user,
         UserPortalAccount account,
         IssuedIdentityRefreshToken refreshToken,
         int accessTokenMinutes)
     {
-        var accessToken = accessTokenIssuer.IssueAccessToken(user, account, accessTokenMinutes);
+        var accessToken = accessTokenIssuer.IssueAccessToken(
+            user,
+            account,
+            accessTokenMinutes,
+            refreshToken.TokenFamilyId,
+            refreshToken.TrustedDeviceId);
         return Result.Success(new AuthSessionResponse(
             accessToken.Token,
             "Bearer",

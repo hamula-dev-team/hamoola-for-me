@@ -3,16 +3,23 @@ import type {
   AuthSessionPayload,
   ServerAuthenticatedPartnerDto,
 } from '../api/identityAuthApi.ts';
+import type { SecurityBlockReason } from './sessionManager.ts';
 
 export interface PartnerSessionContextValue {
   user: ServerAuthenticatedPartnerDto | null;
   isAuthenticated: boolean;
   isBootstrapping: boolean;
   reauthRequired: boolean;
+  reauthRequiresDeviceOtp: boolean;
+  pendingReloadNotice: boolean;
+  securityBlockReason: SecurityBlockReason | null;
   applySession: (payload: AuthSessionPayload) => void;
   refreshSession: () => Promise<void>;
   signOut: () => void;
   dismissReauthModal: () => void;
+  dismissReloadNotice: () => void;
+  applyReloadNoticeRefresh: () => Promise<void>;
+  clearSecurityBlock: () => void;
 }
 
 export const PartnerSessionContext = createContext<PartnerSessionContextValue | null>(null);

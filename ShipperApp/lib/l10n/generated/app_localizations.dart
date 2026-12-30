@@ -3907,6 +3907,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Business Documents'**
   String get screenAccountBusinessDocs;
+
+  /// Title inside SessionExpiredReauthSheet when Device OTP is required.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Verification'**
+  String get screenReauthDeviceOtpTitle;
+
+  /// Subtitle inside SessionExpiredReauthSheet when Device OTP is required.
+  ///
+  /// In en, this message translates to:
+  /// **'This device is no longer trusted. Enter the verification code sent to your mobile number to continue.'**
+  String get screenReauthDeviceOtpSubtitle;
 }
 
 class _AppLocalizationsDelegate

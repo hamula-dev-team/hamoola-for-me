@@ -690,19 +690,19 @@ public sealed class IdentityUnitTests
             CancellationToken cancellationToken)
             => Task.FromResult(new IdentityRefreshRotationResult(IdentityRefreshRotationStatus.InvalidOrExpired));
 
-        public Task RevokeByTokenHashAsync(
+        public Task<Guid?> RevokeByTokenHashAsync(
             string tokenHash,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => Task.FromResult<Guid?>(null);
 
-        public Task RevokeAllForUserAsync(
+        public Task<IReadOnlyList<Guid>> RevokeAllForUserAsync(
             Guid userId,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
 
         public Task<IssuedIdentityRefreshToken> CreateWithCapAsync(
             Guid userId,
@@ -736,29 +736,30 @@ public sealed class IdentityUnitTests
             CancellationToken cancellationToken)
             => Task.FromResult(RevokeSecondarySessionStatus.Succeeded);
 
-        public Task RevokeAllSecondarySessionsAsync(
+        public Task<IReadOnlyList<Guid>> RevokeAllSecondarySessionsAsync(
             Guid userId,
             Guid? exceptFamilyId,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
 
-        public Task RevokeByTrustedDeviceAsync(
+        public Task<IReadOnlyList<Guid>> RevokeByTrustedDeviceAsync(
             Guid trustedDeviceId,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
 
-        public Task RevokeOtherDevicesSessionsAsync(
+        public Task<IReadOnlyList<Guid>> RevokeOtherDevicesSessionsAsync(
             Guid userId,
+            Guid? currentTokenFamilyId,
             Guid? currentTrustedDeviceId,
             string? currentDeviceId,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
 
         public Task<HashSet<Guid>> GetActiveTrustedDeviceIdsAsync(
             Guid userId,

@@ -18,7 +18,10 @@
     "toggleLanguage": "العربية",
     "open": "Open",
     "retry": "Retry",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "copy": "Copy",
+    "copied": "Copied",
+    "preview": "Preview"
   },
   "session": {
     "loading": "Verifying your session...",
@@ -26,9 +29,16 @@
     "reconnected": "Internet connection restored.",
     "reauthTitle": "Session Expired",
     "reauthSubtitle": "Enter your password to renew your session without losing your active work.",
+    "reauthDeviceUntrustedTitle": "Device Trust Revoked",
+    "reauthDeviceUntrustedSubtitle": "This device is no longer trusted. Enter your password and complete OTP verification to continue without losing your work.",
+    "reauthDeviceOtpTitle": "Verify Device",
+    "reauthDeviceOtpSubtitle": "Enter the {{count}}-digit verification code sent to {{phone}}.",
+    "reauthPhoneLabel": "Phone Number",
     "reauthPasswordLabel": "Password",
     "reauthSubmitBtn": "Verify & Continue",
-    "reauthSignOutBtn": "Sign Out"
+    "reauthVerifyOtpBtn": "Verify OTP & Continue",
+    "reauthSignOutBtn": "Sign Out",
+    "reloadNoticeMessage": "Your account status was updated on the server. Refresh when you finish your current edits."
   },
   "validation": {
     "common": {
@@ -45,11 +55,13 @@
     },
     "phone": {
       "required": "Please enter your phone number",
-      "invalidFormat": "Invalid phone number format"
+      "invalidFormat": "Invalid phone number format",
+      "lengthRange": "Phone number must be between {{min}} and {{max}} digits"
     },
     "password": {
       "required": "Please enter your password",
       "minLength": "Password must be at least {{min}} characters",
+      "strength": "Password must include at least one uppercase letter, one lowercase letter, and one number",
       "mismatch": "Passwords do not match"
     },
     "otp": {
@@ -146,7 +158,16 @@
       "wallet": "Wallet & Balances",
       "financialAccounts": "Financial Accounts",
       "dashboard": "Account Dashboard",
-      "accountSecurity": "Security & Sessions"
+      "profile": "Profile & Company",
+      "verification": "Partner Verification",
+      "notifications": "Notifications",
+      "accountSecurity": "Security & Manage Devices"
     }
+  },
+  "support": {
+    "title": "Partner Support Center",
+    "subtitle": "Reach our support team 24/7 for any assistance or account inquiry.",
+    "whatsappBtn": "WhatsApp Support",
+    "tollFreeBtn": "Toll-Free {{number}}"
   }
 }

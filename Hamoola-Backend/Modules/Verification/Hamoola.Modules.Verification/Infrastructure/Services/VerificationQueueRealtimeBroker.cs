@@ -3,16 +3,22 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading.Channels;
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Options;
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.Modules.Verification.Application.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Hamoola.Modules.Verification.Infrastructure.Services;
 
 /// <summary>
-/// In-memory fan-out broker pushing real-time queue change signals to active AdminWeb SSE connections.
+/// In-memory fan-out broker pushing real-time queue change signals to active AdminWeb SSE connections
+/// and bridging <c>verification.queue.changed</c> events to <c>AdminEventsHub</c>.
 /// </summary>
 internal sealed class VerificationQueueRealtimeBroker(
-    IOptions<RateLimitingOptions>? rateLimitingOptions = null)
+    IOptions<RateLimitingOptions>? rateLimitingOptions = null,
+    IRealtimeEventPublisher? realtimePublisher = null,
+    TimeProvider? timeProvider = null,
+    ILogger<VerificationQueueRealtimeBroker>? logger = null)
     : IVerificationQueueRealtimeNotifier, IVerificationQueueRealtimeStream
 {
     private readonly ConcurrentDictionary<Guid, (Guid StaffId, Channel<string> Channel)> _subscribers = new();
@@ -88,6 +94,36 @@ internal sealed class VerificationQueueRealtimeBroker(
         foreach (var kvp in _subscribers)
         {
             kvp.Value.Channel.Writer.TryWrite(safeReason);
+        }
+
+        if (realtimePublisher is null)
+        {
+            return;
+        }
+
+        var nowUtc = (timeProvider ?? TimeProvider.System).GetUtcNow();
+        var envelope = SystemEventEnvelope.Create(
+            "verification.queue.changed",
+            "verification_queue",
+            "queue",
+            nowUtc,
+            payload: new { reason = safeReason });
+
+        _ = PublishSignalRBridgeAsync(envelope);
+    }
+
+    private async Task PublishSignalRBridgeAsync(SystemEventEnvelope envelope)
+    {
+        try
+        {
+            await realtimePublisher!.PublishToAdminPermissionAsync(
+                "verification.view",
+                envelope,
+                CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "Failed to bridge verification.queue.changed to AdminEventsHub.");
         }
     }
 }

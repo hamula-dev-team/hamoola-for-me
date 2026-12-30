@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon, type AppIconName } from '../components/icons/AppIcon.tsx';
+import { isReauthToastSuppressed } from '../session/sessionManager.ts';
 import { ToastContext, type ToastVariant } from './toastContext.ts';
 
 interface ToastRecord {
@@ -150,6 +151,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 
   const showToast = useCallback((message: string, variant: ToastVariant = 'info') => {
+    if (variant === 'error' && isReauthToastSuppressed()) {
+      return;
+    }
     const trimmed = message.trim();
     if (!trimmed) return;
     const id = nextIdRef.current++;

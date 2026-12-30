@@ -38,6 +38,34 @@ class AuthSubmissionException implements Exception {
   String toString() => message;
 }
 
+/// Exception thrown during password re-auth when the server requires Device OTP verification.
+class DeviceOtpRequiredException implements Exception {
+  const DeviceOtpRequiredException({this.challengeId});
+
+  final String? challengeId;
+
+  @override
+  String toString() => 'DeviceOtpRequiredException($challengeId)';
+}
+
+/// Optional transport extension for Device OTP verification & resend during in-app re-auth.
+abstract interface class DeviceOtpAuthTransport {
+  Future<IdentityAuthEnvelope> verifyDeviceOtp({
+    required String portalCode,
+    required String countryCode,
+    required String phoneNumber,
+    required String otpCode,
+    required String languageCode,
+    String? deviceId,
+  });
+
+  Future<String?> resendDeviceOtp({
+    required String requestId,
+    required String languageCode,
+    String? deviceId,
+  });
+}
+
 /// Isolated direct transport used exclusively for /login, /refresh, and /logout
 /// without looping back through AuthHttpClient (Queued/Cycle prevention pattern).
 abstract interface class IdentityAuthTransport {
@@ -64,7 +92,8 @@ abstract interface class IdentityAuthTransport {
 }
 
 /// Production HTTP transport backed by a dedicated plain http.Client (never intercepted).
-class HttpIdentityAuthTransport implements IdentityAuthTransport {
+class HttpIdentityAuthTransport
+    implements IdentityAuthTransport, DeviceOtpAuthTransport {
   HttpIdentityAuthTransport({
     http.Client? client,
     DeviceInfoService? deviceInfoService,
@@ -189,6 +218,17 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
       throw AuthSubmissionException(error.message, isNetworkError: true);
     }
 
+    final decoded = _tryJson(response.body);
+    final data = decoded?['data'];
+    final code = decoded?['code']?.toString();
+    if (code == 'Identity.Auth.Login.DeviceOtpRequired' ||
+        (data is Map<String, dynamic> && data['requiresDeviceOtp'] == true)) {
+      throw DeviceOtpRequiredException(
+        challengeId:
+            data is Map<String, dynamic> ? data['challengeId']?.toString() : null,
+      );
+    }
+
     final envelope = IdentityAuthEnvelope.tryParseResponseBody(response.body);
     if (response.statusCode < 200 ||
         response.statusCode >= 300 ||
@@ -199,6 +239,106 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
     }
 
     return envelope;
+  }
+
+  @override
+  Future<IdentityAuthEnvelope> verifyDeviceOtp({
+    required String portalCode,
+    required String countryCode,
+    required String phoneNumber,
+    required String otpCode,
+    required String languageCode,
+    String? deviceId,
+  }) async {
+    late http.Response response;
+    try {
+      final headers = await _headers(languageCode, deviceId);
+      response = await _client
+          .post(
+            AppApiConfig.verifyDeviceOtpUri(),
+            headers: headers,
+            body: jsonEncode(<String, dynamic>{
+              'portalCode': portalCode,
+              'countryCode': countryCode.trim(),
+              'phoneNumber': phoneNumber.trim(),
+              'code': otpCode.trim(),
+            }),
+          )
+          .timeout(_timeout);
+    } on SocketException catch (error) {
+      throw AuthSubmissionException(error.message, isNetworkError: true);
+    } on TimeoutException catch (error) {
+      throw AuthSubmissionException(
+        error.message ?? 'Request timed out',
+        isNetworkError: true,
+      );
+    } on http.ClientException catch (error) {
+      throw AuthSubmissionException(error.message, isNetworkError: true);
+    }
+
+    final envelope = IdentityAuthEnvelope.tryParseResponseBody(response.body);
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        envelope == null) {
+      throw AuthSubmissionException(
+        extractApiMessage(response.body) ?? 'OTP verification failed',
+      );
+    }
+    return envelope;
+  }
+
+  @override
+  Future<String?> resendDeviceOtp({
+    required String requestId,
+    required String languageCode,
+    String? deviceId,
+  }) async {
+    late http.Response response;
+    try {
+      final headers = await _headers(languageCode, deviceId);
+      response = await _client
+          .post(
+            AppApiConfig.resendOtpUri(),
+            headers: headers,
+            body: jsonEncode(<String, dynamic>{
+              'requestId': requestId,
+              'purpose': 'DEVICE_VERIFICATION',
+            }),
+          )
+          .timeout(_timeout);
+    } on SocketException catch (error) {
+      throw AuthSubmissionException(error.message, isNetworkError: true);
+    } on TimeoutException catch (error) {
+      throw AuthSubmissionException(
+        error.message ?? 'Request timed out',
+        isNetworkError: true,
+      );
+    } on http.ClientException catch (error) {
+      throw AuthSubmissionException(error.message, isNetworkError: true);
+    }
+
+    final decoded = _tryJson(response.body);
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        decoded?['success'] == false) {
+      throw AuthSubmissionException(
+        extractApiMessage(response.body) ?? 'Resend OTP failed',
+      );
+    }
+    final data = decoded?['data'];
+    return data is Map<String, dynamic>
+        ? data['requestId']?.toString() ?? requestId
+        : requestId;
+  }
+
+  static Map<String, dynamic>? _tryJson(String body) {
+    if (body.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(body);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -265,6 +405,11 @@ class DriverSessionController extends ChangeNotifier
   Future<String?>? _inFlightRefresh;
   Future<DriverIdentityUserSnapshot?> Function()? _profileSynchronizer;
   Future<void>? _inFlightProfileSync;
+  bool _reauthRequiresDeviceOtp = false;
+  String? _reauthTerminalCode;
+  String? _reauthChallengeId;
+  ({String reason, int minutes})? _pendingSecurityBlock;
+  Completer<bool>? _reauthCompleter;
 
   void setProfileSynchronizer(
     Future<DriverIdentityUserSnapshot?> Function()? synchronizer,
@@ -338,6 +483,42 @@ class DriverSessionController extends ChangeNotifier
   @override
   String? get deviceId => _deviceId;
 
+  @override
+  bool get isReauthRequired => _authStatus == SessionAuthStatus.reauthRequired;
+
+  bool get reauthRequiresDeviceOtp => _reauthRequiresDeviceOtp;
+  String? get reauthTerminalCode => _reauthTerminalCode;
+  String? get reauthChallengeId => _reauthChallengeId;
+  ({String reason, int minutes})? get pendingSecurityBlock =>
+      _pendingSecurityBlock;
+  bool get isSecurityBlocked => _pendingSecurityBlock != null;
+
+  void clearPendingSecurityBlock() {
+    if (_pendingSecurityBlock == null) return;
+    _pendingSecurityBlock = null;
+    notifyListeners();
+  }
+
+  @override
+  Future<bool> waitForReauthCompletion() {
+    if (_authStatus == SessionAuthStatus.authenticated && _tokens != null) {
+      return Future<bool>.value(true);
+    }
+    if (_authStatus != SessionAuthStatus.reauthRequired) {
+      return Future<bool>.value(false);
+    }
+    _reauthCompleter ??= Completer<bool>();
+    return _reauthCompleter!.future;
+  }
+
+  void _resolveReauthCompleter(bool restored) {
+    final completer = _reauthCompleter;
+    _reauthCompleter = null;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete(restored);
+    }
+  }
+
   /// Restores encrypted tokens on app launch after cleaning any stale iOS Keychain residue.
   Future<void> restoreSession() async {
     await _tokenStorage.ensureCleanInstallOnFirstRun();
@@ -363,6 +544,11 @@ class DriverSessionController extends ChangeNotifier
     }
     _authStatus = SessionAuthStatus.authenticated;
     _hadAuthenticatedSession = true;
+    _reauthRequiresDeviceOtp = false;
+    _reauthTerminalCode = null;
+    _reauthChallengeId = null;
+    _pendingSecurityBlock = null;
+    _resolveReauthCompleter(true);
     notifyListeners();
 
     unawaited(refreshIfExpiringOnResume());
@@ -386,6 +572,11 @@ class DriverSessionController extends ChangeNotifier
     _accountStatus = DriverAccountStatus.unverified;
     _authStatus = SessionAuthStatus.authenticated;
     _hadAuthenticatedSession = true;
+    _reauthRequiresDeviceOtp = false;
+    _reauthTerminalCode = null;
+    _reauthChallengeId = null;
+    _pendingSecurityBlock = null;
+    _resolveReauthCompleter(true);
     notifyListeners();
   }
 
@@ -517,7 +708,17 @@ class DriverSessionController extends ChangeNotifier
             gStatus == 'DELETED' ||
             aStatus == 'SUSPENDED' ||
             aStatus == 'REVOKED') {
-          await signOut();
+          final reason = switch (gStatus) {
+            'LOCKED' => 'locked',
+            'BANNED' => 'banned',
+            'DELETED' => 'deleted',
+            _ => switch (aStatus) {
+                'SUSPENDED' => 'suspended',
+                'REVOKED' => 'revoked',
+                _ => 'locked',
+              },
+          };
+          handleSecurityBlock(reason: reason);
           return;
         }
         var changed = false;
@@ -632,6 +833,11 @@ class DriverSessionController extends ChangeNotifier
     }
     _authStatus = SessionAuthStatus.authenticated;
     _hadAuthenticatedSession = true;
+    _reauthRequiresDeviceOtp = false;
+    _reauthTerminalCode = null;
+    _reauthChallengeId = null;
+    _pendingSecurityBlock = null;
+    _resolveReauthCompleter(true);
 
     await _tokenStorage.writeSession(
       StoredAuthSession(
@@ -730,9 +936,9 @@ class DriverSessionController extends ChangeNotifier
         );
         notifyListeners();
         return envelope.accessToken;
-      } on SecurityBlockException {
+      } on SecurityBlockException catch (error) {
         if (_tokenSessionGeneration == capturedGeneration) {
-          resetSession();
+          handleSecurityBlock(reason: error.reason, minutes: error.minutes);
         }
         rethrow;
       } on RevokeTokenException {
@@ -772,16 +978,63 @@ class DriverSessionController extends ChangeNotifier
   }
 
   @override
-  void handleTerminalUnauthorized() {
+  void handleTerminalUnauthorized({
+    String? code,
+    bool requiresDeviceOtp = false,
+  }) {
     _tokens = null;
     unawaited(_tokenStorage.clearSession());
-    final nextState = (_activeWorkScopes > 0 || _hadAuthenticatedSession)
-        ? SessionAuthStatus.reauthRequired
-        : SessionAuthStatus.unauthenticated;
-    if (_authStatus != nextState) {
-      _authStatus = nextState;
+    final shouldReauth = _activeWorkScopes > 0 || _hadAuthenticatedSession;
+    if (shouldReauth) {
+      final changed = _authStatus != SessionAuthStatus.reauthRequired ||
+          _reauthRequiresDeviceOtp != requiresDeviceOtp ||
+          _reauthTerminalCode != code;
+      _reauthRequiresDeviceOtp = requiresDeviceOtp;
+      _reauthTerminalCode = code;
+      _reauthCompleter ??= Completer<bool>();
+      _authStatus = SessionAuthStatus.reauthRequired;
+      if (changed) {
+        notifyListeners();
+      }
+      return;
+    }
+
+    _reauthRequiresDeviceOtp = false;
+    _reauthTerminalCode = null;
+    _reauthChallengeId = null;
+    _resolveReauthCompleter(false);
+    if (_authStatus != SessionAuthStatus.unauthenticated) {
+      _authStatus = SessionAuthStatus.unauthenticated;
       notifyListeners();
     }
+  }
+
+  @override
+  void handleSecurityBlock({required String reason, int minutes = 0}) {
+    _tokenSessionGeneration++;
+    _inFlightRefresh = null;
+    _inFlightProfileSync = null;
+    _tokens = null;
+    unawaited(_tokenStorage.clearSession());
+    _resolveReauthCompleter(false);
+    _activeWorkScopes = 0;
+    _hadAuthenticatedSession = false;
+    _reauthRequiresDeviceOtp = false;
+    _reauthTerminalCode = null;
+    _reauthChallengeId = null;
+    _accountStatus = DriverAccountStatus.unverified;
+    _hasVerifiedBefore = false;
+    _authStatus = SessionAuthStatus.unauthenticated;
+    _pendingSecurityBlock = (reason: reason, minutes: minutes);
+    _globalStatus = null;
+    _rejectionReason = null;
+    _expiryStatus = 'VALID';
+    _verificationSections = const [];
+    _driverName = null;
+    _driverType = null;
+    _countryCode = null;
+    _phoneNumber = null;
+    notifyListeners();
   }
 
   /// Re-authenticates in place from SessionExpiredReauthSheet without closing open forms.
@@ -792,15 +1045,73 @@ class DriverSessionController extends ChangeNotifier
   }) async {
     final code = (countryCodeOverride ?? _countryCode ?? '+967').trim();
     final phone = (phoneNumberOverride ?? _phoneNumber ?? '').trim();
-    final envelope = await _transport.loginWithPassword(
+    try {
+      final envelope = await _transport.loginWithPassword(
+        portalCode: AppApiConfig.portalCode,
+        countryCode: code,
+        phoneNumber: phone,
+        password: password,
+        languageCode: _languageCodeProvider(),
+        deviceId: _deviceId,
+      );
+      await applyAuthenticatedEnvelope(envelope);
+    } on DeviceOtpRequiredException catch (error) {
+      _reauthRequiresDeviceOtp = true;
+      _reauthChallengeId = error.challengeId;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// Verifies the 6-digit Device OTP inside SessionExpiredReauthSheet and restores session.
+  Future<void> verifyReauthDeviceOtp({
+    required String otpCode,
+    String? countryCodeOverride,
+    String? phoneNumberOverride,
+  }) async {
+    final transport = _transport;
+    if (transport is! DeviceOtpAuthTransport) {
+      throw const AuthSubmissionException('Device OTP transport unavailable');
+    }
+    final otpTransport = transport as DeviceOtpAuthTransport;
+    final code = (countryCodeOverride ?? _countryCode ?? '+967').trim();
+    final phone = (phoneNumberOverride ?? _phoneNumber ?? '').trim();
+    final envelope = await otpTransport.verifyDeviceOtp(
       portalCode: AppApiConfig.portalCode,
       countryCode: code,
       phoneNumber: phone,
-      password: password,
+      otpCode: otpCode,
       languageCode: _languageCodeProvider(),
       deviceId: _deviceId,
     );
     await applyAuthenticatedEnvelope(envelope);
+  }
+
+  /// Resends the Device OTP challenge inside SessionExpiredReauthSheet.
+  Future<void> resendReauthDeviceOtp({String? password}) async {
+    final transport = _transport;
+    final challengeId = _reauthChallengeId;
+    if (challengeId != null &&
+        challengeId.isNotEmpty &&
+        transport is DeviceOtpAuthTransport) {
+      final otpTransport = transport as DeviceOtpAuthTransport;
+      final nextId = await otpTransport.resendDeviceOtp(
+        requestId: challengeId,
+        languageCode: _languageCodeProvider(),
+        deviceId: _deviceId,
+      );
+      if (nextId != null && nextId.isNotEmpty) {
+        _reauthChallengeId = nextId;
+      }
+      return;
+    }
+    if (password != null && password.isNotEmpty) {
+      try {
+        await reauthenticateWithPassword(password: password);
+      } on DeviceOtpRequiredException {
+        // Expected when resending triggers a fresh device OTP challenge.
+      }
+    }
   }
 
   /// Non-blocking sign-out: clears local tokens immediately and revokes refresh token in background.
@@ -835,8 +1146,13 @@ class DriverSessionController extends ChangeNotifier
     _inFlightRefresh = null;
     _inFlightProfileSync = null;
     _tokens = null;
+    _resolveReauthCompleter(false);
     _activeWorkScopes = 0;
     _hadAuthenticatedSession = false;
+    _reauthRequiresDeviceOtp = false;
+    _reauthTerminalCode = null;
+    _reauthChallengeId = null;
+    _pendingSecurityBlock = null;
     _accountStatus = DriverAccountStatus.unverified;
     _hasVerifiedBefore = false;
     _authStatus = SessionAuthStatus.unauthenticated;

@@ -52,7 +52,13 @@ export type AppIconName =
   | 'smartphone'
   | 'layout-dashboard'
   | 'file-text'
-  | 'wifi-off';
+  | 'wifi-off'
+  | 'more-vertical'
+  | 'bell'
+  | 'copy'
+  | 'download'
+  | 'external-link'
+  | 'message-circle';
 
 export type AppIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 

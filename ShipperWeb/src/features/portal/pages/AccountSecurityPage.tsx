@@ -3,20 +3,25 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
   changePasswordApi,
-  listMySessionsApi,
+  listMyDevicesApi,
+  logoutOtherDevicesApi,
+  promotePrimaryDeviceApi,
+  removeTrustedDeviceApi,
   requestAccountDeletionApi,
-  revokeAllOtherSessionsApi,
-  revokeMySessionApi,
-  setPrimaryDeviceApi,
-  type UserSessionItemPayload,
+  type UserTrustedDeviceDto,
 } from '../../../shared/api/identityAuthApi.ts';
-import { getOrCreateShipperDeviceId } from '../../../shared/api/httpClient.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { useEscapeLayer, useFocusRestore } from '../../../shared/keyboard/useEscapeLayer.ts';
+import { shipperRealtimeBus } from '../../../shared/realtime/realtimeBus.ts';
 import { useActiveWorkScope } from '../../../shared/session/sessionManager.ts';
 import { useShipperSession } from '../../../shared/session/shipperSession.ts';
 import { useToast } from '../../../shared/toast/toastContext.ts';
 import { useSequentialFormError } from '../../../shared/validation/useSequentialFormError.ts';
 import { ShipperShellLayout } from '../components/ShipperShellLayout.tsx';
+
+type DeviceConfirmAction =
+  | { kind: 'promote'; device: UserTrustedDeviceDto }
+  | { kind: 'remove'; device: UserTrustedDeviceDto };
 
 export function AccountSecurityPage() {
   const { t, i18n } = useTranslation(['auth', 'common']);
@@ -27,12 +32,13 @@ export function AccountSecurityPage() {
 
   const [tab, setTab] = useState<'sessions' | 'password' | 'deletion'>('sessions');
 
-  // Sessions state
-  const [sessions, setSessions] = useState<UserSessionItemPayload[]>([]);
-  const [sessionsLoading, setSessionsLoading] = useState(true);
-  const [promoteOpen, setPromoteOpen] = useState(false);
-  const [promotePassword, setPromotePassword] = useState('');
-  const [promoteSubmitting, setPromoteSubmitting] = useState(false);
+  // Trusted Devices state
+  const [devices, setDevices] = useState<UserTrustedDeviceDto[]>([]);
+  const [devicesLoading, setDevicesLoading] = useState(true);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<DeviceConfirmAction | null>(null);
+  const [actionPassword, setActionPassword] = useState('');
+  const [actionSubmitting, setActionSubmitting] = useState(false);
 
   // Change password state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -45,10 +51,13 @@ export function AccountSecurityPage() {
   const [deletionPassword, setDeletionPassword] = useState('');
   const [deletionSubmitting, setDeletionSubmitting] = useState(false);
 
-  const hasUnsavedWork =
-    promoteOpen ||
-    Boolean(currentPassword || newPassword || confirmNewPassword || deletionPassword || deletionReason);
-  useActiveWorkScope(hasUnsavedWork, 'shipper-account-security');
+  const hasDirtyForm = Boolean(
+    currentPassword || newPassword || confirmNewPassword || deletionPassword || deletionReason,
+  );
+  const hasUnsavedWork = Boolean(confirmAction) || hasDirtyForm;
+  useActiveWorkScope(hasUnsavedWork, 'shipper-account-security', {
+    warnOnUnload: hasDirtyForm,
+  });
 
   const {
     activeError,
@@ -56,55 +65,79 @@ export function AccountSecurityPage() {
     showApiError,
     clearError,
   } = useSequentialFormError<
-    'currentPassword' | 'newPassword' | 'confirmNewPassword' | 'deletionPassword' | 'promotePassword'
+    'currentPassword' | 'newPassword' | 'confirmNewPassword' | 'deletionPassword' | 'actionPassword'
   >();
 
-  const loadSessions = useCallback(async () => {
-    setSessionsLoading(true);
-    const res = await listMySessionsApi(locale);
+  const loadDevices = useCallback(async (silent = false) => {
+    if (!silent) {
+      setDevicesLoading(true);
+    }
+    const res = await listMyDevicesApi(locale);
     if (res.ok && res.data) {
-      setSessions(res.data);
-    } else {
+      setDevices(res.data);
+    } else if (!silent) {
       showToast(
         res.message || (res.fallbackKey ? t(`common:${res.fallbackKey}`) : t('common:errors.unknown')),
         'error',
       );
     }
-    setSessionsLoading(false);
+    if (!silent) {
+      setDevicesLoading(false);
+    }
   }, [locale, showToast, t]);
 
   useEffect(() => {
     let active = true;
-    void listMySessionsApi(locale).then((res) => {
+    void listMyDevicesApi(locale).then((res) => {
       if (!active) return;
       if (res.ok && res.data) {
-        setSessions(res.data);
+        setDevices(res.data);
       }
-      setSessionsLoading(false);
+      setDevicesLoading(false);
     });
     return () => {
       active = false;
     };
   }, [locale]);
 
-  // Escape closes promote modal without blocking
+  // Silent refresh on SignalR device events
   useEffect(() => {
-    if (!promoteOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setPromoteOpen(false);
-        clearError();
+    const unsubscribe = shipperRealtimeBus.subscribe((envelope) => {
+      if (
+        envelope.eventType === 'PrimaryDeviceChanged' ||
+        envelope.eventType === 'DeviceUntrusted' ||
+        envelope.eventType === 'SessionRevoked'
+      ) {
+        void loadDevices(true);
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [promoteOpen, clearError]);
+    });
+    return unsubscribe;
+  }, [loadDevices]);
 
-  const handleRevokeSession = async (tokenFamilyId: string) => {
-    const res = await revokeMySessionApi(tokenFamilyId, locale);
+  // Close 3-dots menu on outside click
+  useEffect(() => {
+    if (!openMenuId) return;
+    const closeMenu = () => setOpenMenuId(null);
+    window.addEventListener('click', closeMenu);
+    return () => window.removeEventListener('click', closeMenu);
+  }, [openMenuId]);
+
+  useEscapeLayer({
+    active: Boolean(confirmAction),
+    canDismiss: !actionSubmitting,
+    onDismiss: () => {
+      setConfirmAction(null);
+      setActionPassword('');
+      clearError();
+    },
+  });
+  useFocusRestore(Boolean(confirmAction));
+
+  const handleLogoutOtherDevices = async () => {
+    const res = await logoutOtherDevicesApi(locale);
     if (res.ok) {
       showToast(res.message || t('common:actions.saved'), 'success');
-      await loadSessions();
+      await loadDevices(true);
     } else {
       showToast(
         res.message || (res.fallbackKey ? t(`common:${res.fallbackKey}`) : t('common:errors.unknown')),
@@ -113,35 +146,37 @@ export function AccountSecurityPage() {
     }
   };
 
-  const handleRevokeOthers = async () => {
-    const res = await revokeAllOtherSessionsApi(locale);
-    if (res.ok) {
-      showToast(res.message || t('common:actions.saved'), 'success');
-      await loadSessions();
-    } else {
-      showToast(
-        res.message || (res.fallbackKey ? t(`common:${res.fallbackKey}`) : t('common:errors.unknown')),
-        'error',
-      );
-    }
-  };
-
-  const handlePromotePrimary = async (e: FormEvent) => {
+  const handleConfirmDeviceAction = async (e: FormEvent) => {
     e.preventDefault();
-    if (!promotePassword.trim()) {
-      showError('promotePassword', 'validation.password.required');
+    if (!confirmAction || actionSubmitting) return;
+    if (!actionPassword.trim()) {
+      showError('actionPassword', 'validation.password.required');
       return;
     }
-    setPromoteSubmitting(true);
-    const res = await setPrimaryDeviceApi(promotePassword, getOrCreateShipperDeviceId(), locale);
-    setPromoteSubmitting(false);
+
+    setActionSubmitting(true);
+    const res =
+      confirmAction.kind === 'promote'
+        ? await promotePrimaryDeviceApi(
+            confirmAction.device.deviceRecordId,
+            actionPassword,
+            locale,
+          )
+        : await removeTrustedDeviceApi(
+            confirmAction.device.deviceRecordId,
+            actionPassword,
+            locale,
+          );
+    setActionSubmitting(false);
+
     if (res.ok) {
       showToast(res.message || t('common:actions.saved'), 'success');
-      setPromoteOpen(false);
-      setPromotePassword('');
-      await loadSessions();
+      setConfirmAction(null);
+      setActionPassword('');
+      clearError();
+      await loadDevices(true);
     } else {
-      showApiError('promotePassword', res.message, res.fallbackKey);
+      showApiError('actionPassword', res.message, res.fallbackKey);
     }
   };
 
@@ -171,7 +206,7 @@ export function AccountSecurityPage() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmNewPassword('');
-      await loadSessions();
+      await loadDevices(true);
     } else {
       showApiError('currentPassword', res.message, res.fallbackKey);
     }
@@ -199,7 +234,9 @@ export function AccountSecurityPage() {
     }
   };
 
-  const currentIsPrimary = sessions.some((s) => s.isCurrentSession && s.isPrimaryDevice);
+  const hasOtherActiveDevices = devices.some(
+    (d) => !d.isCurrentDevice && d.hasActiveSession,
+  );
 
   return (
     <ShipperShellLayout>
@@ -222,7 +259,7 @@ export function AccountSecurityPage() {
                 clearError();
                 setTab(key);
               }}
-              className={`border-b-2 px-4 py-3 text-[14px] font-bold transition-colors ${
+              className={`cursor-pointer border-b-2 px-4 py-3 text-[14px] font-bold transition-colors ${
                 tab === key
                   ? 'border-[#0F4C81] text-[#0F4C81] dark:border-[#60A5FA] dark:text-[#60A5FA]'
                   : 'border-transparent text-[#64748B] hover:text-[#0F172A] dark:text-[#94A3B8]'
@@ -244,81 +281,141 @@ export function AccountSecurityPage() {
                   {t('auth:screens.AccountSecurityScreen.sessions.subtitle')}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {!currentIsPrimary && sessions.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setPromoteOpen(true)}
-                    className="h-10 rounded-xl border border-[#0F4C81] px-3.5 text-[13px] font-bold text-[#0F4C81] hover:bg-[#EFF6FF] dark:border-[#60A5FA] dark:text-[#60A5FA]"
-                  >
-                    {t('auth:screens.AccountSecurityScreen.sessions.promoteBtn')}
-                  </button>
-                )}
-                {sessions.some((s) => !s.isPrimaryDevice && !s.isCurrentSession) && (
-                  <button
-                    type="button"
-                    onClick={() => void handleRevokeOthers()}
-                    className="h-10 rounded-xl bg-rose-600 px-3.5 text-[13px] font-bold text-white hover:bg-rose-700"
-                  >
-                    {t('auth:screens.AccountSecurityScreen.sessions.revokeOthersBtn')}
-                  </button>
-                )}
-              </div>
+              {hasOtherActiveDevices && (
+                <button
+                  type="button"
+                  onClick={() => void handleLogoutOtherDevices()}
+                  className="h-10 cursor-pointer rounded-xl bg-rose-600 px-3.5 text-[13px] font-bold text-white transition-colors hover:bg-rose-700"
+                >
+                  {t('auth:screens.AccountSecurityScreen.sessions.revokeOthersBtn')}
+                </button>
+              )}
             </div>
 
-            {sessionsLoading ? (
+            {devicesLoading ? (
               <div className="p-6 text-center text-[14px] text-[#64748B]">
                 {t('auth:screens.AccountSecurityScreen.sessions.loading')}
               </div>
-            ) : sessions.length === 0 ? (
+            ) : devices.length === 0 ? (
               <p className="text-[14px] text-[#64748B]">
                 {t('auth:screens.AccountSecurityScreen.sessions.empty')}
               </p>
             ) : (
               <div className="space-y-3">
-                {sessions.map((s) => (
-                  <div
-                    key={s.tokenFamilyId}
-                    className="flex flex-col gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:flex-row sm:items-center sm:justify-between dark:border-[#293548] dark:bg-[#1E293B]"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span dir="ltr" className="text-[14px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-                          {s.clientPlatform} • {s.deviceId ?? '—'}
-                        </span>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                            s.isPrimaryDevice
-                              ? 'bg-[#0F4C81] text-white'
-                              : 'bg-[#E2E8F0] text-[#334155] dark:bg-[#334155] dark:text-[#E2E8F0]'
-                          }`}
-                        >
-                          {s.isPrimaryDevice
-                            ? t('auth:screens.AccountSecurityScreen.sessions.primaryBadge')
-                            : t('auth:screens.AccountSecurityScreen.sessions.secondaryBadge')}
-                        </span>
-                        {s.isCurrentSession && (
-                          <span className="rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D]">
-                            {t('auth:screens.AccountSecurityScreen.sessions.currentBadge')}
-                          </span>
-                        )}
-                      </div>
-                      <div dir="ltr" className="text-[12px] tabular-nums text-[#64748B] dark:text-[#94A3B8]">
-                        IP: {s.clientIp ?? '—'} • {new Date(s.createdAt).toLocaleString(locale === 'ar' ? 'ar-YE' : 'en-GB')}
-                      </div>
-                    </div>
+                {devices.map((device) => {
+                  const metaParts = [device.osName, device.deviceModel, device.clientPlatform]
+                    .filter((part): part is string => Boolean(part && part.trim()))
+                    .filter((part, idx, arr) => arr.indexOf(part) === idx);
+                  const menuOpen = openMenuId === device.deviceRecordId;
 
-                    {!s.isPrimaryDevice && (
-                      <button
-                        type="button"
-                        onClick={() => void handleRevokeSession(s.tokenFamilyId)}
-                        className="h-9 shrink-0 rounded-lg border border-rose-300 bg-rose-50 px-3 text-[12px] font-bold text-rose-700 hover:bg-rose-100"
-                      >
-                        {t('auth:screens.AccountSecurityScreen.sessions.revokeBtn')}
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  return (
+                    <div
+                      key={device.deviceRecordId}
+                      className="flex flex-col gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:flex-row sm:items-center sm:justify-between dark:border-[#293548] dark:bg-[#1E293B]"
+                    >
+                      <div className="min-w-0 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[14px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+                            {device.deviceName}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                              device.isPrimary
+                                ? 'bg-[#0F4C81] text-white'
+                                : 'bg-[#E2E8F0] text-[#334155] dark:bg-[#334155] dark:text-[#E2E8F0]'
+                            }`}
+                          >
+                            {device.isPrimary
+                              ? t('auth:screens.AccountSecurityScreen.sessions.primaryBadge')
+                              : t('auth:screens.AccountSecurityScreen.sessions.secondaryBadge')}
+                          </span>
+                          {device.isCurrentDevice && (
+                            <span className="rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D] dark:bg-[#14532D]/50 dark:text-[#4ADE80]">
+                              {t('auth:screens.AccountSecurityScreen.sessions.currentBadge')}
+                            </span>
+                          )}
+                          {device.hasActiveSession && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#E0F2FE] px-2.5 py-0.5 text-[11px] font-bold text-[#0369A1] dark:bg-[#0C4A6E]/50 dark:text-[#38BDF8]">
+                              <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                              {t('auth:screens.AccountSecurityScreen.sessions.activeSessionBadge')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#64748B] dark:text-[#94A3B8]">
+                          {metaParts.length > 0 && (
+                            <span>{metaParts.join(' • ')}</span>
+                          )}
+                          <span dir="ltr" className="tabular-nums">
+                            {t('auth:screens.AccountSecurityScreen.sessions.lastLoginLabel')}{' '}
+                            {new Date(device.lastLoginAt).toLocaleString(
+                              locale === 'ar' ? 'ar-YE' : 'en-GB',
+                            )}
+                          </span>
+                        </div>
+                      </div>
+
+                      {!device.isPrimary && (
+                        <div
+                          className="relative self-end sm:self-center"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            aria-haspopup="menu"
+                            aria-expanded={menuOpen}
+                            aria-label={t('auth:screens.AccountSecurityScreen.sessions.actionsMenuAria')}
+                            onClick={() =>
+                              setOpenMenuId(menuOpen ? null : device.deviceRecordId)
+                            }
+                            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#475569] transition-colors hover:bg-[#F1F5F9] hover:text-[#0F172A] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#CBD5E1] dark:hover:bg-[#334155]"
+                          >
+                            <AppIcon name="moreDots" size="sm" />
+                          </button>
+
+                          {menuOpen && (
+                            <div
+                              role="menu"
+                              className="absolute end-0 top-10 z-20 min-w-[190px] rounded-xl border border-[#E2E8F0] bg-white p-1.5 shadow-lg dark:border-[#293548] dark:bg-[#131C31]"
+                            >
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  clearError();
+                                  setActionPassword('');
+                                  setConfirmAction({ kind: 'promote', device });
+                                }}
+                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-start text-[13px] font-semibold text-[#0F172A] hover:bg-[#F1F5F9] dark:text-[#F1F5F9] dark:hover:bg-[#1E293B]"
+                              >
+                                <AppIcon name="shieldCheck" size="xs" className="text-[#0F4C81] dark:text-[#60A5FA]" />
+                                <span>
+                                  {t('auth:screens.AccountSecurityScreen.sessions.promoteAction')}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  clearError();
+                                  setActionPassword('');
+                                  setConfirmAction({ kind: 'remove', device });
+                                }}
+                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-start text-[13px] font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                              >
+                                <AppIcon name="close" size="xs" />
+                                <span>
+                                  {t('auth:screens.AccountSecurityScreen.sessions.removeAction')}
+                                </span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -402,7 +499,7 @@ export function AccountSecurityPage() {
             <button
               type="submit"
               disabled={passwordSubmitting}
-              className="h-11 rounded-xl bg-[#0F4C81] px-5 text-[14px] font-bold text-white hover:bg-[#0D3F6B] disabled:opacity-60"
+              className="h-11 cursor-pointer rounded-xl bg-[#0F4C81] px-5 text-[14px] font-bold text-white hover:bg-[#0D3F6B] disabled:opacity-60"
             >
               {passwordSubmitting
                 ? t('auth:screens.AccountSecurityScreen.changePassword.submittingBtn')
@@ -460,7 +557,7 @@ export function AccountSecurityPage() {
             <button
               type="submit"
               disabled={deletionSubmitting}
-              className="h-11 rounded-xl bg-rose-600 px-5 text-[14px] font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+              className="h-11 cursor-pointer rounded-xl bg-rose-600 px-5 text-[14px] font-bold text-white hover:bg-rose-700 disabled:opacity-60"
             >
               {deletionSubmitting
                 ? t('auth:screens.AccountSecurityScreen.deletion.submittingBtn')
@@ -470,66 +567,97 @@ export function AccountSecurityPage() {
         )}
       </div>
 
-      {promoteOpen && (
+      {confirmAction && (
         <div
           role="dialog"
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
         >
           <form
-            onSubmit={handlePromotePrimary}
+            onSubmit={handleConfirmDeviceAction}
             noValidate
             className="w-full max-w-md space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xl dark:border-[#293548] dark:bg-[#131C31]"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-[16px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-                {t('auth:screens.AccountSecurityScreen.sessions.promoteModalTitle')}
+                {confirmAction.kind === 'promote'
+                  ? t('auth:screens.AccountSecurityScreen.sessions.promoteModalTitle')
+                  : t('auth:screens.AccountSecurityScreen.sessions.removeModalTitle')}
               </h3>
               <button
                 type="button"
-                onClick={() => setPromoteOpen(false)}
-                className="rounded-lg p-1.5 text-[#64748B] hover:bg-[#F1F5F9]"
-                aria-label="Close"
+                disabled={actionSubmitting}
+                onClick={() => {
+                  setConfirmAction(null);
+                  setActionPassword('');
+                  clearError();
+                }}
+                className="cursor-pointer rounded-lg p-1.5 text-[#64748B] hover:bg-[#F1F5F9]"
+                aria-label={t('common:actions.close')}
               >
                 <AppIcon name="close" size="sm" />
               </button>
             </div>
             <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
-              {t('auth:screens.AccountSecurityScreen.sessions.promoteModalSubtitle')}
+              {confirmAction.kind === 'promote'
+                ? t('auth:screens.AccountSecurityScreen.sessions.promoteModalSubtitle', {
+                    deviceName: confirmAction.device.deviceName,
+                  })
+                : t('auth:screens.AccountSecurityScreen.sessions.removeModalSubtitle', {
+                    deviceName: confirmAction.device.deviceName,
+                  })}
             </p>
-            <div data-field-id="promotePassword">
+            <div data-field-id="actionPassword">
               <label className="mb-1.5 block text-[13px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                 {t('auth:screens.AccountSecurityScreen.sessions.currentPasswordLabel')}
               </label>
               <input
                 type="password"
-                value={promotePassword}
+                autoFocus
+                value={actionPassword}
                 onFocus={clearError}
                 onChange={(e) => {
                   clearError();
-                  setPromotePassword(e.target.value);
+                  setActionPassword(e.target.value);
                 }}
                 className={`h-11 w-full rounded-xl border px-3 text-[14px] focus:outline-none dark:bg-[#1E293B] dark:text-[#F1F5F9] ${
-                  activeError?.field === 'promotePassword'
+                  activeError?.field === 'actionPassword'
                     ? 'border-rose-600'
                     : 'border-[#CBD5E1] focus:border-[#0F4C81] dark:border-[#334155]'
                 }`}
               />
+              {activeError?.field === 'actionPassword' && (
+                <p role="alert" className="mt-1.5 text-[12px] font-semibold text-rose-600">
+                  {activeError.directMessage ||
+                    (activeError.messageKey ? t(`common:${activeError.messageKey}`) : '')}
+                </p>
+              )}
             </div>
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setPromoteOpen(false)}
-                className="h-10 rounded-xl border border-[#CBD5E1] px-4 text-[13px] font-bold text-[#475569]"
+                disabled={actionSubmitting}
+                onClick={() => {
+                  setConfirmAction(null);
+                  setActionPassword('');
+                  clearError();
+                }}
+                className="h-10 cursor-pointer rounded-xl border border-[#CBD5E1] px-4 text-[13px] font-bold text-[#475569] disabled:opacity-50"
               >
                 {t('auth:screens.AccountSecurityScreen.sessions.cancelBtn')}
               </button>
               <button
                 type="submit"
-                disabled={promoteSubmitting}
-                className="h-10 rounded-xl bg-[#0F4C81] px-4 text-[13px] font-bold text-white hover:bg-[#0D3F6B] disabled:opacity-60"
+                disabled={actionSubmitting}
+                className={`h-10 cursor-pointer rounded-xl px-4 text-[13px] font-bold text-white disabled:opacity-60 ${
+                  confirmAction.kind === 'remove'
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-[#0F4C81] hover:bg-[#0D3F6B]'
+                }`}
               >
-                {t('auth:screens.AccountSecurityScreen.sessions.confirmBtn')}
+                {confirmAction.kind === 'remove'
+                  ? t('auth:screens.AccountSecurityScreen.sessions.removeConfirmBtn')
+                  : t('auth:screens.AccountSecurityScreen.sessions.confirmBtn')}
               </button>
             </div>
           </form>

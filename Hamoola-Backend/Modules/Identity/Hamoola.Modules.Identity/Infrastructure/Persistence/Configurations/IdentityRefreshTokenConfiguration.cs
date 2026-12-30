@@ -29,7 +29,7 @@ internal sealed class IdentityRefreshTokenConfiguration : IEntityTypeConfigurati
 
         builder.HasKey(x => x.Id).HasName("pk_identity_refresh_tokens");
 
-        builder.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()").IsRequired();
+        builder.Property(x => x.Id).ValueGeneratedNever().IsRequired();
         builder.Property(x => x.UserId).IsRequired();
         builder.Property(x => x.PortalAccountId).IsRequired();
         builder.Property(x => x.TokenFamilyId).IsRequired();

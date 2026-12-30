@@ -2,6 +2,7 @@ import '../shared/i18n/index.ts';
 import { type ReactNode, useEffect } from 'react';
 import { configurePartnerAuthBridge } from '../shared/api/httpClient.ts';
 import { PartnerSessionProvider as PartnerMarketplaceActorProvider } from '../shared/auth/partnerSession.tsx';
+import { NotificationsProvider } from '../shared/notifications/NotificationsContext.tsx';
 import { PartnerSessionProvider } from '../shared/session/PartnerSessionContext.tsx';
 import { usePartnerSession } from '../shared/session/partnerSession.ts';
 import { SessionExpiredReauthModal } from '../shared/session/SessionExpiredReauthModal.tsx';
@@ -54,9 +55,11 @@ export function App() {
     <ThemeProvider>
       <ToastProvider>
         <PartnerSessionProvider>
-          <PartnerBridge>
-            <AppRouter />
-          </PartnerBridge>
+          <NotificationsProvider>
+            <PartnerBridge>
+              <AppRouter />
+            </PartnerBridge>
+          </NotificationsProvider>
         </PartnerSessionProvider>
       </ToastProvider>
     </ThemeProvider>

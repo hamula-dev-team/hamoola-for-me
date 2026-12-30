@@ -634,5 +634,7 @@
   "errorValidationExpiryBeforeIssue": "تاريخ الانتهاء يجب أن يكون بعد تاريخ الإصدار.",
   "errorValidationDocumentExpired": "تاريخ انتهاء الوثيقة منتهي الصلاحية.",
   "screenAccountNationalId": "البطاقة الشخصية",
-  "screenAccountBusinessDocs": "وثائق النشاط التجاري"
+  "screenAccountBusinessDocs": "وثائق النشاط التجاري",
+  "screenReauthDeviceOtpTitle": "التحقق من الجهاز",
+  "screenReauthDeviceOtpSubtitle": "تم إلغاء توثيق هذا الجهاز أو انتهت صلاحية الثقة به. أدخل رمز التحقق المرسل إلى رقم جوالك للمتابعة."
 }

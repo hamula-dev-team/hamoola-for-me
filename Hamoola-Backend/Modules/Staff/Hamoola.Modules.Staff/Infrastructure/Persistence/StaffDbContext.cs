@@ -1,3 +1,4 @@
+using Hamoola.Modules.Staff.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hamoola.Modules.Staff.Infrastructure.Persistence;
@@ -12,6 +13,8 @@ internal sealed class StaffDbContext(DbContextOptions<StaffDbContext> options) :
     public const string SettingsSchema = "settings";
     public const string AuditSchema = "audit";
     public const string EmployeeCodeSequenceName = "seq_employee_code";
+
+    public DbSet<StaffOutboxMessage> OutboxMessages => Set<StaffOutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -151,7 +151,6 @@ export function IdentityUserDetailPage() {
     termsLoading,
     termsError,
     reloadAll,
-    loadSessions,
     loadOtpLogs,
   } = useIdentityUserDetail(locale, userId, effectiveTab, { canSessions, canOtp });
 
@@ -281,8 +280,7 @@ export function IdentityUserDetailPage() {
       showToast(res.message || t('common:actions.saved'), 'success');
       setConfirmModal(null);
       if (confirmModal.kind === 'revokeSession' || confirmModal.kind === 'revokeAllSessions') {
-        setNowMs(Date.now());
-        await loadSessions();
+        await refreshAll();
       } else if (confirmModal.kind === 'resetOtpRateLimit') {
         await loadOtpLogs();
       } else {
@@ -1125,23 +1123,6 @@ export function IdentityUserDetailPage() {
                                 </span>
                               </dd>
                             </div>
-
-                            {s.deviceId && (
-                              <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
-                                <dt className="shrink-0 font-medium text-[#64748B] dark:text-[#94A3B8]">
-                                  {t('identity:screens.IdentityUserDetailScreen.sessionDeviceId')}
-                                </dt>
-                                <dd className="min-w-0 text-end font-semibold text-[#14213D] dark:text-[#F1F5F9]">
-                                  <span
-                                    dir="ltr"
-                                    title={s.deviceId}
-                                    className="block max-w-[200px] truncate font-mono text-[11.5px] tabular-nums"
-                                  >
-                                    {s.deviceId}
-                                  </span>
-                                </dd>
-                              </div>
-                            )}
 
                             <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
                               <dt className="shrink-0 font-medium text-[#64748B] dark:text-[#94A3B8]">

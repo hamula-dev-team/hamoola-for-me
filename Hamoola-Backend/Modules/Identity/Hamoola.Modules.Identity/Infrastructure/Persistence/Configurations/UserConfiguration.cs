@@ -33,6 +33,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
                 "(country_code NOT IN ('+967', '+968', '+966', '+971') AND phone_number ~ '^[0-9]{8,12}$')");
             t.HasCheckConstraint("chk_users_preferred_language", "preferred_language IN ('ar', 'en')");
             t.HasCheckConstraint("chk_users_primary_role", "primary_role IN ('SHIPPER', 'DRIVER', 'PARTNER')");
+            t.HasCheckConstraint("chk_users_token_version_positive", "token_version >= 1");
             t.HasCheckConstraint("chk_users_updated_after_created", "updated_at >= created_at");
         });
 
@@ -64,6 +65,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.LockedUntil).HasColumnType("timestamp with time zone");
         builder.Property(x => x.LastLoginAt).HasColumnType("timestamp with time zone");
         builder.Property(x => x.OtpRateLimitResetAt).HasColumnType("timestamp with time zone");
+        builder.Property(x => x.TokenVersion).HasColumnName("token_version").HasDefaultValue(1L).IsRequired();
         builder.Property(x => x.RowVersion).HasColumnName("xmin").HasColumnType("xid").IsRowVersion();
 
         builder.HasIndex(x => x.CustomerCode).IsUnique().HasDatabaseName("ux_users_customer_code");

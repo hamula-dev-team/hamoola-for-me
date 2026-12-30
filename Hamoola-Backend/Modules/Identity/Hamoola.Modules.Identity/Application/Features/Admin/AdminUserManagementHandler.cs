@@ -1,5 +1,6 @@
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.Application.Abstractions;
@@ -15,19 +16,28 @@ public sealed class AdminUserManagementHandler
     private readonly IPhoneNumberValidator _phoneValidator;
     private readonly IStaffAuditWriter _auditWriter;
     private readonly TimeProvider _timeProvider;
+    private readonly IRealtimeTokenSecurityCache? _securityCache;
+    private readonly IRealtimeEventPublisher? _realtimePublisher;
+    private readonly IRealtimeHubConnectionRegistry? _hubConnectionRegistry;
 
     public AdminUserManagementHandler(
         IIdentityUserAdminRepository userAdminRepo,
         IIdentityRefreshTokenRepository refreshTokenRepo,
         IPhoneNumberValidator phoneValidator,
         IStaffAuditWriter auditWriter,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IRealtimeTokenSecurityCache? securityCache = null,
+        IRealtimeEventPublisher? realtimePublisher = null,
+        IRealtimeHubConnectionRegistry? hubConnectionRegistry = null)
     {
         _userAdminRepo = userAdminRepo;
         _refreshTokenRepo = refreshTokenRepo;
         _phoneValidator = phoneValidator;
         _auditWriter = auditWriter;
         _timeProvider = timeProvider;
+        _securityCache = securityCache;
+        _realtimePublisher = realtimePublisher;
+        _hubConnectionRegistry = hubConnectionRegistry;
     }
 
     public async Task<Result<AdminIdentityUsersPageDto>> ListUsersAsync(
@@ -72,6 +82,7 @@ public sealed class AdminUserManagementHandler
         if (result.IsFailure)
             return result;
 
+        await NotifyUserSecurityRevokedAsync(userId, HamoolaAuthConstants.ErrorCodeAccountLocked, ct);
         await WriteAuditAsync(staffId, "IDENTITY_USER_LOCKED", "users", userId, "identity.users.lock", trimmedReason, ct);
         return Result.Success();
     }
@@ -90,6 +101,7 @@ public sealed class AdminUserManagementHandler
         if (result.IsFailure)
             return result;
 
+        _securityCache?.EvictUser(userId);
         await WriteAuditAsync(staffId, "IDENTITY_USER_UNLOCKED", "users", userId, "identity.users.lock", trimmedReason, ct);
         return Result.Success();
     }
@@ -127,6 +139,7 @@ public sealed class AdminUserManagementHandler
         if (result.IsFailure)
             return result;
 
+        await NotifyUserSecurityRevokedAsync(userId, HamoolaAuthConstants.ErrorCodeAccountLocked, ct);
         await WriteAuditAsync(staffId, "IDENTITY_USER_BANNED", "users", userId, "identity.users.ban", trimmedReason, ct);
         return Result.Success();
     }
@@ -145,6 +158,7 @@ public sealed class AdminUserManagementHandler
         if (result.IsFailure)
             return result;
 
+        _securityCache?.EvictUser(userId);
         await WriteAuditAsync(staffId, "IDENTITY_USER_UNBANNED", "users", userId, "SUPER_ADMIN", trimmedReason, ct);
         return Result.Success();
     }
@@ -176,7 +190,12 @@ public sealed class AdminUserManagementHandler
         if (result.IsFailure)
             return result;
 
-        await _refreshTokenRepo.RevokeAllForUserAsync(userId, "ADMIN_PHONE_CHANGED", now, ct);
+        var revokedFamilies = await _refreshTokenRepo.RevokeAllForUserAsync(userId, "ADMIN_PHONE_CHANGED", now, ct);
+        foreach (var familyId in revokedFamilies)
+        {
+            _securityCache?.EvictFamily(familyId);
+        }
+        await NotifyUserSecurityRevokedAsync(userId, HamoolaAuthConstants.ErrorCodeSessionRevoked, ct);
         var newPhone = $"{normalized.CountryCode}{normalized.PhoneNumber}";
         var auditReason = $"{trimmedReason} [phone: {result.Value} -> {newPhone}]";
         await WriteAuditAsync(staffId, "IDENTITY_USER_PHONE_CHANGED", "users", userId, "identity.users.change_phone", auditReason, ct);
@@ -198,6 +217,7 @@ public sealed class AdminUserManagementHandler
         if (result.IsFailure)
             return result;
 
+        await NotifyUserSecurityRevokedAsync(userId, HamoolaAuthConstants.ErrorCodePortalSuspended, ct);
         await WriteAuditAsync(staffId, "IDENTITY_ACCOUNT_SUSPENDED", "user_portal_accounts", accountId, "identity.accounts.suspend", trimmedReason, ct);
         return Result.Success();
     }
@@ -236,6 +256,7 @@ public sealed class AdminUserManagementHandler
         if (result.IsFailure)
             return result;
 
+        await NotifyUserSecurityRevokedAsync(userId, HamoolaAuthConstants.ErrorCodePortalSuspended, ct);
         await WriteAuditAsync(staffId, "IDENTITY_ACCOUNT_REVOKED", "user_portal_accounts", accountId, "identity.accounts.revoke", trimmedReason, ct);
         return Result.Success();
     }
@@ -282,6 +303,22 @@ public sealed class AdminUserManagementHandler
 
         error = DomainError.None;
         return true;
+    }
+
+    private async Task NotifyUserSecurityRevokedAsync(
+        Guid userId,
+        string reasonCode,
+        CancellationToken ct)
+    {
+        _securityCache?.EvictUser(userId);
+        if (_realtimePublisher is not null)
+        {
+            await _realtimePublisher.SignalOutboxWakeupAsync("identity", ct);
+        }
+        if (_hubConnectionRegistry is not null)
+        {
+            await _hubConnectionRegistry.AbortUserConnectionsAsync(userId, reasonCode, ct);
+        }
     }
 
     private Task WriteAuditAsync(

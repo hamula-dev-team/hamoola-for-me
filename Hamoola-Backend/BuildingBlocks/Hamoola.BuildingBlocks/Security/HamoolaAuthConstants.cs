@@ -53,6 +53,36 @@ public static class HamoolaAuthConstants
     /// <summary>Standard JWT unique token ID claim.</summary>
     public const string JwtIdClaim = "jti";
 
+    /// <summary>Monotonic security version claim (<c>identity.users.token_version</c> or <c>staff.employees.token_version</c>).</summary>
+    public const string TokenVersionClaim = "token_version";
+
+    /// <summary>Refresh token family identifier claim (<c>token_family_id</c>) linking an access token to a session.</summary>
+    public const string TokenFamilyIdClaim = "token_family_id";
+
+    /// <summary>Trusted device identifier claim (<c>trusted_device_id</c>) for device-bound sessions.</summary>
+    public const string TrustedDeviceIdClaim = "trusted_device_id";
+
+    /// <summary><see cref="Microsoft.AspNetCore.Http.HttpContext.Items"/> key carrying the machine-readable auth failure code.</summary>
+    public const string AuthErrorCodeItemKey = "HamoolaAuthErrorCode";
+
+    /// <summary>Machine-readable 401 code indicating natural JWT expiration (client should silently refresh).</summary>
+    public const string ErrorCodeTokenExpired = "TOKEN_EXPIRED";
+
+    /// <summary>Machine-readable 401 code indicating explicit session or token_version revocation (client opens re-auth).</summary>
+    public const string ErrorCodeSessionRevoked = "SESSION_REVOKED";
+
+    /// <summary>Machine-readable 403 code indicating a revoked or expired trusted device (client opens re-auth -> Device OTP).</summary>
+    public const string ErrorCodeDeviceUntrusted = "DEVICE_UNTRUSTED";
+
+    /// <summary>Machine-readable 403 code indicating an account lock, ban, or deletion.</summary>
+    public const string ErrorCodeAccountLocked = "ACCOUNT_LOCKED";
+
+    /// <summary>Machine-readable 403 code indicating a suspended portal account.</summary>
+    public const string ErrorCodePortalSuspended = "PORTAL_SUSPENDED";
+
+    /// <summary>Machine-readable 403 code indicating missing permission for an otherwise valid session.</summary>
+    public const string ErrorCodePermissionDenied = "PERMISSION_DENIED";
+
     /// <summary>Authorization policy requiring an authenticated external user.</summary>
     public const string PolicyExternalUser = "Hamoola.ExternalUser";
 

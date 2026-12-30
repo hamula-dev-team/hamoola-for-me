@@ -14,21 +14,26 @@ public sealed record IdentityRefreshMetadata(
 
 public sealed record IssuedIdentityRefreshToken(
     string RawToken,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    Guid TokenFamilyId = default,
+    Guid? TrustedDeviceId = null);
 
 public enum IdentityRefreshRotationStatus
 {
     Succeeded = 1,
     InvalidOrExpired = 2,
     ReuseDetected = 3,
-    AccountInactive = 4
+    AccountInactive = 4,
+    DeviceUntrusted = 5
 }
 
 public sealed record IdentityRefreshRotationResult(
     IdentityRefreshRotationStatus Status,
     User? User = null,
     UserPortalAccount? PortalAccount = null,
-    IssuedIdentityRefreshToken? NewRefreshToken = null);
+    IssuedIdentityRefreshToken? NewRefreshToken = null,
+    Guid? RevokedTokenFamilyId = null,
+    Guid? TrustedDeviceId = null);
 
 public enum RevokeSecondarySessionStatus
 {
@@ -79,13 +84,13 @@ public interface IIdentityRefreshTokenRepository
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);
 
-    Task RevokeByTokenHashAsync(
+    Task<Guid?> RevokeByTokenHashAsync(
         string tokenHash,
         string reason,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);
 
-    Task RevokeAllForUserAsync(
+    Task<IReadOnlyList<Guid>> RevokeAllForUserAsync(
         Guid userId,
         string reason,
         DateTimeOffset nowUtc,
@@ -107,21 +112,22 @@ public interface IIdentityRefreshTokenRepository
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);
 
-    Task RevokeAllSecondarySessionsAsync(
+    Task<IReadOnlyList<Guid>> RevokeAllSecondarySessionsAsync(
         Guid userId,
         Guid? exceptFamilyId,
         string reason,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);
 
-    Task RevokeByTrustedDeviceAsync(
+    Task<IReadOnlyList<Guid>> RevokeByTrustedDeviceAsync(
         Guid trustedDeviceId,
         string reason,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);
 
-    Task RevokeOtherDevicesSessionsAsync(
+    Task<IReadOnlyList<Guid>> RevokeOtherDevicesSessionsAsync(
         Guid userId,
+        Guid? currentTokenFamilyId,
         Guid? currentTrustedDeviceId,
         string? currentDeviceId,
         string reason,

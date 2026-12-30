@@ -97,7 +97,11 @@ internal static class UserDevicesEndpoints
         {
             var userId = actorContext.ActorUserId ?? Guid.Empty;
             var clientMeta = RefreshTokenCookieHelper.ExtractClientMetadata(httpContext);
-            var result = await handler.LogoutOthersAsync(userId, clientMeta.DeviceId, cancellationToken);
+            var rawFamilyId = httpContext.User.FindFirst(HamoolaAuthConstants.TokenFamilyIdClaim)?.Value;
+            Guid? currentTokenFamilyId = Guid.TryParse(rawFamilyId, out var parsedFamilyId) && parsedFamilyId != Guid.Empty
+                ? parsedFamilyId
+                : null;
+            var result = await handler.LogoutOthersAsync(userId, clientMeta.DeviceId, cancellationToken, currentTokenFamilyId);
             return result.ToHttpResult(IdentityErrors.AuthDevicesLogoutOthersSuccess, localizer, sharedLocalizer, httpContext);
         })
         .WithSummary("Logs out all other devices by revoking their refresh tokens while keeping them trusted.");

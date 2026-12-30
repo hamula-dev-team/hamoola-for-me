@@ -57,6 +57,7 @@ abstract final class AppApiConfig {
   static Uri refreshUri() => Uri.parse('$baseUrl/api/v1/identity/auth/refresh');
   static Uri logoutUri() => Uri.parse('$baseUrl/api/v1/identity/auth/logout');
   static Uri meUri() => Uri.parse('$baseUrl/api/v1/identity/auth/me');
+  static Uri portalEventsHubUri() => Uri.parse('$baseUrl/hubs/portal-events');
   static Uri forgotPasswordStartUri() =>
       Uri.parse('$baseUrl/api/v1/identity/auth/forgot-password/start');
   static Uri forgotPasswordVerifyOtpUri() =>

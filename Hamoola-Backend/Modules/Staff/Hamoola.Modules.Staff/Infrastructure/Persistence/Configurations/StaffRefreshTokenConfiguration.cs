@@ -26,7 +26,7 @@ internal sealed class StaffRefreshTokenConfiguration : IEntityTypeConfiguration<
 
         builder.HasKey(x => x.Id).HasName("pk_staff_refresh_tokens");
 
-        builder.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()").IsRequired();
+        builder.Property(x => x.Id).ValueGeneratedNever().IsRequired();
         builder.Property(x => x.StaffId).IsRequired();
         builder.Property(x => x.TokenFamilyId).IsRequired();
         builder.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
