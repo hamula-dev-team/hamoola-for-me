@@ -48,7 +48,7 @@ export function CargoItemTypesTable({
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
+    <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
       {/* Mobile Category Selector */}
       <div className="lg:hidden">
         <select
@@ -153,38 +153,43 @@ export function CargoItemTypesTable({
             onAction={onAddNew}
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="admin-data-table w-full">
+          <div className="admin-table-shell">
+            <table className="admin-data-table w-full min-w-[760px]">
               <thead>
                 <tr>
-                  <th>{t('catalogs:columns.name')}</th>
-                  <th>{t('catalogs:columns.parentCategory')}</th>
-                  <th>{t('catalogs:columns.hsCode')}</th>
-                  <th>{t('catalogs:columns.visibility')}</th>
-                  <th>{t('catalogs:columns.restrictions')}</th>
-                  <th>{t('catalogs:columns.status')}</th>
-                  <th>{t('catalogs:columns.actions')}</th>
+                  <th scope="col" className="col-start">{t('catalogs:columns.name')}</th>
+                  <th scope="col">{t('catalogs:columns.parentCategory')}</th>
+                  <th scope="col">{t('catalogs:columns.hsCode')}</th>
+                  <th scope="col">{t('catalogs:columns.visibility')}</th>
+                  <th scope="col">{t('catalogs:columns.restrictions')}</th>
+                  <th scope="col">{t('catalogs:columns.status')}</th>
+                  <th scope="col" className="col-sticky-end">{t('catalogs:columns.actions')}</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((item) => {
                   const cat = categoryMap.get(item.cargoCategoryId);
+                  const advisory = isEn ? item.advisoryNotesEn : item.advisoryNotesAr;
                   return (
                     <tr key={item.cargoItemTypeId}>
-                      <td>
+                      <td className="col-start">
                         <div className="font-extrabold text-ink">
                           {isEn ? item.nameEn : item.nameAr}
                         </div>
-                        <div className="flex items-center gap-2 text-[11.5px] font-semibold text-ink-muted">
-                          <span dir="ltr" className="font-mono">
-                            {item.code}
-                          </span>
-                          {(item.advisoryNotesAr || item.advisoryNotesEn) && (
-                            <span className="truncate max-w-[200px]">
-                              • {isEn ? item.advisoryNotesEn : item.advisoryNotesAr}
-                            </span>
-                          )}
+                        <div
+                          dir="ltr"
+                          className="font-mono text-[11.5px] font-semibold text-ink-muted"
+                        >
+                          {item.code}
                         </div>
+                        {advisory && (
+                          <div
+                            title={advisory}
+                            className="mt-0.5 max-w-[260px] truncate text-[11.5px] font-medium text-ink-secondary"
+                          >
+                            {advisory}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <span className="text-[12.5px] font-bold text-ink-secondary">
@@ -256,8 +261,8 @@ export function CargoItemTypesTable({
                           tone={item.isActive ? 'success' : 'neutral'}
                         />
                       </td>
-                      <td>
-                        <div className="flex items-center gap-1.5">
+                      <td className="col-sticky-end">
+                        <div className="flex items-center gap-1.5 whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => onEdit(item)}

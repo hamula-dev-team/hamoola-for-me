@@ -175,7 +175,7 @@ export function CargoCatalogsTable({
         onResetWidths={table.resetColumnWidths}
         totalCount={sortedRows.length}
       />
-      <div className="admin-table-shell max-h-[65vh]">
+      <div className="admin-table-shell">
         <table className="admin-data-table min-w-[760px]">
           <thead>
             <tr>

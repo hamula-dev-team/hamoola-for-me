@@ -46,6 +46,7 @@ export interface DocumentRequirementRulesPanelProps {
   categories: CargoCategoryDto[];
   documentTypes: DocumentTypeDto[];
   onNotify: (tone: 'success' | 'error' | 'info', msg: string) => void;
+  onRulesCountChange?: (activeCount: number, totalCount: number) => void;
 }
 
 const EMPTY_FORM: DocumentRequirementRuleFormInput = {
@@ -62,6 +63,7 @@ export function DocumentRequirementRulesPanel({
   categories,
   documentTypes,
   onNotify,
+  onRulesCountChange,
 }: DocumentRequirementRulesPanelProps) {
   const { t, i18n } = useTranslation(['catalogs', 'common']);
   const isEn = i18n.language.startsWith('en');
@@ -100,6 +102,15 @@ export function DocumentRequirementRulesPanel({
     void loadData(controller.signal);
     return () => controller.abort();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!loading && onRulesCountChange) {
+      onRulesCountChange(
+        rules.filter((r) => r.isActive).length,
+        rules.length,
+      );
+    }
+  }, [loading, onRulesCountChange, rules]);
 
   const openCreate = () => {
     setEditing(null);

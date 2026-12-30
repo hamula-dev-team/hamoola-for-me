@@ -47,6 +47,11 @@ import {
   isRowProtected,
 } from '../types/cargoCatalogs.types.ts';
 
+import {
+  filterAndSortSuggestions,
+  type SuggestionStatusFilter,
+} from '../utils/cargoSuggestionsFilter.ts';
+
 type FilterKind =
   | 'all'
   | 'individual'
@@ -56,7 +61,9 @@ type FilterKind =
   | 'weight'
   | 'volume'
   | 'photoRequired'
-  | 'hazardous';
+  | 'hazardous'
+  | 'specialHandling'
+  | SuggestionStatusFilter;
 
 const TAB_ORDER: CargoTabKey[] = [
   'cargo',
@@ -103,7 +110,9 @@ export function CargoCatalogsPage() {
   const [documentItems, setDocumentItems] = useState<DocumentTypeDto[]>([]);
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [apiUnavailable, setApiUnavailable] = useState(false);
+  const [docRulesCount, setDocRulesCount] = useState({ active: 0, total: 0 });
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<AnyCatalogRow | null>(null);
@@ -179,9 +188,29 @@ export function CargoCatalogsPage() {
   }, [mapApiErrorMessage, pushToast]);
 
   const loadAllCatalogs = useCallback(async () => {
-    setLoading(true);
-    await fetchAllCatalogs();
+    setRefreshing(true);
+    try {
+      await fetchAllCatalogs();
+    } finally {
+      setRefreshing(false);
+    }
   }, [fetchAllCatalogs]);
+
+  const refreshSuggestionsOnly = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const suggs = await cargoCatalogsApi.listCargoItemSuggestions();
+      setSuggestions(suggs);
+    } catch (err) {
+      pushToast('error', mapApiErrorMessage(err));
+    } finally {
+      setRefreshing(false);
+    }
+  }, [mapApiErrorMessage, pushToast]);
+
+  const handleRulesCountChange = useCallback((active: number, total: number) => {
+    setDocRulesCount({ active, total });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -252,9 +281,28 @@ export function CargoCatalogsPage() {
       if (filter === 'active') return item.isActive;
       if (filter === 'inactive') return !item.isActive;
       if (filter === 'hazardous') return item.isRestrictedOrHazardous;
+      if (filter === 'specialHandling') return item.requiresSpecialHandlingNotice;
       return true;
     });
   }, [deferredSearch, filter, itemTypes, selectedCategoryId]);
+
+  const filteredSuggestions = useMemo(() => {
+    const statusFilter: SuggestionStatusFilter =
+      filter === 'Pending' ||
+      filter === 'NeedsClarification' ||
+      filter === 'ReferredToSafety' ||
+      filter === 'Approved' ||
+      filter === 'MatchedExisting' ||
+      filter === 'Rejected'
+        ? filter
+        : 'all';
+    return filterAndSortSuggestions(
+      suggestions,
+      cargoItems,
+      statusFilter,
+      deferredSearch,
+    );
+  }, [cargoItems, deferredSearch, filter, suggestions]);
 
   const pendingSuggestionsCount = useMemo(
     () =>
@@ -354,8 +402,80 @@ export function CargoCatalogsPage() {
       ];
     }
 
+    if (activeTab === 'itemTypes') {
+      return [
+        { value: 'all', label: t('catalogs:filters.all'), count: itemTypes.length },
+        {
+          value: 'individual',
+          label: t('catalogs:filters.individual'),
+          count: itemTypes.filter((i) => i.visibleToIndividualShipper).length,
+        },
+        {
+          value: 'commercialOnly',
+          label: t('catalogs:filters.commercialOnly'),
+          count: itemTypes.filter((i) => !i.visibleToIndividualShipper && i.visibleToCommercialShipper).length,
+        },
+        {
+          value: 'active',
+          label: t('catalogs:filters.active'),
+          count: itemTypes.filter((i) => i.isActive).length,
+        },
+        {
+          value: 'inactive',
+          label: t('catalogs:filters.inactive'),
+          count: itemTypes.filter((i) => !i.isActive).length,
+        },
+        {
+          value: 'specialHandling',
+          label: t('catalogs:filters.specialHandling'),
+          count: itemTypes.filter((i) => i.requiresSpecialHandlingNotice).length,
+        },
+        {
+          value: 'hazardous',
+          label: t('catalogs:filters.hazardous'),
+          count: itemTypes.filter((i) => i.isRestrictedOrHazardous).length,
+        },
+      ];
+    }
+
+    if (activeTab === 'suggestions') {
+      return [
+        { value: 'all', label: t('catalogs:filters.all'), count: suggestions.length },
+        {
+          value: 'Pending',
+          label: t('catalogs:suggestions.status.Pending'),
+          count: suggestions.filter((s) => s.status === 'Pending').length,
+        },
+        {
+          value: 'NeedsClarification',
+          label: t('catalogs:suggestions.status.NeedsClarification'),
+          count: suggestions.filter((s) => s.status === 'NeedsClarification').length,
+        },
+        {
+          value: 'ReferredToSafety',
+          label: t('catalogs:suggestions.status.ReferredToSafety'),
+          count: suggestions.filter((s) => s.status === 'ReferredToSafety').length,
+        },
+        {
+          value: 'Approved',
+          label: t('catalogs:suggestions.status.Approved'),
+          count: suggestions.filter((s) => s.status === 'Approved').length,
+        },
+        {
+          value: 'MatchedExisting',
+          label: t('catalogs:suggestions.status.MatchedExisting'),
+          count: suggestions.filter((s) => s.status === 'MatchedExisting').length,
+        },
+        {
+          value: 'Rejected',
+          label: t('catalogs:suggestions.status.Rejected'),
+          count: suggestions.filter((s) => s.status === 'Rejected').length,
+        },
+      ];
+    }
+
     return common;
-  }, [activeRows, activeTab, cargoItems, t, unitItems]);
+  }, [activeRows, activeTab, cargoItems, itemTypes, suggestions, t, unitItems]);
 
   const nextSortOrder = useMemo(() => {
     if (activeRows.length === 0) return 1;
@@ -380,6 +500,9 @@ export function CargoCatalogsPage() {
     setFilter('all');
     setSearchQuery('');
     setActiveTab(nextTab);
+    if (nextTab === 'suggestions') {
+      void refreshSuggestionsOnly();
+    }
   };
 
   const handleTabClick = (nextTab: CargoTabKey) => {
@@ -683,8 +806,6 @@ export function CargoCatalogsPage() {
   const activeUnitsCount = unitItems.filter((u) => u.isActive).length;
   const weightCount = unitItems.filter((u) => u.unitCategory === 'Weight').length;
   const volumeCount = unitItems.filter((u) => u.unitCategory === 'Volume').length;
-  const activePackagingCount = packagingItems.filter((p) => p.isActive).length;
-  const activeDocsCount = documentItems.filter((d) => d.isActive).length;
 
   const hasActiveFilters = filter !== 'all' || searchQuery.trim() !== '';
 
@@ -706,16 +827,32 @@ export function CargoCatalogsPage() {
             </h1>
           </div>
 
-          {activeTab !== 'suggestions' && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={handleOpenCreate}
-              className="admin-btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary px-4 text-[14px] font-bold text-on-accent hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              disabled={loading || refreshing}
+              onClick={() => void loadAllCatalogs()}
+              className="admin-btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-line bg-surface px-3.5 text-[13.5px] font-bold text-ink-secondary hover:bg-surface-subtle disabled:opacity-60"
             >
-              <AppIcon name="plus" size="sm" />
-              <span>{t(`catalogs:addButtons.${activeTab}`)}</span>
+              <AppIcon
+                name="refresh"
+                size="sm"
+                className={refreshing ? 'animate-spin' : ''}
+              />
+              <span>{t('catalogs:refreshBtn')}</span>
             </button>
-          )}
+
+            {activeTab !== 'suggestions' && (
+              <button
+                type="button"
+                onClick={handleOpenCreate}
+                className="admin-btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary px-4 text-[14px] font-bold text-on-accent hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <AppIcon name="plus" size="sm" />
+                <span>{t(`catalogs:addButtons.${activeTab}`)}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Underline Tabs (Flush Start-Aligned) */}
@@ -802,6 +939,116 @@ export function CargoCatalogsPage() {
                 onClick={() => toggleKpiFilter('commercialOnly')}
               />
             </>
+          ) : activeTab === 'itemTypes' ? (
+            <>
+              <KpiCard
+                label={t('catalogs:kpi.itemTypesActive')}
+                value={itemTypes.filter((i) => i.isActive).length}
+                subtitle={t('catalogs:kpi.itemTypesActiveSub', {
+                  total: itemTypes.length,
+                })}
+                icon="layers"
+                tone="indigo"
+                loading={loading}
+                active={filter === 'active'}
+                onClick={() => toggleKpiFilter('active')}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.itemTypesSpecial')}
+                value={
+                  itemTypes.filter((i) => i.requiresSpecialHandlingNotice).length
+                }
+                subtitle={t('catalogs:kpi.itemTypesSpecialSub')}
+                icon="info"
+                tone="indigo"
+                loading={loading}
+                active={filter === 'specialHandling'}
+                onClick={() => toggleKpiFilter('specialHandling')}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.itemTypesHazardous')}
+                value={
+                  itemTypes.filter((i) => i.isRestrictedOrHazardous).length
+                }
+                subtitle={t('catalogs:kpi.itemTypesHazardousSub')}
+                icon="alertTriangle"
+                tone="amber"
+                loading={loading}
+                active={filter === 'hazardous'}
+                onClick={() => toggleKpiFilter('hazardous')}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.individualVisible')}
+                value={
+                  itemTypes.filter((i) => i.visibleToIndividualShipper).length
+                }
+                subtitle={t('catalogs:kpi.individualVisibleSub')}
+                icon="check"
+                tone="emerald"
+                loading={loading}
+                active={filter === 'individual'}
+                onClick={() => toggleKpiFilter('individual')}
+              />
+            </>
+          ) : activeTab === 'suggestions' ? (
+            <>
+              <KpiCard
+                label={t('catalogs:kpi.suggestionsPending')}
+                value={
+                  suggestions.filter((s) => s.status === 'Pending').length
+                }
+                subtitle={t('catalogs:kpi.suggestionsPendingSub')}
+                icon="clock"
+                tone="amber"
+                loading={loading}
+                active={filter === 'Pending'}
+                onClick={() => toggleKpiFilter('Pending')}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.suggestionsSafety')}
+                value={
+                  suggestions.filter((s) => s.status === 'ReferredToSafety')
+                    .length
+                }
+                subtitle={t('catalogs:kpi.suggestionsSafetySub')}
+                icon="alertTriangle"
+                tone="amber"
+                loading={loading}
+                active={filter === 'ReferredToSafety'}
+                onClick={() => toggleKpiFilter('ReferredToSafety')}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.suggestionsResolved')}
+                value={
+                  suggestions.filter(
+                    (s) =>
+                      s.status === 'Approved' || s.status === 'MatchedExisting',
+                  ).length
+                }
+                subtitle={t('catalogs:kpi.suggestionsResolvedSub', {
+                  rejected: suggestions.filter((s) => s.status === 'Rejected')
+                    .length,
+                })}
+                icon="check"
+                tone="emerald"
+                loading={loading}
+                active={filter === 'Approved'}
+                onClick={() => toggleKpiFilter('Approved')}
+              />
+              <KpiCard
+                label={t('catalogs:kpi.suggestionsRequests')}
+                value={suggestions.reduce(
+                  (acc, s) => acc + s.occurrenceCount,
+                  0,
+                )}
+                subtitle={t('catalogs:kpi.suggestionsRequestsSub', {
+                  count: suggestions.length,
+                })}
+                icon="layers"
+                tone="indigo"
+                loading={loading}
+              />
+            </>
           ) : activeTab === 'units' ? (
             <>
               <KpiCard
@@ -841,25 +1088,33 @@ export function CargoCatalogsPage() {
                 onClick={() => toggleKpiFilter('individual')}
               />
               <KpiCard
-                label={t('catalogs:kpi.packagingAndDocs')}
-                value={activePackagingCount + activeDocsCount}
-                subtitle={t('catalogs:kpi.packagingAndDocsSub', {
-                  packaging: activePackagingCount,
-                  docs: activeDocsCount,
-                })}
-                icon="layers"
+                label={t('catalogs:kpi.inactiveCount')}
+                value={unitItems.filter((u) => !u.isActive).length}
+                subtitle={t('catalogs:kpi.inactiveCountSub')}
+                icon="lock"
                 loading={loading}
+                active={filter === 'inactive'}
+                onClick={() => toggleKpiFilter('inactive')}
               />
             </>
           ) : (
             <>
               <KpiCard
-                label={t('catalogs:kpi.packagingAndDocs')}
+                label={
+                  activeTab === 'packaging'
+                    ? t('catalogs:kpi.packagingActive')
+                    : t('catalogs:kpi.documentsActive')
+                }
                 value={activeRows.filter((r) => r.isActive).length}
-                subtitle={t('catalogs:kpi.packagingAndDocsSub', {
-                  packaging: activePackagingCount,
-                  docs: activeDocsCount,
-                })}
+                subtitle={
+                  activeTab === 'packaging'
+                    ? t('catalogs:kpi.packagingActiveSub', {
+                        total: packagingItems.length,
+                      })
+                    : t('catalogs:kpi.documentsActiveSub', {
+                        total: documentItems.length,
+                      })
+                }
                 icon={activeTab === 'packaging' ? 'crate' : 'fileText'}
                 tone="indigo"
                 loading={loading}
@@ -890,16 +1145,27 @@ export function CargoCatalogsPage() {
                 active={filter === 'commercialOnly'}
                 onClick={() => toggleKpiFilter('commercialOnly')}
               />
-              <KpiCard
-                label={t('catalogs:kpi.unitsTotal')}
-                value={activeUnitsCount}
-                subtitle={t('catalogs:kpi.unitsTotalSub', {
-                  weight: weightCount,
-                  volume: volumeCount,
-                })}
-                icon="scale"
-                loading={loading}
-              />
+              {activeTab === 'documents' ? (
+                <KpiCard
+                  label={t('catalogs:kpi.docRulesActive')}
+                  value={docRulesCount.active}
+                  subtitle={t('catalogs:kpi.docRulesActiveSub', {
+                    total: docRulesCount.total,
+                  })}
+                  icon="shieldCheck"
+                  loading={loading}
+                />
+              ) : (
+                <KpiCard
+                  label={t('catalogs:kpi.inactiveCount')}
+                  value={activeRows.filter((r) => !r.isActive).length}
+                  subtitle={t('catalogs:kpi.inactiveCountSub')}
+                  icon="lock"
+                  loading={loading}
+                  active={filter === 'inactive'}
+                  onClick={() => toggleKpiFilter('inactive')}
+                />
+              )}
             </>
           )}
         </section>
@@ -926,7 +1192,11 @@ export function CargoCatalogsPage() {
               data-shortcut-search="true"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('catalogs:filters.searchPlaceholder')}
+              placeholder={
+                activeTab === 'suggestions'
+                  ? t('catalogs:filters.suggestionsSearchPlaceholder')
+                  : t('catalogs:filters.searchPlaceholder')
+              }
               className="min-h-[42px] w-full rounded-[12px] border border-line bg-surface ps-10 pe-3.5 text-[13.5px] font-medium text-ink outline-none placeholder:text-ink-faint focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </div>
@@ -952,10 +1222,11 @@ export function CargoCatalogsPage() {
           />
         ) : activeTab === 'suggestions' ? (
           <CargoItemSuggestionsPanel
-            suggestions={suggestions}
+            suggestions={filteredSuggestions}
             categories={cargoItems}
             itemTypes={itemTypes}
             loading={loading}
+            onRefresh={() => void refreshSuggestionsOnly()}
             onApproveCreate={(s) => {
               setEditingItemType(null);
               setApprovingSuggestion(s);
@@ -989,6 +1260,7 @@ export function CargoCatalogsPage() {
                 categories={cargoItems}
                 documentTypes={documentItems}
                 onNotify={(tone, msg) => pushToast(tone, msg)}
+                onRulesCountChange={handleRulesCountChange}
               />
             )}
           </div>
