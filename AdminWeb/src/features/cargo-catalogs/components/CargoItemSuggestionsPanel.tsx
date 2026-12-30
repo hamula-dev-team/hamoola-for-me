@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import type {
   CargoCategoryDto,
@@ -189,20 +190,20 @@ export function CargoItemSuggestionsPanel({
               <div className="space-y-2 border-t border-line-subtle pt-3">
                 {isMatching ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      value={selectedMatchItemId}
-                      onChange={(e) => setSelectedMatchItemId(e.target.value)}
-                      className="admin-input min-w-[180px] flex-1 px-3 text-[12.5px]"
-                    >
-                      <option value="">
-                        {t('catalogs:suggestions.selectExistingPlaceholder')}
-                      </option>
-                      {categoryItems.map((it) => (
-                        <option key={it.cargoItemTypeId} value={it.cargoItemTypeId}>
-                          {isEn ? it.nameEn : it.nameAr}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="min-w-[200px] flex-1">
+                      <SearchableSelect
+                        aria-label={t('catalogs:suggestions.selectExistingPlaceholder')}
+                        emptyPrompt={t('catalogs:suggestions.selectExistingPlaceholder')}
+                        value={selectedMatchItemId}
+                        onValueChange={setSelectedMatchItemId}
+                        items={categoryItems.map((it) => ({
+                          value: it.cargoItemTypeId,
+                          label: isEn ? it.nameEn : it.nameAr,
+                          keywords: `${it.code} ${it.hsCodePrefix ?? ''}`.trim(),
+                        }))}
+                        className="admin-input w-full px-3 text-[12.5px]"
+                      />
+                    </div>
                     <button
                       type="button"
                       disabled={!selectedMatchItemId || busyId === s.suggestionId}
