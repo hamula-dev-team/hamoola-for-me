@@ -771,4 +771,177 @@ internal sealed class FinanceEscrowGateway(
         await db.SaveChangesAsync(ct);
         return Result.Success();
     }
+
+    public async Task<Result<ReleaseEscrowToProviderResult>> ReleaseEscrowToProviderAsync(
+        ReleaseEscrowToProviderCommand command,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(command.IdempotencyKey))
+        {
+            return Result<ReleaseEscrowToProviderResult>.Failure(
+                new DomainError("Finance.Escrow.IdempotencyRequired", ErrorKind.Validation));
+        }
+
+        var escrow = await db.EscrowOperations
+            .FirstOrDefaultAsync(x => x.EscrowOperationId == command.EscrowOperationId, ct);
+        if (escrow is null)
+        {
+            return Result<ReleaseEscrowToProviderResult>.Failure(
+                new DomainError("Finance.Escrow.NotFound", ErrorKind.NotFound));
+        }
+
+        if (escrow.LoadId != command.LoadId || escrow.LoadAwardId != command.LoadAwardId)
+        {
+            return Result<ReleaseEscrowToProviderResult>.Failure(
+                new DomainError("Finance.Escrow.NotEligibleForRelease", ErrorKind.Conflict));
+        }
+
+        var providerNetPayout = decimal.Round(
+            escrow.FreightAmount - escrow.ProviderCommissionAmount,
+            4,
+            MidpointRounding.AwayFromZero);
+        var platformFeeTotal = decimal.Round(
+            escrow.OwnerFeeAmount + escrow.ProviderCommissionAmount,
+            4,
+            MidpointRounding.AwayFromZero);
+
+        if (escrow.OperationStage == "ReleasedToProvider" && escrow.SettledLedgerCommitId.HasValue)
+        {
+            return Result<ReleaseEscrowToProviderResult>.Success(new ReleaseEscrowToProviderResult(
+                escrow.EscrowOperationId,
+                escrow.SettledLedgerCommitId.Value,
+                providerNetPayout,
+                platformFeeTotal,
+                escrow.CurrencyCode,
+                escrow.SettledAtUtc ?? escrow.UpdatedAtUtc));
+        }
+
+        if (escrow.IsDisputeLocked)
+        {
+            return Result<ReleaseEscrowToProviderResult>.Failure(
+                new DomainError("Finance.Escrow.DisputeLocked", ErrorKind.Conflict));
+        }
+
+        if (escrow.OperationStage != "ActiveEscrowHeld")
+        {
+            return Result<ReleaseEscrowToProviderResult>.Failure(
+                new DomainError("Finance.Escrow.NotEligibleForRelease", ErrorKind.Conflict));
+        }
+
+        if (providerNetPayout <= 0m)
+        {
+            return Result<ReleaseEscrowToProviderResult>.Failure(
+                new DomainError("Finance.Escrow.InvalidAmounts", ErrorKind.Unprocessable));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+
+        var ownerWalletRes = await ledgerService.EnsureWalletWithLedgerAccountAsync(
+            escrow.OwnerAccountId,
+            escrow.CurrencyCode,
+            command.ReleasedByActorUserId,
+            ct);
+        if (!ownerWalletRes.IsSuccess)
+        {
+            return Result<ReleaseEscrowToProviderResult>.Failure(ownerWalletRes.Error!);
+        }
+
+        var providerWalletRes = await ledgerService.EnsureWalletWithLedgerAccountAsync(
+            command.WinningProviderAccountId,
+            escrow.CurrencyCode,
+            command.ReleasedByActorUserId,
+            ct);
+        if (!providerWalletRes.IsSuccess)
+        {
+            return Result<ReleaseEscrowToProviderResult>.Failure(providerWalletRes.Error!);
+        }
+
+        var (_, ownerLedger) = ownerWalletRes.Value!;
+        var (_, providerLedger) = providerWalletRes.Value!;
+
+        var lines = new List<PostLedgerLineCommand>
+        {
+            new(ownerLedger.LedgerAccountId, "Held", "Debit", escrow.TotalHoldAmount, "Release held freight escrow upon verified delivery"),
+            new(providerLedger.LedgerAccountId, "Available", "Credit", providerNetPayout, "Single-payout net freight earnings on delivery completion"),
+        };
+
+        if (platformFeeTotal > 0m)
+        {
+            var platformAccountRes = await ledgerService.EnsureSystemLedgerAccountAsync(
+                DoubleEntryLedgerService.PlatformFeeRevenueCode,
+                "Platform Fee Revenue",
+                escrow.CurrencyCode,
+                "Credit",
+                command.ReleasedByActorUserId,
+                ct);
+            if (!platformAccountRes.IsSuccess)
+            {
+                return Result<ReleaseEscrowToProviderResult>.Failure(platformAccountRes.Error!);
+            }
+
+            lines.Add(new PostLedgerLineCommand(
+                platformAccountRes.Value!.LedgerAccountId,
+                "NotApplicable",
+                "Credit",
+                platformFeeTotal,
+                "Platform owner and provider commission recognized on delivery"));
+        }
+
+        var commitRes = await ledgerService.PostBalancedCommitAsync(new PostLedgerCommitCommand(
+            IdempotencyScope: "EscrowRelease",
+            IdempotencyKey: command.IdempotencyKey.Trim(),
+            SourceOperationType: "EscrowOperation",
+            SourceOperationId: escrow.EscrowOperationId,
+            CommitType: "EscrowRelease",
+            CurrencyCode: escrow.CurrencyCode,
+            CreatedByActorUserId: command.ReleasedByActorUserId,
+            Notes: string.IsNullOrWhiteSpace(command.Notes)
+                ? $"Single-payout delivery escrow release for load {command.LoadId:N}"
+                : command.Notes.Trim(),
+            Lines: lines,
+            AllowDebitWhenFrozen: true), ct);
+
+        if (!commitRes.IsSuccess)
+        {
+            return Result<ReleaseEscrowToProviderResult>.Failure(commitRes.Error!);
+        }
+
+        var markRes = escrow.MarkReleasedToProvider(
+            commitRes.Value!.LedgerCommitId,
+            command.ReleasedByActorUserId,
+            command.Notes,
+            nowUtc);
+        if (!markRes.IsSuccess)
+        {
+            return Result<ReleaseEscrowToProviderResult>.Failure(markRes.Error!);
+        }
+
+        db.OutboxMessages.Add(FinanceOutboxMessage.CreatePending(
+            eventType: "Finance.EscrowReleasedToProviderV1",
+            sourceOperationType: "EscrowOperation",
+            sourceOperationId: escrow.EscrowOperationId,
+            payloadJson: JsonSerializer.Serialize(new
+            {
+                escrowOperationId = escrow.EscrowOperationId,
+                loadId = escrow.LoadId,
+                loadAwardId = escrow.LoadAwardId,
+                winningProviderAccountId = command.WinningProviderAccountId,
+                ledgerCommitId = commitRes.Value.LedgerCommitId,
+                providerNetPayoutAmount = providerNetPayout,
+                platformFeeAmount = platformFeeTotal,
+                currencyCode = escrow.CurrencyCode,
+                releasedAtUtc = nowUtc,
+            }),
+            nowUtc: nowUtc));
+
+        await db.SaveChangesAsync(ct);
+
+        return Result<ReleaseEscrowToProviderResult>.Success(new ReleaseEscrowToProviderResult(
+            escrow.EscrowOperationId,
+            commitRes.Value.LedgerCommitId,
+            providerNetPayout,
+            platformFeeTotal,
+            escrow.CurrencyCode,
+            nowUtc));
+    }
 }

@@ -189,7 +189,7 @@ internal sealed class TransportLoadOperationsGateway(
         }
 
         var target = command.TargetLoadStatus.Trim();
-        if (target is not ("Published" or "Suspended" or "Draft" or "Cancelled" or "EscrowFunded" or "Disputed" or "Completed"))
+        if (target is not ("Published" or "Suspended" or "Draft" or "Cancelled" or "EscrowFunded" or "InTransit" or "Disputed" or "Completed"))
         {
             return Result<AdminLoadStatusSyncResult>.Failure(
                 new DomainError("TransportRequests.Loads.InvalidOperationalStatus", ErrorKind.Validation));

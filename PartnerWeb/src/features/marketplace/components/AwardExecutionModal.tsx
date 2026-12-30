@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import {
   PartnerApiError,
   type PartnerActorHeadersContext,
@@ -605,6 +606,14 @@ export function AwardExecutionModal({
             {/* Footer Actions */}
             <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
               <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  to={`/execution/${award.loadId}`}
+                  onClick={onClose}
+                  className="partner-btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover"
+                >
+                  <AppIcon name="truck" size="xs" />
+                  <span>{t('execution:openRoom', { defaultValue: 'فتح غرفة التنفيذ' })}</span>
+                </Link>
                 {award.awardStatus === 'ActiveEscrowFunded' && !award.activeReversalRequestId && (
                   <button
                     type="button"

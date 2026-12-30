@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Execution.Access.Forbidden" xml:space="preserve">
+    <value>You do not have permission to access or modify this trip execution record.</value>
+  </data>
+  <data name="Execution.Access.AdminRequired" xml:space="preserve">
+    <value>Administrator permissions are required for this execution control action.</value>
+  </data>
+  <data name="Execution.Access.SuperAdminRequired" xml:space="preserve">
+    <value>SuperAdmin permissions are required for delivery override or financial claim decisions.</value>
+  </data>
+  <data name="Execution.Assignment.NotFound" xml:space="preserve">
+    <value>No active funded award or execution record was found for this load.</value>
+  </data>
+  <data name="Execution.Assignment.DriverAndVehicleRequired" xml:space="preserve">
+    <value>Driver name, phone number, and vehicle plate number are required before dispatch.</value>
+  </data>
+  <data name="Execution.Assignment.ReadinessIncomplete" xml:space="preserve">
+    <value>All 5 pre-trip readiness checks must be confirmed before assigning the trip.</value>
+  </data>
+  <data name="Execution.Assignment.CannotReassignAfterPickup" xml:space="preserve">
+    <value>Driver or vehicle cannot be reassigned once cargo loading or transit has started.</value>
+  </data>
+  <data name="Execution.Milestone.InvalidTransition" xml:space="preserve">
+    <value>This trip status transition is not valid from the current execution stage.</value>
+  </data>
+  <data name="Execution.Milestone.NotesRequired" xml:space="preserve">
+    <value>Please provide a clear description (at least 5 characters) for this operational report.</value>
+  </data>
+  <data name="Execution.Milestone.ExceptionCodeRequired" xml:space="preserve">
+    <value>Please choose a valid exception category before submitting the report.</value>
+  </data>
+  <data name="Execution.Delivery.NotAtDropoff" xml:space="preserve">
+    <value>Delivery proof and OTP actions are only available after arriving at the dropoff location.</value>
+  </data>
+  <data name="Execution.Delivery.EvidenceRequired" xml:space="preserve">
+    <value>At least one delivery proof photo or waybill document must be uploaded before submitting ePOD.</value>
+  </data>
+  <data name="Execution.Delivery.InvalidFile" xml:space="preserve">
+    <value>Unsupported file type or size for delivery evidence.</value>
+  </data>
+  <data name="Execution.Delivery.FileNotFound" xml:space="preserve">
+    <value>The requested delivery proof file was not found.</value>
+  </data>
+  <data name="Execution.Delivery.OtpRequiredOrFallback" xml:space="preserve">
+    <value>Enter the 6-digit delivery code or explicitly submit without OTP for shipper confirmation.</value>
+  </data>
+  <data name="Execution.Delivery.OtpInvalid" xml:space="preserve">
+    <value>The delivery confirmation code is incorrect. Please verify with the receiver and try again.</value>
+  </data>
+  <data name="Execution.Delivery.OtpExpired" xml:space="preserve">
+    <value>The delivery confirmation code has expired. Ask the shipper to generate a new code.</value>
+  </data>
+  <data name="Execution.Delivery.OtpLocked" xml:space="preserve">
+    <value>Too many failed OTP attempts. Ask the shipper to regenerate a code or confirm delivery manually.</value>
+  </data>
+  <data name="Execution.Delivery.AlreadySettled" xml:space="preserve">
+    <value>Delivery has already been confirmed and settled for this load.</value>
+  </data>
+  <data name="Execution.Delivery.NotPendingConfirmation" xml:space="preserve">
+    <value>This load is not currently awaiting manual shipper delivery confirmation.</value>
+  </data>
+  <data name="Execution.Delivery.BlockedByDisputeOrReversal" xml:space="preserve">
+    <value>Delivery payout release is paused while an active dispute or award reversal is open on this load.</value>
+  </data>
+  <data name="Execution.Delivery.OverrideReasonRequired" xml:space="preserve">
+    <value>A documented audit reason (at least 10 characters) is required for a SuperAdmin delivery override.</value>
+  </data>
+  <data name="Execution.Claims.NotCompleted" xml:space="preserve">
+    <value>Post-closure claims can only be filed on completed trips.</value>
+  </data>
+  <data name="Execution.Claims.WindowExpired" xml:space="preserve">
+    <value>The post-closure claim filing window for this completed trip has closed.</value>
+  </data>
+  <data name="Execution.Claims.InvalidPayload" xml:space="preserve">
+    <value>Please provide a valid claim category and a clear summary (at least 10 characters).</value>
+  </data>
+  <data name="Execution.Claims.NotFound" xml:space="preserve">
+    <value>The requested post-closure claim was not found.</value>
+  </data>
+  <data name="Execution.Claims.InvalidTransition" xml:space="preserve">
+    <value>This post-closure claim cannot perform that action from its current stage.</value>
+  </data>
+  <data name="Execution.Claims.DecisionNotesRequired" xml:space="preserve">
+    <value>Detailed decision notes (at least 10 characters) and liability attribution are required.</value>
+  </data>
+</root>

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Execution.Access.Forbidden" xml:space="preserve">
+    <value>لا تملك صلاحية الوصول إلى ملف تنفيذ هذه الرحلة أو تعديله.</value>
+  </data>
+  <data name="Execution.Access.AdminRequired" xml:space="preserve">
+    <value>تتطلب هذه العملية صلاحيات إدارية في برج مراقبة التنفيذ.</value>
+  </data>
+  <data name="Execution.Access.SuperAdminRequired" xml:space="preserve">
+    <value>تتطلب هذه العملية صلاحية المشرف العام لتجاوز التسليم أو حسم مطالبات ما بعد الإغلاق.</value>
+  </data>
+  <data name="Execution.Assignment.NotFound" xml:space="preserve">
+    <value>لم يُعثر على ترسية ممولة نشطة أو سجل تنفيذ لهذه الحمولة.</value>
+  </data>
+  <data name="Execution.Assignment.DriverAndVehicleRequired" xml:space="preserve">
+    <value>يجب إدخال اسم السائق ورقم هاتفه ورقم لوحة الشاحنة قبل تثبيت التعيين.</value>
+  </data>
+  <data name="Execution.Assignment.ReadinessIncomplete" xml:space="preserve">
+    <value>يجب تأكيد جميع بنود فحص الجاهزية الخمسة قبل تثبيت التعيين والانطلاق.</value>
+  </data>
+  <data name="Execution.Assignment.CannotReassignAfterPickup" xml:space="preserve">
+    <value>لا يمكن إعادة تعيين السائق أو الشاحنة بعد بدء التحميل أو انطلاق الرحلة.</value>
+  </data>
+  <data name="Execution.Milestone.InvalidTransition" xml:space="preserve">
+    <value>لا يمكن الانتقال إلى هذه المحطة من حالة الرحلة الحالية.</value>
+  </data>
+  <data name="Execution.Milestone.NotesRequired" xml:space="preserve">
+    <value>يرجى كتابة وصف واضح لا يقل عن 5 أحرف لتوثيق هذا البلاغ.</value>
+  </data>
+  <data name="Execution.Milestone.ExceptionCodeRequired" xml:space="preserve">
+    <value>يرجى اختيار نوع الطارئ التشغيلي قبل إرسال البلاغ.</value>
+  </data>
+  <data name="Execution.Delivery.NotAtDropoff" xml:space="preserve">
+    <value>لا تتاح إجراءات إثبات التسليم ورمز التأكيد إلا بعد وصول الشاحنة إلى موقع التفريغ.</value>
+  </data>
+  <data name="Execution.Delivery.EvidenceRequired" xml:space="preserve">
+    <value>يجب رفع صورة إثبات تسليم واحدة أو بوليصة تسليم على الأقل قبل إرسال الإثبات.</value>
+  </data>
+  <data name="Execution.Delivery.InvalidFile" xml:space="preserve">
+    <value>صيغة الملف أو حجمه غير مسموح به لأدلة التسليم.</value>
+  </data>
+  <data name="Execution.Delivery.FileNotFound" xml:space="preserve">
+    <value>ملف إثبات التسليم المطلوب غير موجود.</value>
+  </data>
+  <data name="Execution.Delivery.OtpRequiredOrFallback" xml:space="preserve">
+    <value>أدخل رمز التسليم المكوّن من 6 أرقام، أو اختر الإرسال بانتظار تأكيد الشاحن عند تعذر وجود الرمز.</value>
+  </data>
+  <data name="Execution.Delivery.OtpInvalid" xml:space="preserve">
+    <value>رمز التسليم غير صحيح. يرجى التحقق منه مع المستلم والمحاولة مجدداً.</value>
+  </data>
+  <data name="Execution.Delivery.OtpExpired" xml:space="preserve">
+    <value>انتهت صلاحية رمز التسليم. يرجى الطلب من الشاحن إعادة إصدار رمز جديد.</value>
+  </data>
+  <data name="Execution.Delivery.OtpLocked" xml:space="preserve">
+    <value>تجاوزت الحد الأقصى لمحاولات إدخال الرمز. اطلب من الشاحن إعادة إصدار رمز جديد أو تأكيد الاستلام يدوياً.</value>
+  </data>
+  <data name="Execution.Delivery.AlreadySettled" xml:space="preserve">
+    <value>تم تأكيد التسليم وصرف أجرة النقل لهذه الحمولة مسبقاً.</value>
+  </data>
+  <data name="Execution.Delivery.NotPendingConfirmation" xml:space="preserve">
+    <value>هذه الحمولة ليست في حالة انتظار تأكيد الاستلام اليدوي حالياً.</value>
+  </data>
+  <data name="Execution.Delivery.BlockedByDisputeOrReversal" xml:space="preserve">
+    <value>تم إيقاف صرف أجرة النقل مؤقتاً لوجود نزاع مفتوح أو طلب إلغاء ترسية نشط على هذه الحمولة.</value>
+  </data>
+  <data name="Execution.Delivery.OverrideReasonRequired" xml:space="preserve">
+    <value>يجب توثيق سبب إداري واضح لا يقل عن 10 أحرف لتنفيذ تجاوز التسليم.</value>
+  </data>
+  <data name="Execution.Claims.NotCompleted" xml:space="preserve">
+    <value>تُقدَّم مطالبات ما بعد الإغلاق على الرحلات المكتملة فقط.</value>
+  </data>
+  <data name="Execution.Claims.WindowExpired" xml:space="preserve">
+    <value>انتهت المهلة المتاحة لتقديم مطالبة ما بعد الإغلاق لهذه الرحلة.</value>
+  </data>
+  <data name="Execution.Claims.InvalidPayload" xml:space="preserve">
+    <value>يرجى تحديد تصنيف المطالبة وكتابة ملخص واضح لا يقل عن 10 أحرف.</value>
+  </data>
+  <data name="Execution.Claims.NotFound" xml:space="preserve">
+    <value>مطالبة ما بعد الإغلاق المطلوبة غير موجودة.</value>
+  </data>
+  <data name="Execution.Claims.InvalidTransition" xml:space="preserve">
+    <value>لا يمكن تنفيذ هذا الإجراء على المطالبة في مرحلتها الحالية.</value>
+  </data>
+  <data name="Execution.Claims.DecisionNotesRequired" xml:space="preserve">
+    <value>يجب توثيق ملاحظات القرار (10 أحرف على الأقل) وتحديد الطرف المسؤول قبل الاعتماد.</value>
+  </data>
+</root>

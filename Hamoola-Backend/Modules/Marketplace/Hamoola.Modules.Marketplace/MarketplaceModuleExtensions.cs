@@ -48,6 +48,7 @@ public static class MarketplaceModuleExtensions
         services.AddScoped<ILoadPublishingCoordinator, MarketplacePublishingCoordinator>();
         services.AddScoped<IMarketplaceCycleManagementGateway, MarketplaceCycleManagementGateway>();
         services.AddScoped<IActiveAwardAccessReader, ActiveAwardAccessReader>();
+        services.AddScoped<IMarketplaceExecutionGateway, MarketplaceExecutionGateway>();
         services.AddOptions<MarketplaceSearchOptions>()
             .Bind(configuration.GetSection(MarketplaceSearchOptions.SectionName))
             .Validate(

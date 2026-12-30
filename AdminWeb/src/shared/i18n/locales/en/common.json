@@ -118,6 +118,7 @@
       "policiesRoles": "Market Policies",
       "systemSettings": "Operations & Governance Settings",
       "loadsMarketplace": "Load Operations",
+      "executionControlTower": "Execution & Claims",
       "treasuryReports": "Treasury & Reports",
       "currencies": "Currencies & Limits",
       "providersAccounts": "Banks & Treasury",

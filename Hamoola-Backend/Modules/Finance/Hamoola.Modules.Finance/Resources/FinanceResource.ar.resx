@@ -423,4 +423,10 @@
   <data name="Finance.SecurityDeposit.NoUncoveredClaim" xml:space="preserve">
     <value>لا توجد مطالبة غير مغطاة في هذه القضية لإجراء مراجعة عليها.</value>
   </data>
+  <data name="Finance.Escrow.DisputeLocked" xml:space="preserve">
+    <value>صرف أجرة النقل المحجوزة مقفل حالياً لوجود نزاع مفتوح على هذه الحمولة.</value>
+  </data>
+  <data name="Finance.Escrow.NotEligibleForRelease" xml:space="preserve">
+    <value>عملية الضمان المالي للحمولة غير مؤهلة للإفراج في مرحلتها الحالية.</value>
+  </data>
 </root>

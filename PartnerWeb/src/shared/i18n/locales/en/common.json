@@ -141,6 +141,7 @@
     "items": {
       "marketplaceLoads": "Marketplace Loads",
       "myBids": "My Bids",
+      "executionTrips": "Trips & Execution",
       "fleet": "Fleet & Drivers",
       "outboundLoads": "Client Loads",
       "wallet": "Wallet & Balances",

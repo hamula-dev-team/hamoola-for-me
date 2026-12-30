@@ -1,0 +1,111 @@
+{
+  "pageTitle": "Execution Control Tower & Post-Closure Claims",
+  "pageSubtitle": "Monitor active road trips, resolve exceptions, authorize SuperAdmin delivery overrides, and adjudicate PH09 claims.",
+  "breadcrumb": ["Loads & Marketplace", "Execution Control Tower"],
+  "tabs": {
+    "trips": "Active Trips",
+    "claims": "Post-Closure Claims"
+  },
+  "filters": {
+    "All": "All",
+    "PendingAssignment": "Pending Assignment",
+    "InTransit": "In Transit",
+    "ArrivedAtDropoff": "At Dropoff",
+    "DeliveryProofPending": "Awaiting Shipper Confirm",
+    "Completed": "Completed",
+    "exceptionsOnly": "Active Exceptions Only"
+  },
+  "searchPlaceholder": "Search load number, driver, plate, or claim code...",
+  "refresh": "Refresh",
+  "openLoad": "Open Load",
+  "cols": {
+    "load": "Load",
+    "parties": "Shipper / Carrier",
+    "driverVehicle": "Driver & Vehicle",
+    "status": "Execution Status",
+    "payout": "Net Payout",
+    "actions": "Action",
+    "claimCode": "Claim Code",
+    "category": "Category",
+    "claimStatus": "Stage",
+    "legalHold": "Legal Hold"
+  },
+  "statuses": {
+    "PendingAssignment": "Pending Assignment",
+    "Assigned": "Assigned",
+    "EnRouteToPickup": "En Route to Pickup",
+    "ArrivedAtPickup": "At Pickup",
+    "LoadingStarted": "Loading",
+    "InTransit": "In Transit",
+    "ArrivedAtDropoff": "At Dropoff",
+    "DeliveryProofPending": "Awaiting Shipper Confirm",
+    "Delivered": "Delivered",
+    "Completed": "Completed & Settled",
+    "CancelledByReversal": "Cancelled",
+    "TerminatedByAdmin": "Terminated"
+  },
+  "detail": {
+    "notInitialized": "Trip execution has not started yet because this load has no active funded award.",
+    "driverAndVehicle": "Assigned Driver & Vehicle",
+    "otpAudit": "Delivery OTP Audit Log (Plaintext Never Exposed)",
+    "otpAttempts": "Verification attempts: {{used}} / {{max}}",
+    "epodTitle": "Electronic Proof of Delivery Files",
+    "resolveExceptionTitle": "Resolve Active Exception",
+    "resolveNotesPlaceholder": "Document operational resolution notes (at least 5 characters)...",
+    "resolveCta": "Mark Exception Resolved",
+    "resolvedSuccess": "Active operational exception marked resolved.",
+    "overrideTitle": "SuperAdmin Delivery Override (Restricted)",
+    "overrideHint": "Completes delivery and releases freight escrow in one payout unless DisputeLocked is active.",
+    "overrideReasonPlaceholder": "Document formal audit reason for delivery override (at least 10 characters)...",
+    "overrideCta": "Approve Override & Release Payout",
+    "overrideSuccess": "SuperAdmin delivery override completed and payout released.",
+    "timelineTitle": "Immutable Execution Event Timeline"
+  },
+  "claims": {
+    "reviewCta": "Review & Decide",
+    "modalTitle": "Post-Closure Claim Investigation & Adjudication",
+    "legalHoldBadge": "Legal Hold Active",
+    "investigateSection": "Investigation & Preliminary Liability",
+    "investigationNotes": "Investigation Notes",
+    "liableParty": "Liable Party",
+    "saveInvestigation": "Save Investigation",
+    "decideSection": "Final Decision (SuperAdmin Only)",
+    "outcomeStatus": "Final Outcome Status",
+    "settlementChannel": "Settlement Channel",
+    "approvedAmount": "Approved Compensation Amount",
+    "decisionNotes": "Decision Rationale (min 10 chars)",
+    "submitDecision": "Finalize Claim Decision",
+    "investigatedSuccess": "Claim investigation saved.",
+    "decidedSuccess": "Final post-closure claim decision recorded.",
+    "statuses": {
+      "Filed": "Filed",
+      "UnderInvestigation": "Under Investigation",
+      "LiabilityDetermined": "Liability Determined",
+      "CompensationApproved": "Compensation Approved",
+      "SettledViaSecurityDeposit": "Settled via Security Deposit",
+      "SettledManually": "Settled Manually",
+      "RejectedClosed": "Rejected & Closed"
+    },
+    "categories": {
+      "CargoDamage": "Cargo Damage",
+      "CargoShortage": "Cargo Shortage",
+      "LateDeliveryPenalty": "Material Delay",
+      "DocumentDiscrepancy": "Document Discrepancy",
+      "OtherOperationalClaim": "Other Claim"
+    },
+    "liableParties": {
+      "None": "No Liability",
+      "Provider": "Winning Carrier",
+      "Owner": "Load Owner",
+      "Shared": "Shared Liability",
+      "ForceMajeure": "Force Majeure"
+    },
+    "channels": {
+      "SecurityDepositDeduction": "Security Deposit Deduction",
+      "ManualSettlement": "Manual Settlement",
+      "NoCompensation": "No Compensation"
+    }
+  },
+  "emptyTrips": "No execution trips match the active filters.",
+  "emptyClaims": "No post-closure claims match the active filters."
+}

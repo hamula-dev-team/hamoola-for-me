@@ -45,7 +45,10 @@ internal sealed class GovernancePolicyReader(IAdministrationDbContext db) : IGov
                 currentSettings.BiddingAntiSnipingExtendMinutes,
                 currentSettings.BiddingAntiSnipingMaxExtensions,
                 currentSettings.MaxPendingBidsPerTransportPartner,
-                currentSettings.MaxBulkLoadsPerBatch)
+                currentSettings.MaxBulkLoadsPerBatch,
+                currentSettings.NoShowGraceMinutes,
+                currentSettings.SettlementAutoConfirmHours,
+                currentSettings.DisputeClaimWindowHours)
             : new GovernanceSystemSettingsDto(
                 SettingsVersion: 1,
                 MinPickupLeadMinutes: 30,
@@ -76,7 +79,10 @@ internal sealed class GovernancePolicyReader(IAdministrationDbContext db) : IGov
                 BiddingAntiSnipingExtendMinutes: 0,
                 BiddingAntiSnipingMaxExtensions: 0,
                 MaxPendingBidsPerTransportPartner: 50,
-                MaxBulkLoadsPerBatch: 30);
+                MaxBulkLoadsPerBatch: 30,
+                NoShowGraceMinutes: 60,
+                SettlementAutoConfirmHours: 24,
+                DisputeClaimWindowHours: 72);
 
         var audiences = (await db.PublishingAudiencePolicies.AsNoTracking().OrderBy(x => x.SortOrder).ToListAsync(ct))
             .Select(MapMatrix)

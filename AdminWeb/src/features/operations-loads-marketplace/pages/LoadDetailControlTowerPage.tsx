@@ -15,6 +15,7 @@ import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { currenciesApi } from '../../currencies-pricing/index.ts';
+import { AdminLoadExecutionTab } from '../../operations-execution/index.ts';
 import { loadsMarketplaceApi } from '../api/loadsMarketplaceApi.ts';
 import { CargoAttachmentGallery } from '../components/CargoAttachmentGallery.tsx';
 import { LoadRouteMapCard } from '../components/LoadRouteMapCard.tsx';
@@ -27,13 +28,14 @@ import {
   type MarketplaceFieldError,
 } from '../types/loadsMarketplace.types.ts';
 
-type DetailTabKey = 'overview' | 'cargo' | 'cycles' | 'award' | 'media' | 'audit';
+type DetailTabKey = 'overview' | 'cargo' | 'cycles' | 'award' | 'execution' | 'media' | 'audit';
 
 const DETAIL_TABS: readonly DetailTabKey[] = [
   'overview',
   'cargo',
   'cycles',
   'award',
+  'execution',
   'media',
   'audit',
 ] as const;
@@ -52,6 +54,7 @@ function isDetailTab(v: string | null): v is DetailTabKey {
     v === 'cargo' ||
     v === 'cycles' ||
     v === 'award' ||
+    v === 'execution' ||
     v === 'media' ||
     v === 'audit'
   );
@@ -1174,7 +1177,22 @@ export function LoadDetailControlTowerPage() {
                   </section>
                 )}
 
-                {/* TAB 5: Real Photo Gallery & Documents */}
+                {/* TAB 5: Execution & ePOD (PH06-PH09) */}
+                {activeTab === 'execution' && (
+                  <AdminLoadExecutionTab
+                    loadId={load.loadId}
+                    onNotifySuccess={(msg) => pushToast('success', msg)}
+                    onNotifyError={(msg) => pushToast('error', msg)}
+                    onMutated={() => {
+                      void loadsMarketplaceApi
+                        .getLoadDetails(load.loadId)
+                        .then((fresh) => setLoad(fresh))
+                        .catch(() => {});
+                    }}
+                  />
+                )}
+
+                {/* TAB 6: Real Photo Gallery & Documents */}
                 {activeTab === 'media' && (
                   <CargoAttachmentGallery
                     loadId={load.loadId}

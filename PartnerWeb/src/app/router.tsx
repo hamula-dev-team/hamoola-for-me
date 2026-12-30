@@ -51,6 +51,14 @@ const MyBidsPage = lazy(async () => {
   const m = await import('../features/marketplace/index.ts');
   return { default: m.MyBidsPage };
 });
+const ExecutionTripsPage = lazy(async () => {
+  const m = await import('../features/execution/index.ts');
+  return { default: m.ExecutionTripsPage };
+});
+const TripExecutionRoomPage = lazy(async () => {
+  const m = await import('../features/execution/index.ts');
+  return { default: m.TripExecutionRoomPage };
+});
 const PartnerWalletPage = lazy(async () => {
   const m = await import('../features/wallet/index.ts');
   return { default: m.PartnerWalletPage };
@@ -224,6 +232,22 @@ export function AppRouter() {
             element={
               <RequireAuth>
                 <MyBidsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/execution"
+            element={
+              <RequireAuth>
+                <ExecutionTripsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/execution/:loadId"
+            element={
+              <RequireAuth>
+                <TripExecutionRoomPage />
               </RequireAuth>
             }
           />

@@ -6,6 +6,7 @@ import arAuth from './locales/ar/auth.json';
 import arCatalogs from './locales/ar/catalogs.json';
 import arCommon from './locales/ar/common.json';
 import arCurrencies from './locales/ar/currencies.json';
+import arExecution from './locales/ar/execution.json';
 import arGeography from './locales/ar/geography.json';
 import arIdentity from './locales/ar/identity.json';
 import arLedgerSagas from './locales/ar/ledgerSagas.json';
@@ -23,6 +24,7 @@ import enAuth from './locales/en/auth.json';
 import enCatalogs from './locales/en/catalogs.json';
 import enCommon from './locales/en/common.json';
 import enCurrencies from './locales/en/currencies.json';
+import enExecution from './locales/en/execution.json';
 import enGeography from './locales/en/geography.json';
 import enIdentity from './locales/en/identity.json';
 import enLedgerSagas from './locales/en/ledgerSagas.json';
@@ -72,6 +74,7 @@ void i18n.use(initReactI18next).init({
       identity: arIdentity,
       catalogs: arCatalogs,
       currencies: arCurrencies,
+      execution: arExecution,
       geography: arGeography,
       ledgerSagas: arLedgerSagas,
       loadsMarketplace: arLoadsMarketplace,
@@ -91,6 +94,7 @@ void i18n.use(initReactI18next).init({
       identity: enIdentity,
       catalogs: enCatalogs,
       currencies: enCurrencies,
+      execution: enExecution,
       geography: enGeography,
       ledgerSagas: enLedgerSagas,
       loadsMarketplace: enLoadsMarketplace,
@@ -114,6 +118,7 @@ void i18n.use(initReactI18next).init({
     'identity',
     'catalogs',
     'currencies',
+    'execution',
     'geography',
     'ledgerSagas',
     'loadsMarketplace',

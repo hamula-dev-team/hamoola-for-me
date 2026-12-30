@@ -58,6 +58,17 @@ public interface IFinanceEscrowGateway
         SetEscrowDisputeLockCommand command,
         CancellationToken ct = default) =>
         Task.FromResult(Result.Success());
+
+    /// <summary>
+    /// Atomically releases 100% of a funded freight escrow in a single payout to the winning
+    /// provider (net of provider commission) and credits platform revenue upon verified delivery (PH08).
+    /// Strictly fails closed when <c>IsDisputeLocked</c> is active.
+    /// </summary>
+    Task<Result<ReleaseEscrowToProviderResult>> ReleaseEscrowToProviderAsync(
+        ReleaseEscrowToProviderCommand command,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result<ReleaseEscrowToProviderResult>.Failure(
+            new DomainError("Finance.Escrow.ReleaseNotConfigured", ErrorKind.Unprocessable)));
 }
 
 /// <summary>Command to reserve 100% escrow funds atomically for an instant-funded award.</summary>
@@ -154,3 +165,20 @@ public sealed record SetEscrowDisputeLockCommand(
     Guid? DisputeId,
     Guid ActorUserId,
     string? ReasonNotes);
+
+public sealed record ReleaseEscrowToProviderCommand(
+    Guid EscrowOperationId,
+    Guid LoadId,
+    Guid LoadAwardId,
+    Guid WinningProviderAccountId,
+    Guid ReleasedByActorUserId,
+    string IdempotencyKey,
+    string? Notes);
+
+public sealed record ReleaseEscrowToProviderResult(
+    Guid EscrowOperationId,
+    Guid LedgerCommitId,
+    decimal ProviderNetPayoutAmount,
+    decimal PlatformFeeAmount,
+    string CurrencyCode,
+    DateTimeOffset ReleasedAtUtc);

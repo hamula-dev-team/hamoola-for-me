@@ -125,6 +125,14 @@ export const ADMIN_NAVIGATION_GROUPS: AdminNavGroup[] = [
         roles: ['SuperAdmin', 'Admin', 'FinanceAdmin'],
         implemented: true,
       },
+      {
+        id: 'execution-control-tower',
+        path: '/operations/execution',
+        labelKey: 'nav.items.executionControlTower',
+        icon: 'truck',
+        roles: ['SuperAdmin', 'Admin', 'FinanceAdmin'],
+        implemented: true,
+      },
     ],
   },
   {

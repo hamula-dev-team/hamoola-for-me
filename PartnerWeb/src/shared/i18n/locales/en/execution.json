@@ -1,0 +1,133 @@
+{
+  "navTitle": "Trips & Execution",
+  "pageTitle": "Trip Execution Workspace",
+  "pageSubtitle": "Assign drivers and vehicles, track road milestones, and submit ePOD + OTP for instant payout.",
+  "breadcrumbList": ["Operations", "Trips & Execution"],
+  "breadcrumbDetail": ["Operations", "Trips & Execution", "Execution Room"],
+  "openRoom": "Open Execution Room",
+  "backToTrips": "Back to Trips",
+  "searchPlaceholder": "Search by load number, driver name, or vehicle plate...",
+  "refresh": "Refresh",
+  "filters": {
+    "All": "All",
+    "PendingAssignment": "Pending Assignment",
+    "Assigned": "Assigned",
+    "InTransit": "In Transit",
+    "ArrivedAtDropoff": "At Dropoff",
+    "DeliveryProofPending": "Awaiting Shipper Confirm",
+    "Completed": "Completed"
+  },
+  "statuses": {
+    "PendingAssignment": "Pending Assignment",
+    "Assigned": "Assigned & Ready",
+    "EnRouteToPickup": "En Route to Pickup",
+    "ArrivedAtPickup": "Arrived at Pickup",
+    "LoadingStarted": "Loading Cargo",
+    "InTransit": "In Transit",
+    "ArrivedAtDropoff": "Arrived at Dropoff",
+    "DeliveryProofPending": "Awaiting Shipper Confirm",
+    "Delivered": "Delivered",
+    "Completed": "Completed & Settled",
+    "CancelledByReversal": "Cancelled by Reversal",
+    "TerminatedByAdmin": "Terminated by Admin"
+  },
+  "proofStatuses": {
+    "NotSubmitted": "Not Submitted",
+    "OtpIssued": "Delivery Code Active with Shipper",
+    "PendingShipperConfirmation": "Awaiting Shipper Confirmation",
+    "VerifiedByOtp": "Verified by OTP",
+    "ConfirmedByShipper": "Confirmed by Shipper",
+    "AutoConfirmed": "Auto-Confirmed",
+    "OverriddenBySuperAdmin": "Approved by SuperAdmin",
+    "Disputed": "Disputed"
+  },
+  "kpi": {
+    "totalTrips": "Total Trips",
+    "needsAssignment": "Needs Assignment",
+    "activeTransit": "Active on Road",
+    "activeExceptions": "Active Exceptions"
+  },
+  "reliability": {
+    "title": "Operational Reliability",
+    "verifiedSeparate": "Verified Account • Reliability is tracked separately from KYC",
+    "insufficientSample": "Metrics appear after {{min}} resolved trips (current: {{current}})",
+    "completionRate": "Completion Rate",
+    "cleanEpodRate": "Clean ePOD Rate",
+    "resolvedCount": "{{count}} resolved trips"
+  },
+  "assignment": {
+    "title": "Driver & Vehicle Assignment + Readiness Gate",
+    "reassignTitle": "Update Driver or Vehicle (Allowed Before Loading)",
+    "driverName": "Driver Full Name",
+    "driverPhone": "Driver Phone Number",
+    "vehiclePlate": "Vehicle Plate Number",
+    "notes": "Dispatch Notes (Optional)",
+    "readinessTitle": "5-Point Pre-Trip Readiness Checklist (All Required)",
+    "checks": {
+      "roadworthy": "Vehicle is mechanically roadworthy for the route",
+      "cargoMatch": "Truck and body specs match the cargo requirements",
+      "pickupContact": "Pickup contact details and window are verified",
+      "routeDocs": "Required route documents and permits are ready",
+      "driverFit": "Driver is verified and fit for safe duty"
+    },
+    "submitAssign": "Confirm Assignment & Readiness",
+    "submitReassign": "Save Updated Assignment",
+    "assignedSuccess": "Driver and vehicle assignment confirmed."
+  },
+  "milestones": {
+    "title": "Trip Execution Milestones",
+    "advanceLabel": "Advance to: {{next}}",
+    "notesPlaceholder": "Optional operational note for this milestone...",
+    "advancedSuccess": "Trip milestone updated.",
+    "reportException": "Report Delay or Exception",
+    "activeExceptionBadge": "Active Exception",
+    "disputePaused": "Payout release is paused while an active dispute or reversal is open."
+  },
+  "exceptions": {
+    "modalTitle": "Report Operational Delay or Exception",
+    "category": "Exception Type",
+    "summary": "Details & Expected Impact",
+    "summaryPlaceholder": "Describe the issue and expected resume time (at least 5 characters)...",
+    "submit": "Record Exception",
+    "reportedSuccess": "Operational exception recorded on the trip timeline.",
+    "codes": {
+      "MechanicalBreakdown": "Vehicle Mechanical Breakdown",
+      "RouteCheckpointDelay": "Checkpoint or Highway Congestion Delay",
+      "WeatherOrRoadClosure": "Weather or Road Closure",
+      "ReceiverUnavailable": "Consignee Unavailable at Site",
+      "LoadingBayDelay": "Loading or Unloading Bay Delay",
+      "CargoOrDocumentIssue": "Cargo or Waybill Discrepancy",
+      "OtherOperationalDelay": "Other Operational Delay"
+    }
+  },
+  "epod": {
+    "title": "Electronic Proof of Delivery (ePOD) & Handover OTP",
+    "uploadLabel": "Upload Delivery Photo or Signed Waybill (JPG, PNG, WebP, PDF)",
+    "uploading": "Uploading evidence...",
+    "uploadSuccess": "Delivery proof file saved.",
+    "filesEmpty": "Upload at least one delivery photo or signed receipt before submitting.",
+    "otpLabel": "6-Digit Delivery Code from Receiver",
+    "otpPlaceholder": "e.g. 482917",
+    "attemptsRemaining": "Remaining attempts: {{remaining}} of {{max}}",
+    "otpLocked": "Delivery code locked after max attempts; ask shipper to regenerate or confirm manually.",
+    "receiverName": "Receiver Name (Optional)",
+    "receiverPhone": "Receiver Phone (Optional)",
+    "deliveryNotes": "Delivery Notes",
+    "fallbackToggle": "Receiver code unavailable — submit ePOD for manual shipper confirmation",
+    "submitWithOtp": "Verify Delivery & Release Payout",
+    "submitFallback": "Submit ePOD for Shipper Confirmation",
+    "submittedSuccess": "Delivery proof submitted successfully.",
+    "settledTitle": "Delivery Verified & Single-Payout Released",
+    "netPayout": "Net Payout Credited to Wallet",
+    "platformFee": "Platform Commission",
+    "legalHoldBadge": "Evidence Legal Hold"
+  },
+  "timeline": {
+    "title": "Immutable Trip Execution Timeline",
+    "empty": "No execution events recorded yet."
+  },
+  "empty": {
+    "title": "No matching execution trips",
+    "description": "Funded awards will appear here so you can assign drivers, update road milestones, and submit delivery proof."
+  }
+}

@@ -21,6 +21,7 @@ import {
   ReversalRequestModal,
 } from '../components/AwardActionModals.tsx';
 import { LoadAttachmentsSection } from '../components/LoadAttachmentsSection.tsx';
+import { ShipperExecutionPanel } from '../components/ShipperExecutionPanel.tsx';
 import type {
   LoadAttachmentDto,
   LoadAwardDto,
@@ -1078,6 +1079,21 @@ export function ActiveLoadMarketplacePage() {
               )}
             </section>
             )}
+
+            {/* Live PH06-PH09 Execution, Delivery OTP, ePOD & Post-Closure Claims */}
+            {load &&
+              ['EscrowFunded', 'InTransit', 'Completed', 'Disputed'].includes(
+                load.loadStatus,
+              ) && (
+                <ShipperExecutionPanel
+                  loadId={load.loadId}
+                  actor={{ actorUserId, ownerAccountId }}
+                  lang={lang}
+                  onNotifySuccess={(msg) => pushToast('success', msg)}
+                  onNotifyError={(msg) => pushToast('error', msg)}
+                  onLifecycleMutated={() => void fetchOverview(false)}
+                />
+              )}
 
             {/* Published Load Attachments (Photos & Protected Documents) */}
             <section className="shipper-surface-card rounded-[16px] border border-line-subtle bg-surface p-5">

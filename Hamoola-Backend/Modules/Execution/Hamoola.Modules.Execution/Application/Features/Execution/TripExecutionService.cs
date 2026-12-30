@@ -1,0 +1,1631 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Execution;
+using Hamoola.BuildingBlocks.Finance;
+using Hamoola.BuildingBlocks.Governance;
+using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Marketplace;
+using Hamoola.BuildingBlocks.Results;
+using Hamoola.BuildingBlocks.Storage;
+using Hamoola.BuildingBlocks.TransportRequests;
+using Hamoola.Modules.Execution.Application.Abstractions;
+using Hamoola.Modules.Execution.Application.Features.Outbox;
+using Hamoola.Modules.Execution.Domain.Assignments;
+using Hamoola.Modules.Execution.Domain.Delivery;
+using Hamoola.Modules.Execution.Domain.Outbox;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hamoola.Modules.Execution.Application.Features.Execution;
+
+/// <summary>
+/// Orchestrates PH06-PH08 Trip Dispatch, C-Lite capacity commitment, sequential milestones,
+/// exception logging, salted SHA-256 OTP + ePOD verification, single-payout escrow release,
+/// and DEC-PROD-012 operational reliability metrics.
+/// </summary>
+internal sealed class TripExecutionService(
+    IExecutionDbContext db,
+    ICurrentActorContext actor,
+    IMarketplaceExecutionGateway marketplaceGateway,
+    IFinanceEscrowGateway financeEscrowGateway,
+    ITransportLoadOperationsGateway transportGateway,
+    IGovernancePolicyReader governancePolicyReader,
+    IAccountDisplayReader accountDisplayReader,
+    IFleetResourceReader fleetResourceReader,
+    IFileStorageService fileStorage,
+    IOtpSecretProtector otpProtector,
+    TimeProvider timeProvider)
+{
+    public const int MinimumTripsForReliability = 5;
+
+    private static readonly HashSet<string> AllowedExceptionCodes = new(StringComparer.Ordinal)
+    {
+        "MechanicalBreakdown",
+        "RouteCheckpointDelay",
+        "WeatherOrRoadClosure",
+        "ReceiverUnavailable",
+        "LoadingBayDelay",
+        "CargoOrDocumentIssue",
+        "OtherOperationalDelay",
+    };
+
+    public async Task<Result<(IReadOnlyList<TripAssignmentSummaryDto> Items, PaginationMeta Meta)>> ListMyAssignmentsAsync(
+        string? status,
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || !actor.AccountId.HasValue)
+        {
+            return Result<(IReadOnlyList<TripAssignmentSummaryDto>, PaginationMeta)>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var providerAccountId = actor.AccountId.Value;
+
+        // Lazily initialize assignment rows for any newly funded awards owned by this carrier.
+        var activeAwards = await marketplaceGateway.ListActiveFundedAwardsForProviderAsync(providerAccountId, ct);
+        foreach (var awardCtx in activeAwards)
+        {
+            await EnsureAssignmentInitializedAsync(awardCtx, ct);
+        }
+
+        var query = db.LoadAssignments
+            .AsNoTracking()
+            .Where(a => a.ProviderAccountId == providerAccountId);
+
+        if (!string.IsNullOrWhiteSpace(status) && !string.Equals(status, "All", StringComparison.OrdinalIgnoreCase))
+        {
+            var trimmed = status.Trim();
+            query = query.Where(a => a.ExecutionStatus == trimmed);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var q = search.Trim();
+            query = query.Where(a =>
+                a.PublicLoadNumber.Contains(q)
+                || (a.AssignedDriverName != null && a.AssignedDriverName.Contains(q))
+                || (a.AssignedVehiclePlate != null && a.AssignedVehiclePlate.Contains(q)));
+        }
+
+        var (p, ps) = PaginationMeta.Normalize(page, pageSize);
+        var total = await query.CountAsync(ct);
+        var rows = await query
+            .OrderByDescending(a => a.HasActiveException)
+            .ThenByDescending(a => a.ExecutionStatus == "PendingAssignment")
+            .ThenByDescending(a => a.UpdatedAtUtc)
+            .Skip((p - 1) * ps)
+            .Take(ps)
+            .ToListAsync(ct);
+
+        var items = await ProjectSummariesAsync(rows, ct);
+        return Result<(IReadOnlyList<TripAssignmentSummaryDto>, PaginationMeta)>.Success(
+            (items, new PaginationMeta(p, ps, total, p * ps < total)));
+    }
+
+    public async Task<Result<(IReadOnlyList<TripAssignmentSummaryDto> Items, PaginationMeta Meta)>> ListAdminAssignmentsAsync(
+        string? status,
+        bool? exceptionsOnly,
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        if (!IsAdminRole())
+        {
+            return Result<(IReadOnlyList<TripAssignmentSummaryDto>, PaginationMeta)>.Failure(
+                new DomainError("Execution.Access.AdminRequired", ErrorKind.Forbidden));
+        }
+
+        var query = db.LoadAssignments.AsNoTracking().AsQueryable();
+
+        if (exceptionsOnly == true)
+        {
+            query = query.Where(a => a.HasActiveException);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status) && !string.Equals(status, "All", StringComparison.OrdinalIgnoreCase))
+        {
+            var trimmed = status.Trim();
+            query = query.Where(a => a.ExecutionStatus == trimmed);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var q = search.Trim();
+            query = query.Where(a =>
+                a.PublicLoadNumber.Contains(q)
+                || (a.AssignedDriverName != null && a.AssignedDriverName.Contains(q))
+                || (a.AssignedVehiclePlate != null && a.AssignedVehiclePlate.Contains(q)));
+        }
+
+        var (p, ps) = PaginationMeta.Normalize(page, pageSize);
+        var total = await query.CountAsync(ct);
+        var rows = await query
+            .OrderByDescending(a => a.HasActiveException)
+            .ThenByDescending(a => a.ExecutionStatus == "DeliveryProofPending")
+            .ThenByDescending(a => a.UpdatedAtUtc)
+            .Skip((p - 1) * ps)
+            .Take(ps)
+            .ToListAsync(ct);
+
+        var items = await ProjectSummariesAsync(rows, ct);
+        return Result<(IReadOnlyList<TripAssignmentSummaryDto>, PaginationMeta)>.Success(
+            (items, new PaginationMeta(p, ps, total, p * ps < total)));
+    }
+
+    public async Task<Result<TripExecutionDetailDto>> GetExecutionByLoadAsync(
+        Guid loadId,
+        bool adminView,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        if (adminView && !IsAdminRole())
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Access.AdminRequired", ErrorKind.Forbidden));
+        }
+
+        var awardCtx = await marketplaceGateway.GetAwardContextByLoadAsync(loadId, ct);
+        var assignment = await db.LoadAssignments
+            .OrderByDescending(a => a.CreatedAtUtc)
+            .FirstOrDefaultAsync(a => a.LoadId == loadId, ct);
+
+        if (assignment is null)
+        {
+            if (awardCtx is null || awardCtx.AwardStatus == "CancelledByReversal")
+            {
+                return Result<TripExecutionDetailDto>.Failure(
+                    new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+            }
+
+            if (!adminView && !IsParty(awardCtx.OwnerAccountId, awardCtx.WinningProviderAccountId))
+            {
+                return Result<TripExecutionDetailDto>.Failure(
+                    new DomainError("Execution.Access.Forbidden", ErrorKind.Forbidden));
+            }
+
+            assignment = await EnsureAssignmentInitializedAsync(awardCtx, ct);
+        }
+        else if (!adminView && !IsParty(assignment.OwnerAccountId, assignment.ProviderAccountId))
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Access.Forbidden", ErrorKind.Forbidden));
+        }
+
+        return Result<TripExecutionDetailDto>.Success(
+            await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: !adminView && IsOwner(assignment.OwnerAccountId), ct));
+    }
+
+    public async Task<Result<ProviderFleetSnapshotDto>> GetMyFleetSnapshotAsync(CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || !actor.AccountId.HasValue)
+        {
+            return Result<ProviderFleetSnapshotDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var snapshot = await fleetResourceReader.GetProviderFleetSnapshotAsync(actor.AccountId.Value, ct);
+        return Result<ProviderFleetSnapshotDto>.Success(snapshot);
+    }
+
+    public async Task<Result<TripExecutionDetailDto>> AssignDriverAndVehicleAsync(
+        Guid loadId,
+        AssignDriverVehicleRequest request,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || !actor.AccountId.HasValue || !actor.ActorUserId.HasValue)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var awardCtx = await marketplaceGateway.GetAwardContextByLoadAsync(loadId, ct);
+        if (awardCtx is null || awardCtx.AwardStatus != "ActiveEscrowFunded")
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+        }
+
+        if (awardCtx.WinningProviderAccountId != actor.AccountId.Value)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Access.Forbidden", ErrorKind.Forbidden));
+        }
+
+        var assignment = await EnsureAssignmentInitializedAsync(awardCtx, ct);
+
+        if (request.ExpectedVersion.HasValue && assignment.ConcurrencyVersion != request.ExpectedVersion.Value)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var previousStatus = assignment.ExecutionStatus;
+        var isReassignment = assignment.AssignedAtUtc.HasValue;
+
+        var readiness = new ReadinessChecklistSnapshot(
+            request.VehicleRoadworthyConfirmed,
+            request.CargoSpecMatchedConfirmed,
+            request.PickupContactVerified,
+            request.RouteDocumentsReady,
+            request.DriverFitForDutyConfirmed);
+
+        var assignRes = assignment.AssignDriverAndVehicle(
+            request.DriverId,
+            request.DriverName,
+            request.DriverPhone,
+            request.VehicleId,
+            request.VehiclePlate,
+            request.TruckTypeId,
+            request.Notes,
+            readiness,
+            nowUtc);
+
+        if (!assignRes.IsSuccess)
+        {
+            return Result<TripExecutionDetailDto>.Failure(assignRes.Error!);
+        }
+
+        var commitment = await db.CapacityCommitments
+            .FirstOrDefaultAsync(c => c.AssignmentId == assignment.AssignmentId, ct);
+        commitment?.BindAssignedResources(request.DriverId, request.VehicleId, nowUtc);
+
+        db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+            assignment.AssignmentId,
+            assignment.LoadId,
+            isReassignment ? "DriverReassigned" : "DriverAssigned",
+            previousStatus,
+            assignment.ExecutionStatus,
+            actor.ActorUserId,
+            actor.AccountId,
+            "WinningProvider",
+            nowUtc,
+            eventCode: isReassignment ? "REASSIGNED" : "ASSIGNED",
+            eventNotes: $"{assignment.AssignedDriverName} • {assignment.AssignedVehiclePlate}" +
+                        (string.IsNullOrWhiteSpace(request.Notes) ? string.Empty : $" — {request.Notes.Trim()}")));
+
+        await db.SaveChangesAsync(ct);
+
+        return Result<TripExecutionDetailDto>.Success(
+            await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: false, ct));
+    }
+
+    public async Task<Result<TripExecutionDetailDto>> AdvanceMilestoneAsync(
+        Guid loadId,
+        AdvanceMilestoneRequest request,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || !actor.AccountId.HasValue || !actor.ActorUserId.HasValue)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var assignment = await db.LoadAssignments
+            .OrderByDescending(a => a.CreatedAtUtc)
+            .FirstOrDefaultAsync(a => a.LoadId == loadId, ct);
+        if (assignment is null)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+        }
+
+        if (assignment.ProviderAccountId != actor.AccountId.Value)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Access.Forbidden", ErrorKind.Forbidden));
+        }
+
+        if (request.ExpectedVersion.HasValue && assignment.ConcurrencyVersion != request.ExpectedVersion.Value)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+        }
+
+        var target = (request.TargetStatus ?? string.Empty).Trim();
+        var prevStatus = assignment.ExecutionStatus;
+        var nowUtc = timeProvider.GetUtcNow();
+
+        var advRes = assignment.AdvanceMilestone(target, nowUtc);
+        if (!advRes.IsSuccess)
+        {
+            return Result<TripExecutionDetailDto>.Failure(advRes.Error!);
+        }
+
+        db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+            assignment.AssignmentId,
+            assignment.LoadId,
+            "StatusChanged",
+            prevStatus,
+            assignment.ExecutionStatus,
+            actor.ActorUserId,
+            actor.AccountId,
+            "WinningProvider",
+            nowUtc,
+            eventCode: target,
+            eventNotes: request.Notes,
+            latitude: request.Latitude,
+            longitude: request.Longitude));
+
+        // When arriving at dropoff, issue fresh salted SHA-256 Delivery OTP for exclusive owner reveal.
+        if (target == "ArrivedAtDropoff")
+        {
+            var proof = await EnsureDeliveryProofAsync(assignment, nowUtc, ct);
+            if (string.IsNullOrWhiteSpace(proof.OtpHashSha256))
+            {
+                IssueFreshOtp(proof, nowUtc);
+                db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+                    assignment.AssignmentId,
+                    assignment.LoadId,
+                    "OtpGenerated",
+                    assignment.ExecutionStatus,
+                    assignment.ExecutionStatus,
+                    actor.ActorUserId,
+                    actor.AccountId,
+                    "System",
+                    nowUtc,
+                    eventCode: "DELIVERY_OTP_ISSUED",
+                    eventNotes: "6-digit delivery OTP issued for load owner verification."));
+            }
+        }
+
+        // Queue reliable outbox sync to TransportRequests when cargo departs pickup (InTransit).
+        if (target == "InTransit")
+        {
+            db.OutboxMessages.Add(ExecutionOutboxMessage.CreatePending(
+                ExecutionOutboxDispatcher.LoadStatusSyncEventType,
+                "LoadAssignment",
+                assignment.AssignmentId,
+                JsonSerializer.Serialize(new ExecutionLoadStatusSyncPayload(
+                    assignment.LoadId,
+                    "InTransit",
+                    actor.ActorUserId,
+                    "PartnerDispatcher",
+                    "EXECUTION_IN_TRANSIT",
+                    "Carrier confirmed cargo loaded and departed pickup.")),
+                nowUtc,
+                idempotencyKey: $"exec-intransit:{assignment.AssignmentId:N}"));
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        // Best-effort immediate status sync so Shipper/Admin dashboards reflect InTransit instantly.
+        if (target == "InTransit")
+        {
+            await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
+                assignment.LoadId,
+                "InTransit",
+                null,
+                actor.ActorUserId,
+                "PartnerDispatcher",
+                "EXECUTION_IN_TRANSIT",
+                "Carrier confirmed cargo loaded and departed pickup."), ct);
+        }
+
+        var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, ct);
+        return Result<TripExecutionDetailDto>.Success(
+            await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: false, ct));
+    }
+
+    public async Task<Result<TripExecutionDetailDto>> ReportExceptionAsync(
+        Guid loadId,
+        ReportExecutionExceptionRequest request,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || !actor.AccountId.HasValue || !actor.ActorUserId.HasValue)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.ExceptionCode) || !AllowedExceptionCodes.Contains(request.ExceptionCode.Trim()))
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Milestone.ExceptionCodeRequired", ErrorKind.Validation));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Summary) || request.Summary.Trim().Length < 5)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Milestone.NotesRequired", ErrorKind.Validation));
+        }
+
+        var assignment = await db.LoadAssignments
+            .OrderByDescending(a => a.CreatedAtUtc)
+            .FirstOrDefaultAsync(a => a.LoadId == loadId, ct);
+        if (assignment is null)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+        }
+
+        if (assignment.ProviderAccountId != actor.AccountId.Value)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Access.Forbidden", ErrorKind.Forbidden));
+        }
+
+        if (assignment.ExecutionStatus is "Completed" or "CancelledByReversal" or "TerminatedByAdmin")
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Milestone.InvalidTransition", ErrorKind.Conflict));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        assignment.RecordException(request.ExceptionCode, request.Summary, nowUtc);
+        db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+            assignment.AssignmentId,
+            assignment.LoadId,
+            "ExceptionReported",
+            assignment.ExecutionStatus,
+            assignment.ExecutionStatus,
+            actor.ActorUserId,
+            actor.AccountId,
+            "WinningProvider",
+            nowUtc,
+            eventCode: request.ExceptionCode,
+            eventNotes: request.Summary,
+            latitude: request.Latitude,
+            longitude: request.Longitude));
+
+        await db.SaveChangesAsync(ct);
+
+        var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, ct);
+        return Result<TripExecutionDetailDto>.Success(
+            await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: false, ct));
+    }
+
+    public async Task<Result<TripExecutionDetailDto>> ResolveExceptionByAdminAsync(
+        Guid loadId,
+        ResolveExecutionExceptionRequest request,
+        CancellationToken ct = default)
+    {
+        if (!IsAdminRole() || !actor.ActorUserId.HasValue)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Access.AdminRequired", ErrorKind.Forbidden));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.ResolutionNotes) || request.ResolutionNotes.Trim().Length < 5)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Milestone.NotesRequired", ErrorKind.Validation));
+        }
+
+        var assignment = await db.LoadAssignments
+            .OrderByDescending(a => a.CreatedAtUtc)
+            .FirstOrDefaultAsync(a => a.LoadId == loadId, ct);
+        if (assignment is null)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        assignment.ResolveActiveException(nowUtc);
+        db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+            assignment.AssignmentId,
+            assignment.LoadId,
+            "ExceptionResolved",
+            assignment.ExecutionStatus,
+            assignment.ExecutionStatus,
+            actor.ActorUserId,
+            actor.AccountId,
+            ResolveAdminActorRole(),
+            nowUtc,
+            eventCode: "EXCEPTION_RESOLVED",
+            eventNotes: request.ResolutionNotes));
+
+        await db.SaveChangesAsync(ct);
+
+        var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, ct);
+        return Result<TripExecutionDetailDto>.Success(
+            await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: false, ct));
+    }
+
+    public async Task<Result<DeliveryEvidenceFileDto>> UploadEpodFileAsync(
+        Guid loadId,
+        string originalFileName,
+        string declaredMimeType,
+        ReadOnlyMemory<byte> content,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || !actor.AccountId.HasValue || !actor.ActorUserId.HasValue)
+        {
+            return Result<DeliveryEvidenceFileDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var assignment = await db.LoadAssignments
+            .OrderByDescending(a => a.CreatedAtUtc)
+            .FirstOrDefaultAsync(a => a.LoadId == loadId, ct);
+        if (assignment is null)
+        {
+            return Result<DeliveryEvidenceFileDto>.Failure(
+                new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+        }
+
+        if (assignment.ProviderAccountId != actor.AccountId.Value && !IsAdminRole())
+        {
+            return Result<DeliveryEvidenceFileDto>.Failure(
+                new DomainError("Execution.Access.Forbidden", ErrorKind.Forbidden));
+        }
+
+        if (assignment.ExecutionStatus is not ("ArrivedAtDropoff" or "DeliveryProofPending" or "InTransit"))
+        {
+            return Result<DeliveryEvidenceFileDto>.Failure(
+                new DomainError("Execution.Delivery.NotAtDropoff", ErrorKind.Conflict));
+        }
+
+        if (content.Length == 0
+            || content.Length > fileStorage.MaxFileSizeBytes
+            || !fileStorage.IsAllowedDocumentPayload(content.Span, declaredMimeType, out var normalizedMime, out _))
+        {
+            return Result<DeliveryEvidenceFileDto>.Failure(
+                new DomainError("Execution.Delivery.InvalidFile", ErrorKind.Validation));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var proof = await EnsureDeliveryProofAsync(assignment, nowUtc, ct);
+        var fileId = Guid.CreateVersion7();
+        var hash = Convert.ToHexString(SHA256.HashData(content.Span));
+
+        var stored = await fileStorage.SaveVerificationDocumentAsync(
+            actor.ActorUserId.Value,
+            assignment.AssignmentId,
+            $"epod_{fileId:N}",
+            normalizedMime,
+            content,
+            ct);
+
+        var fileRef = new DeliveryEvidenceFileRef(
+            fileId,
+            string.IsNullOrWhiteSpace(originalFileName) ? $"epod-{fileId:N}" : Path.GetFileName(originalFileName.Trim()),
+            stored.MimeType,
+            stored.SizeBytes,
+            stored.StorageKey,
+            hash,
+            nowUtc,
+            actor.ActorUserId.Value,
+            LegalHoldActive: false);
+
+        proof.AddEvidenceFile(fileRef, nowUtc);
+        db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+            assignment.AssignmentId,
+            assignment.LoadId,
+            "EpodFileUploaded",
+            assignment.ExecutionStatus,
+            assignment.ExecutionStatus,
+            actor.ActorUserId,
+            actor.AccountId,
+            IsAdminRole() ? ResolveAdminActorRole() : "WinningProvider",
+            nowUtc,
+            eventCode: "EPOD_FILE_UPLOADED",
+            eventNotes: fileRef.FileName));
+
+        await db.SaveChangesAsync(ct);
+
+        return Result<DeliveryEvidenceFileDto>.Success(new DeliveryEvidenceFileDto(
+            fileRef.FileId,
+            fileRef.FileName,
+            fileRef.MimeType,
+            fileRef.FileSizeBytes,
+            fileRef.UploadedAtUtc,
+            fileRef.LegalHoldActive));
+    }
+
+    public async Task<Result<RetrievedFileStream>> DownloadEpodFileAsync(
+        Guid loadId,
+        Guid fileId,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated)
+        {
+            return Result<RetrievedFileStream>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var assignment = await db.LoadAssignments
+            .AsNoTracking()
+            .OrderByDescending(a => a.CreatedAtUtc)
+            .FirstOrDefaultAsync(a => a.LoadId == loadId, ct);
+        if (assignment is null)
+        {
+            return Result<RetrievedFileStream>.Failure(
+                new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+        }
+
+        if (!IsAdminRole() && !IsParty(assignment.OwnerAccountId, assignment.ProviderAccountId))
+        {
+            return Result<RetrievedFileStream>.Failure(
+                new DomainError("Execution.Access.Forbidden", ErrorKind.Forbidden));
+        }
+
+        var proof = await db.DeliveryProofs
+            .AsNoTracking()
+            .FirstOrDefaultAsync(d => d.AssignmentId == assignment.AssignmentId, ct);
+
+        var fileRef = proof?.ParseEvidenceFiles().FirstOrDefault(f => f.FileId == fileId);
+        if (fileRef is null)
+        {
+            return Result<RetrievedFileStream>.Failure(
+                new DomainError("Execution.Delivery.FileNotFound", ErrorKind.NotFound));
+        }
+
+        var stream = await fileStorage.OpenReadAsync(fileRef.StorageKey, ct);
+        if (stream is null)
+        {
+            return Result<RetrievedFileStream>.Failure(
+                new DomainError("Execution.Delivery.FileNotFound", ErrorKind.NotFound));
+        }
+
+        return Result<RetrievedFileStream>.Success(new RetrievedFileStream(
+            stream.Content,
+            fileRef.MimeType,
+            fileRef.FileName));
+    }
+
+    public async Task<Result<TripExecutionDetailDto>> RegenerateOwnerOtpAsync(
+        Guid loadId,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || !actor.AccountId.HasValue || !actor.ActorUserId.HasValue)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var assignment = await db.LoadAssignments
+            .OrderByDescending(a => a.CreatedAtUtc)
+            .FirstOrDefaultAsync(a => a.LoadId == loadId, ct);
+        if (assignment is null)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+        }
+
+        if (assignment.OwnerAccountId != actor.AccountId.Value)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Access.Forbidden", ErrorKind.Forbidden));
+        }
+
+        if (assignment.ExecutionStatus is not ("ArrivedAtDropoff" or "DeliveryProofPending"))
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Delivery.NotAtDropoff", ErrorKind.Conflict));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var proof = await EnsureDeliveryProofAsync(assignment, nowUtc, ct);
+        if (proof.EscrowReleaseCommitId.HasValue)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Delivery.AlreadySettled", ErrorKind.Conflict));
+        }
+
+        IssueFreshOtp(proof, nowUtc);
+        db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+            assignment.AssignmentId,
+            assignment.LoadId,
+            "OtpRegenerated",
+            assignment.ExecutionStatus,
+            assignment.ExecutionStatus,
+            actor.ActorUserId,
+            actor.AccountId,
+            "LoadOwner",
+            nowUtc,
+            eventCode: "DELIVERY_OTP_REGENERATED",
+            eventNotes: "Load owner issued a fresh 6-digit delivery confirmation code."));
+
+        await db.SaveChangesAsync(ct);
+
+        var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, ct);
+        return Result<TripExecutionDetailDto>.Success(
+            await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: true, ct));
+    }
+
+    public async Task<Result<TripExecutionDetailDto>> SubmitDeliveryProofAsync(
+        Guid loadId,
+        SubmitDeliveryProofRequest request,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || !actor.AccountId.HasValue || !actor.ActorUserId.HasValue)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        return await db.ExecuteWithAdvisoryLockAsync(
+            $"execution:delivery:{loadId:N}",
+            async token =>
+            {
+                var assignment = await db.LoadAssignments
+                    .OrderByDescending(a => a.CreatedAtUtc)
+                    .FirstOrDefaultAsync(a => a.LoadId == loadId, token);
+                if (assignment is null)
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+                }
+
+                if (assignment.ProviderAccountId != actor.AccountId.Value)
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Access.Forbidden", ErrorKind.Forbidden));
+                }
+
+                if (assignment.ExecutionStatus == "Completed")
+                {
+                    var settledCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, token);
+                    return Result<TripExecutionDetailDto>.Success(
+                        await BuildDetailDtoAsync(assignment, settledCtx, revealOwnerOtp: false, token));
+                }
+
+                if (assignment.ExecutionStatus is not ("ArrivedAtDropoff" or "DeliveryProofPending"))
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Delivery.NotAtDropoff", ErrorKind.Conflict));
+                }
+
+                var nowUtc = timeProvider.GetUtcNow();
+                var proof = await EnsureDeliveryProofAsync(assignment, nowUtc, token);
+
+                if (proof.ParseEvidenceFiles().Count == 0)
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Delivery.EvidenceRequired", ErrorKind.Validation));
+                }
+
+                var hasOtpCandidate = !string.IsNullOrWhiteSpace(request.OtpCode);
+                if (!hasOtpCandidate && !request.SubmitWithoutOtpFallback)
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Delivery.OtpRequiredOrFallback", ErrorKind.Validation));
+                }
+
+                var settings = (await governancePolicyReader.GetPublishingContextAsync(token)).SystemSettings;
+                var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, token);
+                if (awardCtx is null)
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+                }
+
+                if (hasOtpCandidate)
+                {
+                    var otpRes = proof.VerifyOtpCode(request.OtpCode!, actor.ActorUserId.Value, nowUtc);
+                    if (!otpRes.IsSuccess)
+                    {
+                        db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+                            assignment.AssignmentId,
+                            assignment.LoadId,
+                            "OtpFailedAttempt",
+                            assignment.ExecutionStatus,
+                            assignment.ExecutionStatus,
+                            actor.ActorUserId,
+                            actor.AccountId,
+                            "WinningProvider",
+                            nowUtc,
+                            eventCode: otpRes.Error!.Code,
+                            eventNotes: $"Attempt {proof.OtpAttemptCount}/{proof.OtpMaxAttempts}"));
+                        await db.SaveChangesAsync(token);
+                        return Result<TripExecutionDetailDto>.Failure(otpRes.Error!);
+                    }
+
+                    db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+                        assignment.AssignmentId,
+                        assignment.LoadId,
+                        "OtpVerified",
+                        assignment.ExecutionStatus,
+                        assignment.ExecutionStatus,
+                        actor.ActorUserId,
+                        actor.AccountId,
+                        "WinningProvider",
+                        nowUtc,
+                        eventCode: "OTP_VERIFIED",
+                        eventNotes: "Receiver delivery OTP matched salted SHA-256 digest."));
+                }
+
+                proof.RecordSubmission(
+                    request.ReceiverName,
+                    request.ReceiverPhone,
+                    request.DeliveryNotes,
+                    actor.ActorUserId.Value,
+                    verifiedByOtp: hasOtpCandidate,
+                    nowUtc,
+                    settings.SettlementAutoConfirmHours);
+
+                db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+                    assignment.AssignmentId,
+                    assignment.LoadId,
+                    "EpodSubmitted",
+                    assignment.ExecutionStatus,
+                    hasOtpCandidate ? "Delivered" : "DeliveryProofPending",
+                    actor.ActorUserId,
+                    actor.AccountId,
+                    "WinningProvider",
+                    nowUtc,
+                    eventCode: hasOtpCandidate ? "EPOD_WITH_OTP" : "EPOD_PENDING_SHIPPER",
+                    eventNotes: request.DeliveryNotes));
+
+                // Dual-Mode Policy: Valid OTP immediately attempts Single-Payout Escrow Release unless DisputeLocked.
+                if (hasOtpCandidate)
+                {
+                    if (awardCtx.HasOpenDispute || awardCtx.HasActiveReversal)
+                    {
+                        assignment.MarkDeliveryProofPending(nowUtc);
+                        await db.SaveChangesAsync(token);
+                        return Result<TripExecutionDetailDto>.Failure(
+                            new DomainError("Execution.Delivery.BlockedByDisputeOrReversal", ErrorKind.Conflict));
+                    }
+
+                    var idemKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                        ? $"exec-release:otp:{assignment.AssignmentId:N}"
+                        : request.IdempotencyKey.Trim();
+
+                    var releaseRes = await SettleAndCompleteAsync(
+                        assignment,
+                        proof,
+                        awardCtx,
+                        finalProofStatus: "VerifiedByOtp",
+                        confirmedByActorId: actor.ActorUserId.Value,
+                        confirmedByRole: "WinningProvider",
+                        idempotencyKey: idemKey,
+                        overrideReason: null,
+                        nowUtc,
+                        token);
+
+                    if (!releaseRes.IsSuccess)
+                    {
+                        // Persist verified OTP + DeliveryProofPending so progress is never lost if Finance blocks on DisputeLock.
+                        assignment.MarkDeliveryProofPending(nowUtc);
+                        await db.SaveChangesAsync(token);
+                        return Result<TripExecutionDetailDto>.Failure(releaseRes.Error!);
+                    }
+                }
+                else
+                {
+                    assignment.MarkDeliveryProofPending(nowUtc);
+                    await db.SaveChangesAsync(token);
+                }
+
+                return Result<TripExecutionDetailDto>.Success(
+                    await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: false, token));
+            },
+            shouldCommit: _ => true, // Failed OTP attempt counts must persist inside the transaction.
+            ct);
+    }
+
+    public async Task<Result<TripExecutionDetailDto>> ConfirmDeliveryByShipperAsync(
+        Guid loadId,
+        ConfirmShipperDeliveryRequest request,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || !actor.AccountId.HasValue || !actor.ActorUserId.HasValue)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        return await db.ExecuteWithAdvisoryLockAsync(
+            $"execution:delivery:{loadId:N}",
+            async token =>
+            {
+                var assignment = await db.LoadAssignments
+                    .OrderByDescending(a => a.CreatedAtUtc)
+                    .FirstOrDefaultAsync(a => a.LoadId == loadId, token);
+                if (assignment is null)
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+                }
+
+                if (assignment.OwnerAccountId != actor.AccountId.Value)
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Access.Forbidden", ErrorKind.Forbidden));
+                }
+
+                if (assignment.ExecutionStatus == "Completed")
+                {
+                    var doneCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, token);
+                    return Result<TripExecutionDetailDto>.Success(
+                        await BuildDetailDtoAsync(assignment, doneCtx, revealOwnerOtp: false, token));
+                }
+
+                if (assignment.ExecutionStatus is not ("DeliveryProofPending" or "ArrivedAtDropoff"))
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Delivery.NotPendingConfirmation", ErrorKind.Conflict));
+                }
+
+                var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, token);
+                if (awardCtx is null)
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+                }
+
+                if (awardCtx.HasOpenDispute || awardCtx.HasActiveReversal)
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Delivery.BlockedByDisputeOrReversal", ErrorKind.Conflict));
+                }
+
+                var nowUtc = timeProvider.GetUtcNow();
+                var proof = await EnsureDeliveryProofAsync(assignment, nowUtc, token);
+
+                db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+                    assignment.AssignmentId,
+                    assignment.LoadId,
+                    "ShipperConfirmedDelivery",
+                    assignment.ExecutionStatus,
+                    "Completed",
+                    actor.ActorUserId,
+                    actor.AccountId,
+                    "LoadOwner",
+                    nowUtc,
+                    eventCode: "SHIPPER_CONFIRMED",
+                    eventNotes: request.ConfirmationNotes));
+
+                var idemKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                    ? $"exec-release:shipper:{assignment.AssignmentId:N}"
+                    : request.IdempotencyKey.Trim();
+
+                var releaseRes = await SettleAndCompleteAsync(
+                    assignment,
+                    proof,
+                    awardCtx,
+                    finalProofStatus: "ConfirmedByShipper",
+                    confirmedByActorId: actor.ActorUserId.Value,
+                    confirmedByRole: "LoadOwner",
+                    idempotencyKey: idemKey,
+                    overrideReason: null,
+                    nowUtc,
+                    token);
+
+                if (!releaseRes.IsSuccess)
+                {
+                    return Result<TripExecutionDetailDto>.Failure(releaseRes.Error!);
+                }
+
+                return Result<TripExecutionDetailDto>.Success(
+                    await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: false, token));
+            },
+            shouldCommit: r => r.IsSuccess,
+            ct);
+    }
+
+    public async Task<Result<TripExecutionDetailDto>> OverrideDeliveryBySuperAdminAsync(
+        Guid loadId,
+        AdminDeliveryOverrideRequest request,
+        CancellationToken ct = default)
+    {
+        if (!IsSuperAdmin() || !actor.ActorUserId.HasValue)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Access.SuperAdminRequired", ErrorKind.Forbidden));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.OverrideReason) || request.OverrideReason.Trim().Length < 10)
+        {
+            return Result<TripExecutionDetailDto>.Failure(
+                new DomainError("Execution.Delivery.OverrideReasonRequired", ErrorKind.Validation));
+        }
+
+        return await db.ExecuteWithAdvisoryLockAsync(
+            $"execution:delivery:{loadId:N}",
+            async token =>
+            {
+                var assignment = await db.LoadAssignments
+                    .OrderByDescending(a => a.CreatedAtUtc)
+                    .FirstOrDefaultAsync(a => a.LoadId == loadId, token);
+                if (assignment is null)
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+                }
+
+                if (assignment.ExecutionStatus == "Completed")
+                {
+                    var doneCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, token);
+                    return Result<TripExecutionDetailDto>.Success(
+                        await BuildDetailDtoAsync(assignment, doneCtx, revealOwnerOtp: false, token));
+                }
+
+                var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, token);
+                if (awardCtx is null)
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+                }
+
+                if (awardCtx.HasOpenDispute || awardCtx.HasActiveReversal)
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Delivery.BlockedByDisputeOrReversal", ErrorKind.Conflict));
+                }
+
+                var nowUtc = timeProvider.GetUtcNow();
+                var proof = await EnsureDeliveryProofAsync(assignment, nowUtc, token);
+
+                db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+                    assignment.AssignmentId,
+                    assignment.LoadId,
+                    "AdminDeliveryOverride",
+                    assignment.ExecutionStatus,
+                    "Completed",
+                    actor.ActorUserId,
+                    actor.AccountId,
+                    "SuperAdmin",
+                    nowUtc,
+                    eventCode: "SUPERADMIN_DELIVERY_OVERRIDE",
+                    eventNotes: request.OverrideReason));
+
+                var idemKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                    ? $"exec-release:override:{assignment.AssignmentId:N}"
+                    : request.IdempotencyKey.Trim();
+
+                var releaseRes = await SettleAndCompleteAsync(
+                    assignment,
+                    proof,
+                    awardCtx,
+                    finalProofStatus: "OverriddenBySuperAdmin",
+                    confirmedByActorId: actor.ActorUserId.Value,
+                    confirmedByRole: "SuperAdmin",
+                    idempotencyKey: idemKey,
+                    overrideReason: request.OverrideReason,
+                    nowUtc,
+                    token);
+
+                if (!releaseRes.IsSuccess)
+                {
+                    return Result<TripExecutionDetailDto>.Failure(releaseRes.Error!);
+                }
+
+                return Result<TripExecutionDetailDto>.Success(
+                    await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: false, token));
+            },
+            shouldCommit: r => r.IsSuccess,
+            ct);
+    }
+
+    public async Task<Result<CarrierReliabilityDto>> GetCarrierReliabilityAsync(
+        Guid providerAccountId,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated)
+        {
+            return Result<CarrierReliabilityDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        return Result<CarrierReliabilityDto>.Success(await ComputeCarrierReliabilityAsync(providerAccountId, ct));
+    }
+
+    internal async Task<CarrierReliabilityDto> ComputeCarrierReliabilityAsync(
+        Guid providerAccountId,
+        CancellationToken ct)
+    {
+        var assignments = await db.LoadAssignments
+            .AsNoTracking()
+            .Where(a => a.ProviderAccountId == providerAccountId
+                     && (a.ExecutionStatus == "Completed"
+                         || a.ExecutionStatus == "CancelledByReversal"
+                         || a.ExecutionStatus == "TerminatedByAdmin")
+                     && a.FaultAttribution != "ForceMajeure")
+            .Select(a => new { a.AssignmentId, a.ExecutionStatus, a.FaultAttribution })
+            .ToListAsync(ct);
+
+        var resolvedCount = assignments.Count;
+        var completedIds = assignments.Where(a => a.ExecutionStatus == "Completed").Select(a => a.AssignmentId).ToArray();
+        var completedCount = completedIds.Length;
+        var providerFaultCancels = assignments.Count(a =>
+            a.ExecutionStatus is "CancelledByReversal" or "TerminatedByAdmin"
+            && a.FaultAttribution is "Provider" or "Shared");
+
+        var cleanEpodCount = completedIds.Length == 0
+            ? 0
+            : await db.DeliveryProofs
+                .AsNoTracking()
+                .CountAsync(p => completedIds.Contains(p.AssignmentId)
+                              && (p.ProofStatus == "VerifiedByOtp"
+                                  || p.ProofStatus == "ConfirmedByShipper"
+                                  || p.ProofStatus == "AutoConfirmed"), ct);
+
+        var faultClaimsCount = await db.PostClosureClaims
+            .AsNoTracking()
+            .CountAsync(c => c.AgainstAccountId == providerAccountId
+                          && (c.LiableParty == "Provider" || c.LiableParty == "Shared")
+                          && (c.ClaimStatus == "LiabilityDetermined"
+                              || c.ClaimStatus == "CompensationApproved"
+                              || c.ClaimStatus == "SettledViaSecurityDeposit"
+                              || c.ClaimStatus == "SettledManually"), ct);
+
+        var sufficient = resolvedCount >= MinimumTripsForReliability;
+        decimal? completionRate = sufficient && resolvedCount > 0
+            ? decimal.Round((decimal)completedCount / resolvedCount * 100m, 1, MidpointRounding.AwayFromZero)
+            : null;
+        decimal? cleanEpodRate = sufficient && completedCount > 0
+            ? decimal.Round((decimal)cleanEpodCount / completedCount * 100m, 1, MidpointRounding.AwayFromZero)
+            : null;
+
+        return new CarrierReliabilityDto(
+            providerAccountId,
+            resolvedCount,
+            completedCount,
+            providerFaultCancels,
+            cleanEpodCount,
+            faultClaimsCount,
+            MinimumTripsForReliability,
+            sufficient,
+            completionRate,
+            cleanEpodRate);
+    }
+
+    private async Task<Result> SettleAndCompleteAsync(
+        LoadAssignment assignment,
+        DeliveryProof proof,
+        AwardExecutionContextDto awardCtx,
+        string finalProofStatus,
+        Guid confirmedByActorId,
+        string confirmedByRole,
+        string idempotencyKey,
+        string? overrideReason,
+        DateTimeOffset nowUtc,
+        CancellationToken ct)
+    {
+        var escrowReleaseRes = await financeEscrowGateway.ReleaseEscrowToProviderAsync(
+            new ReleaseEscrowToProviderCommand(
+                EscrowOperationId: assignment.EscrowOperationId,
+                LoadId: assignment.LoadId,
+                LoadAwardId: assignment.AwardId,
+                WinningProviderAccountId: assignment.ProviderAccountId,
+                ReleasedByActorUserId: confirmedByActorId,
+                IdempotencyKey: idempotencyKey,
+                Notes: overrideReason ?? $"Verified delivery ({finalProofStatus}) for {assignment.PublicLoadNumber}"),
+            ct);
+
+        if (!escrowReleaseRes.IsSuccess)
+        {
+            return Result.Failure(escrowReleaseRes.Error!);
+        }
+
+        var released = escrowReleaseRes.Value!;
+        proof.MarkSettled(
+            finalProofStatus,
+            confirmedByActorId,
+            confirmedByRole,
+            idempotencyKey,
+            released.LedgerCommitId,
+            released.ProviderNetPayoutAmount,
+            released.PlatformFeeAmount,
+            released.CurrencyCode,
+            nowUtc,
+            overrideReason);
+
+        var completeRes = assignment.MarkCompleted(nowUtc);
+        if (!completeRes.IsSuccess)
+        {
+            return completeRes;
+        }
+
+        var commitment = await db.CapacityCommitments
+            .FirstOrDefaultAsync(c => c.AssignmentId == assignment.AssignmentId, ct);
+        commitment?.Release("ReleasedOnCompletion", "Trip completed and escrow released.", nowUtc);
+
+        db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+            assignment.AssignmentId,
+            assignment.LoadId,
+            "EscrowReleased",
+            "Delivered",
+            "Completed",
+            confirmedByActorId,
+            actor.AccountId,
+            confirmedByRole,
+            nowUtc,
+            eventCode: "SINGLE_PAYOUT_RELEASED",
+            eventNotes: $"Net payout {released.ProviderNetPayoutAmount:0.##} {released.CurrencyCode} released (commit {released.LedgerCommitId:N})."));
+
+        db.OutboxMessages.Add(ExecutionOutboxMessage.CreatePending(
+            ExecutionOutboxDispatcher.LoadStatusSyncEventType,
+            "LoadAssignment",
+            assignment.AssignmentId,
+            JsonSerializer.Serialize(new ExecutionLoadStatusSyncPayload(
+                assignment.LoadId,
+                "Completed",
+                confirmedByActorId,
+                confirmedByRole == "SuperAdmin" ? "SuperAdmin" : "System",
+                "EXECUTION_COMPLETED",
+                $"Delivery verified ({finalProofStatus}) and freight escrow released.")),
+            nowUtc,
+            idempotencyKey: $"exec-completed-load:{assignment.AssignmentId:N}"));
+
+        db.OutboxMessages.Add(ExecutionOutboxMessage.CreatePending(
+            ExecutionOutboxDispatcher.AwardCompleteSyncEventType,
+            "LoadAssignment",
+            assignment.AssignmentId,
+            JsonSerializer.Serialize(new ExecutionAwardCompleteSyncPayload(
+                assignment.AwardId,
+                nowUtc)),
+            nowUtc,
+            idempotencyKey: $"exec-completed-award:{assignment.AssignmentId:N}"));
+
+        await db.SaveChangesAsync(ct);
+
+        // Best-effort immediate cross-module sync (Outbox remains crash-safe backstop).
+        await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
+            assignment.LoadId,
+            "Completed",
+            null,
+            confirmedByActorId,
+            confirmedByRole == "SuperAdmin" ? "SuperAdmin" : "System",
+            "EXECUTION_COMPLETED",
+            $"Delivery verified ({finalProofStatus}) and freight escrow released."), ct);
+
+        await marketplaceGateway.MarkAwardCompletedAsync(assignment.AwardId, nowUtc, ct);
+
+        return Result.Success();
+    }
+
+    private async Task<LoadAssignment> EnsureAssignmentInitializedAsync(
+        AwardExecutionContextDto awardCtx,
+        CancellationToken ct)
+    {
+        var existing = await db.LoadAssignments
+            .FirstOrDefaultAsync(a => a.AwardId == awardCtx.AwardId, ct);
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        var created = LoadAssignment.InitializeForFundedAward(
+            awardCtx.LoadId,
+            awardCtx.AwardId,
+            awardCtx.EscrowOperationId,
+            awardCtx.OwnerAccountId,
+            awardCtx.WinningProviderAccountId,
+            awardCtx.WinningProviderType,
+            awardCtx.PublicLoadNumber,
+            awardCtx.PickupWindowStartUtc,
+            awardCtx.DeliveryDeadlineUtc,
+            nowUtc);
+
+        db.LoadAssignments.Add(created);
+        db.CapacityCommitments.Add(CapacityCommitment.CommitForAssignment(
+            created.AssignmentId,
+            created.AwardId,
+            created.LoadId,
+            created.ProviderAccountId,
+            awardCtx.PickupWindowStartUtc ?? nowUtc,
+            awardCtx.DeliveryDeadlineUtc,
+            nowUtc));
+        db.DeliveryProofs.Add(DeliveryProof.CreateInitial(created.AssignmentId, created.LoadId, created.AwardId, nowUtc));
+        db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+            created.AssignmentId,
+            created.LoadId,
+            "AssignmentInitialized",
+            null,
+            "PendingAssignment",
+            actor.ActorUserId,
+            actor.AccountId,
+            "System",
+            nowUtc,
+            eventCode: "FUNDED_AWARD_READY",
+            eventNotes: $"Execution initialized for funded award on {created.PublicLoadNumber}."));
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return created;
+        }
+        catch (DbUpdateException)
+        {
+            return await db.LoadAssignments.FirstAsync(a => a.AwardId == awardCtx.AwardId, ct);
+        }
+    }
+
+    private async Task<DeliveryProof> EnsureDeliveryProofAsync(
+        LoadAssignment assignment,
+        DateTimeOffset nowUtc,
+        CancellationToken ct)
+    {
+        var existing = await db.DeliveryProofs.FirstOrDefaultAsync(p => p.AssignmentId == assignment.AssignmentId, ct);
+        if (existing is not null) return existing;
+
+        var created = DeliveryProof.CreateInitial(assignment.AssignmentId, assignment.LoadId, assignment.AwardId, nowUtc);
+        db.DeliveryProofs.Add(created);
+        return created;
+    }
+
+    private void IssueFreshOtp(DeliveryProof proof, DateTimeOffset nowUtc)
+    {
+        var plainOtp = DeliveryProof.GenerateNumericOtp(6);
+        var salt = DeliveryProof.GenerateSalt();
+        var hash = DeliveryProof.ComputeSaltedOtpHash(plainOtp, salt);
+        var protectedPayload = otpProtector.ProtectOtp(plainOtp);
+        proof.IssueOtp(hash, salt, protectedPayload, nowUtc, DeliveryProof.DefaultOtpValidityHours);
+    }
+
+    private async Task<IReadOnlyList<TripAssignmentSummaryDto>> ProjectSummariesAsync(
+        IReadOnlyList<LoadAssignment> rows,
+        CancellationToken ct)
+    {
+        if (rows.Count == 0) return [];
+
+        var accountIds = rows.SelectMany(r => new[] { r.OwnerAccountId, r.ProviderAccountId }).Distinct().ToArray();
+        var names = await accountDisplayReader.GetAccountSummariesAsync(accountIds, ct);
+
+        var assignmentIds = rows.Select(r => r.AssignmentId).ToArray();
+        var proofsByAssignment = await db.DeliveryProofs
+            .AsNoTracking()
+            .Where(p => assignmentIds.Contains(p.AssignmentId))
+            .ToDictionaryAsync(p => p.AssignmentId, p => p.ProofStatus, ct);
+
+        var result = new List<TripAssignmentSummaryDto>(rows.Count);
+        foreach (var row in rows)
+        {
+            var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(row.AwardId, ct);
+            names.TryGetValue(row.OwnerAccountId, out var ownerDisp);
+            names.TryGetValue(row.ProviderAccountId, out var providerDisp);
+            proofsByAssignment.TryGetValue(row.AssignmentId, out var proofStatus);
+
+            result.Add(new TripAssignmentSummaryDto(
+                row.AssignmentId,
+                row.LoadId,
+                row.AwardId,
+                row.PublicLoadNumber,
+                row.OwnerAccountId,
+                ownerDisp?.DisplayName ?? row.OwnerAccountId.ToString("N")[..8],
+                row.ProviderAccountId,
+                providerDisp?.DisplayName ?? row.ProviderAccountId.ToString("N")[..8],
+                row.ProviderType,
+                row.ExecutionStatus,
+                row.AssignedDriverName,
+                row.AssignedDriverPhone,
+                row.AssignedVehiclePlate,
+                row.HasActiveException,
+                row.LatestExceptionCode,
+                row.LatestExceptionSummary,
+                row.LatestExceptionAtUtc,
+                proofStatus ?? "NotSubmitted",
+                awardCtx?.HasOpenDispute ?? false,
+                awardCtx?.HasActiveReversal ?? false,
+                awardCtx?.AgreedFreightAmount ?? 0m,
+                awardCtx?.EstimatedNetPayoutAmount ?? 0m,
+                awardCtx?.CurrencyCode ?? "YER",
+                row.PickupWindowStartUtc,
+                row.DeliveryDeadlineUtc,
+                row.CompletedAtUtc,
+                row.ConcurrencyVersion,
+                row.UpdatedAtUtc));
+        }
+
+        return result;
+    }
+
+    private async Task<TripExecutionDetailDto> BuildDetailDtoAsync(
+        LoadAssignment assignment,
+        AwardExecutionContextDto? awardCtx,
+        bool revealOwnerOtp,
+        CancellationToken ct)
+    {
+        var names = await accountDisplayReader.GetAccountSummariesAsync(
+            [assignment.OwnerAccountId, assignment.ProviderAccountId], ct);
+        names.TryGetValue(assignment.OwnerAccountId, out var ownerDisp);
+        names.TryGetValue(assignment.ProviderAccountId, out var providerDisp);
+
+        var proof = await db.DeliveryProofs
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.AssignmentId == assignment.AssignmentId, ct);
+
+        var events = await db.LoadExecutionEvents
+            .AsNoTracking()
+            .Where(e => e.AssignmentId == assignment.AssignmentId)
+            .OrderBy(e => e.OccurredAtUtc)
+            .Select(e => new ExecutionTimelineEventDto(
+                e.EventId,
+                e.EventType,
+                e.FromStatus,
+                e.ToStatus,
+                e.ActorRole,
+                e.EventCode,
+                e.EventNotes,
+                e.Latitude,
+                e.Longitude,
+                e.OccurredAtUtc))
+            .ToListAsync(ct);
+
+        var claims = await db.PostClosureClaims
+            .AsNoTracking()
+            .Where(c => c.AssignmentId == assignment.AssignmentId)
+            .OrderByDescending(c => c.CreatedAtUtc)
+            .ToListAsync(ct);
+
+        var claimDtos = claims.Select(c => new PostClosureClaimDto(
+            c.ClaimId,
+            c.ClaimCode,
+            c.AssignmentId,
+            c.LoadId,
+            c.AwardId,
+            c.PublicLoadNumber,
+            c.FiledByAccountId,
+            c.FiledByRole,
+            c.AgainstAccountId,
+            names.TryGetValue(c.FiledByAccountId, out var f) ? f.DisplayName : null,
+            names.TryGetValue(c.AgainstAccountId, out var a) ? a.DisplayName : null,
+            c.ClaimCategory,
+            c.ClaimSummary,
+            c.ClaimedAmount,
+            c.CurrencyCode,
+            c.ParseEvidenceFiles().Select(ef => new DeliveryEvidenceFileDto(
+                ef.FileId, ef.FileName, ef.MimeType, ef.FileSizeBytes, ef.UploadedAtUtc, ef.LegalHoldActive)).ToList(),
+            c.ClaimStatus,
+            c.LegalHoldApplied,
+            c.InvestigationNotes,
+            c.InvestigatedAtUtc,
+            c.LiableParty,
+            c.ApprovedCompensationAmount,
+            c.SettlementChannel,
+            c.SecurityDepositCaseId,
+            c.DecisionNotes,
+            c.DecidedAtUtc,
+            c.ConcurrencyVersion,
+            c.CreatedAtUtc,
+            c.UpdatedAtUtc)).ToList();
+
+        var reliability = await ComputeCarrierReliabilityAsync(assignment.ProviderAccountId, ct);
+        var settings = (await governancePolicyReader.GetPublishingContextAsync(ct)).SystemSettings;
+        var nowUtc = timeProvider.GetUtcNow();
+
+        DateTimeOffset? claimDeadline = assignment.CompletedAtUtc.HasValue
+            ? assignment.CompletedAtUtc.Value.AddHours(Math.Max(1, settings.DisputeClaimWindowHours))
+            : null;
+        var canFileClaim = assignment.ExecutionStatus == "Completed"
+            && claimDeadline.HasValue
+            && nowUtc <= claimDeadline.Value;
+
+        string? ownerOtpCode = null;
+        if (revealOwnerOtp
+            && proof is not null
+            && proof.OtpVerifiedAtUtc is null
+            && !proof.OtpLockedAtUtc.HasValue
+            && (!proof.OtpExpiresAtUtc.HasValue || nowUtc <= proof.OtpExpiresAtUtc.Value)
+            && !string.IsNullOrWhiteSpace(proof.OtpProtectedPayload))
+        {
+            ownerOtpCode = otpProtector.TryUnprotectOtp(proof.OtpProtectedPayload);
+        }
+
+        ReadinessChecklistSnapshot? checklist = null;
+        if (!string.IsNullOrWhiteSpace(assignment.ReadinessChecklistJson) && assignment.ReadinessChecklistJson != "{}")
+        {
+            try { checklist = JsonSerializer.Deserialize<ReadinessChecklistSnapshot>(assignment.ReadinessChecklistJson); }
+            catch { checklist = null; }
+        }
+
+        var nextMilestone = assignment.ExecutionStatus switch
+        {
+            "Assigned" => "EnRouteToPickup",
+            "EnRouteToPickup" => "ArrivedAtPickup",
+            "ArrivedAtPickup" => "LoadingStarted",
+            "LoadingStarted" => "InTransit",
+            "InTransit" => "ArrivedAtDropoff",
+            _ => null,
+        };
+
+        var proofDto = proof is not null
+            ? new DeliveryProofSummaryDto(
+                proof.DeliveryProofId,
+                proof.ProofStatus,
+                !string.IsNullOrWhiteSpace(proof.OtpHashSha256),
+                proof.OtpExpiresAtUtc,
+                proof.OtpAttemptCount,
+                proof.OtpMaxAttempts,
+                proof.OtpLockedAtUtc.HasValue || proof.OtpAttemptCount >= proof.OtpMaxAttempts,
+                proof.OtpVerifiedAtUtc.HasValue,
+                proof.OtpVerifiedAtUtc,
+                ownerOtpCode,
+                proof.ReceiverName,
+                proof.ReceiverPhone,
+                proof.DeliveryNotes,
+                proof.ParseEvidenceFiles().Select(ef => new DeliveryEvidenceFileDto(
+                    ef.FileId, ef.FileName, ef.MimeType, ef.FileSizeBytes, ef.UploadedAtUtc, ef.LegalHoldActive)).ToList(),
+                proof.SubmittedAtUtc,
+                proof.ShipperConfirmationDeadlineUtc,
+                proof.ConfirmedAtUtc,
+                proof.ConfirmedByRole,
+                proof.AdminOverrideReason,
+                proof.EscrowReleaseCommitId,
+                proof.EscrowReleasedAtUtc,
+                proof.ReleasedNetPayoutAmount,
+                proof.ReleasedPlatformFeeAmount,
+                proof.ReleasedCurrencyCode)
+            : new DeliveryProofSummaryDto(
+                Guid.Empty, "NotSubmitted", false, null, 0, DeliveryProof.DefaultOtpMaxAttempts,
+                false, false, null, null, null, null, null, [], null, null, null, null, null,
+                null, null, null, null, null);
+
+        return new TripExecutionDetailDto(
+            assignment.AssignmentId,
+            assignment.LoadId,
+            assignment.AwardId,
+            assignment.EscrowOperationId,
+            assignment.PublicLoadNumber,
+            assignment.OwnerAccountId,
+            ownerDisp?.DisplayName ?? assignment.OwnerAccountId.ToString("N")[..8],
+            assignment.ProviderAccountId,
+            providerDisp?.DisplayName ?? assignment.ProviderAccountId.ToString("N")[..8],
+            assignment.ProviderType,
+            assignment.ExecutionStatus,
+            nextMilestone,
+            assignment.AssignedDriverId,
+            assignment.AssignedDriverName,
+            assignment.AssignedDriverPhone,
+            assignment.AssignedVehicleId,
+            assignment.AssignedVehiclePlate,
+            assignment.AssignedTruckTypeId,
+            assignment.AssignmentNotes,
+            checklist,
+            assignment.ReadinessConfirmedAtUtc,
+            assignment.ReassignmentCount,
+            assignment.HasActiveException,
+            assignment.LatestExceptionCode,
+            assignment.LatestExceptionSummary,
+            assignment.LatestExceptionAtUtc,
+            awardCtx?.HasOpenDispute ?? false,
+            awardCtx?.HasActiveReversal ?? false,
+            awardCtx?.AgreedFreightAmount ?? 0m,
+            awardCtx?.OwnerFeeAmount ?? 0m,
+            awardCtx?.ProviderCommissionAmount ?? 0m,
+            awardCtx?.EstimatedNetPayoutAmount ?? 0m,
+            awardCtx?.CurrencyCode ?? proof?.ReleasedCurrencyCode ?? "YER",
+            assignment.PickupWindowStartUtc,
+            assignment.DeliveryDeadlineUtc,
+            assignment.AssignedAtUtc,
+            assignment.EnRouteAtUtc,
+            assignment.ArrivedPickupAtUtc,
+            assignment.LoadingStartedAtUtc,
+            assignment.DepartedPickupAtUtc,
+            assignment.ArrivedDropoffAtUtc,
+            assignment.DeliveredAtUtc,
+            assignment.CompletedAtUtc,
+            claimDeadline,
+            canFileClaim,
+            assignment.ConcurrencyVersion,
+            proofDto,
+            reliability,
+            events,
+            claimDtos);
+    }
+
+    private bool IsOwner(Guid ownerAccountId) =>
+        actor.AccountId.HasValue && actor.AccountId.Value == ownerAccountId;
+
+    private bool IsParty(Guid ownerAccountId, Guid providerAccountId) =>
+        actor.AccountId.HasValue
+        && (actor.AccountId.Value == ownerAccountId || actor.AccountId.Value == providerAccountId);
+
+    private bool IsAdminRole() =>
+        actor.IsAuthenticated && actor.IsInRole(HamoolaActorRoles.Admin, HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.FinanceAdmin);
+
+    private bool IsSuperAdmin() =>
+        actor.IsAuthenticated && actor.IsInRole(HamoolaActorRoles.SuperAdmin);
+
+    private string ResolveAdminActorRole() =>
+        actor.IsInRole(HamoolaActorRoles.SuperAdmin)
+            ? "SuperAdmin"
+            : actor.IsInRole(HamoolaActorRoles.FinanceAdmin)
+                ? "FinanceAdmin"
+                : "Admin";
+}

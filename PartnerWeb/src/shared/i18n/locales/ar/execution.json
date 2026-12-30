@@ -1,0 +1,133 @@
+{
+  "navTitle": "الرحلات والتنفيذ",
+  "pageTitle": "إدارة تنفيذ الرحلات",
+  "pageSubtitle": "تعيين السائقين والشاحنات، متابعة محطات الرحلة، وتوثيق التسليم لصرف الأجرة.",
+  "breadcrumbList": ["العمليات", "الرحلات والتنفيذ"],
+  "breadcrumbDetail": ["العمليات", "الرحلات والتنفيذ", "غرفة الرحلة"],
+  "openRoom": "فتح غرفة التنفيذ",
+  "backToTrips": "عودة لقائمة الرحلات",
+  "searchPlaceholder": "ابحث برقم الحمولة، اسم السائق، أو رقم اللوحة...",
+  "refresh": "تحديث",
+  "filters": {
+    "All": "الكل",
+    "PendingAssignment": "بانتظار التعيين",
+    "Assigned": "تم التعيين",
+    "InTransit": "قيد النقل",
+    "ArrivedAtDropoff": "وصلت للتفريغ",
+    "DeliveryProofPending": "بانتظار تأكيد الشاحن",
+    "Completed": "مكتملة"
+  },
+  "statuses": {
+    "PendingAssignment": "بانتظار التعيين",
+    "Assigned": "تم التعيين والجاهزية",
+    "EnRouteToPickup": "في الطريق للتحميل",
+    "ArrivedAtPickup": "وصلت لموقع التحميل",
+    "LoadingStarted": "جارٍ التحميل",
+    "InTransit": "قيد النقل",
+    "ArrivedAtDropoff": "وصلت لموقع التفريغ",
+    "DeliveryProofPending": "بانتظار تأكيد الشاحن",
+    "Delivered": "تم التسليم",
+    "Completed": "مكتملة ومسواة",
+    "CancelledByReversal": "ملغاة بتراجع",
+    "TerminatedByAdmin": "منهية إدارياً"
+  },
+  "proofStatuses": {
+    "NotSubmitted": "لم يُرفع بعد",
+    "OtpIssued": "رمز التسليم جاهز لدى الشاحن",
+    "PendingShipperConfirmation": "بانتظار تأكيد الشاحن",
+    "VerifiedByOtp": "موثّق برمز التسليم",
+    "ConfirmedByShipper": "مؤكّد من الشاحن",
+    "AutoConfirmed": "مؤكّد تلقائياً",
+    "OverriddenBySuperAdmin": "معتمد إدارياً",
+    "Disputed": "متنازع عليه"
+  },
+  "kpi": {
+    "totalTrips": "إجمالي الرحلات",
+    "needsAssignment": "بانتظار التعيين",
+    "activeTransit": "رحلات نشطة على الطريق",
+    "activeExceptions": "بلاغات طارئة نشطة"
+  },
+  "reliability": {
+    "title": "مؤشر الموثوقية التشغيلية",
+    "verifiedSeparate": "حساب موثّق • الموثوقية التشغيلية مستقلة عن التوثيق",
+    "insufficientSample": "تكتمل المؤشرات بعد إتمام {{min}} رحلات محسومة (الحالي: {{current}})",
+    "completionRate": "نسبة الإتمام",
+    "cleanEpodRate": "تسليم موثّق نظيف",
+    "resolvedCount": "{{count}} رحلة محسومة"
+  },
+  "assignment": {
+    "title": "تعيين السائق والشاحنة وفحص الجاهزية",
+    "reassignTitle": "تحديث تعيين السائق أو الشاحنة (متاح قبل بدء التحميل)",
+    "driverName": "اسم السائق الكامل",
+    "driverPhone": "رقم هاتف السائق",
+    "vehiclePlate": "رقم لوحة الشاحنة",
+    "notes": "ملاحظات التعيين (اختياري)",
+    "readinessTitle": "قائمة التحقق الوقائي قبل الانطلاق (5 بنود إلزامية)",
+    "checks": {
+      "roadworthy": "الشاحنة سليمة فنياً ومجهزة للمسار",
+      "cargoMatch": "نوع الشاحنة والحمولة متطابقان مع المواصفات",
+      "pickupContact": "تم التحقق من بيانات وموعد نقطة التحميل",
+      "routeDocs": "الوثائق والتصاريح اللازمة للرحلة جاهزة",
+      "driverFit": "السائق مؤهل وجاهز للقيادة الآمنة"
+    },
+    "submitAssign": "تثبيت التعيين وتأكيد الجاهزية",
+    "submitReassign": "حفظ التعيين المحدّث",
+    "assignedSuccess": "تم تثبيت التعيين وتأكيد الجاهزية بنجاح."
+  },
+  "milestones": {
+    "title": "مسار تنفيذ الرحلة",
+    "advanceLabel": "الانتقال إلى: {{next}}",
+    "notesPlaceholder": "ملاحظة تشغيلية اختيارية لهذه المحطة...",
+    "advancedSuccess": "تم تحديث محطة الرحلة بنجاح.",
+    "reportException": "الإبلاغ عن طارئ أو تأخير",
+    "activeExceptionBadge": "طارئ نشط",
+    "disputePaused": "تم إيقاف الصرف المالي مؤقتاً لوجود نزاع أو طلب تراجع نشط."
+  },
+  "exceptions": {
+    "modalTitle": "الإبلاغ عن طارئ أو تأخير تشغيلي",
+    "category": "نوع الطارئ",
+    "summary": "تفاصيل الحالة والأثر المتوقع",
+    "summaryPlaceholder": "صف المشكلة والوقت المتوقع للاستئناف (5 أحرف على الأقل)...",
+    "submit": "توثيق البلاغ",
+    "reportedSuccess": "تم تسجيل البلاغ في السجل التشغيلي للرحلة.",
+    "codes": {
+      "MechanicalBreakdown": "عطل ميكانيكي في الشاحنة",
+      "RouteCheckpointDelay": "تأخير في نقطة تفتيش أو ازدحام طريق",
+      "WeatherOrRoadClosure": "ظروف جوية أو إغلاق طريق",
+      "ReceiverUnavailable": "تعذر تواجد المستلم في الموقع",
+      "LoadingBayDelay": "تأخير في ساحة التحميل أو التفريغ",
+      "CargoOrDocumentIssue": "ملاحظة على البضاعة أو الوثائق",
+      "OtherOperationalDelay": "طارئ تشغيلي آخر"
+    }
+  },
+  "epod": {
+    "title": "إثبات التسليم الإلكتروني ورمز التأكيد",
+    "uploadLabel": "رفع صورة التفريغ أو بوليصة التسليم (JPG, PNG, WebP, PDF)",
+    "uploading": "جارٍ رفع الملف...",
+    "uploadSuccess": "تم حفظ ملف إثبات التسليم بنجاح.",
+    "filesEmpty": "ارفع صورة واحدة على الأقل لإثبات التسليم قبل الإرسال.",
+    "otpLabel": "رمز التسليم السري من المستلم (6 أرقام)",
+    "otpPlaceholder": "مثال: 482917",
+    "attemptsRemaining": "المحاولات المتبقية: {{remaining}} من {{max}}",
+    "otpLocked": "تم قفل رمز التسليم بعد استنفاد المحاولات؛ اطلب من الشاحن إعادة إصدار رمز أو الإرسال للتأكيد اليدوي.",
+    "receiverName": "اسم المستلم (اختياري)",
+    "receiverPhone": "هاتف المستلم (اختياري)",
+    "deliveryNotes": "ملاحظات التسليم",
+    "fallbackToggle": "تعذر الحصول على رمز التسليم — إرسال الإثبات بانتظار تأكيد الشاحن",
+    "submitWithOtp": "تأكيد التسليم وصرف الأجرة فوراً",
+    "submitFallback": "رفع الإثبات بانتظار تأكيد الشاحن",
+    "submittedSuccess": "تم توثيق التسليم بنجاح.",
+    "settledTitle": "تم إتمام التسليم وصرف صافي أجرة النقل دفعة واحدة",
+    "netPayout": "صافي المبلغ المضاف للمحفظة",
+    "platformFee": "العمولة المحتسبة",
+    "legalHoldBadge": "حفظ قانوني للأدلة"
+  },
+  "timeline": {
+    "title": "السجل الزمني غير القابل للتعديل للرحلة",
+    "empty": "لا توجد أحداث مسجلة بعد."
+  },
+  "empty": {
+    "title": "لا توجد رحلات تنفيذ مطابقة حالياً",
+    "description": "ستظهر هنا جميع الحمولات التي فزت بترسيتها واكتمل تمويل ضمانها لمتابعة التعيين والتسليم."
+  }
+}

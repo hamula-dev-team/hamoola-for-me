@@ -31,6 +31,12 @@ export const PARTNER_NAVIGATION_GROUPS: PartnerNavGroup[] = [
         path: '/marketplace/my-bids',
         icon: 'coins',
       },
+      {
+        id: 'execution-trips',
+        labelKey: 'nav.items.executionTrips',
+        path: '/execution',
+        icon: 'truck',
+      },
     ],
   },
   {

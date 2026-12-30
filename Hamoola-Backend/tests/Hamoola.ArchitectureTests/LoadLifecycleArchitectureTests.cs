@@ -6,6 +6,8 @@ using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Resources;
 using Hamoola.Modules.Administration;
 using Hamoola.Modules.Administration.Resources;
+using Hamoola.Modules.Execution;
+using Hamoola.Modules.Execution.Resources;
 using Hamoola.Modules.Finance;
 using Hamoola.Modules.Finance.Resources;
 using Hamoola.Modules.Marketplace;
@@ -22,6 +24,7 @@ public sealed class LoadLifecycleArchitectureTests
     private static readonly Assembly AdministrationAssembly = typeof(AdministrationModuleExtensions).Assembly;
     private static readonly Assembly TransportRequestsAssembly = typeof(TransportRequestsModuleExtensions).Assembly;
     private static readonly Assembly MarketplaceAssembly = typeof(MarketplaceModuleExtensions).Assembly;
+    private static readonly Assembly ExecutionAssembly = typeof(ExecutionModuleExtensions).Assembly;
     private static readonly Assembly FinanceAssembly = typeof(FinanceModuleExtensions).Assembly;
     private static readonly Assembly ApiAssembly = Assembly.Load("Hamoola.API");
 
@@ -45,6 +48,7 @@ public sealed class LoadLifecycleArchitectureTests
             AdministrationAssembly,
             TransportRequestsAssembly,
             MarketplaceAssembly,
+            ExecutionAssembly,
             FinanceAssembly,
         ];
 
@@ -66,6 +70,7 @@ public sealed class LoadLifecycleArchitectureTests
             (AdministrationAssembly, "Hamoola.Modules.Administration"),
             (TransportRequestsAssembly, "Hamoola.Modules.TransportRequests"),
             (MarketplaceAssembly, "Hamoola.Modules.Marketplace"),
+            (ExecutionAssembly, "Hamoola.Modules.Execution"),
             (FinanceAssembly, "Hamoola.Modules.Finance"),
         ];
 
@@ -108,6 +113,7 @@ public sealed class LoadLifecycleArchitectureTests
             (AdministrationAssembly, "Hamoola.Modules.Administration"),
             (TransportRequestsAssembly, "Hamoola.Modules.TransportRequests"),
             (MarketplaceAssembly, "Hamoola.Modules.Marketplace"),
+            (ExecutionAssembly, "Hamoola.Modules.Execution"),
             (FinanceAssembly, "Hamoola.Modules.Finance"),
         ];
 
@@ -165,6 +171,7 @@ public sealed class LoadLifecycleArchitectureTests
         AssertResourceParity(typeof(AdministrationResource));
         AssertResourceParity(typeof(TransportRequestsResource));
         AssertResourceParity(typeof(MarketplaceResource));
+        AssertResourceParity(typeof(ExecutionResource));
         AssertResourceParity(typeof(FinanceResource));
     }
 

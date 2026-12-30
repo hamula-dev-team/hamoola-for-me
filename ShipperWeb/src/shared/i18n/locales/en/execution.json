@@ -1,0 +1,75 @@
+{
+  "sectionTitle": "Live Trip Execution & Delivery",
+  "sectionSubtitle": "Real-time road milestones, exclusive delivery handover code, and electronic proof of delivery.",
+  "refresh": "Refresh Tracking",
+  "driverInfo": "Assigned Driver & Vehicle",
+  "unassignedYet": "Waiting for the transport partner to assign a driver/truck and confirm readiness.",
+  "activeExceptionTitle": "Active Carrier Exception Alert",
+  "otpCard": {
+    "title": "Secret Delivery Code (Shipper-Only)",
+    "warning": "Share this code with the receiver or driver only after inspecting the delivered cargo; entering it verifies delivery and releases freight payout.",
+    "copy": "Copy Code",
+    "copied": "Delivery code copied.",
+    "regenerate": "Issue New Code",
+    "regenerated": "A fresh delivery code has been issued.",
+    "lockedNotice": "Code locked after failed attempts. Issue a new code or confirm delivery manually."
+  },
+  "epod": {
+    "title": "Electronic Proof of Delivery (ePOD)",
+    "empty": "No delivery proof files uploaded yet.",
+    "confirmCta": "Confirm Receipt & Release Payout",
+    "confirmNotes": "Optional delivery confirmation notes",
+    "confirmedSuccess": "Delivery confirmed and freight payout released.",
+    "settledBanner": "Delivery completed and reserved freight escrow released.",
+    "legalHoldBadge": "Legal Hold"
+  },
+  "reliability": {
+    "label": "Carrier Operational Reliability",
+    "insufficient": "Building history (requires {{min}} resolved trips)",
+    "summary": "Completion {{completion}}% • Clean ePOD {{epod}}% ({{count}} trips)"
+  },
+  "claims": {
+    "title": "Independent Post-Closure Claims",
+    "note": "Filing a post-closure claim never reopens delivery proof or the original payout, and automatically preserves all evidence under Legal Hold.",
+    "openWizard": "File Post-Closure Claim",
+    "modalTitle": "File Independent Post-Closure Claim",
+    "category": "Claim Category",
+    "summary": "Detailed Description of Issue",
+    "summaryPlaceholder": "Explain the shortage or damage clearly (at least 10 characters)...",
+    "claimedAmount": "Claimed Compensation Amount (Optional)",
+    "submit": "File Claim & Lock Evidence",
+    "filedSuccess": "Post-closure claim filed and Legal Hold applied to load evidence.",
+    "legalHoldActive": "Evidence Under Legal Hold",
+    "categories": {
+      "CargoDamage": "Cargo Damage",
+      "CargoShortage": "Cargo Shortage",
+      "LateDeliveryPenalty": "Material Delivery Delay",
+      "DocumentDiscrepancy": "Waybill / Document Discrepancy",
+      "OtherOperationalClaim": "Other Operational Claim"
+    },
+    "statuses": {
+      "Filed": "Filed",
+      "UnderInvestigation": "Under Investigation",
+      "LiabilityDetermined": "Liability Determined",
+      "CompensationApproved": "Compensation Approved",
+      "SettledViaSecurityDeposit": "Settled via Security Deposit",
+      "SettledManually": "Settled Manually",
+      "RejectedClosed": "Rejected & Closed"
+    }
+  },
+  "statuses": {
+    "PendingAssignment": "Pending Assignment",
+    "Assigned": "Assigned",
+    "EnRouteToPickup": "En Route to Pickup",
+    "ArrivedAtPickup": "At Pickup",
+    "LoadingStarted": "Loading",
+    "InTransit": "In Transit",
+    "ArrivedAtDropoff": "At Dropoff",
+    "DeliveryProofPending": "Awaiting Your Confirm",
+    "Delivered": "Delivered",
+    "Completed": "Completed",
+    "CancelledByReversal": "Cancelled",
+    "TerminatedByAdmin": "Terminated"
+  },
+  "timelineTitle": "Immutable Trip Timeline"
+}

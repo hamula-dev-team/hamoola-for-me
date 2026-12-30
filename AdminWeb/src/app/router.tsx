@@ -127,6 +127,10 @@ const DisputeDetailPage = lazyFeaturePage(
   () => import('../features/operations-loads-marketplace/index.ts'),
   'DisputeDetailPage',
 );
+const ExecutionControlTowerPage = lazyFeaturePage(
+  () => import('../features/operations-execution/index.ts'),
+  'ExecutionControlTowerPage',
+);
 const CurrenciesPricingPage = lazyFeaturePage(
   () => import('../features/currencies-pricing/index.ts'),
   'CurrenciesPricingPage',
@@ -540,6 +544,14 @@ export function AppRouter() {
             element={
               <ProtectedModule withShell={false}>
                 <DisputeDetailPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/operations/execution"
+            element={
+              <ProtectedModule withShell={false}>
+                <ExecutionControlTowerPage />
               </ProtectedModule>
             }
           />

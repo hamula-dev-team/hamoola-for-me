@@ -95,4 +95,7 @@ public sealed record GovernanceSystemSettingsDto(
     int BiddingAntiSnipingExtendMinutes = 0,
     int BiddingAntiSnipingMaxExtensions = 0,
     int MaxPendingBidsPerTransportPartner = 50,
-    int MaxBulkLoadsPerBatch = 30);
+    int MaxBulkLoadsPerBatch = 30,
+    int NoShowGraceMinutes = 60,
+    int SettlementAutoConfirmHours = 24,
+    int DisputeClaimWindowHours = 72);

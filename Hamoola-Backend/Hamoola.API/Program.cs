@@ -6,6 +6,7 @@ using Hamoola.BuildingBlocks;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Options;
 using Hamoola.Modules.Administration;
+using Hamoola.Modules.Execution;
 using Hamoola.Modules.Finance;
 using Hamoola.Modules.Identity.APIs;
 using Hamoola.Modules.Marketplace;
@@ -52,6 +53,7 @@ builder.Services.AddAdministrationModule(builder.Configuration);
 builder.Services.AddTransportRequestsModule(builder.Configuration);
 builder.Services.AddMarketplaceModule(builder.Configuration);
 builder.Services.AddFinanceModule(builder.Configuration);
+builder.Services.AddExecutionModule(builder.Configuration);
 
 var configuredCorsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
 var allowedCorsOrigins = configuredCorsOrigins is { Length: > 0 }
@@ -145,5 +147,6 @@ app.MapAdministrationModuleEndpoints();
 app.MapTransportRequestsModuleEndpoints();
 app.MapMarketplaceModuleEndpoints();
 app.MapFinanceModuleEndpoints();
+app.MapExecutionModuleEndpoints();
 
 app.Run();

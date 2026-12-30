@@ -344,6 +344,39 @@ public sealed class EscrowOperation
         return Result.Success();
     }
 
+    public Result MarkReleasedToProvider(
+        Guid settledLedgerCommitId,
+        Guid actorUserId,
+        string? notes,
+        DateTimeOffset nowUtc)
+    {
+        if (OperationStage == "ReleasedToProvider")
+        {
+            return Result.Success();
+        }
+
+        if (IsDisputeLocked)
+        {
+            return Result.Failure(
+                new DomainError("Finance.Escrow.DisputeLocked", ErrorKind.Conflict));
+        }
+
+        if (OperationStage != "ActiveEscrowHeld")
+        {
+            return Result.Failure(
+                new DomainError("Finance.Escrow.NotEligibleForRelease", ErrorKind.Conflict));
+        }
+
+        OperationStage = "ReleasedToProvider";
+        SettledLedgerCommitId = settledLedgerCommitId;
+        SettledAtUtc = nowUtc;
+        SettledByActorUserId = actorUserId;
+        SettlementNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        ConcurrencyVersion++;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
     public Result MarkCompensationPending(
         Guid compensationSagaId,
         string failureCode,

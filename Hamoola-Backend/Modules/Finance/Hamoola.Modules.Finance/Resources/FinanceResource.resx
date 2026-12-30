@@ -423,4 +423,10 @@
   <data name="Finance.SecurityDeposit.NoUncoveredClaim" xml:space="preserve">
     <value>This case has no uncovered claim to review.</value>
   </data>
+  <data name="Finance.Escrow.DisputeLocked" xml:space="preserve">
+    <value>Escrow payout is locked due to an active dispute on this load.</value>
+  </data>
+  <data name="Finance.Escrow.NotEligibleForRelease" xml:space="preserve">
+    <value>This escrow operation is not eligible for single-payout release in its current stage.</value>
+  </data>
 </root>

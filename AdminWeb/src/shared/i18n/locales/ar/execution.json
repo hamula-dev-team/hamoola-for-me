@@ -1,0 +1,111 @@
+{
+  "pageTitle": "برج مراقبة التنفيذ ومطالبات ما بعد الإغلاق",
+  "pageSubtitle": "رصد الرحلات قيد التنفيذ، معالجة الطوارئ، تجاوز التسليم الاستثنائي، والفصل في مطالبات ما بعد الإغلاق.",
+  "breadcrumb": ["الطلبات والسوق", "برج مراقبة التنفيذ"],
+  "tabs": {
+    "trips": "الرحلات قيد التنفيذ",
+    "claims": "مطالبات ما بعد الإغلاق"
+  },
+  "filters": {
+    "All": "الكل",
+    "PendingAssignment": "بانتظار التعيين",
+    "InTransit": "قيد النقل",
+    "ArrivedAtDropoff": "وصلت للتفريغ",
+    "DeliveryProofPending": "بانتظار تأكيد الشاحن",
+    "Completed": "مكتملة",
+    "exceptionsOnly": "الطوارئ النشطة فقط"
+  },
+  "searchPlaceholder": "ابحث برقم الحمولة، السائق، اللوحة، أو رمز المطالبة...",
+  "refresh": "تحديث",
+  "openLoad": "فتح ملف الحمولة",
+  "cols": {
+    "load": "الحمولة",
+    "parties": "الشاحن / الناقل",
+    "driverVehicle": "السائق والمركبة",
+    "status": "حالة التنفيذ",
+    "payout": "صافي الأجرة",
+    "actions": "الإجراء",
+    "claimCode": "رمز المطالبة",
+    "category": "التصنيف",
+    "claimStatus": "المرحلة",
+    "legalHold": "الحفظ القانوني"
+  },
+  "statuses": {
+    "PendingAssignment": "بانتظار التعيين",
+    "Assigned": "تم التعيين",
+    "EnRouteToPickup": "في الطريق للتحميل",
+    "ArrivedAtPickup": "وصلت للتحميل",
+    "LoadingStarted": "جارٍ التحميل",
+    "InTransit": "قيد النقل",
+    "ArrivedAtDropoff": "وصلت للتفريغ",
+    "DeliveryProofPending": "بانتظار تأكيد الشاحن",
+    "Delivered": "تم التسليم",
+    "Completed": "مكتملة ومسواة",
+    "CancelledByReversal": "ملغاة",
+    "TerminatedByAdmin": "منهية إدارياً"
+  },
+  "detail": {
+    "notInitialized": "لم يبدأ مسار التنفيذ بعد لأن الحمولة غير مرسّاة أو غير ممولة.",
+    "driverAndVehicle": "السائق والمركبة المعيّنان",
+    "otpAudit": "سجل تدقيق رمز التسليم (بدون كشف النص الصريح)",
+    "otpAttempts": "محاولات التحقق: {{used}} / {{max}}",
+    "epodTitle": "ملفات إثبات التسليم الإلكتروني",
+    "resolveExceptionTitle": "توثيق معالجة الطارئ النشط",
+    "resolveNotesPlaceholder": "أدخل ملاحظة المعالجة الإدارية (5 أحرف على الأقل)...",
+    "resolveCta": "توثيق معالجة الطارئ",
+    "resolvedSuccess": "تم توثيق معالجة الطارئ التشغيلي.",
+    "overrideTitle": "تجاوز تسليم استثنائي (صلاحية المشرف العام فقط)",
+    "overrideHint": "يؤكد التسليم ويفرج عن أجرة النقل المحجوزة دفعة واحدة ما لم يوجد قفل نزاع نشط.",
+    "overrideReasonPlaceholder": "اكتب سبب التجاوز الاستثنائي للتدقيق (10 أحرف على الأقل)...",
+    "overrideCta": "اعتماد التجاوز وصرف الأجرة",
+    "overrideSuccess": "تم اعتماد تجاوز التسليم وصرف أجرة النقل بنجاح.",
+    "timelineTitle": "السجل التشغيلي غير القابل للتعديل"
+  },
+  "claims": {
+    "reviewCta": "مراجعة وحسم",
+    "modalTitle": "إدارة وحسم مطالبة ما بعد الإغلاق",
+    "legalHoldBadge": "حفظ قانوني فعّال",
+    "investigateSection": "مرحلة التحقيق وتحديد المسؤولية الأولية",
+    "investigationNotes": "ملاحظات التحقيق والمراجعة",
+    "liableParty": "الطرف المسؤول",
+    "saveInvestigation": "حفظ نتيجة التحقيق",
+    "decideSection": "القرار النهائي (المشرف العام فقط)",
+    "outcomeStatus": "حالة الإغلاق النهائية",
+    "settlementChannel": "مسار التسوية المالية",
+    "approvedAmount": "مبلغ التعويض المعتمد",
+    "decisionNotes": "مسوّغات القرار النهائي (10 أحرف على الأقل)",
+    "submitDecision": "اعتماد القرار النهائي",
+    "investigatedSuccess": "تم توثيق ملاحظات التحقيق بنجاح.",
+    "decidedSuccess": "تم اعتماد القرار النهائي لمطالبة ما بعد الإغلاق.",
+    "statuses": {
+      "Filed": "مسجّلة",
+      "UnderInvestigation": "قيد التحقيق",
+      "LiabilityDetermined": "تم تحديد المسؤولية",
+      "CompensationApproved": "تم اعتماد التعويض",
+      "SettledViaSecurityDeposit": "مسوّاة من الضمان المالي",
+      "SettledManually": "مسوّاة يدوياً",
+      "RejectedClosed": "مرفوضة ومغلقة"
+    },
+    "categories": {
+      "CargoDamage": "تلف في البضاعة",
+      "CargoShortage": "نقص في البضاعة",
+      "LateDeliveryPenalty": "تأخير جسيم",
+      "DocumentDiscrepancy": "اختلاف وثائق",
+      "OtherOperationalClaim": "مطالبة تشغيلية أخرى"
+    },
+    "liableParties": {
+      "None": "لا مسؤولية",
+      "Provider": "الناقل الفائز",
+      "Owner": "صاحب الحمولة",
+      "Shared": "مسؤولية مشتركة",
+      "ForceMajeure": "قوة قاهرة"
+    },
+    "channels": {
+      "SecurityDepositDeduction": "اقتطاع من الضمان المالي",
+      "ManualSettlement": "تسوية يدوية موثّقة",
+      "NoCompensation": "دون تعويض مالي"
+    }
+  },
+  "emptyTrips": "لا توجد رحلات تنفيذ مطابقة للفلاتر الحالية.",
+  "emptyClaims": "لا توجد مطالبات ما بعد الإغلاق مطابقة."
+}
