@@ -73,13 +73,13 @@ describe('T6 AdminWeb Security Deposit helpers & contracts', () => {
     expect(fmtSecurityMoney(125.5, 'USD')).toBe('\u2066125.50\u00A0USD\u2069');
   });
 
-  it('maps case and uncovered review statuses to semantic v2.1 stripes', () => {
-    expect(resolveCaseStripeClass('Settled', 'PendingReview')).toBe('card-stripe-danger');
-    expect(resolveCaseStripeClass('LockedForReview', null)).toBe('card-stripe-bronze');
-    expect(resolveCaseStripeClass('PendingSuperAdminApproval', null)).toBe('card-stripe-gold');
-    expect(resolveCaseStripeClass('Settled', 'Closed')).toBe('card-stripe-info');
-    expect(resolveCaseStripeClass('Released', null)).toBe('card-stripe-success');
-    expect(resolveCaseStripeClass('Cancelled', null)).toBe('card-stripe-obsidian');
+  it('returns no one-sided card stripe classes under uniform card border policy', () => {
+    expect(resolveCaseStripeClass('Settled', 'PendingReview')).toBe('');
+    expect(resolveCaseStripeClass('LockedForReview', null)).toBe('');
+    expect(resolveCaseStripeClass('PendingSuperAdminApproval', null)).toBe('');
+    expect(resolveCaseStripeClass('Settled', 'Closed')).toBe('');
+    expect(resolveCaseStripeClass('Released', null)).toBe('');
+    expect(resolveCaseStripeClass('Cancelled', null)).toBe('');
   });
 
   it('detects raising required deposit threshold only on FixedRequired increases', () => {

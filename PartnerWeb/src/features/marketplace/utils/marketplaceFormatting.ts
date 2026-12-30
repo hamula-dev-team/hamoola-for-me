@@ -84,15 +84,13 @@ export function marketplaceFilterDraftFromFilters(
 
 export function formatUtcTimestamp(
   iso: string | null | undefined,
-  lang: UiLang,
+  _lang: UiLang,
 ): string {
   if (!iso) return '—';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ar-SA-u-nu-latn', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} • ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 export function formatNumeric(

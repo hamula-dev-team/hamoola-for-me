@@ -147,7 +147,7 @@ export function DashboardPage() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <Link
                   to="/marketplace/loads"
-                  className="surface-card-interactive rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 card-stripe-primary"
+                  className="surface-card-interactive rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5"
                 >
                   <p className="text-[12px] font-semibold text-ink-muted">
                     {t('portal:screens.DashboardScreen.opsHub.availableLoads')}
@@ -158,7 +158,7 @@ export function DashboardPage() {
                 </Link>
                 <Link
                   to="/marketplace/loads?pricingMode=FixedPriceInstantBook"
-                  className="surface-card-interactive rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 card-stripe-success"
+                  className="surface-card-interactive rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5"
                 >
                   <p className="text-[12px] font-semibold text-ink-muted">
                     {t('portal:screens.DashboardScreen.opsHub.instantBookLoads')}

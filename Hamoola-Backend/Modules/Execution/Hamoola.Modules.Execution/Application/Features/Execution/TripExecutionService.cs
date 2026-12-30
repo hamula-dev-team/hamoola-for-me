@@ -1762,7 +1762,16 @@ internal sealed class TripExecutionService(
                 row.DeliveryDeadlineUtc,
                 row.CompletedAtUtc,
                 row.ConcurrencyVersion,
-                row.UpdatedAtUtc));
+                row.UpdatedAtUtc,
+                awardCtx?.OriginDisplayAr,
+                awardCtx?.OriginDisplayEn,
+                awardCtx?.DestinationDisplayAr,
+                awardCtx?.DestinationDisplayEn,
+                awardCtx?.CargoCategoryAr,
+                awardCtx?.CargoCategoryEn,
+                awardCtx?.EstimatedTotalWeightKg,
+                awardCtx?.TruckSpecAr,
+                awardCtx?.TruckSpecEn));
         }
 
         return result;
@@ -1991,7 +2000,16 @@ internal sealed class TripExecutionService(
             events,
             claimDtos,
             canSubmitRating,
-            existingRatingDto);
+            existingRatingDto,
+            awardCtx?.OriginDisplayAr,
+            awardCtx?.OriginDisplayEn,
+            awardCtx?.DestinationDisplayAr,
+            awardCtx?.DestinationDisplayEn,
+            awardCtx?.CargoCategoryAr,
+            awardCtx?.CargoCategoryEn,
+            awardCtx?.EstimatedTotalWeightKg,
+            awardCtx?.TruckSpecAr,
+            awardCtx?.TruckSpecEn);
     }
 
     private static (string PortalScope, string ActionRoute) ResolveOwnerNotificationTarget(

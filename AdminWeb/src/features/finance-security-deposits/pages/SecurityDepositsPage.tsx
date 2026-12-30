@@ -582,7 +582,7 @@ export function SecurityDepositsPage() {
             {loadError && (
               <div
                 role="alert"
-                className="admin-surface-card card-stripe-danger flex flex-wrap items-center justify-between gap-3 border-danger-border bg-danger-subtle px-4 py-3 text-[13px] font-semibold text-danger-strong"
+                className="admin-surface-card flex flex-wrap items-center justify-between gap-3 border-danger-border bg-danger-subtle px-4 py-3 text-[13px] font-semibold text-danger-strong"
               >
                 <div className="flex items-center gap-2.5">
                   <span className="icon-chip icon-chip--sm icon-chip--danger">
@@ -1274,7 +1274,7 @@ export function SecurityDepositsPage() {
                 {adjError}
               </div>
             )}
-            <p className="card-stripe-info rounded-[10px] border border-info-border bg-info-soft px-3 py-2 text-[12px] font-medium text-info-strong">
+            <p className="rounded-[10px] border border-info-border bg-info-soft px-3 py-2 text-[12px] font-medium text-info-strong">
               {t('securityDeposits:hints.makerCheckerNote')}
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1421,7 +1421,7 @@ export function SecurityDepositsPage() {
           {showTransitionalGraceNotice && (
             <div
               role="note"
-              className="card-stripe-gold flex items-start gap-2.5 rounded-[12px] border border-gold-border bg-gold-soft px-3.5 py-2.5 text-[12.5px] font-semibold text-gold-strong"
+              className="flex items-start gap-2.5 rounded-[12px] border border-gold-border bg-gold-soft px-3.5 py-2.5 text-[12.5px] font-semibold text-gold-strong"
             >
               <AppIcon name="clock" size="xs" className="mt-0.5 shrink-0" />
               <p>

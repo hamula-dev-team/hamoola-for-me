@@ -127,7 +127,16 @@ public sealed record TripAssignmentSummaryDto(
     DateTimeOffset? DeliveryDeadlineUtc,
     DateTimeOffset? CompletedAtUtc,
     int ConcurrencyVersion,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    string? OriginDisplayAr = null,
+    string? OriginDisplayEn = null,
+    string? DestinationDisplayAr = null,
+    string? DestinationDisplayEn = null,
+    string? CargoCategoryAr = null,
+    string? CargoCategoryEn = null,
+    decimal? EstimatedTotalWeightKg = null,
+    string? TruckSpecAr = null,
+    string? TruckSpecEn = null);
 
 public sealed record TripExecutionDetailDto(
     Guid AssignmentId,
@@ -181,7 +190,16 @@ public sealed record TripExecutionDetailDto(
     IReadOnlyList<ExecutionTimelineEventDto> Timeline,
     IReadOnlyList<PostClosureClaimDto> PostClosureClaims,
     bool CanSubmitRating = false,
-    TripRatingDto? ExistingRating = null);
+    TripRatingDto? ExistingRating = null,
+    string? OriginDisplayAr = null,
+    string? OriginDisplayEn = null,
+    string? DestinationDisplayAr = null,
+    string? DestinationDisplayEn = null,
+    string? CargoCategoryAr = null,
+    string? CargoCategoryEn = null,
+    decimal? EstimatedTotalWeightKg = null,
+    string? TruckSpecAr = null,
+    string? TruckSpecEn = null);
 
 public sealed record AssignDriverVehicleRequest(
     Guid? DriverId,

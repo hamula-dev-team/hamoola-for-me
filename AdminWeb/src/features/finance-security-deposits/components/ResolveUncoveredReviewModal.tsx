@@ -114,7 +114,7 @@ export function ResolveUncoveredReviewModal({
     >
       {activeCase && (
         <div className="space-y-4">
-          <div className="card-stripe-info flex items-start gap-2.5 rounded-[12px] border border-info-border bg-info-soft px-3.5 py-2.5 text-[12.5px] font-medium text-info-strong">
+          <div className="flex items-start gap-2.5 rounded-[12px] border border-info-border bg-info-soft px-3.5 py-2.5 text-[12.5px] font-medium text-info-strong">
             <AppIcon name="info" size="xs" className="mt-0.5 shrink-0" />
             <p>{t('securityDeposits:review.nonFinancialNotice')}</p>
           </div>

@@ -368,17 +368,10 @@ export function MyBidsPage() {
                   Boolean(award.activeReversalRequestId) &&
                   award.activeReversalStatus === 'PendingCounterpartyResponse' &&
                   award.activeReversalRequestedByRole === 'LoadOwner';
-                const stripeClass = award.activeDisputeId
-                  ? 'card-stripe-danger'
-                  : needsPartnerReversalReply || award.activeReversalRequestId
-                    ? 'card-stripe-warning'
-                    : award.awardStatus === 'ActiveEscrowFunded'
-                      ? 'card-stripe-success'
-                      : '';
                 return (
                 <article
                   key={award.awardId}
-                  className={`partner-surface-card space-y-4 rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5 ${stripeClass}`}
+                  className="partner-surface-card space-y-4 rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1.5">

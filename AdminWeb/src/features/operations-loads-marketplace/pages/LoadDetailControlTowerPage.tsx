@@ -81,12 +81,12 @@ function buildLifecycleSteps(
   const currentIdx = orderMap[load.loadStatus] ?? 1;
 
   const defs: Array<{ id: string; code: string; label: string }> = [
-    { id: 'intake', code: 'PH01', label: t('loadsMarketplace:detail.phaseIntake') },
-    { id: 'publish', code: 'PH02', label: t('loadsMarketplace:detail.phasePublish') },
-    { id: 'bidding', code: 'PH03', label: t('loadsMarketplace:detail.phaseBidding') },
-    { id: 'award', code: 'PH05', label: t('loadsMarketplace:detail.phaseAward') },
-    { id: 'transit', code: 'PH06', label: t('loadsMarketplace:detail.phaseTransit') },
-    { id: 'complete', code: 'PH08', label: t('loadsMarketplace:detail.phaseComplete') },
+    { id: 'intake', code: '1', label: t('loadsMarketplace:detail.phaseIntake') },
+    { id: 'publish', code: '2', label: t('loadsMarketplace:detail.phasePublish') },
+    { id: 'bidding', code: '3', label: t('loadsMarketplace:detail.phaseBidding') },
+    { id: 'award', code: '4', label: t('loadsMarketplace:detail.phaseAward') },
+    { id: 'transit', code: '5', label: t('loadsMarketplace:detail.phaseTransit') },
+    { id: 'complete', code: '6', label: t('loadsMarketplace:detail.phaseComplete') },
   ];
 
   return defs.map((step, idx) => ({
@@ -615,7 +615,7 @@ export function LoadDetailControlTowerPage() {
                     {/* Quick linked cases callout when active */}
                     {((load.linkedReversals ?? []).length > 0 ||
                       (load.linkedDisputes ?? []).length > 0) && (
-                      <section className="admin-surface-card card-stripe-danger space-y-3 p-5">
+                      <section className="admin-surface-card space-y-3 p-5">
                         <h2 className="text-[15px] font-bold text-ink">
                           {t('loadsMarketplace:detail.linkedCasesTitle')}
                         </h2>
@@ -1349,15 +1349,7 @@ export function LoadDetailControlTowerPage() {
                 </section>
 
                 {/* Active Holds & v2.1 Role-Isolated Action Card */}
-                <section
-                  className={`admin-surface-card space-y-4 p-5 ${
-                    activeHolds.some((h) => h.holdCategory === 'Financial')
-                      ? 'card-stripe-danger'
-                      : activeHolds.length > 0
-                        ? 'card-stripe-warning'
-                        : ''
-                  }`}
-                >
+                <section className="admin-surface-card space-y-4 p-5">
                   <div className="flex items-center gap-3">
                     <span
                       className={`icon-chip ${

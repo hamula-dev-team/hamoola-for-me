@@ -156,6 +156,15 @@ export interface TripAssignmentSummaryDto {
   completedAtUtc: string | null;
   concurrencyVersion: number;
   updatedAtUtc: string;
+  originDisplayAr?: string | null;
+  originDisplayEn?: string | null;
+  destinationDisplayAr?: string | null;
+  destinationDisplayEn?: string | null;
+  cargoCategoryAr?: string | null;
+  cargoCategoryEn?: string | null;
+  estimatedTotalWeightKg?: number | null;
+  truckSpecAr?: string | null;
+  truckSpecEn?: string | null;
 }
 
 export interface CurrencySettlementVolumeDto {
@@ -211,4 +220,13 @@ export interface TripExecutionDetailDto {
   carrierReliability: CarrierReliabilityDto;
   timeline: ExecutionTimelineEventDto[];
   postClosureClaims: PostClosureClaimDto[];
+  originDisplayAr?: string | null;
+  originDisplayEn?: string | null;
+  destinationDisplayAr?: string | null;
+  destinationDisplayEn?: string | null;
+  cargoCategoryAr?: string | null;
+  cargoCategoryEn?: string | null;
+  estimatedTotalWeightKg?: number | null;
+  truckSpecAr?: string | null;
+  truckSpecEn?: string | null;
 }

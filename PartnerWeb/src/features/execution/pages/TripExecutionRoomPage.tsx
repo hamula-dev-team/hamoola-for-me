@@ -33,6 +33,7 @@ const STEPPER_STEPS = [
   'LoadingStarted',
   'InTransit',
   'ArrivedAtDropoff',
+  'DeliveryProofPending',
   'Completed',
 ] as const;
 
@@ -284,12 +285,32 @@ export function TripExecutionRoomPage() {
     ? Math.max(
         0,
         STEPPER_STEPS.indexOf(
-          (detail.executionStatus === 'DeliveryProofPending' || detail.executionStatus === 'Delivered'
-            ? 'ArrivedAtDropoff'
+          (detail.executionStatus === 'Delivered'
+            ? 'DeliveryProofPending'
             : detail.executionStatus) as (typeof STEPPER_STEPS)[number],
         ),
       )
     : 0;
+
+  const checkedCount = Object.values(checks).filter(Boolean).length;
+  const assignReady =
+    Boolean(driverName.trim()) &&
+    Boolean(driverPhone.trim()) &&
+    Boolean(vehiclePlate.trim()) &&
+    checkedCount === 5;
+  const arrow = lang === 'en' ? '→' : '←';
+  const originLabel = detail
+    ? (lang === 'en' ? detail.originDisplayEn : detail.originDisplayAr)
+    : null;
+  const destLabel = detail
+    ? (lang === 'en' ? detail.destinationDisplayEn : detail.destinationDisplayAr)
+    : null;
+  const cargoLabel = detail
+    ? (lang === 'en' ? detail.cargoCategoryEn : detail.cargoCategoryAr)
+    : null;
+  const truckLabel = detail
+    ? (lang === 'en' ? detail.truckSpecEn : detail.truckSpecAr)
+    : null;
 
   return (
     <PartnerShell breadcrumb={breadcrumb}>
@@ -335,7 +356,7 @@ export function TripExecutionRoomPage() {
           </div>
         ) : (
           <>
-            {/* Hero Summary + 6-Step Progress */}
+            {/* Hero Summary + Complete Operational Specs + 9-Step Progress */}
             <section className="partner-surface-card space-y-4 rounded-[18px] p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -344,23 +365,102 @@ export function TripExecutionRoomPage() {
                       {detail.publicLoadNumber}
                     </h1>
                     <StatusBadge
-                      tone={detail.executionStatus === 'Completed' ? 'success' : detail.hasActiveException ? 'danger' : 'info'}
+                      tone={
+                        detail.executionStatus === 'Completed'
+                          ? 'success'
+                          : detail.executionStatus === 'PendingAssignment' || detail.executionStatus === 'DeliveryProofPending'
+                            ? 'warning'
+                            : 'info'
+                      }
                       label={t(`execution:statuses.${detail.executionStatus}`, { defaultValue: detail.executionStatus })}
                     />
                     {detail.hasActiveException && (
                       <StatusBadge tone="danger" label={t('execution:milestones.activeExceptionBadge')} />
                     )}
+                    {(detail.hasOpenDispute || detail.hasActiveReversal) && (
+                      <StatusBadge
+                        tone="warning"
+                        label={t('execution:filters.FinancialHold', { defaultValue: 'تعليق صرف مالي' })}
+                      />
+                    )}
                   </div>
-                  <p className="mt-1 text-[13.5px] text-ink-secondary">
+                  {(originLabel || destLabel) && (
+                    <p className="mt-1 text-[14.5px] font-bold text-ink">
+                      {originLabel ?? '—'} {arrow} {destLabel ?? '—'}
+                    </p>
+                  )}
+                  <p className="mt-0.5 text-[13px] text-ink-secondary">
                     {detail.ownerDisplayName}
-                    {detail.assignedDriverName ? ` • ${detail.assignedDriverName} (${detail.assignedVehiclePlate})` : ''}
+                    {detail.assignedDriverName
+                      ? ` • ${detail.assignedDriverName} (${detail.assignedVehiclePlate})${detail.assignedDriverPhone ? ` • ${detail.assignedDriverPhone}` : ''}`
+                      : ` • ${t('execution:unassignedCrew', { defaultValue: 'لم يُعيَّن سائق أو شاحنة بعد' })}`}
                   </p>
                 </div>
 
                 <div className="text-end">
-                  <p className="text-[11.5px] font-semibold text-ink-muted">{t('execution:epod.netPayout')}</p>
+                  <p className="text-[11.5px] font-semibold text-ink-muted">
+                    {detail.executionStatus === 'Completed'
+                      ? t('execution:epod.netPayout')
+                      : t('execution:estimatedNetLabel', { defaultValue: 'صافي مستحق تقديري' })}
+                  </p>
                   <p dir="ltr" className="text-[19px] font-extrabold tabular-nums text-primary-text">
                     {formatMoneyAmount(detail.estimatedNetPayoutAmount, detail.currencyCode, lang)}
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] text-ink-muted">
+                    {t('execution:agreedFreightLabel', { defaultValue: 'إجمالي الأجرة' })}:{' '}
+                    <span dir="ltr" className="font-semibold tabular-nums">
+                      {formatMoneyAmount(detail.agreedFreightAmount, detail.currencyCode, lang)}
+                    </span>
+                    {detail.providerCommissionAmount > 0 && (
+                      <>
+                        {' • '}
+                        {t('execution:epod.platformFee')}:{' '}
+                        <span dir="ltr" className="tabular-nums">
+                          {formatMoneyAmount(detail.providerCommissionAmount, detail.currencyCode, lang)}
+                        </span>
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              {/* Operational Context Strip (Visible before Readiness Confirmation!) */}
+              <div className="grid gap-3 rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5 text-[12.5px] sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <p className="text-[11px] font-bold text-ink-muted">
+                    {lang === 'en' ? 'Cargo & Weight' : 'البضاعة والوزن'}
+                  </p>
+                  <p className="mt-0.5 font-bold text-ink">
+                    {cargoLabel ?? (lang === 'en' ? 'General Cargo' : 'بضاعة موثّقة')}
+                    {detail.estimatedTotalWeightKg != null && detail.estimatedTotalWeightKg > 0
+                      ? ` • ${(detail.estimatedTotalWeightKg / 1000).toFixed(1)} ${lang === 'en' ? 'T' : 'طن'}`
+                      : ''}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold text-ink-muted">
+                    {lang === 'en' ? 'Required Truck' : 'الشاحنة المطلوبة'}
+                  </p>
+                  <p className="mt-0.5 font-bold text-ink">{truckLabel ?? '—'}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold text-ink-muted">
+                    {lang === 'en' ? 'Pickup Window' : 'موعد التحميل'}
+                  </p>
+                  <p className="mt-0.5 font-bold text-ink">
+                    <span dir="ltr" className="tabular-nums">
+                      {formatUtcTimestamp(detail.pickupWindowStartUtc, lang)}
+                    </span>
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold text-ink-muted">
+                    {lang === 'en' ? 'Target Delivery' : 'الموعد المستهدف للتسليم'}
+                  </p>
+                  <p className="mt-0.5 font-bold text-ink">
+                    <span dir="ltr" className="tabular-nums">
+                      {formatUtcTimestamp(detail.deliveryDeadlineUtc, lang)}
+                    </span>
                   </p>
                 </div>
               </div>
@@ -377,15 +477,15 @@ export function TripExecutionRoomPage() {
                 </div>
               )}
 
-              {/* Visual Milestone Stepper */}
-              <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+              {/* Visual Milestone Stepper (9 stages including DeliveryProofPending) */}
+              <ol className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">
                 {STEPPER_STEPS.map((step, idx) => {
                   const done = idx < activeStepIdx || detail.executionStatus === 'Completed';
                   const current = idx === activeStepIdx && detail.executionStatus !== 'Completed';
                   return (
                     <li
                       key={step}
-                      className={`rounded-[12px] border px-2.5 py-2 text-center text-[11.5px] font-bold ${
+                      className={`rounded-[10px] border px-2 py-2 text-center text-[11px] font-bold ${
                         done
                           ? 'border-success-border bg-success-soft text-success-strong'
                           : current
@@ -402,7 +502,12 @@ export function TripExecutionRoomPage() {
               {/* Single Primary Milestone CTA */}
               {detail.nextAllowedMilestone && (
                 <div className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
+                  <label htmlFor="execution-milestone-notes" className="sr-only">
+                    {t('execution:milestones.notesPlaceholder')}
+                  </label>
                   <input
+                    id="execution-milestone-notes"
+                    name="milestoneNotes"
                     type="text"
                     value={milestoneNotes}
                     onChange={(e) => setMilestoneNotes(e.target.value)}
@@ -429,40 +534,61 @@ export function TripExecutionRoomPage() {
             {/* PH06 Driver & Vehicle Assignment + 5-Point Readiness */}
             {canAssignOrReassign && (
               <form onSubmit={(e) => void handleAssignSubmit(e)} className="partner-surface-card space-y-4 rounded-[18px] p-5">
-                <h2 className="text-[16px] font-extrabold text-ink">
-                  {detail.assignedAtUtc ? t('execution:assignment.reassignTitle') : t('execution:assignment.title')}
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-[16px] font-extrabold text-ink">
+                    {detail.assignedAtUtc ? t('execution:assignment.reassignTitle') : t('execution:assignment.title')}
+                  </h2>
+                  <span dir="ltr" className="rounded-full border border-line bg-surface-subtle px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums text-ink-secondary">
+                    {checkedCount}/5
+                  </span>
+                </div>
 
                 <div className="grid gap-3 md:grid-cols-3">
-                  <label className="space-y-1 text-[12.5px] font-bold text-ink-secondary">
-                    <span>{t('execution:assignment.driverName')}</span>
+                  <div className="space-y-1">
+                    <label htmlFor="assign-driver-name" className="block text-[12.5px] font-bold text-ink-secondary">
+                      {t('execution:assignment.driverName')} *
+                    </label>
                     <input
+                      id="assign-driver-name"
+                      name="driverName"
                       required
                       value={driverName}
                       onChange={(e) => setDriverName(e.target.value)}
-                      className="min-h-[42px] w-full rounded-[12px] border border-line bg-canvas px-3 text-[13.5px] text-ink"
+                      placeholder={lang === 'en' ? 'e.g. Ali Ahmed' : 'مثال: علي أحمد الحبيشي'}
+                      className="min-h-[42px] w-full rounded-[12px] border border-line bg-canvas px-3 text-[13.5px] text-ink outline-none focus:border-primary"
                     />
-                  </label>
-                  <label className="space-y-1 text-[12.5px] font-bold text-ink-secondary">
-                    <span>{t('execution:assignment.driverPhone')}</span>
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="assign-driver-phone" className="block text-[12.5px] font-bold text-ink-secondary">
+                      {t('execution:assignment.driverPhone')} *
+                    </label>
                     <input
+                      id="assign-driver-phone"
+                      name="driverPhone"
                       required
                       dir="ltr"
+                      type="tel"
                       value={driverPhone}
                       onChange={(e) => setDriverPhone(e.target.value)}
-                      className="min-h-[42px] w-full rounded-[12px] border border-line bg-canvas px-3 text-[13.5px] tabular-nums text-ink"
+                      placeholder="+96777xxxxxxx"
+                      className="min-h-[42px] w-full rounded-[12px] border border-line bg-canvas px-3 text-[13.5px] tabular-nums text-ink outline-none focus:border-primary"
                     />
-                  </label>
-                  <label className="space-y-1 text-[12.5px] font-bold text-ink-secondary">
-                    <span>{t('execution:assignment.vehiclePlate')}</span>
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="assign-vehicle-plate" className="block text-[12.5px] font-bold text-ink-secondary">
+                      {t('execution:assignment.vehiclePlate')} *
+                    </label>
                     <input
+                      id="assign-vehicle-plate"
+                      name="vehiclePlate"
                       required
                       dir="ltr"
                       value={vehiclePlate}
                       onChange={(e) => setVehiclePlate(e.target.value)}
-                      className="min-h-[42px] w-full rounded-[12px] border border-line bg-canvas px-3 text-[13.5px] tabular-nums text-ink"
+                      placeholder="14-40218"
+                      className="min-h-[42px] w-full rounded-[12px] border border-line bg-canvas px-3 text-[13.5px] tabular-nums text-ink outline-none focus:border-primary"
                     />
-                  </label>
+                  </div>
                 </div>
 
                 <div className="rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5">
@@ -479,8 +605,14 @@ export function TripExecutionRoomPage() {
                         ['driverFit', 'execution:assignment.checks.driverFit'],
                       ] as const
                     ).map(([key, labelKey]) => (
-                      <label key={key} className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-ink">
+                      <label
+                        key={key}
+                        htmlFor={`assign-check-${key}`}
+                        className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-ink"
+                      >
                         <input
+                          id={`assign-check-${key}`}
+                          name={`readiness_${key}`}
                           type="checkbox"
                           checked={checks[key]}
                           onChange={(e) => setChecks((prev) => ({ ...prev, [key]: e.target.checked }))}
@@ -492,17 +624,24 @@ export function TripExecutionRoomPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <input
-                    value={assignNotes}
-                    onChange={(e) => setAssignNotes(e.target.value)}
-                    placeholder={t('execution:assignment.notes')}
-                    className="min-h-[40px] flex-1 rounded-[12px] border border-line bg-canvas px-3 text-[13px] text-ink"
-                  />
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div className="flex-1 space-y-1">
+                    <label htmlFor="assign-notes" className="block text-[12px] font-bold text-ink-secondary">
+                      {t('execution:assignment.notes')}
+                    </label>
+                    <input
+                      id="assign-notes"
+                      name="assignmentNotes"
+                      value={assignNotes}
+                      onChange={(e) => setAssignNotes(e.target.value)}
+                      placeholder={t('execution:assignment.notes')}
+                      className="min-h-[42px] w-full rounded-[12px] border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-primary"
+                    />
+                  </div>
                   <button
                     type="submit"
-                    disabled={busy}
-                    className="partner-btn-press inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-5 text-[13.5px] font-extrabold text-on-accent hover:bg-primary-hover disabled:opacity-60"
+                    disabled={busy || !assignReady}
+                    className="partner-btn-press inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-5 text-[13.5px] font-extrabold text-on-accent hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <AppIcon name="check" size="xs" />
                     <span>
@@ -557,13 +696,27 @@ export function TripExecutionRoomPage() {
                   </div>
                 )}
 
+                {/* Shipper Confirmation SLA Deadline Notice */}
+                {detail.executionStatus === 'DeliveryProofPending' && detail.deliveryProof.shipperConfirmationDeadlineUtc && (
+                  <div className="rounded-[12px] border border-warning-border bg-warning-bg px-4 py-3 text-[13px] font-semibold text-warning-strong">
+                    {lang === 'en'
+                      ? 'Delivery proof submitted — awaiting shipper confirmation before automatic release at: '
+                      : 'تم رفع إثبات التسليم — بانتظار تأكيد الشاحن قبل الاعتماد التلقائي في: '}
+                    <span dir="ltr" className="font-mono font-extrabold tabular-nums">
+                      {formatUtcTimestamp(detail.deliveryProof.shipperConfirmationDeadlineUtc, lang)}
+                    </span>
+                  </div>
+                )}
+
                 {/* Uploaded ePOD Evidence Files */}
                 <div className="space-y-2">
                   {canSubmitEpod && (
-                    <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-dashed border-primary bg-primary-soft px-4 text-[13px] font-bold text-primary-text">
+                    <label htmlFor="epod-evidence-upload" className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-dashed border-primary bg-primary-soft px-4 text-[13px] font-bold text-primary-text">
                       <AppIcon name="upload" size="xs" />
                       <span>{uploadingFile ? t('execution:epod.uploading') : t('execution:epod.uploadLabel')}</span>
                       <input
+                        id="epod-evidence-upload"
+                        name="epodEvidenceFile"
                         type="file"
                         accept="image/jpeg,image/png,image/webp,application/pdf"
                         className="hidden"
@@ -610,9 +763,13 @@ export function TripExecutionRoomPage() {
                     )}
 
                     <div className="grid gap-3 md:grid-cols-3">
-                      <label className="space-y-1 text-[12.5px] font-bold text-ink-secondary">
-                        <span>{t('execution:epod.otpLabel')}</span>
+                      <div className="space-y-1">
+                        <label htmlFor="epod-otp-input" className="block text-[12.5px] font-bold text-ink-secondary">
+                          {t('execution:epod.otpLabel')}
+                        </label>
                         <input
+                          id="epod-otp-input"
+                          name="deliveryOtpCode"
                           dir="ltr"
                           maxLength={6}
                           disabled={fallbackMode || detail.deliveryProof.isOtpLocked}
@@ -627,36 +784,54 @@ export function TripExecutionRoomPage() {
                             max: detail.deliveryProof.otpMaxAttempts,
                           })}
                         </span>
-                      </label>
-                      <label className="space-y-1 text-[12.5px] font-bold text-ink-secondary">
-                        <span>{t('execution:epod.receiverName')}</span>
+                      </div>
+                      <div className="space-y-1">
+                        <label htmlFor="epod-receiver-name" className="block text-[12.5px] font-bold text-ink-secondary">
+                          {t('execution:epod.receiverName')}
+                        </label>
                         <input
+                          id="epod-receiver-name"
+                          name="receiverName"
                           value={receiverName}
                           onChange={(e) => setReceiverName(e.target.value)}
                           className="min-h-[42px] w-full rounded-[12px] border border-line bg-canvas px-3 text-[13.5px] text-ink"
                         />
-                      </label>
-                      <label className="space-y-1 text-[12.5px] font-bold text-ink-secondary">
-                        <span>{t('execution:epod.receiverPhone')}</span>
+                      </div>
+                      <div className="space-y-1">
+                        <label htmlFor="epod-receiver-phone" className="block text-[12.5px] font-bold text-ink-secondary">
+                          {t('execution:epod.receiverPhone')}
+                        </label>
                         <input
+                          id="epod-receiver-phone"
+                          name="receiverPhone"
                           dir="ltr"
+                          type="tel"
                           value={receiverPhone}
                           onChange={(e) => setReceiverPhone(e.target.value)}
                           className="min-h-[42px] w-full rounded-[12px] border border-line bg-canvas px-3 text-[13.5px] tabular-nums text-ink"
                         />
-                      </label>
+                      </div>
                     </div>
 
-                    <textarea
-                      rows={2}
-                      value={deliveryNotes}
-                      onChange={(e) => setDeliveryNotes(e.target.value)}
-                      placeholder={t('execution:epod.deliveryNotes')}
-                      className="w-full rounded-[12px] border border-line bg-canvas p-3 text-[13px] text-ink"
-                    />
+                    <div className="space-y-1">
+                      <label htmlFor="epod-delivery-notes" className="block text-[12px] font-bold text-ink-secondary">
+                        {t('execution:epod.deliveryNotes')}
+                      </label>
+                      <textarea
+                        id="epod-delivery-notes"
+                        name="deliveryNotes"
+                        rows={2}
+                        value={deliveryNotes}
+                        onChange={(e) => setDeliveryNotes(e.target.value)}
+                        placeholder={t('execution:epod.deliveryNotes')}
+                        className="w-full rounded-[12px] border border-line bg-canvas p-3 text-[13px] text-ink"
+                      />
+                    </div>
 
-                    <label className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-ink-secondary">
+                    <label htmlFor="epod-fallback-toggle" className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-ink-secondary">
                       <input
+                        id="epod-fallback-toggle"
+                        name="submitWithoutOtpFallback"
                         type="checkbox"
                         checked={fallbackMode}
                         onChange={(e) => setFallbackMode(e.target.checked)}
@@ -687,23 +862,40 @@ export function TripExecutionRoomPage() {
                 <p className="text-[13px] text-ink-muted">{t('execution:timeline.empty')}</p>
               ) : (
                 <ol className="space-y-2.5 border-s-2 border-line-subtle ps-4">
-                  {detail.timeline.map((ev) => (
-                    <li key={ev.eventId} className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
-                        <strong className="text-ink">
-                          {ev.toStatus
-                            ? t(`execution:statuses.${ev.toStatus}`, { defaultValue: ev.eventType })
-                            : ev.eventType}
-                        </strong>
-                        <span dir="ltr" className="tabular-nums text-ink-muted">
-                          {formatUtcTimestamp(ev.occurredAtUtc, lang)}
-                        </span>
-                      </div>
-                      {ev.eventNotes && (
-                        <p className="mt-1 text-[12.5px] text-ink-secondary">{ev.eventNotes}</p>
-                      )}
-                    </li>
-                  ))}
+                  {detail.timeline.map((ev) => {
+                    const isExc = ev.eventType === 'ExceptionReported';
+                    return (
+                      <li
+                        key={ev.eventId}
+                        className={`rounded-[12px] border p-3 ${
+                          isExc
+                            ? 'border-danger-border bg-danger-soft/40'
+                            : 'border-line-subtle bg-surface-subtle'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <strong className="text-ink">
+                              {isExc
+                                ? t(`execution:exceptions.codes.${ev.eventCode ?? 'OtherOperationalDelay'}`)
+                                : ev.toStatus
+                                  ? t(`execution:statuses.${ev.toStatus}`, { defaultValue: ev.eventType })
+                                  : ev.eventType}
+                            </strong>
+                            {isExc && (
+                              <StatusBadge tone="danger" label={t('execution:milestones.activeExceptionBadge')} />
+                            )}
+                          </div>
+                          <span dir="ltr" className="tabular-nums text-ink-muted">
+                            {formatUtcTimestamp(ev.occurredAtUtc, lang)}
+                          </span>
+                        </div>
+                        {ev.eventNotes && (
+                          <p className="mt-1 text-[12.5px] text-ink-secondary">{ev.eventNotes}</p>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ol>
               )}
             </section>
@@ -719,9 +911,13 @@ export function TripExecutionRoomPage() {
         onClose={() => setExceptionOpen(false)}
       >
         <form onSubmit={(e) => void handleReportException(e)} className="space-y-4">
-          <label className="block space-y-1 text-[13px] font-bold text-ink-secondary">
-            <span>{t('execution:exceptions.category')}</span>
+          <div className="space-y-1">
+            <label htmlFor="exception-code-select" className="block text-[13px] font-bold text-ink-secondary">
+              {t('execution:exceptions.category')}
+            </label>
             <select
+              id="exception-code-select"
+              name="exceptionCode"
               value={exceptionCode}
               onChange={(e) => setExceptionCode(e.target.value)}
               className="min-h-[42px] w-full rounded-[12px] border border-line bg-canvas px-3 text-[13.5px] text-ink"
@@ -732,11 +928,15 @@ export function TripExecutionRoomPage() {
                 </option>
               ))}
             </select>
-          </label>
+          </div>
 
-          <label className="block space-y-1 text-[13px] font-bold text-ink-secondary">
-            <span>{t('execution:exceptions.summary')}</span>
+          <div className="space-y-1">
+            <label htmlFor="exception-summary-input" className="block text-[13px] font-bold text-ink-secondary">
+              {t('execution:exceptions.summary')}
+            </label>
             <textarea
+              id="exception-summary-input"
+              name="exceptionSummary"
               required
               minLength={5}
               rows={3}
@@ -745,7 +945,7 @@ export function TripExecutionRoomPage() {
               placeholder={t('execution:exceptions.summaryPlaceholder')}
               className="w-full rounded-[12px] border border-line bg-canvas p-3 text-[13px] text-ink"
             />
-          </label>
+          </div>
 
           <div className="flex justify-end gap-2">
             <button
@@ -780,10 +980,10 @@ export function TripExecutionRoomPage() {
             driverName: detail.assignedDriverName,
             driverPhone: detail.assignedDriverPhone,
             vehiclePlate: detail.assignedVehiclePlate,
-            originSummary:
-              lang === 'en' ? 'Verified Pickup Origin (see trip route)' : 'محطة التحميل الموثّقة (وفق تفاصيل المسار)',
-            destinationSummary:
-              lang === 'en' ? 'Verified Dropoff Destination (see trip route)' : 'محطة التفريغ الموثّقة (وفق تفاصيل المسار)',
+            originSummary: originLabel ?? (lang === 'en' ? 'Origin' : 'نقطة التحميل'),
+            destinationSummary: destLabel ?? (lang === 'en' ? 'Destination' : 'نقطة التفريغ'),
+            cargoSummary: cargoLabel,
+            weightKg: detail.estimatedTotalWeightKg ?? null,
             pickupWindowUtc: detail.pickupWindowStartUtc,
             deliveryDeadlineUtc: detail.deliveryDeadlineUtc,
             agreedFreightAmount: detail.agreedFreightAmount,

@@ -322,8 +322,8 @@ export function OutboundLoadsPage() {
           <button
             type="button"
             onClick={() => setTab('drafts')}
-            className={`partner-surface-card card-stripe-warning cursor-pointer rounded-[14px] p-3.5 text-start transition-colors ${
-              activeTab === 'drafts' ? 'ring-2 ring-warning-border' : 'hover:border-primary'
+            className={`partner-surface-card cursor-pointer rounded-[14px] p-3.5 text-start transition-colors ${
+              activeTab === 'drafts' ? 'border-primary ring-1 ring-primary' : 'hover:border-primary'
             }`}
           >
             <p className="text-[12px] font-semibold text-ink-muted">{t('outboundLoads:kpi.drafts')}</p>
@@ -335,7 +335,7 @@ export function OutboundLoadsPage() {
               setTab('active');
               setStatusFilter('Published');
             }}
-            className="partner-surface-card card-stripe-primary cursor-pointer rounded-[14px] p-3.5 text-start transition-colors hover:border-primary"
+            className="partner-surface-card cursor-pointer rounded-[14px] p-3.5 text-start transition-colors hover:border-primary"
           >
             <p className="text-[12px] font-semibold text-ink-muted">{t('outboundLoads:kpi.published')}</p>
             <p dir="ltr" className="mt-1 text-[22px] font-extrabold tabular-nums text-primary-text">{stats.published}</p>
@@ -346,7 +346,7 @@ export function OutboundLoadsPage() {
               setTab('active');
               setStatusFilter('InTransit');
             }}
-            className="partner-surface-card card-stripe-success cursor-pointer rounded-[14px] p-3.5 text-start transition-colors hover:border-primary"
+            className="partner-surface-card cursor-pointer rounded-[14px] p-3.5 text-start transition-colors hover:border-primary"
           >
             <p className="text-[12px] font-semibold text-ink-muted">{t('outboundLoads:kpi.inExecution')}</p>
             <p dir="ltr" className="mt-1 text-[22px] font-extrabold tabular-nums text-success-strong">{stats.inExecution}</p>

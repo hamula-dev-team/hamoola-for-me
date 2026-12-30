@@ -21,26 +21,14 @@ export function fmtSecurityMoney(
 }
 
 /**
- * Maps a security deposit case and its uncovered claim review status
- * to a semantic Design System v2.1 start-side stripe class.
+ * Returns an empty class string: one-sided card stripes are prohibited by Design System v2.1;
+ * case status differentiation is rendered cleanly via StatusBadge and icon chips.
  */
 export function resolveCaseStripeClass(
-  status: SecurityDepositCaseStatus,
-  reviewStatus?: UncoveredClaimReviewStatus | null,
+  _status: SecurityDepositCaseStatus,
+  _reviewStatus?: UncoveredClaimReviewStatus | null,
 ): string {
-  if (reviewStatus === 'PendingReview') return 'card-stripe-danger';
-  switch (status) {
-    case 'LockedForReview':
-      return 'card-stripe-bronze';
-    case 'PendingSuperAdminApproval':
-      return 'card-stripe-gold';
-    case 'Settled':
-      return 'card-stripe-info';
-    case 'Released':
-      return 'card-stripe-success';
-    case 'Cancelled':
-      return 'card-stripe-obsidian';
-  }
+  return '';
 }
 
 /** Formats an ISO UTC timestamp cleanly in the active locale. */

@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Marketplace.Application.Abstractions;
@@ -9,7 +10,9 @@ namespace Hamoola.Modules.Marketplace.Application.Features.Awarding;
 /// Cross-module gateway exposing funded award context, dispute/reversal guards,
 /// and terminal award completion to <c>Hamoola.Modules.Execution</c>.
 /// </summary>
-internal sealed class MarketplaceExecutionGateway(IMarketplaceDbContext db) : IMarketplaceExecutionGateway
+internal sealed class MarketplaceExecutionGateway(
+    IMarketplaceDbContext db,
+    ICatalogDisplayReader? catalogDisplay = null) : IMarketplaceExecutionGateway
 {
     private static readonly string[] OpenDisputeStatuses =
         ["OpenPendingAdminReview", "UnderInvestigation", "RecommendedForSuperAdmin"];
@@ -102,6 +105,19 @@ internal sealed class MarketplaceExecutionGateway(IMarketplaceDbContext db) : IM
                 s.LoadSource,
                 s.PickupWindowStartUtc,
                 s.DeliveryDeadlineUtc,
+                s.OriginRegionId,
+                s.OriginCityId,
+                s.OriginLogisticsHubId,
+                s.DestinationRegionId,
+                s.DestinationCityId,
+                s.DestinationLogisticsHubId,
+                s.PrimaryCargoCategoryId,
+                s.CustomCargoCategoryName,
+                s.EstimatedTotalWeightKg,
+                s.TruckTypeId,
+                s.BodyTypeId,
+                s.TrailerTypeId,
+                s.CustomTruckSpecification,
             })
             .FirstOrDefaultAsync(ct);
 
@@ -113,11 +129,80 @@ internal sealed class MarketplaceExecutionGateway(IMarketplaceDbContext db) : IM
             .AsNoTracking()
             .AnyAsync(r => r.AwardId == award.AwardId && OpenReversalStatuses.Contains(r.RequestStatus), ct);
 
+        string? originAr = null, originEn = null, destAr = null, destEn = null;
+        string? cargoAr = null, cargoEn = null, truckAr = null, truckEn = null;
+
+        if (snapshot is not null)
+        {
+            PublicCatalogLabels? labels = null;
+            if (catalogDisplay is not null)
+            {
+                var regionIds = new[] { snapshot.OriginRegionId, snapshot.DestinationRegionId }
+                    .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
+                var cityIds = new[] { snapshot.OriginCityId, snapshot.DestinationCityId }
+                    .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
+                var hubIds = new[] { snapshot.OriginLogisticsHubId, snapshot.DestinationLogisticsHubId }
+                    .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
+                var catIds = snapshot.PrimaryCargoCategoryId != Guid.Empty
+                    ? new[] { snapshot.PrimaryCargoCategoryId }
+                    : [];
+                var truckIds = snapshot.TruckTypeId.HasValue ? new[] { snapshot.TruckTypeId.Value } : [];
+                var bodyIds = snapshot.BodyTypeId.HasValue ? new[] { snapshot.BodyTypeId.Value } : [];
+                var trailerIds = snapshot.TrailerTypeId.HasValue ? new[] { snapshot.TrailerTypeId.Value } : [];
+
+                labels = await catalogDisplay.GetPublicLabelsAsync(
+                    new CatalogDisplayLookupRequest(regionIds, cityIds, hubIds, catIds, truckIds, bodyIds, trailerIds, []),
+                    ct);
+            }
+
+            (originAr, originEn) = ResolveStop(snapshot.OriginLogisticsHubId, snapshot.OriginCityId, snapshot.OriginRegionId, labels);
+            (destAr, destEn) = ResolveStop(snapshot.DestinationLogisticsHubId, snapshot.DestinationCityId, snapshot.DestinationRegionId, labels);
+
+            if (labels is not null && labels.CargoCategories.TryGetValue(snapshot.PrimaryCargoCategoryId, out var cat))
+            {
+                cargoAr = cat.Ar;
+                cargoEn = cat.En;
+            }
+            else if (!string.IsNullOrWhiteSpace(snapshot.CustomCargoCategoryName))
+            {
+                cargoAr = snapshot.CustomCargoCategoryName;
+                cargoEn = snapshot.CustomCargoCategoryName;
+            }
+
+            var truckPartsAr = new List<string>(3);
+            var truckPartsEn = new List<string>(3);
+            if (labels is not null)
+            {
+                if (snapshot.TruckTypeId.HasValue && labels.TruckTypes.TryGetValue(snapshot.TruckTypeId.Value, out var tr))
+                {
+                    truckPartsAr.Add(tr.Ar);
+                    truckPartsEn.Add(tr.En);
+                }
+                if (snapshot.BodyTypeId.HasValue && labels.BodyTypes.TryGetValue(snapshot.BodyTypeId.Value, out var bd))
+                {
+                    truckPartsAr.Add(bd.Ar);
+                    truckPartsEn.Add(bd.En);
+                }
+                if (snapshot.TrailerTypeId.HasValue && labels.TrailerTypes.TryGetValue(snapshot.TrailerTypeId.Value, out var tl))
+                {
+                    truckPartsAr.Add(tl.Ar);
+                    truckPartsEn.Add(tl.En);
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(snapshot.CustomTruckSpecification))
+            {
+                truckPartsAr.Add(snapshot.CustomTruckSpecification);
+                truckPartsEn.Add(snapshot.CustomTruckSpecification);
+            }
+            if (truckPartsAr.Count > 0) truckAr = string.Join(" • ", truckPartsAr);
+            if (truckPartsEn.Count > 0) truckEn = string.Join(" • ", truckPartsEn);
+        }
+
         return new AwardExecutionContextDto(
             AwardId: award.AwardId,
             LoadId: award.LoadId,
             PublishingCycleId: award.PublishingCycleId,
-            PublicLoadNumber: snapshot?.PublicLoadNumber ?? $"HML-{award.LoadId.ToString("N")[..8].ToUpperInvariant()}",
+            PublicLoadNumber: snapshot?.PublicLoadNumber ?? $"HML-{award.LoadId.ToString("N")[^6..].ToUpperInvariant()}",
             OwnerAccountId: award.OwnerAccountId,
             WinningProviderAccountId: award.WinningProviderAccountId,
             WinningProviderType: award.WinningProviderType,
@@ -135,6 +220,28 @@ internal sealed class MarketplaceExecutionGateway(IMarketplaceDbContext db) : IM
             AwardedAtUtc: award.AwardedAtUtc,
             HasOpenDispute: hasOpenDispute,
             HasActiveReversal: hasActiveReversal,
-            LoadSource: snapshot?.LoadSource ?? "ShipperLoad");
+            LoadSource: snapshot?.LoadSource ?? "ShipperLoad",
+            OriginDisplayAr: originAr,
+            OriginDisplayEn: originEn,
+            DestinationDisplayAr: destAr,
+            DestinationDisplayEn: destEn,
+            CargoCategoryAr: cargoAr,
+            CargoCategoryEn: cargoEn,
+            EstimatedTotalWeightKg: snapshot?.EstimatedTotalWeightKg,
+            TruckSpecAr: truckAr,
+            TruckSpecEn: truckEn);
+    }
+
+    private static (string? Ar, string? En) ResolveStop(
+        Guid? hubId,
+        Guid? cityId,
+        Guid? regionId,
+        PublicCatalogLabels? labels)
+    {
+        if (labels is null) return (null, null);
+        if (hubId.HasValue && labels.LogisticsHubs.TryGetValue(hubId.Value, out var hub)) return (hub.Ar, hub.En);
+        if (cityId.HasValue && labels.Cities.TryGetValue(cityId.Value, out var city)) return (city.Ar, city.En);
+        if (regionId.HasValue && labels.Regions.TryGetValue(regionId.Value, out var reg)) return (reg.Ar, reg.En);
+        return (null, null);
     }
 }

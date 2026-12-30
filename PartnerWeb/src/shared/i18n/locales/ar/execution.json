@@ -15,8 +15,30 @@
     "InTransit": "قيد النقل",
     "ArrivedAtDropoff": "وصلت للتفريغ",
     "DeliveryProofPending": "بانتظار تأكيد الشاحن",
-    "Completed": "مكتملة"
+    "Completed": "مكتملة",
+    "Exceptions": "طوارئ نشطة",
+    "FinancialHold": "تعليق صرف مالي",
+    "clearFilters": "مسح التصفية"
   },
+  "columns": {
+    "loadRoute": "الحمولة والمسار",
+    "shipperCrew": "الشاحن والسائق",
+    "schedule": "موعد التحميل",
+    "payout": "الأجرة والمستحق",
+    "status": "الحالة والتنبيهات",
+    "actions": "الإجراء"
+  },
+  "actions": {
+    "assignCrew": "تعيين سائق وشاحنة",
+    "trackTrip": "متابعة الرحلة",
+    "submitDelivery": "توثيق التسليم",
+    "viewReceipt": "عرض الإيصال",
+    "reassignCrew": "تغيير السائق أو الشاحنة"
+  },
+  "unassignedCrew": "لم يُعيَّن سائق أو شاحنة بعد",
+  "estimatedNetLabel": "صافي مستحق تقديري",
+  "agreedFreightLabel": "إجمالي الأجرة",
+  "resolvedTripsLabel": "{{count}} رحلات محسومة",
   "statuses": {
     "PendingAssignment": "بانتظار التعيين",
     "Assigned": "تم التعيين والجاهزية",
@@ -123,7 +145,7 @@
     "legalHoldBadge": "حفظ قانوني للأدلة"
   },
   "timeline": {
-    "title": "السجل الزمني غير القابل للتعديل للرحلة",
+    "title": "سجل أحداث الرحلة",
     "empty": "لا توجد أحداث مسجلة بعد."
   },
   "empty": {

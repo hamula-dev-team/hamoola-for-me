@@ -41,7 +41,7 @@ export function ReadinessBanner({
         aria-label={t('securityDeposits:readiness.readyTitle', {
           currency: readiness.currencyCode,
         })}
-        className="admin-surface-card card-stripe-success flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+        className="admin-surface-card flex flex-wrap items-center justify-between gap-3 px-4 py-3"
       >
         <div className="flex items-center gap-3">
           <span className="icon-chip icon-chip--sm icon-chip--success">
@@ -69,7 +69,7 @@ export function ReadinessBanner({
     <section
       role="status"
       aria-live="polite"
-      className="admin-surface-card card-stripe-gold space-y-3 p-4"
+      className="admin-surface-card space-y-3 p-4"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">

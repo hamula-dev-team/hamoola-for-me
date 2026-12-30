@@ -347,17 +347,6 @@ html.dark {
     box-shadow: 0 0 0 3px var(--admin-focus-ring);
   }
 
-  /* Semantic start-side accent stripes (RTL/LTR mirrored) */
-  .card-stripe-primary { border-inline-start: 3px solid var(--admin-primary); }
-  .card-stripe-success { border-inline-start: 3px solid var(--admin-success); }
-  .card-stripe-warning { border-inline-start: 3px solid var(--admin-warning); }
-  .card-stripe-danger { border-inline-start: 3px solid var(--admin-danger); }
-  .card-stripe-gold { border-inline-start: 3px solid var(--admin-gold-accent); }
-  .card-stripe-bronze { border-inline-start: 3px solid var(--admin-bronze); }
-  .card-stripe-copper { border-inline-start: 3px solid var(--admin-copper-accent); }
-  .card-stripe-info { border-inline-start: 3px solid var(--admin-info-text); }
-  .card-stripe-obsidian { border-inline-start: 3px solid var(--admin-obsidian); }
-
   /* Semantic Icon Chips (v2.1) */
   .icon-chip {
     display: inline-flex;

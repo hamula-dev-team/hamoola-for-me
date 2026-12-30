@@ -190,27 +190,37 @@ export function LoadDraftWorkspacePage() {
     >
       <div
         data-shortcut-save={ws.isEditing ? 'true' : undefined}
-        className="space-y-5"
+        className="mx-auto max-w-6xl space-y-5 pb-20"
       >
-        {/* Clean Single-Row Workspace Header (Zero Repeated Status Pills) */}
-        <div className="shipper-surface-card flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-line-subtle bg-surface p-4">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[20px] font-bold text-ink">{pageTitle}</h1>
-            <StatusBadge
-              label={
-                ws.isEditing
-                  ? t('loads:editor.modeEdit')
-                  : t('loads:editor.modeReadOnly')
-              }
-              tone={ws.isEditing ? 'warning' : 'info'}
-              showDot
-            />
-            {singleSyncLabel && (
+        {/* Clean Light Workspace Header (matching PartnerWeb calm rhythm) */}
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <button
+              type="button"
+              onClick={() => navigate('/loads/drafts')}
+              className="inline-flex cursor-pointer items-center gap-1 text-[12.5px] font-bold text-primary-text hover:underline"
+            >
+              <AppIcon name="chevronRight" size="xs" className="ltr:rotate-180" />
+              <span>{t('common:shell.backToDrafts')}</span>
+            </button>
+            <div className="mt-1 flex flex-wrap items-center gap-2.5">
+              <h1 className="text-[21px] font-extrabold text-ink">{pageTitle}</h1>
               <StatusBadge
-                label={singleSyncLabel}
-                tone={ws.hasUnsentLocal ? 'warning' : 'success'}
+                label={
+                  ws.isEditing
+                    ? t('loads:editor.modeEdit')
+                    : t('loads:editor.modeReadOnly')
+                }
+                tone={ws.isEditing ? 'warning' : 'info'}
+                showDot
               />
-            )}
+              {singleSyncLabel && (
+                <StatusBadge
+                  label={singleSyncLabel}
+                  tone={ws.hasUnsentLocal ? 'warning' : 'success'}
+                />
+              )}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -218,53 +228,30 @@ export function LoadDraftWorkspacePage() {
               <button
                 type="button"
                 onClick={() => ws.setIsEditing(true)}
-                className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-4 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover"
+                className="shipper-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[13px] font-bold text-on-accent hover:bg-primary-hover"
               >
-                <AppIcon name="edit" size="sm" />
+                <AppIcon name="edit" size="xs" />
                 <span>{t('loads:editor.enterEditBtn')}</span>
               </button>
             )}
-
-            {ws.isEditing && (
-              <button
-                type="button"
-                disabled={ws.saving || ws.loading}
-                onClick={() => void ws.handleSaveOfficial()}
-                className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-primary bg-primary-soft px-4 text-[13.5px] font-bold text-primary-text hover:bg-primary/15 disabled:opacity-60"
-              >
-                <AppIcon name="check" size="sm" />
-                <span>{t('common:actions.saveOfficial')}</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              disabled={ws.saving || ws.loading}
-              onClick={() => void ws.handlePublish()}
-              className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-copper px-4 text-[13.5px] font-bold text-on-accent hover:opacity-90 disabled:opacity-60"
-            >
-              <AppIcon name="truck" size="sm" />
-              <span>{t('common:actions.publish')}</span>
-            </button>
-
             {ws.officialDetail && (
               <button
                 type="button"
                 disabled={ws.saving}
                 onClick={() => ws.setConfirmDeleteOpen(true)}
-                className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center rounded-[12px] border border-danger-border bg-danger-subtle px-3.5 text-[13px] font-semibold text-danger-strong hover:bg-danger-soft"
+                className="shipper-btn-press inline-flex min-h-[40px] cursor-pointer items-center rounded-[10px] border border-danger-border bg-surface px-3.5 text-[12.5px] font-bold text-danger-strong hover:bg-danger-subtle"
               >
                 {t('common:actions.delete')}
               </button>
             )}
           </div>
-        </div>
+        </header>
 
         {/* Sequential Validation Alert */}
         {ws.validationError && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-3 rounded-[14px] border border-danger-border bg-danger-subtle p-3.5 text-[13.5px] font-semibold text-danger-strong"
+            className="flex items-center justify-between gap-3 rounded-[12px] border border-danger-border bg-danger-subtle px-4 py-3 text-[13px] font-bold text-danger-strong"
           >
             <div className="flex items-center gap-2.5">
               <AppIcon name="alertTriangle" size="sm" />
@@ -281,27 +268,30 @@ export function LoadDraftWorkspacePage() {
           </div>
         )}
 
-        {/* Stepper Tabs */}
+        {/* Full-Width Equal 5-Step Progress Bar (matching PartnerWeb) */}
         <nav
           role="tablist"
-          className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-[12px] border border-line bg-surface p-1 shadow-2xs"
+          aria-label={pageTitle}
+          className="shipper-surface-card rounded-[14px] p-2"
         >
-          {STEP_KEYS.map((key, idx) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={ws.activeStep === idx}
-              onClick={() => ws.setActiveStep(idx)}
-              className={`shipper-btn-press min-h-[40px] cursor-pointer rounded-[9px] px-3.5 py-2 text-[13.5px] font-bold transition-colors ${
-                ws.activeStep === idx
-                  ? 'bg-primary text-on-accent'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              {idx + 1}. {t(`loads:editor.steps.${key}`)}
-            </button>
-          ))}
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+            {STEP_KEYS.map((key, idx) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={ws.activeStep === idx}
+                onClick={() => ws.setActiveStep(idx)}
+                className={`min-h-[40px] cursor-pointer rounded-[10px] px-3 text-[12.5px] font-bold transition-colors ${
+                  ws.activeStep === idx
+                    ? 'bg-primary text-on-accent shadow-xs'
+                    : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink'
+                }`}
+              >
+                {idx + 1}. {t(`loads:editor.steps.${key}`)}
+              </button>
+            ))}
+          </div>
         </nav>
 
         {/* STEP 1: Route & Map */}
@@ -352,6 +342,13 @@ export function LoadDraftWorkspacePage() {
               </div>
             )}
 
+            <div
+              className={
+                ws.payload.locations.length === 2
+                  ? 'grid gap-5 xl:grid-cols-2'
+                  : 'space-y-4'
+              }
+            >
             {ws.payload.locations.map((stop, idx) => (
               <DraftStopEditorCard
                 key={`${stop.sequenceOrder}-${idx}`}
@@ -416,6 +413,7 @@ export function LoadDraftWorkspacePage() {
                 }
               />
             ))}
+            </div>
 
             {ws.isEditing &&
               ws.canAddStops &&
@@ -542,6 +540,53 @@ export function LoadDraftWorkspacePage() {
           </section>
         )}
         </div>
+
+        {/* Sticky Footer Action Bar (matching PartnerWeb clean ergonomic flow) */}
+        <footer className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-line bg-surface/95 px-4 py-3 shadow-md backdrop-blur-sm">
+          <div className="flex items-center gap-2">
+            {ws.activeStep > 0 && (
+              <button
+                type="button"
+                onClick={() => ws.setActiveStep(ws.activeStep - 1)}
+                className="min-h-[40px] cursor-pointer rounded-[10px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:border-primary"
+              >
+                {lang === 'en' ? 'Previous' : 'الخطوة السابقة'}
+              </button>
+            )}
+            {ws.activeStep < STEP_KEYS.length - 1 && (
+              <button
+                type="button"
+                onClick={() => ws.setActiveStep(ws.activeStep + 1)}
+                className="min-h-[40px] cursor-pointer rounded-[10px] border border-primary-border bg-primary-soft px-4 text-[13px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
+              >
+                {lang === 'en' ? 'Next' : 'الخطوة التالية'}
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {ws.isEditing && (
+              <button
+                type="button"
+                disabled={ws.saving || ws.loading}
+                onClick={() => void ws.handleSaveOfficial()}
+                className="shipper-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:border-primary disabled:opacity-50"
+              >
+                <AppIcon name="check" size="xs" />
+                <span>{t('common:actions.saveOfficial')}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={ws.saving || ws.loading}
+              onClick={() => void ws.handlePublish()}
+              className="shipper-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-5 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
+            >
+              <AppIcon name="truck" size="xs" />
+              <span>{t('common:actions.publish')}</span>
+            </button>
+          </div>
+        </footer>
       </div>
 
       <ConfirmDialog

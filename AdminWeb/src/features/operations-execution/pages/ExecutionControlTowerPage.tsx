@@ -24,11 +24,20 @@ import type {
 const TRIP_FILTERS = [
   'All',
   'PendingAssignment',
+  'Assigned',
   'InTransit',
   'ArrivedAtDropoff',
   'DeliveryProofPending',
   'Completed',
 ] as const;
+
+function formatCleanUtc(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} • ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 export function ExecutionControlTowerPage() {
   const { t, i18n } = useTranslation(['execution', 'common']);
@@ -176,8 +185,19 @@ export function ExecutionControlTowerPage() {
 
   const breadcrumb = t('execution:breadcrumb', { returnObjects: true }) as string[];
   const heldRatingsCount = ratings.filter((r) => r.moderationStatus === 'HeldForModeration').length;
-  const _lang = i18n.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
-  void _lang;
+  const isEn = i18n.language.toLowerCase().startsWith('en');
+  const arrow = isEn ? '→' : '←';
+  const pendingAssignCount = trips.filter((x) => x.executionStatus === 'PendingAssignment').length;
+  const activeExceptionsCount = trips.filter((x) => x.hasActiveException).length;
+  const openClaimsCount = claims.filter(
+    (c) => !['SettledViaSecurityDeposit', 'SettledManually', 'RejectedClosed'].includes(c.claimStatus),
+  ).length;
+  const searchPlaceholder =
+    tab === 'trips'
+      ? (isEn ? 'Search load #, driver, or plate...' : 'ابحث برقم الحمولة أو السائق أو اللوحة...')
+      : tab === 'claims'
+        ? (isEn ? 'Search claim code or load #...' : 'ابحث برمز المطالبة أو رقم الحمولة...')
+        : (isEn ? 'Search load # or carrier...' : 'ابحث برقم الحمولة أو اسم الناقل...');
 
   return (
     <AdminShell
@@ -225,9 +245,35 @@ export function ExecutionControlTowerPage() {
           </div>
         </header>
 
+        {/* Compact Uniform-Border KPI Strip */}
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <div className="admin-surface-card p-3.5">
+            <p className="text-[11.5px] font-semibold text-ink-muted">{t('execution:tabs.trips')}</p>
+            <p dir="ltr" className="mt-1 text-[20px] font-extrabold tabular-nums text-ink">{trips.length}</p>
+          </div>
+          <div className="admin-surface-card p-3.5">
+            <p className="text-[11.5px] font-semibold text-ink-muted">{t('execution:filters.PendingAssignment')}</p>
+            <p dir="ltr" className="mt-1 text-[20px] font-extrabold tabular-nums text-warning-strong">{pendingAssignCount}</p>
+          </div>
+          <div className="admin-surface-card p-3.5">
+            <p className="text-[11.5px] font-semibold text-ink-muted">{t('execution:activeExceptionBadge')}</p>
+            <p dir="ltr" className={`mt-1 text-[20px] font-extrabold tabular-nums ${activeExceptionsCount > 0 ? 'text-danger-strong' : 'text-ink'}`}>
+              {activeExceptionsCount}
+            </p>
+          </div>
+          <div className="admin-surface-card p-3.5">
+            <p className="text-[11.5px] font-semibold text-ink-muted">{t('execution:tabs.claims')}</p>
+            <p dir="ltr" className="mt-1 text-[20px] font-extrabold tabular-nums text-ink">{openClaimsCount}</p>
+          </div>
+          <div className="admin-surface-card p-3.5">
+            <p className="text-[11.5px] font-semibold text-ink-muted">{t('execution:ratings.statuses.HeldForModeration')}</p>
+            <p dir="ltr" className="mt-1 text-[20px] font-extrabold tabular-nums text-warning-strong">{heldRatingsCount}</p>
+          </div>
+        </section>
+
         {/* Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setTab('trips')}
@@ -235,7 +281,7 @@ export function ExecutionControlTowerPage() {
                 tab === 'trips' ? 'bg-primary text-on-accent' : 'bg-surface text-ink-secondary hover:text-ink'
               }`}
             >
-              {t('execution:tabs.trips')} ({trips.length})
+              {t('execution:tabs.trips')} (<span dir="ltr" className="tabular-nums">{trips.length}</span>)
             </button>
             <button
               type="button"
@@ -255,8 +301,9 @@ export function ExecutionControlTowerPage() {
             >
               <span>{t('execution:tabs.ratings')} (<span dir="ltr" className="tabular-nums">{ratings.length}</span>)</span>
               {heldRatingsCount > 0 && (
-                <span dir="ltr" className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-warning-strong">
-                  {heldRatingsCount}
+                <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-extrabold text-warning-strong">
+                  <span dir="ltr" className="tabular-nums">{heldRatingsCount}</span>{' '}
+                  {isEn ? 'held' : 'للمراجعة'}
                 </span>
               )}
             </button>
@@ -268,8 +315,9 @@ export function ExecutionControlTowerPage() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('execution:searchPlaceholder')}
-            className="min-h-[40px] w-full rounded-[12px] border border-line bg-surface px-3.5 text-[13px] text-ink sm:w-[280px]"
+            placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
+            className="min-h-[40px] w-full rounded-[12px] border border-line bg-surface px-3.5 text-[13px] text-ink sm:w-[340px]"
           />
         </div>
 
@@ -290,8 +338,10 @@ export function ExecutionControlTowerPage() {
                   {t(`execution:filters.${key}`)}
                 </button>
               ))}
-              <label className="ms-auto flex cursor-pointer items-center gap-2 text-[12.5px] font-bold text-danger-strong">
+              <label htmlFor="admin-exec-exceptions-only" className="ms-auto flex cursor-pointer items-center gap-2 text-[12.5px] font-bold text-danger-strong">
                 <input
+                  id="admin-exec-exceptions-only"
+                  name="exceptionsOnly"
                   type="checkbox"
                   checked={exceptionsOnly}
                   onChange={(e) => setExceptionsOnly(e.target.checked)}
@@ -305,9 +355,10 @@ export function ExecutionControlTowerPage() {
               <table className="admin-data-table w-full">
                 <thead>
                   <tr>
-                    <th>{t('execution:cols.load')}</th>
-                    <th>{t('execution:cols.parties')}</th>
-                    <th>{t('execution:cols.driverVehicle')}</th>
+                    <th className="col-start">{t('execution:cols.load')}</th>
+                    <th className="col-start">{t('execution:cols.parties')}</th>
+                    <th className="col-start">{t('execution:cols.driverVehicle')}</th>
+                    <th>{t('execution:cols.schedule', { defaultValue: 'موعد التحميل' })}</th>
                     <th>{t('execution:cols.status')}</th>
                     <th>{t('execution:cols.payout')}</th>
                     <th>{t('execution:cols.actions')}</th>
@@ -315,51 +366,71 @@ export function ExecutionControlTowerPage() {
                 </thead>
                 <tbody>
                   {loading ? (
-                    <tr><td colSpan={6} className="py-8 text-center text-ink-muted">...</td></tr>
+                    <tr><td colSpan={7} className="py-8 text-center text-ink-muted">...</td></tr>
                   ) : trips.length === 0 ? (
-                    <tr><td colSpan={6} className="py-8 text-center text-ink-muted">{t('execution:emptyTrips')}</td></tr>
+                    <tr><td colSpan={7} className="py-8 text-center text-ink-muted">{t('execution:emptyTrips')}</td></tr>
                   ) : (
-                    trips.map((tr) => (
-                      <tr key={tr.assignmentId}>
-                        <td>
-                          <div className="flex items-center gap-2">
-                            <span dir="ltr" className="font-mono font-extrabold text-ink">{tr.publicLoadNumber}</span>
-                            {tr.hasActiveException && (
-                              <StatusBadge tone="danger" label={t('execution:activeExceptionBadge')} />
+                    trips.map((tr) => {
+                      const origin = isEn ? tr.originDisplayEn : tr.originDisplayAr;
+                      const dest = isEn ? tr.destinationDisplayEn : tr.destinationDisplayAr;
+                      return (
+                        <tr key={tr.assignmentId}>
+                          <td className="col-start">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span dir="ltr" className="font-mono font-extrabold text-ink">{tr.publicLoadNumber}</span>
+                              {tr.hasActiveException && (
+                                <StatusBadge tone="danger" label={t('execution:activeExceptionBadge')} />
+                              )}
+                              {(tr.hasOpenDispute || tr.hasActiveReversal) && (
+                                <StatusBadge tone="warning" label={isEn ? 'Payout Hold' : 'تعليق صرف'} />
+                              )}
+                            </div>
+                            {(origin || dest) && (
+                              <p className="mt-0.5 text-[12px] font-semibold text-ink-secondary">
+                                {origin ?? '—'} {arrow} {dest ?? '—'}
+                              </p>
                             )}
-                          </div>
-                        </td>
-                        <td className="text-[12.5px]">
-                          <div className="font-bold text-ink">{tr.ownerDisplayName}</div>
-                          <div className="text-ink-muted">{tr.providerDisplayName}</div>
-                        </td>
-                        <td className="text-[12.5px]">
-                          {tr.assignedDriverName ? (
-                            <>
-                              <div className="font-bold text-ink">{tr.assignedDriverName}</div>
-                              <div dir="ltr" className="font-mono text-ink-muted">{tr.assignedVehiclePlate}</div>
-                            </>
-                          ) : '—'}
-                        </td>
-                        <td>
-                          <StatusBadge
-                            tone={tr.executionStatus === 'Completed' ? 'success' : tr.hasActiveException ? 'danger' : 'info'}
-                            label={t(`execution:statuses.${tr.executionStatus}`, { defaultValue: tr.executionStatus })}
-                          />
-                        </td>
-                        <td dir="ltr" className="font-mono font-bold tabular-nums text-ink">
-                          {tr.estimatedNetPayoutAmount.toLocaleString('en-US')} {tr.currencyCode}
-                        </td>
-                        <td>
-                          <Link
-                            to={`/operations/loads-marketplace/${tr.loadId}?tab=execution`}
-                            className="inline-flex min-h-[34px] items-center rounded-[10px] border border-primary-border bg-primary-soft px-3 text-[12px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
-                          >
-                            {t('execution:openLoad')}
-                          </Link>
-                        </td>
-                      </tr>
-                    ))
+                            {tr.hasActiveException && tr.latestExceptionSummary && (
+                              <p className="mt-0.5 max-w-[240px] truncate text-[11.5px] font-medium text-danger-strong">
+                                {tr.latestExceptionSummary}
+                              </p>
+                            )}
+                          </td>
+                          <td className="col-start text-[12.5px]">
+                            <div className="font-bold text-ink">{tr.ownerDisplayName}</div>
+                            <div className="text-ink-muted">{tr.providerDisplayName}</div>
+                          </td>
+                          <td className="col-start text-[12.5px]">
+                            {tr.assignedDriverName ? (
+                              <>
+                                <div className="font-bold text-ink">{tr.assignedDriverName}</div>
+                                <div dir="ltr" className="font-mono text-ink-muted">{tr.assignedVehiclePlate}</div>
+                              </>
+                            ) : '—'}
+                          </td>
+                          <td dir="ltr" className="font-mono text-[12px] tabular-nums text-ink-secondary">
+                            {formatCleanUtc(tr.pickupWindowStartUtc ?? tr.updatedAtUtc)}
+                          </td>
+                          <td>
+                            <StatusBadge
+                              tone={tr.executionStatus === 'Completed' ? 'success' : tr.executionStatus === 'PendingAssignment' ? 'warning' : 'info'}
+                              label={t(`execution:statuses.${tr.executionStatus}`, { defaultValue: tr.executionStatus })}
+                            />
+                          </td>
+                          <td dir="ltr" className="font-mono font-bold tabular-nums text-ink">
+                            {tr.estimatedNetPayoutAmount.toLocaleString('en-US')} {tr.currencyCode}
+                          </td>
+                          <td>
+                            <Link
+                              to={`/operations/loads-marketplace/${tr.loadId}?tab=execution`}
+                              className="inline-flex min-h-[34px] items-center rounded-[10px] border border-primary-border bg-primary-soft px-3 text-[12px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
+                            >
+                              {t('execution:openLoad')}
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -374,33 +445,56 @@ export function ExecutionControlTowerPage() {
                 <tr>
                   <th>{t('execution:cols.claimCode')}</th>
                   <th>{t('execution:cols.load')}</th>
+                  <th className="col-start">{t('execution:cols.parties')}</th>
                   <th>{t('execution:cols.category')}</th>
+                  <th>{t('execution:cols.submittedAt', { defaultValue: 'تاريخ التقديم' })}</th>
                   <th>{t('execution:cols.claimStatus')}</th>
-                  <th>{t('execution:cols.legalHold')}</th>
                   <th>{t('execution:cols.actions')}</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={6} className="py-8 text-center text-ink-muted">...</td></tr>
+                  <tr><td colSpan={7} className="py-8 text-center text-ink-muted">...</td></tr>
                 ) : claims.length === 0 ? (
-                  <tr><td colSpan={6} className="py-8 text-center text-ink-muted">{t('execution:emptyClaims')}</td></tr>
+                  <tr><td colSpan={7} className="py-8 text-center text-ink-muted">{t('execution:emptyClaims')}</td></tr>
                 ) : (
                   claims.map((cl) => (
                     <tr key={cl.claimId}>
                       <td dir="ltr" className="font-mono font-extrabold text-ink">{cl.claimCode}</td>
-                      <td dir="ltr" className="font-mono text-ink-secondary">{cl.publicLoadNumber}</td>
-                      <td>{t(`execution:claims.categories.${cl.claimCategory}`, { defaultValue: cl.claimCategory })}</td>
                       <td>
-                        <StatusBadge
-                          tone={cl.claimStatus === 'RejectedClosed' ? 'danger' : cl.claimStatus.startsWith('Settled') ? 'success' : 'warning'}
-                          label={t(`execution:claims.statuses.${cl.claimStatus}`, { defaultValue: cl.claimStatus })}
-                        />
+                        <Link
+                          to={`/operations/loads-marketplace/${cl.loadId}?tab=execution`}
+                          dir="ltr"
+                          className="font-mono font-bold text-primary-text hover:underline"
+                        >
+                          {cl.publicLoadNumber}
+                        </Link>
+                      </td>
+                      <td className="col-start text-[12.5px]">
+                        <div className="font-bold text-ink">{cl.filedByDisplayName ?? '—'}</div>
+                        <div className="text-ink-muted">{cl.againstDisplayName ?? '—'}</div>
                       </td>
                       <td>
-                        {cl.legalHoldApplied && (
-                          <StatusBadge tone="info" label={t('execution:claims.legalHoldBadge')} />
+                        <div>{t(`execution:claims.categories.${cl.claimCategory}`, { defaultValue: cl.claimCategory })}</div>
+                        {cl.claimedAmount != null && (
+                          <div dir="ltr" className="font-mono text-[12px] font-bold tabular-nums text-danger-strong">
+                            {cl.claimedAmount.toLocaleString('en-US')} {cl.currencyCode}
+                          </div>
                         )}
+                      </td>
+                      <td dir="ltr" className="font-mono text-[12px] tabular-nums text-ink-secondary">
+                        {formatCleanUtc(cl.createdAtUtc)}
+                      </td>
+                      <td>
+                        <div className="flex flex-wrap items-center justify-center gap-1">
+                          <StatusBadge
+                            tone={cl.claimStatus === 'RejectedClosed' ? 'danger' : cl.claimStatus.startsWith('Settled') ? 'success' : 'warning'}
+                            label={t(`execution:claims.statuses.${cl.claimStatus}`, { defaultValue: cl.claimStatus })}
+                          />
+                          {cl.legalHoldApplied && (
+                            <StatusBadge tone="info" label={t('execution:claims.legalHoldBadge')} />
+                          )}
+                        </div>
                       </td>
                       <td>
                         <button
@@ -458,8 +552,17 @@ export function ExecutionControlTowerPage() {
                   ) : (
                     ratings.map((rt) => (
                       <tr key={rt.ratingId}>
-                        <td dir="ltr" className="font-mono font-extrabold text-ink">
-                          {rt.publicLoadNumber}
+                        <td>
+                          <Link
+                            to={`/operations/loads-marketplace/${rt.loadId}?tab=execution`}
+                            dir="ltr"
+                            className="font-mono font-extrabold text-primary-text hover:underline"
+                          >
+                            {rt.publicLoadNumber}
+                          </Link>
+                          <div dir="ltr" className="mt-0.5 font-mono text-[11px] tabular-nums text-ink-muted">
+                            {formatCleanUtc(rt.createdAtUtc)}
+                          </div>
                         </td>
                         <td className="text-[12.5px]">
                           <div className="font-bold text-ink">{rt.raterDisplayName ?? '—'}</div>
@@ -543,9 +646,13 @@ export function ExecutionControlTowerPage() {
               )}
             </div>
 
-            <label className="block space-y-1 text-[12.5px] font-bold text-ink-secondary">
-              <span>{t('execution:ratings.decisionLabel')}</span>
+            <div className="space-y-1">
+              <label htmlFor="rating-mod-decision" className="block text-[12.5px] font-bold text-ink-secondary">
+                {t('execution:ratings.decisionLabel')}
+              </label>
               <select
+                id="rating-mod-decision"
+                name="moderationStatus"
                 value={modStatus}
                 onChange={(e) => setModStatus(e.target.value as 'Published' | 'HiddenByAdmin')}
                 className="min-h-[40px] w-full rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink"
@@ -553,11 +660,15 @@ export function ExecutionControlTowerPage() {
                 <option value="Published">{t('execution:ratings.statuses.Published')}</option>
                 <option value="HiddenByAdmin">{t('execution:ratings.statuses.HiddenByAdmin')}</option>
               </select>
-            </label>
+            </div>
 
-            <label className="block space-y-1 text-[12.5px] font-bold text-ink-secondary">
-              <span>{t('execution:ratings.reasonLabel')}</span>
+            <div className="space-y-1">
+              <label htmlFor="rating-mod-reason" className="block text-[12.5px] font-bold text-ink-secondary">
+                {t('execution:ratings.reasonLabel')}
+              </label>
               <textarea
+                id="rating-mod-reason"
+                name="moderationReason"
                 required
                 minLength={10}
                 rows={3}
@@ -566,7 +677,7 @@ export function ExecutionControlTowerPage() {
                 placeholder={t('execution:ratings.reasonPlaceholder')}
                 className="w-full rounded-[10px] border border-line bg-canvas p-2.5 text-[13px] text-ink"
               />
-            </label>
+            </div>
 
             <div className="flex justify-end gap-2">
               <button
@@ -597,7 +708,7 @@ export function ExecutionControlTowerPage() {
       >
         {activeClaim && (
           <div className="space-y-5">
-            <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 text-[13px]">
+            <div className="space-y-2 rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 text-[13px]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong dir="ltr" className="font-mono text-ink">{activeClaim.publicLoadNumber}</strong>
                 <StatusBadge
@@ -605,32 +716,58 @@ export function ExecutionControlTowerPage() {
                   label={t(`execution:claims.statuses.${activeClaim.claimStatus}`, { defaultValue: activeClaim.claimStatus })}
                 />
               </div>
-              <p className="mt-1.5 text-ink-secondary">{activeClaim.claimSummary}</p>
+              <p className="text-ink-secondary">{activeClaim.claimSummary}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[12px]">
+                <span className="text-ink-muted">
+                  {activeClaim.filedByDisplayName ?? '—'} {arrow} {activeClaim.againstDisplayName ?? '—'}
+                </span>
+                <Link
+                  to={`/operations/loads-marketplace/${activeClaim.loadId}?tab=execution`}
+                  onClick={() => setActiveClaim(null)}
+                  className="font-bold text-primary-text hover:underline"
+                >
+                  {isEn ? 'Inspect Trip Evidence & ePOD →' : 'معاينة ملف الرحلة وإثباتات التسليم ←'}
+                </Link>
+              </div>
             </div>
 
             {!['SettledViaSecurityDeposit', 'SettledManually', 'RejectedClosed'].includes(activeClaim.claimStatus) && (
               <>
                 <form onSubmit={(e) => void handleInvestigate(e)} className="space-y-3 border-b border-line-subtle pb-4">
                   <h3 className="text-[13.5px] font-extrabold text-ink">{t('execution:claims.investigateSection')}</h3>
-                  <textarea
-                    required
-                    minLength={5}
-                    rows={2}
-                    value={invNotes}
-                    onChange={(e) => setInvNotes(e.target.value)}
-                    placeholder={t('execution:claims.investigationNotes')}
-                    className="w-full rounded-[10px] border border-line bg-canvas p-2.5 text-[13px] text-ink"
-                  />
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <select
-                      value={liableParty}
-                      onChange={(e) => setLiableParty(e.target.value)}
-                      className="min-h-[38px] rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink"
-                    >
-                      {(['Provider', 'Owner', 'Shared', 'ForceMajeure', 'None'] as const).map((p) => (
-                        <option key={p} value={p}>{t(`execution:claims.liableParties.${p}`)}</option>
-                      ))}
-                    </select>
+                  <div className="space-y-1">
+                    <label htmlFor="claim-inv-notes" className="block text-[12px] font-bold text-ink-secondary">
+                      {t('execution:claims.investigationNotes')}
+                    </label>
+                    <textarea
+                      id="claim-inv-notes"
+                      name="investigationNotes"
+                      required
+                      minLength={5}
+                      rows={2}
+                      value={invNotes}
+                      onChange={(e) => setInvNotes(e.target.value)}
+                      placeholder={t('execution:claims.investigationNotes')}
+                      className="w-full rounded-[10px] border border-line bg-canvas p-2.5 text-[13px] text-ink"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div className="space-y-1">
+                      <label htmlFor="claim-liable-party" className="block text-[12px] font-bold text-ink-secondary">
+                        {t('execution:claims.liableParty')}
+                      </label>
+                      <select
+                        id="claim-liable-party"
+                        name="liableParty"
+                        value={liableParty}
+                        onChange={(e) => setLiableParty(e.target.value)}
+                        className="min-h-[38px] rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink"
+                      >
+                        {(['Provider', 'Owner', 'Shared', 'ForceMajeure', 'None'] as const).map((p) => (
+                          <option key={p} value={p}>{t(`execution:claims.liableParties.${p}`)}</option>
+                        ))}
+                      </select>
+                    </div>
                     <button
                       type="submit"
                       disabled={busy}
@@ -645,44 +782,72 @@ export function ExecutionControlTowerPage() {
                   <form onSubmit={(e) => void handleDecide(e)} className="space-y-3">
                     <h3 className="text-[13.5px] font-extrabold text-ink">{t('execution:claims.decideSection')}</h3>
                     <div className="grid gap-2.5 sm:grid-cols-2">
-                      <select
-                        value={outcomeStatus}
-                        onChange={(e) => setOutcomeStatus(e.target.value)}
-                        className="min-h-[38px] rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink"
-                      >
-                        {(['SettledViaSecurityDeposit', 'SettledManually', 'RejectedClosed'] as const).map((s) => (
-                          <option key={s} value={s}>{t(`execution:claims.statuses.${s}`)}</option>
-                        ))}
-                      </select>
-                      <select
-                        value={settlementChannel}
-                        onChange={(e) => setSettlementChannel(e.target.value)}
-                        className="min-h-[38px] rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink"
-                      >
-                        {(['SecurityDepositDeduction', 'ManualSettlement', 'NoCompensation'] as const).map((ch) => (
-                          <option key={ch} value={ch}>{t(`execution:claims.channels.${ch}`)}</option>
-                        ))}
-                      </select>
+                      <div className="space-y-1">
+                        <label htmlFor="claim-outcome-status" className="block text-[12px] font-bold text-ink-secondary">
+                          {t('execution:claims.outcomeStatus')}
+                        </label>
+                        <select
+                          id="claim-outcome-status"
+                          name="outcomeStatus"
+                          value={outcomeStatus}
+                          onChange={(e) => setOutcomeStatus(e.target.value)}
+                          className="min-h-[38px] w-full rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink"
+                        >
+                          {(['SettledViaSecurityDeposit', 'SettledManually', 'RejectedClosed'] as const).map((s) => (
+                            <option key={s} value={s}>{t(`execution:claims.statuses.${s}`)}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label htmlFor="claim-settlement-channel" className="block text-[12px] font-bold text-ink-secondary">
+                          {t('execution:claims.settlementChannel')}
+                        </label>
+                        <select
+                          id="claim-settlement-channel"
+                          name="settlementChannel"
+                          value={settlementChannel}
+                          onChange={(e) => setSettlementChannel(e.target.value)}
+                          className="min-h-[38px] w-full rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink"
+                        >
+                          {(['SecurityDepositDeduction', 'ManualSettlement', 'NoCompensation'] as const).map((ch) => (
+                            <option key={ch} value={ch}>{t(`execution:claims.channels.${ch}`)}</option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      dir="ltr"
-                      value={approvedAmount}
-                      onChange={(e) => setApprovedAmount(e.target.value)}
-                      placeholder={`${t('execution:claims.approvedAmount')} (${activeClaim.currencyCode})`}
-                      className="min-h-[38px] w-full rounded-[10px] border border-line bg-canvas px-3 text-[13px] tabular-nums text-ink"
-                    />
-                    <textarea
-                      required
-                      minLength={10}
-                      rows={2}
-                      value={decisionNotes}
-                      onChange={(e) => setDecisionNotes(e.target.value)}
-                      placeholder={t('execution:claims.decisionNotes')}
-                      className="w-full rounded-[10px] border border-line bg-canvas p-2.5 text-[13px] text-ink"
-                    />
+                    <div className="space-y-1">
+                      <label htmlFor="claim-approved-amount" className="block text-[12px] font-bold text-ink-secondary">
+                        {t('execution:claims.approvedAmount')} ({activeClaim.currencyCode})
+                      </label>
+                      <input
+                        id="claim-approved-amount"
+                        name="approvedCompensationAmount"
+                        type="number"
+                        min="0"
+                        step="any"
+                        dir="ltr"
+                        value={approvedAmount}
+                        onChange={(e) => setApprovedAmount(e.target.value)}
+                        placeholder={`${t('execution:claims.approvedAmount')} (${activeClaim.currencyCode})`}
+                        className="min-h-[38px] w-full rounded-[10px] border border-line bg-canvas px-3 text-[13px] tabular-nums text-ink"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="claim-decision-notes" className="block text-[12px] font-bold text-ink-secondary">
+                        {t('execution:claims.decisionNotes')}
+                      </label>
+                      <textarea
+                        id="claim-decision-notes"
+                        name="decisionNotes"
+                        required
+                        minLength={10}
+                        rows={2}
+                        value={decisionNotes}
+                        onChange={(e) => setDecisionNotes(e.target.value)}
+                        placeholder={t('execution:claims.decisionNotes')}
+                        className="w-full rounded-[10px] border border-line bg-canvas p-2.5 text-[13px] text-ink"
+                      />
+                    </div>
                     <div className="flex justify-end">
                       <button
                         type="submit"

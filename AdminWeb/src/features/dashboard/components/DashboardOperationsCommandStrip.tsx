@@ -16,7 +16,6 @@ interface OpsMetricItem {
   value: number;
   icon: IconName;
   chipTone: string;
-  stripeClass: string;
   to: string;
   alert?: boolean;
 }
@@ -68,7 +67,6 @@ export function DashboardOperationsCommandStrip() {
           value: summary.activePublishedLoadsCount,
           icon: 'truck',
           chipTone: 'icon-chip--primary',
-          stripeClass: 'card-stripe-primary',
           to: '/operations/loads-marketplace',
         },
         {
@@ -77,7 +75,6 @@ export function DashboardOperationsCommandStrip() {
           value: summary.activePreHoldCyclesCount,
           icon: 'shieldCheck',
           chipTone: 'icon-chip--success',
-          stripeClass: 'card-stripe-success',
           to: '/operations/loads-marketplace',
         },
         {
@@ -86,7 +83,6 @@ export function DashboardOperationsCommandStrip() {
           value: summary.activePendingBidsCount,
           icon: 'layers',
           chipTone: 'icon-chip--info',
-          stripeClass: 'card-stripe-info',
           to: '/operations/loads-marketplace',
         },
         {
@@ -95,7 +91,6 @@ export function DashboardOperationsCommandStrip() {
           value: summary.activeEscrowFundedAwardsCount,
           icon: 'wallet',
           chipTone: 'icon-chip--gold',
-          stripeClass: 'card-stripe-gold',
           to: '/finance/ledger-sagas',
         },
         {
@@ -104,7 +99,6 @@ export function DashboardOperationsCommandStrip() {
           value: summary.activeHoldsCount,
           icon: 'lock',
           chipTone: summary.activeHoldsCount > 0 ? 'icon-chip--warning' : 'icon-chip--obsidian',
-          stripeClass: summary.activeHoldsCount > 0 ? 'card-stripe-warning' : '',
           to: '/operations/loads-marketplace',
           alert: summary.activeHoldsCount > 0,
         },
@@ -114,7 +108,6 @@ export function DashboardOperationsCommandStrip() {
           value: summary.pendingReversalsCount,
           icon: 'refresh',
           chipTone: summary.pendingReversalsCount > 0 ? 'icon-chip--warning' : 'icon-chip--obsidian',
-          stripeClass: summary.pendingReversalsCount > 0 ? 'card-stripe-warning' : '',
           to: '/operations/loads-marketplace?tab=reversals',
           alert: summary.pendingReversalsCount > 0,
         },
@@ -124,7 +117,6 @@ export function DashboardOperationsCommandStrip() {
           value: summary.openDisputesCount,
           icon: 'alertTriangle',
           chipTone: summary.openDisputesCount > 0 ? 'icon-chip--danger' : 'icon-chip--obsidian',
-          stripeClass: summary.openDisputesCount > 0 ? 'card-stripe-danger' : '',
           to: '/operations/loads-marketplace?tab=disputes',
           alert: summary.openDisputesCount > 0,
         },
@@ -134,7 +126,6 @@ export function DashboardOperationsCommandStrip() {
           value: summary.outboxDeadLetterCount > 0 ? summary.outboxDeadLetterCount : summary.outboxPendingCount,
           icon: 'clock',
           chipTone: summary.outboxDeadLetterCount > 0 ? 'icon-chip--danger' : 'icon-chip--success',
-          stripeClass: summary.outboxDeadLetterCount > 0 ? 'card-stripe-danger' : 'card-stripe-success',
           to: '/operations/loads-marketplace',
           alert: summary.outboxDeadLetterCount > 0,
         },
@@ -219,7 +210,7 @@ export function DashboardOperationsCommandStrip() {
             <Link
               key={item.key}
               to={item.to}
-              className={`surface-card-interactive flex items-center justify-between gap-3 rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5 ${item.stripeClass}`}
+              className="surface-card-interactive flex items-center justify-between gap-3 rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5"
             >
               <div className="min-w-0">
                 <p className="truncate text-[12px] font-semibold text-ink-muted">
@@ -260,7 +251,7 @@ export function DashboardOperationsCommandStrip() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             <Link
               to="/operations/execution"
-              className="surface-card-interactive card-stripe-primary rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5"
+              className="surface-card-interactive rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5"
             >
               <p className="text-[11.5px] font-semibold text-ink-muted">
                 {t('dashboard.opsStrip.execActiveTrips')}
@@ -272,9 +263,7 @@ export function DashboardOperationsCommandStrip() {
 
             <Link
               to="/operations/execution"
-              className={`surface-card-interactive rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5 ${
-                execSummary.activeExceptionsCount > 0 ? 'card-stripe-danger' : ''
-              }`}
+              className="surface-card-interactive rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5"
             >
               <p className="text-[11.5px] font-semibold text-ink-muted">
                 {t('dashboard.opsStrip.execEmergencies')}
@@ -291,9 +280,7 @@ export function DashboardOperationsCommandStrip() {
 
             <Link
               to="/operations/execution"
-              className={`surface-card-interactive rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5 ${
-                execSummary.openPostClosureClaimsCount > 0 ? 'card-stripe-warning' : ''
-              }`}
+              className="surface-card-interactive rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5"
             >
               <p className="text-[11.5px] font-semibold text-ink-muted">
                 {t('dashboard.opsStrip.execOpenClaims')}
@@ -305,9 +292,7 @@ export function DashboardOperationsCommandStrip() {
 
             <Link
               to="/operations/execution"
-              className={`surface-card-interactive rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5 ${
-                execSummary.heldRatingsCount > 0 ? 'card-stripe-warning' : ''
-              }`}
+              className="surface-card-interactive rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5"
             >
               <p className="text-[11.5px] font-semibold text-ink-muted">
                 {t('dashboard.opsStrip.execHeldRatings')}
@@ -317,7 +302,7 @@ export function DashboardOperationsCommandStrip() {
               </p>
             </Link>
 
-            <div className="card-stripe-success rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5">
+            <div className="rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5">
               <p className="text-[11.5px] font-semibold text-ink-muted">
                 {t('dashboard.opsStrip.execCleanEpod')}
               </p>

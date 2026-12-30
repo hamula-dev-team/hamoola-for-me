@@ -67,11 +67,13 @@ export function AdminLoadExecutionTab({
     );
   }
 
-  const fmtTime = (iso: string) =>
-    new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ar-YE-u-nu-latn', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(iso));
+  const fmtTime = (iso: string | null | undefined) => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} • ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
 
   const handleResolveException = async () => {
     setBusy(true);
@@ -231,6 +233,9 @@ export function AdminLoadExecutionTab({
             </p>
             <div className="flex flex-wrap gap-2">
               <input
+                id="admin-resolve-exception-notes"
+                name="resolveExceptionNotes"
+                aria-label={t('execution:detail.resolveNotesPlaceholder')}
                 value={resolveNotes}
                 onChange={(e) => setResolveNotes(e.target.value)}
                 placeholder={t('execution:detail.resolveNotesPlaceholder')}
@@ -257,6 +262,9 @@ export function AdminLoadExecutionTab({
             <p className="text-[12px] text-ink-secondary">{t('execution:detail.overrideHint')}</p>
             <div className="flex flex-wrap gap-2">
               <input
+                id="admin-override-delivery-reason"
+                name="overrideDeliveryReason"
+                aria-label={t('execution:detail.overrideReasonPlaceholder')}
                 value={overrideReason}
                 onChange={(e) => setOverrideReason(e.target.value)}
                 placeholder={t('execution:detail.overrideReasonPlaceholder')}

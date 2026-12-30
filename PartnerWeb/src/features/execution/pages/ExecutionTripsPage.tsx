@@ -18,9 +18,24 @@ import type {
   CarrierReliabilityDto,
   TripAssignmentSummaryDto,
 } from '../types/execution.types.ts';
-import { formatMoneyAmount, formatUtcTimestamp, type UiLang } from '../../marketplace/utils/marketplaceFormatting.ts';
+import {
+  formatMoneyAmount,
+  formatUtcTimestamp,
+  type UiLang,
+} from '../../marketplace/utils/marketplaceFormatting.ts';
 
-const FILTER_KEYS = [
+type ExecutionFilterKey =
+  | 'All'
+  | 'PendingAssignment'
+  | 'Assigned'
+  | 'InTransit'
+  | 'ArrivedAtDropoff'
+  | 'DeliveryProofPending'
+  | 'Completed'
+  | 'Exceptions'
+  | 'FinancialHold';
+
+const FILTER_KEYS: readonly ExecutionFilterKey[] = [
   'All',
   'PendingAssignment',
   'Assigned',
@@ -28,7 +43,9 @@ const FILTER_KEYS = [
   'ArrivedAtDropoff',
   'DeliveryProofPending',
   'Completed',
-] as const;
+  'Exceptions',
+  'FinancialHold',
+];
 
 function statusTone(status: string): 'info' | 'success' | 'warning' | 'danger' | 'neutral' {
   switch (status) {
@@ -43,6 +60,9 @@ function statusTone(status: string): 'info' | 'success' | 'warning' | 'danger' |
     case 'InTransit':
     case 'ArrivedAtDropoff':
     case 'Assigned':
+    case 'EnRouteToPickup':
+    case 'ArrivedAtPickup':
+    case 'LoadingStarted':
       return 'info';
     default:
       return 'neutral';
@@ -57,10 +77,11 @@ export function ExecutionTripsPage() {
     [actorUserId, partnerAccountId, accountType, actorRole],
   );
   const lang: UiLang = i18n.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
+  const arrow = lang === 'en' ? '→' : '←';
 
-  const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [statusFilter, setStatusFilter] = useState<ExecutionFilterKey>('All');
   const [search, setSearch] = useState('');
-  const [items, setItems] = useState<TripAssignmentSummaryDto[]>([]);
+  const [allItems, setAllItems] = useState<TripAssignmentSummaryDto[]>([]);
   const [reliability, setReliability] = useState<CarrierReliabilityDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -71,24 +92,17 @@ export function ExecutionTripsPage() {
       setError(null);
       try {
         const [listSettled, relSettled] = await Promise.allSettled([
-          listMyExecutionAssignments(
-            { status: statusFilter, search, page: 1, pageSize: 40 },
-            actor,
-            signal,
-          ),
+          listMyExecutionAssignments({ status: 'All', search, page: 1, pageSize: 100 }, actor, signal),
           getCarrierReliability(actor.partnerAccountId, actor, signal),
         ]);
         if (signal?.aborted) return;
-        if (relSettled.status === 'fulfilled') {
-          setReliability(relSettled.value);
-        }
+        if (relSettled.status === 'fulfilled') setReliability(relSettled.value);
         if (listSettled.status === 'fulfilled') {
-          setItems(listSettled.value.items);
+          setAllItems(listSettled.value.items);
         } else {
           const err = listSettled.reason;
           if ((err as Error)?.name === 'AbortError') return;
-          const isGenericServerErr =
-            err instanceof PartnerApiError && (err.httpStatus ?? 0) >= 500;
+          const isGenericServerErr = err instanceof PartnerApiError && (err.httpStatus ?? 0) >= 500;
           setError(
             isGenericServerErr
               ? t('common:errors.apiUnavailable')
@@ -101,7 +115,7 @@ export function ExecutionTripsPage() {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [actor, search, statusFilter, t],
+    [actor, search, t],
   );
 
   useEffect(() => {
@@ -110,44 +124,107 @@ export function ExecutionTripsPage() {
     return () => controller.abort();
   }, [loadData]);
 
+  const filterCounts = useMemo(() => {
+    const counts: Record<ExecutionFilterKey, number> = {
+      All: allItems.length,
+      PendingAssignment: 0,
+      Assigned: 0,
+      InTransit: 0,
+      ArrivedAtDropoff: 0,
+      DeliveryProofPending: 0,
+      Completed: 0,
+      Exceptions: 0,
+      FinancialHold: 0,
+    };
+    for (const item of allItems) {
+      if (item.executionStatus in counts) {
+        counts[item.executionStatus as ExecutionFilterKey] += 1;
+      }
+      if (item.hasActiveException) counts.Exceptions += 1;
+      if (item.hasOpenDispute || item.hasActiveReversal) counts.FinancialHold += 1;
+    }
+    return counts;
+  }, [allItems]);
+
+  const visibleItems = useMemo(() => {
+    if (statusFilter === 'All') return allItems;
+    if (statusFilter === 'Exceptions') return allItems.filter((i) => i.hasActiveException);
+    if (statusFilter === 'FinancialHold') {
+      return allItems.filter((i) => i.hasOpenDispute || i.hasActiveReversal);
+    }
+    return allItems.filter((i) => i.executionStatus === statusFilter);
+  }, [allItems, statusFilter]);
+
   const stats = useMemo(() => {
-    const needsAssign = items.filter((i) => i.executionStatus === 'PendingAssignment').length;
-    const onRoad = items.filter((i) =>
+    const needsAssign = allItems.filter((i) => i.executionStatus === 'PendingAssignment').length;
+    const onRoad = allItems.filter((i) =>
       ['Assigned', 'EnRouteToPickup', 'ArrivedAtPickup', 'LoadingStarted', 'InTransit', 'ArrivedAtDropoff'].includes(
         i.executionStatus,
       ),
     ).length;
-    const exceptions = items.filter((i) => i.hasActiveException).length;
-    return { total: items.length, needsAssign, onRoad, exceptions };
-  }, [items]);
+    const exceptions = allItems.filter((i) => i.hasActiveException).length;
+    return { total: allItems.length, needsAssign, onRoad, exceptions };
+  }, [allItems]);
+
+  const resolveActionLabel = (item: TripAssignmentSummaryDto) => {
+    if (item.executionStatus === 'PendingAssignment') {
+      return t('execution:actions.assignCrew', { defaultValue: lang === 'en' ? 'Assign Crew' : 'تعيين سائق وشاحنة' });
+    }
+    if (item.executionStatus === 'ArrivedAtDropoff' || item.executionStatus === 'DeliveryProofPending') {
+      return t('execution:actions.submitDelivery', { defaultValue: lang === 'en' ? 'Delivery Proof' : 'توثيق التسليم' });
+    }
+    if (item.executionStatus === 'Completed') {
+      return t('execution:actions.viewReceipt', { defaultValue: lang === 'en' ? 'View Receipt' : 'عرض الإيصال' });
+    }
+    return t('execution:actions.trackTrip', { defaultValue: lang === 'en' ? 'Track Trip' : 'متابعة الرحلة' });
+  };
 
   const breadcrumb = t('execution:breadcrumbList', { returnObjects: true }) as string[];
 
   return (
     <PartnerShell breadcrumb={breadcrumb}>
-      <div className="space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <span className="icon-chip icon-chip--primary mt-0.5">
+      <div className="space-y-4">
+        {/* Clean Header + Quiet Reliability Pill */}
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="icon-chip icon-chip--primary">
               <AppIcon name="truck" size="md" />
             </span>
             <div>
-              <h1 className="text-[22px] font-extrabold text-ink">
-                {t('execution:pageTitle')}
-              </h1>
-              <p className="mt-1 text-[13.5px] text-ink-secondary">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-[21px] font-extrabold text-ink">
+                  {t('execution:pageTitle')}
+                </h1>
+                {reliability?.isSampleSufficient && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-success-border bg-success-bg px-2.5 py-0.5 text-[11.5px] font-bold text-success-strong">
+                    <AppIcon name="shield-check" size="xs" />
+                    <span>
+                      {t('execution:reliability.completionRate')}{' '}
+                      <span dir="ltr" className="tabular-nums">{reliability.completionRatePercent ?? 0}%</span>
+                      {' • '}
+                      {t('execution:resolvedTripsLabel', {
+                        count: reliability.resolvedTripsCount,
+                        defaultValue: `${reliability.resolvedTripsCount} رحلات محسومة`,
+                      })}
+                    </span>
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-[13px] text-ink-secondary">
                 {t('execution:pageSubtitle')}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
                 downloadPartnerCsv(
                   [
                     'PublicLoadNumber',
+                    'Origin',
+                    'Destination',
                     'ExecutionStatus',
                     'OwnerDisplayName',
                     'DriverName',
@@ -161,8 +238,10 @@ export function ExecutionTripsPage() {
                     'PickupWindowUtc',
                     'CompletedAtUtc',
                   ],
-                  items.map((item) => [
+                  visibleItems.map((item) => [
                     item.publicLoadNumber,
+                    (lang === 'en' ? item.originDisplayEn : item.originDisplayAr) ?? '',
+                    (lang === 'en' ? item.destinationDisplayEn : item.destinationDisplayAr) ?? '',
                     item.executionStatus,
                     item.ownerDisplayName,
                     item.assignedDriverName ?? '',
@@ -179,8 +258,8 @@ export function ExecutionTripsPage() {
                   `hamoola-partner-trips-${new Date().toISOString().slice(0, 10)}.csv`,
                 );
               }}
-              disabled={items.length === 0}
-              className="partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:border-primary disabled:opacity-50"
+              disabled={visibleItems.length === 0}
+              className="partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-line bg-surface px-3.5 text-[13px] font-bold text-ink hover:border-primary disabled:opacity-50"
             >
               <AppIcon name="file-text" size="xs" />
               <span>{lang === 'en' ? 'Export Data' : 'تصدير البيانات'}</span>
@@ -189,7 +268,7 @@ export function ExecutionTripsPage() {
               type="button"
               onClick={() => void loadData()}
               disabled={loading}
-              className="partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[12px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:border-primary"
+              className="partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-line bg-surface px-3.5 text-[13px] font-bold text-ink hover:border-primary"
             >
               <AppIcon name="refresh" size="xs" />
               <span>{t('execution:refresh')}</span>
@@ -197,196 +276,282 @@ export function ExecutionTripsPage() {
           </div>
         </header>
 
-        {/* Carrier Operational Reliability Strip (DEC-PROD-012) */}
-        {reliability && (
-          <section className="partner-surface-card flex flex-wrap items-center justify-between gap-3 rounded-[16px] px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              <span className="icon-chip icon-chip--success">
-                <AppIcon name="shield-check" size="sm" />
-              </span>
-              <div>
-                <p className="text-[13.5px] font-extrabold text-ink">
-                  {t('execution:reliability.title')}
-                </p>
-                <p className="text-[12px] text-ink-muted">
-                  {t('execution:reliability.verifiedSeparate')}
-                </p>
-              </div>
-            </div>
-
-            {reliability.isSampleSufficient ? (
-              <div className="flex flex-wrap items-center gap-4 text-[13px]">
-                <span className="rounded-full bg-surface-subtle px-3 py-1 font-bold text-ink-secondary">
-                  {t('execution:reliability.resolvedCount', { count: reliability.resolvedTripsCount })}
-                </span>
-                <div>
-                  <span className="text-ink-muted">{t('execution:reliability.completionRate')}: </span>
-                  <strong dir="ltr" className="tabular-nums text-success-strong">
-                    {reliability.completionRatePercent ?? 0}%
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-ink-muted">{t('execution:reliability.cleanEpodRate')}: </span>
-                  <strong dir="ltr" className="tabular-nums text-primary-text">
-                    {reliability.cleanEpodRatePercent ?? 0}%
-                  </strong>
-                </div>
-              </div>
-            ) : (
-              <span className="rounded-full border border-line-subtle bg-surface-subtle px-3 py-1 text-[12px] font-semibold text-ink-secondary">
-                {t('execution:reliability.insufficientSample', {
-                  min: reliability.minimumTripsRequired,
-                  current: reliability.resolvedTripsCount,
-                })}
-              </span>
-            )}
-          </section>
-        )}
-
-        {/* KPI Row */}
+        {/* Clean Uniform-Border Interactive KPI Row (ZERO one-sided stripes) */}
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="partner-surface-card rounded-[16px] p-4">
-            <p className="text-[12px] font-semibold text-ink-muted">{t('execution:kpi.totalTrips')}</p>
-            <p dir="ltr" className="mt-1 text-[24px] font-extrabold tabular-nums text-ink">{stats.total}</p>
-          </div>
-          <div className="partner-surface-card card-stripe-warning rounded-[16px] p-4">
-            <p className="text-[12px] font-semibold text-ink-muted">{t('execution:kpi.needsAssignment')}</p>
-            <p dir="ltr" className="mt-1 text-[24px] font-extrabold tabular-nums text-warning-strong">{stats.needsAssign}</p>
-          </div>
-          <div className="partner-surface-card card-stripe-primary rounded-[16px] p-4">
-            <p className="text-[12px] font-semibold text-ink-muted">{t('execution:kpi.activeTransit')}</p>
-            <p dir="ltr" className="mt-1 text-[24px] font-extrabold tabular-nums text-primary-text">{stats.onRoad}</p>
-          </div>
-          <div className={`partner-surface-card rounded-[16px] p-4 ${stats.exceptions > 0 ? 'card-stripe-danger' : ''}`}>
-            <p className="text-[12px] font-semibold text-ink-muted">{t('execution:kpi.activeExceptions')}</p>
-            <p dir="ltr" className={`mt-1 text-[24px] font-extrabold tabular-nums ${stats.exceptions > 0 ? 'text-danger-strong' : 'text-ink'}`}>
-              {stats.exceptions}
-            </p>
-          </div>
-        </section>
-
-        {/* Filters & Search */}
-        <section className="partner-surface-card flex flex-wrap items-center justify-between gap-3 rounded-[16px] p-3.5">
-          <div className="flex flex-wrap gap-1.5">
-            {FILTER_KEYS.map((key) => {
-              const active = statusFilter === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setStatusFilter(key)}
-                  className={`min-h-[36px] cursor-pointer rounded-full px-3.5 text-[12.5px] font-bold transition-colors ${
-                    active
-                      ? 'bg-primary text-on-accent shadow-xs'
-                      : 'border border-line-subtle bg-surface-subtle text-ink-secondary hover:border-primary hover:text-ink'
-                  }`}
-                >
-                  {t(`execution:filters.${key}`)}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="relative w-full sm:w-[280px]">
-            <input
-              id="partner-execution-search"
-              name="partnerExecutionSearch"
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('execution:searchPlaceholder')}
-              className="min-h-[40px] w-full rounded-[12px] border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-primary"
-            />
-          </div>
-        </section>
-
-        {error && (
-          <div role="alert" className="rounded-[14px] border border-danger-border bg-danger-soft px-4 py-3 text-[13px] font-bold text-danger-strong">
-            {error}
-          </div>
-        )}
-
-        {loading ? (
-          <div className="grid gap-3 md:grid-cols-2">
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="partner-surface-card h-[168px] animate-pulse rounded-[16px] p-4" />
-            ))}
-          </div>
-        ) : items.length === 0 ? (
-          <div className="partner-surface-card rounded-[18px] p-10 text-center">
-            <span className="icon-chip icon-chip--neutral mx-auto mb-3">
-              <AppIcon name="truck" size="md" />
+          <button
+            type="button"
+            onClick={() => setStatusFilter('All')}
+            className={`partner-surface-card flex cursor-pointer items-center justify-between gap-3 rounded-[14px] p-3.5 text-start transition-colors hover:border-primary ${
+              statusFilter === 'All' ? 'border-primary' : ''
+            }`}
+          >
+            <div>
+              <p className="text-[12px] font-semibold text-ink-muted">{t('execution:kpi.totalTrips')}</p>
+              <p dir="ltr" className="mt-1 text-[22px] font-extrabold tabular-nums text-ink">{stats.total}</p>
+            </div>
+            <span className="icon-chip icon-chip--primary">
+              <AppIcon name="truck" size="sm" />
             </span>
-            <h2 className="text-[16px] font-extrabold text-ink">{t('execution:empty.title')}</h2>
-            <p className="mx-auto mt-1 max-w-md text-[13px] text-ink-secondary">
-              {t('execution:empty.description')}
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-3.5 md:grid-cols-2">
-            {items.map((trip) => (
-              <article
-                key={trip.assignmentId}
-                className={`partner-surface-card surface-card-interactive flex flex-col justify-between gap-3 rounded-[16px] p-4 ${
-                  trip.hasActiveException
-                    ? 'card-stripe-danger'
-                    : trip.executionStatus === 'PendingAssignment'
-                      ? 'card-stripe-warning'
-                      : trip.executionStatus === 'Completed'
-                        ? 'card-stripe-success'
-                        : 'card-stripe-primary'
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter('PendingAssignment')}
+            className={`partner-surface-card flex cursor-pointer items-center justify-between gap-3 rounded-[14px] p-3.5 text-start transition-colors hover:border-primary ${
+              statusFilter === 'PendingAssignment' ? 'border-primary' : ''
+            }`}
+          >
+            <div>
+              <p className="text-[12px] font-semibold text-ink-muted">{t('execution:kpi.needsAssignment')}</p>
+              <p dir="ltr" className="mt-1 text-[22px] font-extrabold tabular-nums text-warning-strong">{stats.needsAssign}</p>
+            </div>
+            <span className="icon-chip icon-chip--warning">
+              <AppIcon name="clock" size="sm" />
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter('InTransit')}
+            className={`partner-surface-card flex cursor-pointer items-center justify-between gap-3 rounded-[14px] p-3.5 text-start transition-colors hover:border-primary ${
+              statusFilter === 'InTransit' ? 'border-primary' : ''
+            }`}
+          >
+            <div>
+              <p className="text-[12px] font-semibold text-ink-muted">{t('execution:kpi.activeTransit')}</p>
+              <p dir="ltr" className="mt-1 text-[22px] font-extrabold tabular-nums text-primary-text">{stats.onRoad}</p>
+            </div>
+            <span className="icon-chip icon-chip--info">
+              <AppIcon name="mapPin" size="sm" />
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter('Exceptions')}
+            className={`partner-surface-card flex cursor-pointer items-center justify-between gap-3 rounded-[14px] p-3.5 text-start transition-colors hover:border-primary ${
+              statusFilter === 'Exceptions' ? 'border-primary' : ''
+            }`}
+          >
+            <div>
+              <p className="text-[12px] font-semibold text-ink-muted">{t('execution:kpi.activeExceptions')}</p>
+              <p
+                dir="ltr"
+                className={`mt-1 text-[22px] font-extrabold tabular-nums ${
+                  stats.exceptions > 0 ? 'text-danger-strong' : 'text-ink'
                 }`}
               >
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span dir="ltr" className="font-mono text-[15px] font-extrabold text-ink">
-                        {trip.publicLoadNumber}
-                      </span>
-                      <StatusBadge
-                        tone={statusTone(trip.executionStatus)}
-                        label={t(`execution:statuses.${trip.executionStatus}`, { defaultValue: trip.executionStatus })}
-                      />
-                    </div>
-                    <strong dir="ltr" className="text-[14.5px] font-extrabold tabular-nums text-primary-text">
-                      {formatMoneyAmount(trip.estimatedNetPayoutAmount, trip.currencyCode, lang)}
-                    </strong>
-                  </div>
+                {stats.exceptions}
+              </p>
+            </div>
+            <span className={`icon-chip ${stats.exceptions > 0 ? 'icon-chip--danger' : 'icon-chip--success'}`}>
+              <AppIcon name="alertTriangle" size="sm" />
+            </span>
+          </button>
+        </section>
 
-                  <p className="text-[13px] font-semibold text-ink-secondary">
-                    {trip.ownerDisplayName}
-                    {trip.assignedDriverName ? ` • ${trip.assignedDriverName}` : ''}
-                    {trip.assignedVehiclePlate ? ` (${trip.assignedVehiclePlate})` : ''}
-                  </p>
-
-                  {trip.hasActiveException && trip.latestExceptionSummary && (
-                    <div className="flex items-start gap-2 rounded-[10px] border border-danger-border bg-danger-soft px-3 py-2 text-[12px] font-semibold text-danger-strong">
-                      <AppIcon name="alertTriangle" size="xs" className="mt-0.5 shrink-0" />
-                      <span className="line-clamp-2">{trip.latestExceptionSummary}</span>
-                    </div>
-                  )}
-
-                  {(trip.hasOpenDispute || trip.hasActiveReversal) && (
-                    <div className="rounded-[10px] border border-warning-border bg-warning-soft px-3 py-1.5 text-[12px] font-bold text-warning-strong">
-                      {t('execution:milestones.disputePaused')}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
-                  <span dir="ltr" className="text-[11.5px] tabular-nums text-ink-muted">
-                    {formatUtcTimestamp(trip.updatedAtUtc, lang)}
-                  </span>
-                  <Link
-                    to={`/execution/${trip.loadId}`}
-                    className="partner-btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover"
+        {/* Filter Chips with Live Counts + Full-Width Search */}
+        <section className="partner-surface-card space-y-3 rounded-[16px] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              {FILTER_KEYS.map((key) => {
+                const active = statusFilter === key;
+                const count = filterCounts[key];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setStatusFilter(key)}
+                    className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-bold transition-colors ${
+                      active
+                        ? 'bg-primary text-on-accent'
+                        : 'border border-line-subtle bg-surface-subtle text-ink-secondary hover:border-primary hover:text-ink'
+                    }`}
                   >
-                    <span>{t('execution:openRoom')}</span>
-                    <AppIcon name="chevronRight" size="xs" flipInRtl />
-                  </Link>
-                </div>
-              </article>
+                    <span>{t(`execution:filters.${key}`, { defaultValue: key })}</span>
+                    <span dir="ltr" className="text-[11px] opacity-80 tabular-nums">({count})</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex w-full items-center gap-2 sm:w-[320px]">
+              <input
+                id="partner-execution-search"
+                name="partnerExecutionSearch"
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('execution:searchPlaceholder')}
+                aria-label={t('execution:searchPlaceholder')}
+                className="min-h-[38px] flex-1 rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink outline-none focus:border-primary"
+              />
+              {(statusFilter !== 'All' || search.trim()) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('All');
+                    setSearch('');
+                  }}
+                  className="min-h-[38px] cursor-pointer rounded-[10px] border border-line bg-surface px-3 text-[12px] font-bold text-ink-secondary hover:border-primary hover:text-ink"
+                >
+                  {t('execution:filters.clearFilters', { defaultValue: lang === 'en' ? 'Clear' : 'مسح' })}
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Unified Enterprise Data Table */}
+        {error ? (
+          <div
+            role="alert"
+            className="rounded-[14px] border border-danger-border bg-danger-bg p-4 text-[13.5px] font-semibold text-danger-strong"
+          >
+            {error}
+          </div>
+        ) : loading ? (
+          <div className="space-y-2.5">
+            {[1, 2, 3, 4].map((idx) => (
+              <div key={idx} className="partner-surface-card h-16 animate-pulse rounded-[14px]" />
             ))}
+          </div>
+        ) : visibleItems.length === 0 ? (
+          <section className="partner-surface-card flex flex-col items-center justify-center rounded-[16px] p-10 text-center">
+            <span className="icon-chip icon-chip--primary mb-3">
+              <AppIcon name="truck" size="lg" />
+            </span>
+            <h2 className="text-[16px] font-extrabold text-ink">{t('execution:empty.title')}</h2>
+            <p className="mt-1 max-w-md text-[13px] text-ink-secondary">{t('execution:empty.description')}</p>
+          </section>
+        ) : (
+          <div className="partner-surface-card overflow-x-auto rounded-[16px]">
+            <table className="w-full min-w-[860px] text-start text-[13px]">
+              <thead className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-muted">
+                <tr>
+                  <th className="px-4 py-3 text-start">{t('execution:columns.loadRoute', { defaultValue: 'الحمولة والمسار' })}</th>
+                  <th className="px-4 py-3 text-start">{t('execution:columns.shipperCrew', { defaultValue: 'الشاحن والسائق' })}</th>
+                  <th className="px-4 py-3 text-start">{t('execution:columns.schedule', { defaultValue: 'موعد التحميل' })}</th>
+                  <th className="px-4 py-3 text-start">{t('execution:columns.payout', { defaultValue: 'الأجرة والمستحق' })}</th>
+                  <th className="px-4 py-3 text-start">{t('execution:columns.status', { defaultValue: 'الحالة والتنبيهات' })}</th>
+                  <th className="px-4 py-3 text-end">{t('execution:columns.actions', { defaultValue: 'الإجراء' })}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-subtle">
+                {visibleItems.map((item) => {
+                  const origin = lang === 'en' ? item.originDisplayEn : item.originDisplayAr;
+                  const dest = lang === 'en' ? item.destinationDisplayEn : item.destinationDisplayAr;
+                  const cargo = lang === 'en' ? item.cargoCategoryEn : item.cargoCategoryAr;
+                  const weightTons =
+                    item.estimatedTotalWeightKg != null && item.estimatedTotalWeightKg > 0
+                      ? `${(item.estimatedTotalWeightKg / 1000).toFixed(1)} ${lang === 'en' ? 'T' : 'طن'}`
+                      : null;
+
+                  return (
+                    <tr key={item.assignmentId} className="hover:bg-surface-hover/50">
+                      <td className="px-4 py-3.5">
+                        <p dir="ltr" className="font-mono text-[13.5px] font-extrabold text-ink">
+                          {item.publicLoadNumber}
+                        </p>
+                        {origin || dest ? (
+                          <p className="mt-0.5 text-[12.5px] font-semibold text-ink-secondary">
+                            {origin ?? '—'} {arrow} {dest ?? '—'}
+                          </p>
+                        ) : null}
+                        {(cargo || weightTons) && (
+                          <p className="mt-0.5 text-[11.5px] text-ink-muted">
+                            {[cargo, weightTons].filter(Boolean).join(' • ')}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        <p className="font-bold text-ink">{item.ownerDisplayName}</p>
+                        {item.assignedDriverName ? (
+                          <p className="mt-0.5 text-[12px] text-ink-secondary">
+                            {item.assignedDriverName}
+                            {item.assignedVehiclePlate ? ` • ${item.assignedVehiclePlate}` : ''}
+                          </p>
+                        ) : (
+                          <p className="mt-0.5 text-[12px] font-semibold text-warning-strong">
+                            {t('execution:unassignedCrew', { defaultValue: 'لم يُعيَّن سائق أو شاحنة بعد' })}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        <p dir="ltr" className="font-semibold tabular-nums text-ink">
+                          {formatUtcTimestamp(item.pickupWindowStartUtc ?? item.updatedAtUtc, lang)}
+                        </p>
+                        {item.deliveryDeadlineUtc && (
+                          <p dir="ltr" className="mt-0.5 text-[11.5px] tabular-nums text-ink-muted">
+                            {formatUtcTimestamp(item.deliveryDeadlineUtc, lang)}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        <p dir="ltr" className="font-extrabold tabular-nums text-ink">
+                          {formatMoneyAmount(item.estimatedNetPayoutAmount, item.currencyCode, lang)}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-ink-muted">
+                          {t('execution:estimatedNetLabel', { defaultValue: 'صافي مستحق' })}
+                          {item.agreedFreightAmount > item.estimatedNetPayoutAmount && (
+                            <>
+                              {' • '}
+                              <span dir="ltr" className="tabular-nums">
+                                {formatMoneyAmount(item.agreedFreightAmount, item.currencyCode, lang)}
+                              </span>
+                            </>
+                          )}
+                        </p>
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusBadge
+                            tone={statusTone(item.executionStatus)}
+                            label={t(`execution:statuses.${item.executionStatus}`, {
+                              defaultValue: item.executionStatus,
+                            })}
+                          />
+                          {item.hasActiveException && (
+                            <StatusBadge
+                              tone="danger"
+                              label={t('execution:milestones.activeExceptionBadge')}
+                            />
+                          )}
+                          {(item.hasOpenDispute || item.hasActiveReversal) && (
+                            <StatusBadge
+                              tone="warning"
+                              label={t('execution:filters.FinancialHold', { defaultValue: 'تعليق صرف' })}
+                            />
+                          )}
+                        </div>
+                        {item.hasActiveException && item.latestExceptionSummary && (
+                          <p className="mt-1 max-w-[240px] truncate text-[11.5px] font-medium text-danger-strong">
+                            {item.latestExceptionSummary}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5 text-end">
+                        <Link
+                          to={`/execution/${item.loadId}`}
+                          className={`inline-flex min-h-[34px] items-center rounded-[9px] px-3 text-[12px] font-bold transition-colors ${
+                            item.executionStatus === 'PendingAssignment'
+                              ? 'bg-primary text-on-accent hover:bg-primary-hover'
+                              : 'border border-line bg-surface text-ink hover:border-primary hover:text-primary-text'
+                          }`}
+                        >
+                          {resolveActionLabel(item)}
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </div>

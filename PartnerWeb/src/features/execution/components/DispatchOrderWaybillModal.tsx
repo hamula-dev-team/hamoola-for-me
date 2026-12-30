@@ -111,8 +111,8 @@ export function DispatchOrderWaybillModal({
           {/* Header */}
           <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-3">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-primary-text">
-                HAMOOLA FREIGHT • بوابة حمولة للنقل البري
+              <p className="text-[11px] font-bold tracking-wide text-primary-text">
+                {isAr ? 'بوابة حمولة للنقل البري' : 'HAMOOLA FREIGHT PLATFORM'}
               </p>
               <h2 className="mt-1 text-[18px] font-extrabold text-ink">
                 {data.isOutbound
@@ -308,12 +308,13 @@ export function DispatchOrderWaybillModal({
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-2 text-[10.5px] text-ink-muted">
             <span>
               {isAr
-                ? 'وثيقة إلكترونية صادرة من منصة حمولة — لا تتضمن رمز التسليم السري OTP.'
-                : 'Electronic dispatch document issued by Hamoola — never includes secret delivery OTP.'}
+                ? 'وثيقة إلكترونية صادرة من منصة حمولة — لا تتضمن رمز التسليم السري.'
+                : 'Electronic dispatch document issued by Hamoola — never includes secret delivery code.'}
             </span>
             {data.escrowReference && (
-              <span dir="ltr" className="font-mono tabular-nums">
-                Ref: {data.escrowReference.slice(0, 8).toUpperCase()}
+              <span className="tabular-nums">
+                {isAr ? 'المرجع:' : 'Ref:'}{' '}
+                <span dir="ltr" className="font-mono">{data.escrowReference.slice(-8).toUpperCase()}</span>
               </span>
             )}
           </footer>

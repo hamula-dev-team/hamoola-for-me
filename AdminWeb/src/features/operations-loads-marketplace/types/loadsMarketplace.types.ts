@@ -416,12 +416,10 @@ export function formatMoney(
   return `${formatted} ${code}`;
 }
 
-export function formatDateTimeShort(iso: string | null | undefined, lang: string): string {
+export function formatDateTimeShort(iso: string | null | undefined, _lang: string): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return new Intl.DateTimeFormat(lang.startsWith('ar') ? 'ar-YE-u-nu-latn' : 'en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(d);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} • ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

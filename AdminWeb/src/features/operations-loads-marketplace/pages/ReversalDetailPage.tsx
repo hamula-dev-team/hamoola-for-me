@@ -453,7 +453,7 @@ export function ReversalDetailPage() {
 
               {/* Sovereign Decision Panel (SuperAdmin ONLY) */}
               {isSuperAdmin && isOpenRequest && !request.isSelfOwnedRequest && (
-                <section className="admin-surface-card card-stripe-warning space-y-4 p-5">
+                <section className="admin-surface-card space-y-4 p-5">
                   <div className="flex items-center gap-2 text-[14px] font-bold text-copper-text">
                     <AppIcon name="shieldCheck" size="sm" />
                     <span>{t('loadsMarketplace:drawer.sovereignReversalTitle')}</span>
@@ -612,7 +612,7 @@ export function ReversalDetailPage() {
 
             {/* Sticky Side Summary */}
             <aside className="space-y-6 xl:col-span-4">
-              <section className="admin-surface-card card-stripe-success space-y-3 p-5">
+              <section className="admin-surface-card space-y-3 p-5">
                 <span className="text-[12px] font-bold text-ink-muted">
                   {t('loadsMarketplace:drawer.escrowProtected')}
                 </span>

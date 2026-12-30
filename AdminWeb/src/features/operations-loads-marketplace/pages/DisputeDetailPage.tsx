@@ -367,7 +367,7 @@ export function DisputeDetailPage() {
               )}
 
               {/* Claim & Evidence Summary */}
-              <section className="admin-surface-card card-stripe-danger space-y-4 p-5">
+              <section className="admin-surface-card space-y-4 p-5">
                 <div className="flex items-center gap-3">
                   <span className="icon-chip icon-chip--danger">
                     <AppIcon name="alertTriangle" size="sm" />
@@ -548,7 +548,7 @@ export function DisputeDetailPage() {
 
               {/* Sovereign Settlement (SuperAdmin ONLY) */}
               {isSuperAdmin && isOpen && !dispute.isSelfOwnedDispute && (
-                <section className="admin-surface-card card-stripe-warning space-y-4 p-5">
+                <section className="admin-surface-card space-y-4 p-5">
                   <div className="flex items-center gap-2 text-[14px] font-bold text-copper-text">
                     <AppIcon name="shieldCheck" size="sm" />
                     <span>{t('loadsMarketplace:drawer.sovereignSettlementTitle')}</span>
@@ -673,7 +673,7 @@ export function DisputeDetailPage() {
 
             {/* Sticky Side Summary */}
             <aside className="space-y-6 xl:col-span-4">
-              <section className="admin-surface-card card-stripe-danger space-y-3 p-5">
+              <section className="admin-surface-card space-y-3 p-5">
                 <span className="text-[12px] font-bold text-ink-muted">
                   {t('loadsMarketplace:drawer.escrowProtected')}
                 </span>

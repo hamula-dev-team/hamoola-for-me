@@ -259,7 +259,7 @@ export function DashboardPage() {
                 </Link>
                 <Link
                   to="/loads/active?status=Published"
-                  className="surface-card-interactive rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 card-stripe-primary"
+                  className="surface-card-interactive rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5"
                 >
                   <p className="text-[12px] font-semibold text-ink-muted">
                     {t('verification:screens.DashboardScreen.opsHub.published')}
@@ -270,7 +270,7 @@ export function DashboardPage() {
                 </Link>
                 <Link
                   to="/loads/active?status=EscrowFunded,InTransit"
-                  className="surface-card-interactive rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 card-stripe-success"
+                  className="surface-card-interactive rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5"
                 >
                   <p className="text-[12px] font-semibold text-ink-muted">
                     {t('verification:screens.DashboardScreen.opsHub.fundedAndTransit')}
@@ -296,9 +296,7 @@ export function DashboardPage() {
                       ? '/loads/active?status=Disputed'
                       : '/loads/active?status=Completed'
                   }
-                  className={`surface-card-interactive rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 ${
-                    opsSummary.disputedCount > 0 ? 'card-stripe-danger' : ''
-                  }`}
+                  className="surface-card-interactive rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5"
                 >
                   <p className="text-[12px] font-semibold text-ink-muted">
                     {opsSummary.disputedCount > 0

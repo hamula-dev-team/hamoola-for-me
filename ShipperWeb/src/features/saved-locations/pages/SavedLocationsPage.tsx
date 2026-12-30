@@ -416,13 +416,7 @@ export function SavedLocationsPage() {
             {items.map((item) => (
               <article
                 key={item.savedLocationId}
-                className={`shipper-surface-card surface-card-interactive flex flex-col justify-between gap-3.5 rounded-[16px] p-4 sm:p-5 ${
-                  item.isDefaultPickup
-                    ? 'card-stripe-primary'
-                    : item.isDefaultDropoff
-                      ? 'card-stripe-success'
-                      : ''
-                }`}
+                className="shipper-surface-card surface-card-interactive flex flex-col justify-between gap-3.5 rounded-[16px] p-4 sm:p-5"
               >
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
