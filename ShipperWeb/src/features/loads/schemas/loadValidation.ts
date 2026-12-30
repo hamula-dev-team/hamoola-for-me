@@ -1,4 +1,5 @@
 import type { LocalDraftPayload } from '../../../shared/storage/shipperIndexedDb.ts';
+import { hasInvalidItemDimensions } from '../utils/itemVolumeMath.ts';
 
 export interface DraftValidationResult {
   field: string;
@@ -235,6 +236,13 @@ export function validateDraftForPublish(
       return {
         field: `item-${i}-unitWeightKg`,
         messageKey: 'loads:editor.validation.itemWeightRequired',
+        stepIndex: 1,
+      };
+    }
+    if (hasInvalidItemDimensions(item)) {
+      return {
+        field: `item-${i}-dimensions`,
+        messageKey: 'loads:editor.validation.itemDimensionsIncomplete',
         stepIndex: 1,
       };
     }

@@ -8,6 +8,12 @@ import type {
   PackagingUnitItem,
 } from '../types/loads.types.ts';
 import { createDefaultLoadItem } from '../utils/draftMappers.ts';
+import {
+  computeTotalItemsVolumeCbm,
+  computeUnitVolumeCbm,
+  getItemVolumeSummary,
+  hasAnyDimensionInput,
+} from '../utils/itemVolumeMath.ts';
 import { SuggestCargoItemModal } from './SuggestCargoItemModal.tsx';
 
 export interface LoadItemsEditorProps {
@@ -24,6 +30,7 @@ export interface LoadItemsEditorProps {
   onUpdateItems: (
     updater: (prev: LocalDraftItemPayload[]) => LocalDraftItemPayload[],
   ) => void;
+  onApplyComputedVolumeCbm?: (totalVolumeCbm: number) => void;
 }
 
 export function LoadItemsEditor({
@@ -38,11 +45,14 @@ export function LoadItemsEditor({
   packagingUnits,
   maxItemsLimit,
   onUpdateItems,
+  onApplyComputedVolumeCbm,
 }: LoadItemsEditorProps) {
   const { t } = useTranslation('loads');
   const uid = useId();
   const [suggestOpen, setSuggestOpen] = useState(false);
+  const [expandedDimsKeys, setExpandedDimsKeys] = useState<Record<string, boolean>>({});
   const defaultUnitId = packagingUnits[0]?.packagingUnitId ?? null;
+  const totalItemsVolumeCbm = computeTotalItemsVolumeCbm(items);
 
   const updateItemAt = (
     idx: number,
@@ -52,22 +62,17 @@ export function LoadItemsEditor({
       prev.map((row, rowIdx) => {
         if (rowIdx !== idx) return row;
         const next = { ...row, ...patch };
-        if (
-          next.lengthCm &&
-          next.widthCm &&
-          next.heightCm &&
-          next.lengthCm > 0 &&
-          next.widthCm > 0 &&
-          next.heightCm > 0
-        ) {
-          next.unitVolumeCbm = Number(
-            ((next.lengthCm * next.widthCm * next.heightCm) / 1_000_000).toFixed(4),
-          );
+        const computedUnit = computeUnitVolumeCbm(
+          next.lengthCm,
+          next.widthCm,
+          next.heightCm,
+        );
+        if (computedUnit !== null) {
+          next.unitVolumeCbm = computedUnit;
         } else if (
-          next.lengthCm === null &&
-          next.widthCm === null &&
-          next.heightCm === null &&
-          ('lengthCm' in patch || 'widthCm' in patch || 'heightCm' in patch)
+          'lengthCm' in patch ||
+          'widthCm' in patch ||
+          'heightCm' in patch
         ) {
           next.unitVolumeCbm = null;
         }
@@ -149,14 +154,21 @@ export function LoadItemsEditor({
                 ? selectedItemType.advisoryNotesEn ?? selectedItemType.advisoryNotesAr
                 : selectedItemType.advisoryNotesAr ?? selectedItemType.advisoryNotesEn
               : null;
+            const itemKey = `${item.itemOrder}-${idx}`;
+            const volumeSummary = getItemVolumeSummary(item);
+            const hasAnyDims = hasAnyDimensionInput(item);
+            const showDimensions =
+              Boolean(expandedDimsKeys[itemKey]) ||
+              hasAnyDims ||
+              volumeSummary.hasInvalidDimensions;
 
             return (
               <div
-                key={`${item.itemOrder}-${idx}`}
+                key={itemKey}
                 className="rounded-[12px] border border-line-subtle bg-surface-subtle p-4"
               >
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-primary-soft px-2 text-[12px] font-extrabold text-primary-text tabular-nums">
                       #{idx + 1}
                     </span>
@@ -167,9 +179,27 @@ export function LoadItemsEditor({
                         })}
                       </span>
                     )}
-                    {item.unitVolumeCbm !== null && item.unitVolumeCbm > 0 && (
-                      <span className="rounded-full bg-surface px-2.5 py-0.5 text-[12px] font-semibold text-ink-muted tabular-nums">
-                        {item.unitVolumeCbm} m³
+                    {volumeSummary.unitVolumeCbm !== null && (
+                      <span className="rounded-full bg-surface px-2.5 py-0.5 text-[12px] font-semibold text-ink-secondary tabular-nums">
+                        {volumeSummary.totalVolumeCbm !== null && (item.quantity ?? 0) > 1 ? (
+                          <>
+                            <span className="font-bold">
+                              {t('editor.cargo.itemTotalVolumeBadge', {
+                                total: volumeSummary.totalVolumeCbm,
+                              })}
+                            </span>{' '}
+                            <span className="text-[11px] font-medium text-ink-muted">
+                              {t('editor.cargo.itemVolumeBreakdown', {
+                                unit: volumeSummary.unitVolumeCbm,
+                                qty: item.quantity,
+                              })}
+                            </span>
+                          </>
+                        ) : (
+                          t('editor.cargo.itemUnitVolumeBadge', {
+                            cbm: volumeSummary.unitVolumeCbm,
+                          })
+                        )}
                       </span>
                     )}
                   </div>
@@ -366,81 +396,9 @@ export function LoadItemsEditor({
                   )}
 
                   {isCommercial && (
-                    <>
-                      <div className="sm:col-span-2">
-                        <label
-                          htmlFor={`${uid}-item-len-${idx}`}
-                          className="mb-1 block text-[12px] font-semibold text-ink-muted"
-                        >
-                          {t('editor.cargo.lengthCm')}
-                        </label>
-                        <input
-                          id={`${uid}-item-len-${idx}`}
-                          type="number"
-                          min="0"
-                          step="any"
-                          dir="ltr"
-                          disabled={!isEditing}
-                          value={item.lengthCm ?? ''}
-                          onChange={(e) =>
-                            updateItemAt(idx, {
-                              lengthCm:
-                                e.target.value === '' ? null : Number(e.target.value),
-                            })
-                          }
-                          className="shipper-input px-2.5 text-[13px] tabular-nums"
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <label
-                          htmlFor={`${uid}-item-wid-${idx}`}
-                          className="mb-1 block text-[12px] font-semibold text-ink-muted"
-                        >
-                          {t('editor.cargo.widthCm')}
-                        </label>
-                        <input
-                          id={`${uid}-item-wid-${idx}`}
-                          type="number"
-                          min="0"
-                          step="any"
-                          dir="ltr"
-                          disabled={!isEditing}
-                          value={item.widthCm ?? ''}
-                          onChange={(e) =>
-                            updateItemAt(idx, {
-                              widthCm:
-                                e.target.value === '' ? null : Number(e.target.value),
-                            })
-                          }
-                          className="shipper-input px-2.5 text-[13px] tabular-nums"
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <label
-                          htmlFor={`${uid}-item-hei-${idx}`}
-                          className="mb-1 block text-[12px] font-semibold text-ink-muted"
-                        >
-                          {t('editor.cargo.heightCm')}
-                        </label>
-                        <input
-                          id={`${uid}-item-hei-${idx}`}
-                          type="number"
-                          min="0"
-                          step="any"
-                          dir="ltr"
-                          disabled={!isEditing}
-                          value={item.heightCm ?? ''}
-                          onChange={(e) =>
-                            updateItemAt(idx, {
-                              heightCm:
-                                e.target.value === '' ? null : Number(e.target.value),
-                            })
-                          }
-                          className="shipper-input px-2.5 text-[13px] tabular-nums"
-                        />
-                      </div>
-                      <div className="flex items-end sm:col-span-3">
-                        <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 text-[13px] font-semibold text-ink-secondary">
+                    <div className="sm:col-span-12 space-y-2.5 border-t border-line-subtle/70 pt-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-[13px] font-semibold text-ink-secondary">
                           <input
                             type="checkbox"
                             disabled={!isEditing}
@@ -452,13 +410,137 @@ export function LoadItemsEditor({
                           />
                           <span>{t('editor.cargo.isStackable')}</span>
                         </label>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedDimsKeys((prev) => ({
+                              ...prev,
+                              [itemKey]: !showDimensions,
+                            }))
+                          }
+                          aria-expanded={showDimensions}
+                          className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[12px] font-bold text-ink-secondary hover:bg-surface-subtle"
+                        >
+                          <AppIcon
+                            name="chevronDown"
+                            size="xs"
+                            className={`transition-transform ${showDimensions ? 'rotate-180' : ''}`}
+                          />
+                          <span>{t('editor.cargo.dimensionsToggle')}</span>
+                        </button>
                       </div>
-                    </>
+
+                      {showDimensions && (
+                        <div className="rounded-[10px] border border-line-subtle bg-surface p-3 space-y-2">
+                          <p className="text-[12px] font-medium text-ink-muted">
+                            {t('editor.cargo.dimensionsHint')}
+                          </p>
+                          <div className="grid gap-3 sm:grid-cols-3">
+                            <div>
+                              <label
+                                htmlFor={`${uid}-item-len-${idx}`}
+                                className="mb-1 block text-[12px] font-semibold text-ink-secondary"
+                              >
+                                {t('editor.cargo.lengthCm')}
+                              </label>
+                              <input
+                                id={`${uid}-item-len-${idx}`}
+                                data-validation-field={`item-${idx}-dimensions`}
+                                type="number"
+                                min="0"
+                                step="any"
+                                dir="ltr"
+                                disabled={!isEditing}
+                                value={item.lengthCm ?? ''}
+                                onChange={(e) =>
+                                  updateItemAt(idx, {
+                                    lengthCm:
+                                      e.target.value === '' ? null : Number(e.target.value),
+                                  })
+                                }
+                                className="shipper-input px-2.5 text-[13px] tabular-nums"
+                              />
+                            </div>
+                            <div>
+                              <label
+                                htmlFor={`${uid}-item-wid-${idx}`}
+                                className="mb-1 block text-[12px] font-semibold text-ink-secondary"
+                              >
+                                {t('editor.cargo.widthCm')}
+                              </label>
+                              <input
+                                id={`${uid}-item-wid-${idx}`}
+                                type="number"
+                                min="0"
+                                step="any"
+                                dir="ltr"
+                                disabled={!isEditing}
+                                value={item.widthCm ?? ''}
+                                onChange={(e) =>
+                                  updateItemAt(idx, {
+                                    widthCm:
+                                      e.target.value === '' ? null : Number(e.target.value),
+                                  })
+                                }
+                                className="shipper-input px-2.5 text-[13px] tabular-nums"
+                              />
+                            </div>
+                            <div>
+                              <label
+                                htmlFor={`${uid}-item-hei-${idx}`}
+                                className="mb-1 block text-[12px] font-semibold text-ink-secondary"
+                              >
+                                {t('editor.cargo.heightCm')}
+                              </label>
+                              <input
+                                id={`${uid}-item-hei-${idx}`}
+                                type="number"
+                                min="0"
+                                step="any"
+                                dir="ltr"
+                                disabled={!isEditing}
+                                value={item.heightCm ?? ''}
+                                onChange={(e) =>
+                                  updateItemAt(idx, {
+                                    heightCm:
+                                      e.target.value === '' ? null : Number(e.target.value),
+                                  })
+                                }
+                                className="shipper-input px-2.5 text-[13px] tabular-nums"
+                              />
+                            </div>
+                          </div>
+                          {volumeSummary.hasInvalidDimensions && (
+                            <p role="alert" className="text-[12px] font-semibold text-danger-strong">
+                              {t('editor.cargo.dimensionsIncompleteError')}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {isCommercial && totalItemsVolumeCbm !== null && totalItemsVolumeCbm > 0 && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-primary-border bg-primary-soft px-3.5 py-2.5 text-[12.5px]">
+          <span className="font-bold text-primary-text tabular-nums">
+            {t('editor.cargo.totalItemsVolumeSummary', { total: totalItemsVolumeCbm })}
+          </span>
+          {isEditing && onApplyComputedVolumeCbm && (
+            <button
+              type="button"
+              onClick={() => onApplyComputedVolumeCbm(totalItemsVolumeCbm)}
+              className="shipper-btn-press inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-[8px] border border-primary bg-surface px-3 text-[12px] font-bold text-primary-text hover:bg-primary/10"
+            >
+              <span>{t('editor.cargo.applyComputedVolumeBtn')}</span>
+            </button>
+          )}
         </div>
       )}
 

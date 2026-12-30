@@ -364,6 +364,15 @@ export function CargoWeightStep({
             items: updater(prev.items ?? []),
           }))
         }
+        onApplyComputedVolumeCbm={
+          isCommercial
+            ? (cbm) =>
+                onUpdatePayload((prev) => ({
+                  ...prev,
+                  estimatedTotalVolumeCbm: cbm,
+                }))
+            : undefined
+        }
       />
 
     </section>
