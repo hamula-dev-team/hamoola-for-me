@@ -58,8 +58,7 @@ public sealed class RealtimePhase1BStage2IntegrationTests
         services.AddMemoryCache();
         services.AddSignalR();
         services.AddSingleton<IHostEnvironment>(new Stage2TestHostEnvironment(Environments.Development));
-        services.AddSingleton<IRealtimeTokenSecurityCache>(sp =>
-            new RealtimeTokenSecurityCache(sp.GetRequiredService<IMemoryCache>()));
+        services.AddSingleton<IRealtimeTokenSecurityCache, RealtimeTokenSecurityCache>();
         services.AddSingleton<IRealtimeHubConnectionRegistry, RealtimeHubConnectionRegistry>();
         services.AddSingleton<IOutboxWakeupChannel, OutboxWakeupChannel>();
         services.AddSingleton<IRealtimeEventPublisher, NoOpRealtimeEventPublisher>();

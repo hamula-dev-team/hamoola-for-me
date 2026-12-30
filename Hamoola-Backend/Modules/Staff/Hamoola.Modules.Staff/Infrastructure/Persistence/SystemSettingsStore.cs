@@ -343,6 +343,7 @@ internal sealed class SystemSettingsStore(
             async entry =>
             {
                 entry.AbsoluteExpirationRelativeToNow = CacheTtl;
+                entry.Size = 1;
                 var row = await dbContext.Set<SystemSetting>()
                     .AsNoTracking()
                     .Where(x => x.Key == normalizedKey)
@@ -383,6 +384,7 @@ internal sealed class SystemSettingsStore(
             async entry =>
             {
                 entry.AbsoluteExpirationRelativeToNow = CacheTtl;
+                entry.Size = 1;
                 var items = await dbContext.Set<SystemSetting>()
                     .AsNoTracking()
                     .Where(x => x.Category == normalizedCategory)
