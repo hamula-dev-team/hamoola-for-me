@@ -393,6 +393,83 @@ public sealed class RealtimePhase1BStage2IntegrationTests
             e.Envelope.EventType == "verification.queue.changed");
     }
 
+    [Fact]
+    public async Task LoginTwiceOnSameTrustedDevice_RevokesFirstSessionAndInvalidatesAccessTokenImmediately()
+    {
+        await using var sp = BuildServiceProvider();
+        await using var scope = sp.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHashingService>();
+        var loginHandler = scope.ServiceProvider.GetRequiredService<LoginHandler>();
+        var validator = scope.ServiceProvider.GetRequiredService<RealtimeTokenSecurityValidator>();
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.UtcNow;
+
+        var (user, account) = await SeedActiveUserAsync(db, hasher, "Pass1234", now, ct);
+        var trustedDevice = TrustedDevice.Create(
+            user.Id,
+            "same-device-001",
+            "Chrome on Windows",
+            "Desktop",
+            "Windows",
+            "WEB",
+            isPrimary: true,
+            trustSource: "INITIAL_REGISTRATION",
+            trustExpiresAt: null,
+            lastSeenIp: "127.0.0.1",
+            nowUtc: now);
+        db.TrustedDevices.Add(trustedDevice);
+        await db.SaveChangesAsync(ct);
+
+        try
+        {
+            var meta = new IdentityRefreshMetadata("WEB", "same-device-001", "127.0.0.1", "TestAgent", "Chrome on Windows");
+            var firstLogin = await loginHandler.HandleAsync(
+                new LoginCommand("SHIPPER_WEB", user.CountryCode, user.PhoneNumber, "Pass1234", meta),
+                ct);
+            Assert.True(firstLogin.IsSuccess);
+
+            // Warm security cache with first access token
+            var firstBeforeSecondLogin = await validator.ValidateAsync(
+                ParseJwtPrincipal(firstLogin.Value.AccessToken),
+                ct);
+            Assert.True(firstBeforeSecondLogin.IsValid);
+
+            var secondLogin = await loginHandler.HandleAsync(
+                new LoginCommand("SHIPPER_WEB", user.CountryCode, user.PhoneNumber, "Pass1234", meta),
+                ct);
+            Assert.True(secondLogin.IsSuccess);
+
+            var allTokens = await db.Set<IdentityRefreshToken>()
+                .AsNoTracking()
+                .Where(x => x.UserId == user.Id && x.PortalAccountId == account.Id && x.TrustedDeviceId == trustedDevice.Id)
+                .OrderBy(x => x.CreatedAt)
+                .ToListAsync(ct);
+
+            Assert.Equal(2, allTokens.Count);
+            Assert.Equal("DEVICE_SESSION_REPLACED", allTokens[0].RevokeReason);
+            Assert.NotNull(allTokens[0].RevokedAt);
+            Assert.Null(allTokens[1].RevokedAt);
+
+            // First access token must be immediately invalidated (401 SESSION_REVOKED)
+            var firstAfterSecondLogin = await validator.ValidateAsync(
+                ParseJwtPrincipal(firstLogin.Value.AccessToken),
+                ct);
+            Assert.False(firstAfterSecondLogin.IsValid);
+            Assert.Equal(HamoolaAuthConstants.ErrorCodeSessionRevoked, firstAfterSecondLogin.ErrorCode);
+
+            // Second access token remains valid
+            var secondValidation = await validator.ValidateAsync(
+                ParseJwtPrincipal(secondLogin.Value.AccessToken),
+                ct);
+            Assert.True(secondValidation.IsValid);
+        }
+        finally
+        {
+            await CleanupUserAsync(db, user.Id, ct);
+        }
+    }
+
     private sealed class Stage2TestHostEnvironment(string environmentName) : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = environmentName;
