@@ -64,7 +64,6 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.LockedUntil).HasColumnType("timestamp with time zone");
         builder.Property(x => x.LastLoginAt).HasColumnType("timestamp with time zone");
         builder.Property(x => x.OtpRateLimitResetAt).HasColumnType("timestamp with time zone");
-        builder.Property(x => x.PrimaryDeviceId).HasMaxLength(128);
         builder.Property(x => x.RowVersion).HasColumnName("xmin").HasColumnType("xid").IsRowVersion();
 
         builder.HasIndex(x => x.CustomerCode).IsUnique().HasDatabaseName("ux_users_customer_code");

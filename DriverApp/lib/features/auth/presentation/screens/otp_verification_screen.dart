@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,12 +5,17 @@ import 'package:driver_app/core/icons/app_icon.dart';
 import 'package:driver_app/core/icons/app_icon_name.dart';
 import 'package:driver_app/core/l10n/l10n_extension.dart';
 import 'package:driver_app/core/l10n/locale_controller.dart';
+import 'package:driver_app/core/network/auth_http_client.dart';
+import 'package:driver_app/core/session/driver_session_controller.dart';
 import 'package:driver_app/core/theme/driver_theme.dart';
+import 'package:driver_app/core/validation/form_validators.dart';
+import 'package:driver_app/features/auth/data/driver_auth_repository.dart';
 import 'package:driver_app/features/auth/domain/otp_verification_args.dart';
 import 'package:driver_app/features/auth/domain/set_password_args.dart';
 import 'package:driver_app/features/auth/presentation/controllers/otp_controller.dart';
 import 'package:driver_app/features/auth/presentation/widgets/auth_header_row.dart';
 import 'package:driver_app/features/auth/presentation/widgets/support_section.dart';
+import 'package:driver_app/shared/widgets/system_message_dialog.dart';
 
 /// Driver OTP Verification Screen supporting registration and password reset flows.
 class OtpVerificationScreen extends StatefulWidget {
@@ -19,10 +23,14 @@ class OtpVerificationScreen extends StatefulWidget {
     super.key,
     required this.localeController,
     required this.args,
+    this.authRepository,
+    this.sessionController,
   });
 
   final LocaleController localeController;
   final OtpVerificationArgs args;
+  final DriverAuthRepository? authRepository;
+  final DriverSessionController? sessionController;
 
   @override
   State<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
@@ -31,11 +39,17 @@ class OtpVerificationScreen extends StatefulWidget {
 class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   final GlobalKey _otpRowKey = GlobalKey();
   late OtpController _controller;
+  late final DriverAuthRepository _authRepository =
+      widget.authRepository ?? DriverAuthRepository();
+  bool _isSubmitting = false;
+  bool _isResending = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = OtpController();
+    _controller = OtpController(
+      initialSeconds: widget.args.resendCooldownSeconds,
+    );
   }
 
   @override
@@ -44,7 +58,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     if (oldWidget.args.requestId != widget.args.requestId ||
         oldWidget.args.purpose != widget.args.purpose) {
       _controller.dispose();
-      _controller = OtpController();
+      _controller = OtpController(
+        initialSeconds: widget.args.resendCooldownSeconds,
+      );
     }
   }
 
@@ -67,7 +83,8 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     });
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
+    if (_isSubmitting) return;
     FocusManager.instance.primaryFocus?.unfocus();
 
     final isValid = _controller.submit();
@@ -76,47 +93,163 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       return;
     }
 
-    if (mounted) {
+    if (!mounted) return;
+    if (widget.args.rawPhoneNumber.trim().isEmpty) {
+      await showDriverSystemErrorDialog(
+        context,
+        message: context.l10n.errorUnknown,
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      void clearDigitsIfExpiredOrLocked(String? code) {
+        final c = code ?? '';
+        if (c.contains('MaxAttemptsExceeded') ||
+            c.contains('Expired') ||
+            c.contains('TooManyRequests') ||
+            c == 'http.429') {
+          for (final ctrl in _controller.digitControllers) {
+            ctrl.clear();
+          }
+        }
+      }
+
+      if (widget.args.purpose == OtpPurpose.deviceVerification) {
+        final deviceResult = await _authRepository.verifyDeviceOtp(
+          countryCode: widget.args.countryCode,
+          phoneNumber: widget.args.rawPhoneNumber,
+          otpCode: _controller.code,
+          languageCode: widget.localeController.locale.languageCode,
+          deviceId: widget.sessionController?.deviceId,
+        );
+        if (!mounted) return;
+        if (deviceResult is DriverAuthFailure<IdentityAuthEnvelope>) {
+          if (deviceResult.isNetworkError) {
+            await showDriverOfflineDialog(context);
+          } else {
+            clearDigitsIfExpiredOrLocked(deviceResult.code);
+            await showDriverSystemErrorDialog(
+              context,
+              message: deviceResult.message,
+            );
+          }
+          return;
+        }
+        final envelope =
+            (deviceResult as DriverAuthOk<IdentityAuthEnvelope>).value;
+        await widget.sessionController?.applyAuthenticatedEnvelope(envelope);
+        if (!mounted) return;
+        context.go('/home');
+        return;
+      }
+
+      final result = await _authRepository.verifyOtp(
+        countryCode: widget.args.countryCode,
+        phoneNumber: widget.args.rawPhoneNumber,
+        code: _controller.code,
+        purpose: widget.args.purpose == OtpPurpose.registration
+            ? 'REGISTRATION'
+            : 'PASSWORD_RESET',
+        languageCode: widget.localeController.locale.languageCode,
+        deviceId: widget.sessionController?.deviceId,
+      );
+      if (!mounted) return;
+
+      if (result is DriverAuthFailure<DriverVerifyOtpResult>) {
+        if (result.isNetworkError) {
+          await showDriverOfflineDialog(context);
+        } else {
+          clearDigitsIfExpiredOrLocked(result.code);
+          await showDriverSystemErrorDialog(
+            context,
+            message: result.message,
+          );
+        }
+        return;
+      }
+
+      final verified = (result as DriverAuthOk<DriverVerifyOtpResult>).value;
       final passwordArgs = widget.args.purpose == OtpPurpose.registration
           ? SetPasswordArgs(
               purpose: PasswordPurpose.createAccount,
               driverName: widget.args.driverName,
+              setupToken: verified.setupToken,
+              passwordMinLength: verified.passwordMinLength,
             )
-          : const SetPasswordArgs(
+          : SetPasswordArgs(
               purpose: PasswordPurpose.resetPassword,
+              setupToken: verified.setupToken,
+              passwordMinLength: verified.passwordMinLength,
             );
-      context.push('/set-password', extra: passwordArgs);
+      context.pushReplacement('/set-password', extra: passwordArgs);
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
-  void _handleResend() {
-    if (!_controller.canResend) return;
-    _controller.resendCode();
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            backgroundColor: DriverColors.primary,
-            content: Text(context.l10n.screenOtpResendSuccess),
-          ),
+  Future<void> _handleResend() async {
+    if (!_controller.canResend || _isSubmitting || _isResending) return;
+    setState(() => _isResending = true);
+    try {
+      var nextCooldown = widget.args.resendCooldownSeconds;
+      if (widget.args.rawPhoneNumber.isNotEmpty) {
+        final result = await _authRepository.resendOtp(
+          countryCode: widget.args.countryCode,
+          phoneNumber: widget.args.rawPhoneNumber,
+          purpose: switch (widget.args.purpose) {
+            OtpPurpose.registration => 'REGISTRATION',
+            OtpPurpose.passwordReset => 'PASSWORD_RESET',
+            OtpPurpose.deviceVerification => 'DEVICE_VERIFICATION',
+          },
+          languageCode: widget.localeController.locale.languageCode,
+          deviceId: widget.sessionController?.deviceId,
         );
+        if (!mounted) return;
+        if (result is DriverAuthFailure<DriverOtpChallenge>) {
+          if (result.isNetworkError) {
+            await showDriverOfflineDialog(context);
+          } else {
+            await showDriverSystemErrorDialog(
+              context,
+              message: result.message,
+            );
+          }
+          return;
+        }
+        if (result is DriverAuthOk<DriverOtpChallenge>) {
+          nextCooldown = result.value.resendCooldownSeconds;
+        }
+      }
+      _controller.resendCode(seconds: nextCooldown);
+    } finally {
+      if (mounted) {
+        setState(() => _isResending = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final isRegistration = widget.args.purpose == OtpPurpose.registration;
-    final headingText = isRegistration
-        ? l10n.screenOtpRegistrationHeading
-        : l10n.screenOtpPasswordResetHeading;
-    final ctaText = isRegistration
-        ? l10n.screenOtpRegistrationCta
-        : l10n.screenOtpPasswordResetCta;
+    final sem = Theme.of(context).extension<HamoulaDriverSemanticTheme>() ??
+        HamoulaDriverSemanticTheme.light;
+    final headingText = switch (widget.args.purpose) {
+      OtpPurpose.registration => l10n.screenOtpRegistrationHeading,
+      OtpPurpose.passwordReset => l10n.screenOtpPasswordResetHeading,
+      OtpPurpose.deviceVerification => l10n.screenOtpDeviceVerificationHeading,
+    };
+    final ctaText = switch (widget.args.purpose) {
+      OtpPurpose.registration => l10n.screenOtpRegistrationCta,
+      OtpPurpose.passwordReset => l10n.screenOtpPasswordResetCta,
+      OtpPurpose.deviceVerification => l10n.screenOtpDeviceVerificationCta,
+    };
 
     return Scaffold(
-      backgroundColor: DriverColors.background,
+      backgroundColor: sem.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -151,15 +284,15 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                             child: Container(
                               width: 64,
                               height: 64,
-                              decoration: const BoxDecoration(
-                                color: DriverColors.orangeBadgeBg,
+                              decoration: BoxDecoration(
+                                color: sem.primarySoft,
                                 shape: BoxShape.circle,
                               ),
                               alignment: AlignmentDirectional.center,
-                              child: const AppIcon(
+                              child: AppIcon(
                                 AppIconName.shieldCheck,
                                 size: AppIconSize.xl,
-                                color: DriverColors.primary,
+                                color: sem.primary,
                               ),
                             ),
                           ),
@@ -223,7 +356,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           Center(
                             child: _controller.canResend
                                 ? TextButton(
-                                    onPressed: _handleResend,
+                                    onPressed: _isResending ? null : _handleResend,
                                     style: TextButton.styleFrom(
                                       padding:
                                           const EdgeInsetsDirectional.symmetric(
@@ -257,8 +390,17 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           ),
                           const SizedBox(height: 24),
                           ElevatedButton(
-                            onPressed: _handleSubmit,
-                            child: Text(ctaText),
+                            onPressed: _isSubmitting ? null : _handleSubmit,
+                            child: _isSubmitting
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(ctaText),
                           ),
                           const SizedBox(height: 28),
                           const SupportSection(),
@@ -343,7 +485,7 @@ class _OtpDigitsRow extends StatelessWidget {
                               ? TextInputAction.next
                               : TextInputAction.done,
                           inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
+                            const AsciiDigitsInputFormatter(),
                           ],
                           style: const TextStyle(
                             fontFamily: DriverTheme.fontFamily,

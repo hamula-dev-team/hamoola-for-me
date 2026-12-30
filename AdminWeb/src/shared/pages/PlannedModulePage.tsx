@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import type { AdminPortalRole } from '../auth/adminSessionContext.ts';
+import type { AdminPortalRole } from '../admin/types.ts';
 import { AdminShell } from '../components/layout/AdminShell.tsx';
 import { EmptyState } from '../components/ui/EmptyState.tsx';
 

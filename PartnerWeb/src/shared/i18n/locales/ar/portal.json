@@ -2,6 +2,7 @@
   "screens": {
     "PartnerShell": {
       "navDashboard": "لوحة التحكم",
+      "navVerification": "توثيق الشريك",
       "navSecurity": "الأمان والجلسات",
       "customerCodeLabel": "رقم العميل",
       "statusUnverified": "غير موثق",
@@ -11,7 +12,12 @@
     },
     "DashboardScreen": {
       "title": "مرحباً بك في بوابة شركات النقل",
-      "subtitle": "حسابك مفعّل على مسار الهوية ويمكنك إدارة جلساتك وأجهزتك وأمان الحساب من القائمة الجانبية.",
+      "subtitle": "إدارة عمليات النقل والتوثيق وأمان الحساب.",
+      "verificationCardTitle": "توثيق حساب شريك النقل",
+      "verificationActionStart": "بدء التوثيق",
+      "verificationActionResubmit": "تعديل وإعادة التقديم",
+      "verificationActionView": "عرض الحالة",
+      "rejectionReasonPrefix": "سبب الرفض: {{reason}}",
       "securityCardTitle": "الأمان والجلسات",
       "securityCardBody": "إدارة الأجهزة النشطة، الجهاز الرئيسي، تغيير كلمة المرور، أو طلب حذف الحساب.",
       "securityCardBtn": "فتح إعدادات الأمان",
@@ -20,6 +26,41 @@
       "accountTypePartner": "شركة نقل (شريك معتمد)",
       "phoneLabel": "رقم الجوال",
       "verificationLabel": "حالة التوثيق"
+    },
+    "VerifyPartnerScreen": {
+      "title": "توثيق شريك النقل",
+      "verifiedUpdateTitle": "تحديث وثائق المنشأة",
+      "lockedNotice": "الطلب قيد المراجعة الإدارية حالياً ولا يمكن تعديله.",
+      "personalSection": "بيانات الهوية الشخصية لممثل المنشأة",
+      "companySection": "بيانات شركة النقل ورخصة النقل البري",
+      "firstName": "الاسم الأول",
+      "secondName": "الاسم الثاني",
+      "thirdName": "الاسم الثالث",
+      "lastName": "الاسم الرابع",
+      "nationalityCode": "الجنسية",
+      "idNumber": "رقم الهوية",
+      "idIssuingAuthority": "جهة الإصدار",
+      "idIssueDate": "تاريخ الإصدار",
+      "idExpiryDate": "تاريخ الانتهاء",
+      "placeOfBirth": "مكان الميلاد",
+      "dateOfBirth": "تاريخ الميلاد",
+      "idFront": "صورة الهوية (أمامي)",
+      "idBack": "صورة الهوية (خلفي)",
+      "selfieWithId": "صورة سيلفي مع الهوية",
+      "enterpriseName": "اسم المنشأة",
+      "crNumber": "رقم السجل التجاري",
+      "crExpiryDate": "انتهاء السجل التجاري",
+      "transportLicenseNumber": "رقم رخصة النقل البري",
+      "transportLicenseExpiryDate": "انتهاء رخصة النقل البري",
+      "crPdf": "السجل التجاري (PDF)",
+      "crFront": "السجل التجاري (أمامي)",
+      "crBack": "السجل التجاري (خلفي)",
+      "taxCard": "البطاقة الضريبية",
+      "transportLicense": "رخصة النقل البري",
+      "submitBtn": "إرسال طلب التوثيق",
+      "submittingBtn": "جاري الإرسال...",
+      "submitSuccess": "تم إرسال طلب التوثيق بنجاح.",
+      "requiredError": "يرجى استكمال الحقل المطلوب."
     }
   }
 }

@@ -2,6 +2,7 @@ using System.Data;
 using System.Data.Common;
 using System.Text.Json;
 using Dapper;
+using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Staff.Application.Abstractions;
 using Hamoola.Modules.Staff.Application.Features.Staff;
@@ -14,7 +15,8 @@ namespace Hamoola.Modules.Staff.Infrastructure.Persistence;
 
 internal sealed class RbacManagementRepository(
     StaffDbContext dbContext,
-    IAdminStaffReadRepository readRepository) : IRbacManagementRepository
+    IAdminStaffReadRepository readRepository,
+    TimeProvider timeProvider) : IRbacManagementRepository
 {
     private const string ExecutiveDepartmentCode = "EXECUTIVE";
 
@@ -130,7 +132,10 @@ internal sealed class RbacManagementRepository(
         {
             var current = await connection.QuerySingleOrDefaultAsync<DepartmentTargetRow>(new CommandDefinition(
                 """
-                SELECT code AS Code, default_role_code AS DefaultRoleCode
+                SELECT code AS Code,
+                       default_role_code AS DefaultRoleCode,
+                       is_active AS IsActive,
+                       xmin::text AS RowVersion
                 FROM rbac.departments
                 WHERE code = @Code
                 FOR UPDATE;
@@ -142,6 +147,18 @@ internal sealed class RbacManagementRepository(
             if (current is null)
             {
                 return Result.Failure<AdminDepartmentSummaryDto>(DomainError.NotFound(StaffErrors.RbacDepartmentNotFound));
+            }
+
+            if (request.RowVersion is not null)
+            {
+                if (!RowVersionToken.TryParse(request.RowVersion, out var expectedXmin))
+                {
+                    return Result.Failure<AdminDepartmentSummaryDto>(DomainError.Conflict("Common.Concurrency.InvalidToken"));
+                }
+                if (!string.Equals(current.RowVersion, RowVersionToken.Format(expectedXmin), StringComparison.Ordinal))
+                {
+                    return Result.Failure<AdminDepartmentSummaryDto>(DomainError.Conflict(StaffErrors.StaffUpdateAccessConcurrencyConflict));
+                }
             }
 
             if (string.Equals(current.Code, ExecutiveDepartmentCode, StringComparison.Ordinal))
@@ -230,13 +247,23 @@ internal sealed class RbacManagementRepository(
                 return Result.Failure<AdminDepartmentSummaryDto>(DomainError.Conflict(StaffErrors.RbacDepartmentDuplicate));
             }
 
-            await SyncRolePermissionsAsync(
+            var permissionsChanged = await SyncRolePermissionsAsync(
                 connection,
                 dbTx,
                 current.DefaultRoleCode,
                 request.PermissionCodes,
                 request.ActorStaffId,
                 cancellationToken);
+
+            var nowUtc = DateTimeOffset.UtcNow;
+            if (current.IsActive && !request.IsActive)
+            {
+                await RevokeDepartmentAffectedStaffRefreshTokensAsync(connection, dbTx, current.Code, nowUtc, cancellationToken);
+            }
+            else if (permissionsChanged)
+            {
+                await RevokeRoleAffectedStaffRefreshTokensAsync(connection, dbTx, current.DefaultRoleCode, nowUtc, cancellationToken);
+            }
 
             await InsertRbacAuditAsync(
                 connection,
@@ -348,7 +375,9 @@ internal sealed class RbacManagementRepository(
                 """
                 SELECT code AS Code,
                        department_code AS DepartmentCode,
-                       is_system AS IsSystem
+                       is_system AS IsSystem,
+                       is_active AS IsActive,
+                       xmin::text AS RowVersion
                 FROM rbac.roles
                 WHERE code = @Code
                 FOR UPDATE;
@@ -360,6 +389,18 @@ internal sealed class RbacManagementRepository(
             if (current is null)
             {
                 return Result.Failure<AdminRoleCatalogDto>(DomainError.NotFound(StaffErrors.RbacRoleNotFound));
+            }
+
+            if (request.RowVersion is not null)
+            {
+                if (!RowVersionToken.TryParse(request.RowVersion, out var expectedXmin))
+                {
+                    return Result.Failure<AdminRoleCatalogDto>(DomainError.Conflict("Common.Concurrency.InvalidToken"));
+                }
+                if (!string.Equals(current.RowVersion, RowVersionToken.Format(expectedXmin), StringComparison.Ordinal))
+                {
+                    return Result.Failure<AdminRoleCatalogDto>(DomainError.Conflict(StaffErrors.StaffUpdateAccessConcurrencyConflict));
+                }
             }
 
             if (string.Equals(current.Code, "SUPER_ADMIN", StringComparison.Ordinal))
@@ -408,13 +449,19 @@ internal sealed class RbacManagementRepository(
                 return Result.Failure<AdminRoleCatalogDto>(DomainError.Conflict(StaffErrors.RbacRoleDuplicate));
             }
 
-            await SyncRolePermissionsAsync(
+            var permissionsChanged = await SyncRolePermissionsAsync(
                 connection,
                 dbTx,
                 current.Code,
                 request.PermissionCodes,
                 request.ActorStaffId,
                 cancellationToken);
+
+            var effectiveActive = current.IsSystem || request.IsActive;
+            if ((current.IsActive && !effectiveActive) || permissionsChanged)
+            {
+                await RevokeRoleAffectedStaffRefreshTokensAsync(connection, dbTx, current.Code, DateTimeOffset.UtcNow, cancellationToken);
+            }
 
             await InsertRbacAuditAsync(
                 connection,
@@ -439,18 +486,36 @@ internal sealed class RbacManagementRepository(
     {
         return ExecuteInTransactionAsync(async (connection, dbTx) =>
         {
-            var currentDept = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition(
-                "SELECT department_code FROM rbac.permissions WHERE code = @Code FOR UPDATE;",
+            var current = await connection.QuerySingleOrDefaultAsync<PermissionTargetRow>(new CommandDefinition(
+                """
+                SELECT department_code AS DepartmentCode,
+                       is_active AS IsActive,
+                       xmin::text AS RowVersion
+                FROM rbac.permissions
+                WHERE code = @Code
+                FOR UPDATE;
+                """,
                 new { Code = request.PermissionCode },
                 transaction: dbTx,
                 cancellationToken: cancellationToken));
 
-            if (currentDept is null)
+            if (current is null)
             {
                 return Result.Failure<AdminPermissionCatalogDto>(DomainError.NotFound(StaffErrors.RbacPermissionNotFound));
             }
 
-            var isCurrentlyExecutive = string.Equals(currentDept, ExecutiveDepartmentCode, StringComparison.Ordinal);
+            if (!RowVersionToken.TryParse(request.RowVersion, out var expectedXmin))
+            {
+                return Result.Failure<AdminPermissionCatalogDto>(DomainError.Conflict("Common.Concurrency.InvalidToken"));
+            }
+
+            if (!RowVersionToken.TryParse(current.RowVersion, out var currentXmin) ||
+                currentXmin != expectedXmin)
+            {
+                return Result.Failure<AdminPermissionCatalogDto>(DomainError.Conflict("Common.Concurrency.Conflict"));
+            }
+
+            var isCurrentlyExecutive = string.Equals(current.DepartmentCode, ExecutiveDepartmentCode, StringComparison.Ordinal);
             var isTargetExecutive = string.Equals(request.DepartmentCode, ExecutiveDepartmentCode, StringComparison.Ordinal);
             if (isCurrentlyExecutive != isTargetExecutive)
             {
@@ -489,7 +554,8 @@ internal sealed class RbacManagementRepository(
                           name_en AS NameEn,
                           description_ar AS DescriptionAr,
                           description_en AS DescriptionEn,
-                          is_active AS IsActive;
+                          is_active AS IsActive,
+                          xmin::text AS RowVersion;
                 """,
                 new
                 {
@@ -501,6 +567,16 @@ internal sealed class RbacManagementRepository(
                 },
                 transaction: dbTx,
                 cancellationToken: cancellationToken));
+
+            if (current.IsActive != request.IsActive)
+            {
+                await RevokeAffectedStaffRefreshTokensAsync(
+                    connection,
+                    dbTx,
+                    request.PermissionCode,
+                    timeProvider.GetUtcNow(),
+                    cancellationToken);
+            }
 
             await InsertRbacAuditAsync(
                 connection,
@@ -567,7 +643,7 @@ internal sealed class RbacManagementRepository(
         return Result.Success();
     }
 
-    private static async Task SyncRolePermissionsAsync(
+    private static async Task<bool> SyncRolePermissionsAsync(
         DbConnection connection,
         DbTransaction dbTx,
         string roleCode,
@@ -604,6 +680,8 @@ internal sealed class RbacManagementRepository(
                 transaction: dbTx,
                 cancellationToken: cancellationToken));
         }
+
+        return toRemove.Length > 0 || toAdd.Length > 0;
     }
 
     private static Task InsertRbacAuditAsync(
@@ -633,9 +711,104 @@ internal sealed class RbacManagementRepository(
         CancellationToken cancellationToken) =>
         StaffDbTransactionHelper.ExecuteResultAsync(dbContext, action, cancellationToken);
 
-    private sealed record DepartmentTargetRow(string Code, string DefaultRoleCode);
+    private static Task RevokeAffectedStaffRefreshTokensAsync(
+        DbConnection connection,
+        DbTransaction dbTx,
+        string permissionCode,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken) =>
+        connection.ExecuteAsync(new CommandDefinition(
+            """
+            UPDATE staff.refresh_tokens rt
+            SET revoked_at = @NowUtc,
+                revoke_reason = COALESCE(rt.revoke_reason, 'PERMISSION_UPDATED')
+            WHERE rt.revoked_at IS NULL
+              AND rt.staff_id IN (
+                  SELECT DISTINCT affected.staff_id
+                  FROM (
+                      SELECT er.staff_id
+                      FROM staff.employee_roles er
+                      JOIN rbac.role_permissions rp ON rp.role_code = er.role_code
+                      WHERE rp.permission_code = @PermissionCode
+                        AND er.assignment_status = 'ACTIVE'
+                      UNION
+                      SELECT ep.staff_id
+                      FROM staff.employee_permissions ep
+                      WHERE ep.permission_code = @PermissionCode
+                        AND ep.assignment_status = 'ACTIVE'
+                        AND ep.effect = 'ALLOW'
+                  ) affected
+                  WHERE NOT EXISTS (
+                      SELECT 1
+                      FROM staff.employee_roles sr
+                      WHERE sr.staff_id = affected.staff_id
+                        AND sr.role_code = 'SUPER_ADMIN'
+                        AND sr.assignment_status = 'ACTIVE'
+                  )
+              );
+            """,
+            new { PermissionCode = permissionCode, NowUtc = nowUtc },
+            transaction: dbTx,
+            cancellationToken: cancellationToken));
 
-    private sealed record RoleTargetRow(string Code, string DepartmentCode, bool IsSystem);
+    private static Task RevokeRoleAffectedStaffRefreshTokensAsync(
+        DbConnection connection,
+        DbTransaction dbTx,
+        string roleCode,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken) =>
+        connection.ExecuteAsync(new CommandDefinition(
+            """
+            UPDATE staff.refresh_tokens rt
+            SET revoked_at = @NowUtc,
+                revoke_reason = COALESCE(rt.revoke_reason, 'ROLE_UPDATED')
+            WHERE rt.revoked_at IS NULL
+              AND rt.staff_id IN (
+                  SELECT DISTINCT er.staff_id
+                  FROM staff.employee_roles er
+                  WHERE er.role_code = @RoleCode
+                    AND er.assignment_status = 'ACTIVE'
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM staff.employee_roles sr
+                        WHERE sr.staff_id = er.staff_id
+                          AND sr.role_code = 'SUPER_ADMIN'
+                          AND sr.assignment_status = 'ACTIVE'
+                    )
+              );
+            """,
+            new { RoleCode = roleCode, NowUtc = nowUtc },
+            transaction: dbTx,
+            cancellationToken: cancellationToken));
+
+    private static Task RevokeDepartmentAffectedStaffRefreshTokensAsync(
+        DbConnection connection,
+        DbTransaction dbTx,
+        string departmentCode,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken) =>
+        connection.ExecuteAsync(new CommandDefinition(
+            """
+            UPDATE staff.refresh_tokens rt
+            SET revoked_at = @NowUtc,
+                revoke_reason = COALESCE(rt.revoke_reason, 'DEPARTMENT_DEACTIVATED')
+            WHERE rt.revoked_at IS NULL
+              AND rt.staff_id IN (
+                  SELECT e.id
+                  FROM staff.employees e
+                  WHERE e.department_code = @DepartmentCode
+                    AND e.is_system_protected = FALSE
+              );
+            """,
+            new { DepartmentCode = departmentCode, NowUtc = nowUtc },
+            transaction: dbTx,
+            cancellationToken: cancellationToken));
+
+    private sealed record DepartmentTargetRow(string Code, string DefaultRoleCode, bool IsActive, string RowVersion);
+
+    private sealed record RoleTargetRow(string Code, string DepartmentCode, bool IsSystem, bool IsActive, string RowVersion);
 
     private sealed record PermissionDepartmentRow(string Code, string DepartmentCode);
+
+    private sealed record PermissionTargetRow(string DepartmentCode, bool IsActive, string RowVersion);
 }

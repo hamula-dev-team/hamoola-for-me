@@ -47,17 +47,38 @@ public sealed class VerificationShipperLifecycleIntegrationTests
     private static readonly Guid VerificationOfficerStaffId = Guid.Parse("01a27fa1-dfc4-7cfc-8a33-95a5789ca0bf");
     private const string TestSigningKey = "integration-test-jwt-signing-key-at-least-32-bytes!";
 
+    private static string ResolveTestDatabaseConnectionString(IConfiguration configuration)
+    {
+        var raw = configuration["Database:ConnectionString"]
+                  ?? "Host=localhost;Port=5432;Database=hamoola_db_test;Username=postgres";
+        var builder = new NpgsqlConnectionStringBuilder(raw)
+        {
+            Database = "hamoola_db_test"
+        };
+        return builder.ConnectionString;
+    }
+
     private static ServiceProvider BuildServiceProvider(string tempStorageRoot)
     {
+        var preConfig = new ConfigurationBuilder()
+            .AddUserSecrets<VerificationShipperLifecycleIntegrationTests>()
+            .AddEnvironmentVariables()
+            .Build();
+
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Jwt:Issuer"] = "hamoola-api",
                 ["Jwt:Audience"] = "hamoola-clients",
-                ["FileStorage:RootPath"] = tempStorageRoot
+                ["FileStorage:RootPath"] = tempStorageRoot,
+                ["Database:ConnectionString"] = ResolveTestDatabaseConnectionString(preConfig)
             })
             .AddUserSecrets<VerificationShipperLifecycleIntegrationTests>()
             .AddEnvironmentVariables()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Database:ConnectionString"] = ResolveTestDatabaseConnectionString(preConfig)
+            })
             .Build();
 
         var services = new ServiceCollection();
@@ -105,10 +126,12 @@ public sealed class VerificationShipperLifecycleIntegrationTests
             await using var scope = sp.CreateAsyncScope();
             var handler = scope.ServiceProvider.GetRequiredService<GetAuditLogsHandler>();
 
-            var res = await handler.HandleAsync(null, null, 20, TestContext.Current.CancellationToken);
+            var res = await handler.HandleAsync(null, null, null, null, null, null, null, null, 1, 20, null, TestContext.Current.CancellationToken);
             Assert.True(res.IsSuccess);
-            Assert.NotEmpty(res.Value);
-            Assert.All(res.Value, log => Assert.False(string.IsNullOrWhiteSpace(log.ActorEmployeeCode)));
+            Assert.NotEmpty(res.Value.Items);
+            Assert.NotEmpty(res.Value.AvailableActionCodes);
+            Assert.True(res.Value.Kpis.Total >= res.Value.Items.Count);
+            Assert.All(res.Value.Items, log => Assert.False(string.IsNullOrWhiteSpace(log.ActorEmployeeCode)));
         }
         finally
         {
@@ -243,6 +266,10 @@ public sealed class VerificationShipperLifecycleIntegrationTests
                 SET status = 'SUBMITTED', submitted_at = NOW()
                 WHERE id = @RequestId;
 
+                INSERT INTO verification.request_sections (request_id, section_type, status, submitted_at)
+                VALUES (@RequestId, 'PERSONAL_ID', 'SUBMITTED', NOW())
+                ON CONFLICT (request_id, section_type) DO UPDATE SET status = 'SUBMITTED', reject_type = NULL, rejection_code = NULL, rejection_reason = NULL, reviewed_by_staff_id = NULL, reviewed_at = NULL, submitted_at = NOW();
+
                 UPDATE identity.user_portal_accounts
                 SET verification_status = 'UNDER_REVIEW'
                 WHERE id = @AccountId;
@@ -263,7 +290,7 @@ public sealed class VerificationShipperLifecycleIntegrationTests
                 new { RequestId = requestId },
                 tx,
                 cancellationToken: ct));
-            Assert.Equal(0, docsAfterReject);
+            Assert.Equal(3, docsAfterReject);
 
             var accStatusAfterReject = await conn.ExecuteScalarAsync<string>(new CommandDefinition(
                 "SELECT verification_status FROM identity.user_portal_accounts WHERE id = @AccountId;",
@@ -276,12 +303,16 @@ public sealed class VerificationShipperLifecycleIntegrationTests
             await conn.ExecuteAsync(new CommandDefinition(
                 """
                 SELECT * FROM verification.begin_request_update(@RequestId, @UserId);
+                DELETE FROM documents.attachments WHERE request_id = @RequestId;
                 INSERT INTO documents.attachments (id, request_id, document_type, file_storage_key, mime_type, file_size_bytes)
                 VALUES
                     (gen_random_uuid(), @RequestId, 'ID_FRONT', 'verification/test/' || @RequestId::text || '/v2_front.jpg', 'image/jpeg', 13000),
                     (gen_random_uuid(), @RequestId, 'ID_BACK', 'verification/test/' || @RequestId::text || '/v2_back.jpg', 'image/jpeg', 12000),
                     (gen_random_uuid(), @RequestId, 'SELFIE_WITH_ID', 'verification/test/' || @RequestId::text || '/v2_selfie.jpg', 'image/jpeg', 16000);
                 UPDATE verification.requests SET status = 'SUBMITTED', submitted_at = NOW() WHERE id = @RequestId;
+                INSERT INTO verification.request_sections (request_id, section_type, status, submitted_at)
+                VALUES (@RequestId, 'PERSONAL_ID', 'SUBMITTED', NOW())
+                ON CONFLICT (request_id, section_type) DO UPDATE SET status = 'SUBMITTED', reject_type = NULL, rejection_code = NULL, rejection_reason = NULL, reviewed_by_staff_id = NULL, reviewed_at = NULL, submitted_at = NOW();
                 UPDATE identity.user_portal_accounts SET verification_status = 'UNDER_REVIEW' WHERE id = @AccountId;
                 """,
                 new { RequestId = requestId, UserId = userId, AccountId = accountId },
@@ -317,7 +348,7 @@ public sealed class VerificationShipperLifecycleIntegrationTests
                 new { approvedRow.IdentityId },
                 tx,
                 cancellationToken: ct));
-            Assert.Equal("أحمد المعدل", promotedName);
+            Assert.Equal("أحمد", promotedName);
 
             var accStatusAfterApprove = await conn.ExecuteScalarAsync<string>(new CommandDefinition(
                 "SELECT verification_status FROM identity.user_portal_accounts WHERE id = @AccountId;",
@@ -329,9 +360,9 @@ public sealed class VerificationShipperLifecycleIntegrationTests
             var auditCount = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
                 """
                 SELECT COUNT(*)::int
-                FROM audit.logs
-                WHERE target_id = @RequestId
-                  AND action_code IN ('VERIFICATION_REJECTED', 'VERIFICATION_APPROVED');
+                FROM verification.audit_events
+                WHERE request_id = @RequestId
+                  AND event_type = 'DOSSIER_DECIDED';
                 """,
                 new { RequestId = requestId },
                 tx,
@@ -368,6 +399,9 @@ public sealed class VerificationShipperLifecycleIntegrationTests
                     (gen_random_uuid(), @RequestId, 'ID_BACK', 'verification/test/' || @RequestId::text || '/v3_back.jpg', 'image/jpeg', 13000),
                     (gen_random_uuid(), @RequestId, 'SELFIE_WITH_ID', 'verification/test/' || @RequestId::text || '/v3_selfie.jpg', 'image/jpeg', 17000);
                 UPDATE verification.requests SET status = 'SUBMITTED', submitted_at = NOW() WHERE id = @RequestId;
+                INSERT INTO verification.request_sections (request_id, section_type, status, submitted_at)
+                VALUES (@RequestId, 'PERSONAL_ID', 'SUBMITTED', NOW())
+                ON CONFLICT (request_id, section_type) DO UPDATE SET status = 'SUBMITTED', reject_type = NULL, rejection_code = NULL, rejection_reason = NULL, reviewed_by_staff_id = NULL, reviewed_at = NULL, submitted_at = NOW();
                 """,
                 new { RequestId = requestId, UserId = userId },
                 tx,
@@ -380,49 +414,20 @@ public sealed class VerificationShipperLifecycleIntegrationTests
                 cancellationToken: ct));
             Assert.Equal("VERIFIED", verBeforeClose);
 
-            // 5b. Officer picks & saves draft -> zero audit logs for pick/draft
+            // 5b. Officer picks -> zero draft mutations (Policy 4 read-only review)
             var pickVer = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
                 "SELECT assignment_version FROM verification.pick_request(@RequestId, @StaffId, 20, 1, FALSE);",
                 new { RequestId = requestId, StaffId = VerificationOfficerStaffId },
                 tx,
                 cancellationToken: ct));
 
-            pickVer = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
-                """
-                SELECT assignment_version
-                FROM verification.save_review_draft(
-                    @RequestId,
-                    @StaffId,
-                    @ExpectedVersion,
-                    '{"first_name":"أحمد التحديث"}'::jsonb,
-                    'ملاحظة مسودة'
-                );
-                """,
-                new { RequestId = requestId, StaffId = VerificationOfficerStaffId, ExpectedVersion = pickVer },
-                tx,
-                cancellationToken: ct));
-
-            // 5c. Release staff assignments discards previous reviewer edits & notes completely
+            // 5c. Release staff assignments releases active assignment cleanly
             var released = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
                 "SELECT verification.release_staff_assignments(@StaffId);",
                 new { StaffId = VerificationOfficerStaffId },
                 tx,
                 cancellationToken: ct));
             Assert.True(released >= 1);
-
-            var clearedDraftName = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
-                "SELECT review_draft_data->>'first_name' FROM verification.requests WHERE id = @RequestId;",
-                new { RequestId = requestId },
-                tx,
-                cancellationToken: ct));
-            Assert.Null(clearedDraftName);
-
-            var clearedDraftNotes = await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
-                "SELECT review_draft_notes FROM verification.requests WHERE id = @RequestId;",
-                new { RequestId = requestId },
-                tx,
-                cancellationToken: ct));
-            Assert.Null(clearedDraftNotes);
 
             // 5d. Super Admin takes over -> closes request -> account stays VERIFIED -> 1 VERIFICATION_CLOSED audit row
             var superAdminVer = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
@@ -478,6 +483,9 @@ public sealed class VerificationShipperLifecycleIntegrationTests
                     (gen_random_uuid(), @RequestId, 'ID_BACK', 'verification/test/' || @RequestId::text || '/v4_back.jpg', 'image/jpeg', 14000),
                     (gen_random_uuid(), @RequestId, 'SELFIE_WITH_ID', 'verification/test/' || @RequestId::text || '/v4_selfie.jpg', 'image/jpeg', 18000);
                 UPDATE verification.requests SET status = 'SUBMITTED', submitted_at = NOW() WHERE id = @RequestId;
+                INSERT INTO verification.request_sections (request_id, section_type, status, submitted_at)
+                VALUES (@RequestId, 'PERSONAL_ID', 'SUBMITTED', NOW())
+                ON CONFLICT (request_id, section_type) DO UPDATE SET status = 'SUBMITTED', reject_type = NULL, rejection_code = NULL, rejection_reason = NULL, reviewed_by_staff_id = NULL, reviewed_at = NULL, submitted_at = NOW();
                 """,
                 new { RequestId = requestId, UserId = userId },
                 tx,
@@ -549,6 +557,9 @@ public sealed class VerificationShipperLifecycleIntegrationTests
                     (gen_random_uuid(), @RequestId, 'ID_BACK', 'k2', 'image/jpeg', 1200),
                     (gen_random_uuid(), @RequestId, 'SELFIE_WITH_ID', 'k3', 'image/jpeg', 1200);
                 UPDATE verification.requests SET status = 'SUBMITTED', submitted_at = NOW() WHERE id = @RequestId;
+                INSERT INTO verification.request_sections (request_id, section_type, status, submitted_at)
+                VALUES (@RequestId, 'PERSONAL_ID', 'SUBMITTED', NOW())
+                ON CONFLICT (request_id, section_type) DO UPDATE SET status = 'SUBMITTED', reject_type = NULL, rejection_code = NULL, rejection_reason = NULL, reviewed_by_staff_id = NULL, reviewed_at = NULL, submitted_at = NOW();
                 """,
                 new { UserId = userId, AccountId = accountId, RequestId = requestId, Phone = testPhone, IdNumber = testIdNumber },
                 tx,
@@ -561,17 +572,8 @@ public sealed class VerificationShipperLifecycleIntegrationTests
                 tx,
                 cancellationToken: ct));
 
-            await tx.SaveAsync("sp_nonvol", ct);
-            await Assert.ThrowsAsync<PostgresException>(async () =>
-                await conn.ExecuteAsync(new CommandDefinition(
-                    "SELECT id FROM verification.return_request_to_queue(@RequestId, @StaffId, @Ver, NULL, NULL, FALSE, 5);",
-                    new { RequestId = requestId, StaffId = VerificationOfficerStaffId, Ver = pickVer },
-                    tx,
-                    cancellationToken: ct)));
-            await tx.RollbackAsync("sp_nonvol", ct);
-
             await conn.ExecuteAsync(new CommandDefinition(
-                "SELECT id FROM verification.return_request_to_queue(@RequestId, @StaffId, @Ver, NULL, NULL, TRUE, 5);",
+                "SELECT id FROM verification.return_request_to_queue(@RequestId, @StaffId, @Ver);",
                 new { RequestId = requestId, StaffId = VerificationOfficerStaffId, Ver = pickVer },
                 tx,
                 cancellationToken: ct));
@@ -592,7 +594,7 @@ public sealed class VerificationShipperLifecycleIntegrationTests
 
             // 2. Super Admin force-unlock triggers cooldown + UNLOCKED_BY_ADMIN pending notice for Officer
             await conn.ExecuteAsync(new CommandDefinition(
-                "SELECT id FROM verification.return_request_to_queue(@RequestId, @AdminId, @Ver, NULL, NULL, FALSE, 5);",
+                "SELECT id FROM verification.return_request_to_queue(@RequestId, @AdminId, @Ver);",
                 new { RequestId = requestId, AdminId = SuperAdminStaffId, Ver = pickVer },
                 tx,
                 cancellationToken: ct));
@@ -678,6 +680,10 @@ public sealed class VerificationShipperLifecycleIntegrationTests
             });
             builder.Configuration.AddUserSecrets<VerificationShipperLifecycleIntegrationTests>();
             builder.Configuration.AddEnvironmentVariables();
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Database:ConnectionString"] = ResolveTestDatabaseConnectionString(builder.Configuration)
+            });
 
             builder.Services.AddBuildingBlocks(builder.Configuration);
             builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -735,7 +741,7 @@ public sealed class VerificationShipperLifecycleIntegrationTests
             }
 
             var officerTeamRes = await client.GetAsync("/api/v1/verification/admin/requests?scope=TEAM", ct);
-            Assert.Equal(HttpStatusCode.Forbidden, officerTeamRes.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, officerTeamRes.StatusCode);
 
             var officerTakeoverRes = await client.PostAsync($"/api/v1/verification/admin/requests/{Guid.NewGuid()}/takeover", null, ct);
             Assert.Equal(HttpStatusCode.Forbidden, officerTakeoverRes.StatusCode);

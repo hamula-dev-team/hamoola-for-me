@@ -6,8 +6,12 @@ export interface SequentialValidationResult<TField extends string> {
 export function validateAuditReason(
   reason: string,
 ): SequentialValidationResult<'reason'> | null {
-  if (reason.trim().length === 0) {
+  const trimmed = reason.trim();
+  if (trimmed.length === 0) {
     return { field: 'reason', messageKey: 'identity:validation.reasonRequired' };
+  }
+  if (trimmed.length < 5) {
+    return { field: 'reason', messageKey: 'identity:validation.reasonMinLength' };
   }
   return null;
 }

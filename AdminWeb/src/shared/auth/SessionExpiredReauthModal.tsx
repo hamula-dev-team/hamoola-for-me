@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../components/icons/AppIcon.tsx';
+import { useEscapeLayer, useFocusRestore } from '../keyboard/useEscapeLayer.ts';
 
 interface SessionExpiredReauthModalProps {
   isOpen: boolean;
@@ -27,6 +28,9 @@ export function SessionExpiredReauthModal({
   const [showPassword, setShowPassword] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEscapeLayer({ active: isOpen, canDismiss: false, onDismiss: onSignOut });
+  useFocusRestore(isOpen);
 
   if (!isOpen) {
     return null;
@@ -63,24 +67,24 @@ export function SessionExpiredReauthModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-reauth-title"
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-[#0F172A]/60 p-4 backdrop-blur-[3px]"
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-scrim p-4 backdrop-blur-[3px]"
     >
       <div
         dir={isAr ? 'rtl' : 'ltr'}
-        className="w-full max-w-[440px] rounded-[16px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-xl dark:border-[#293548] dark:bg-[#131C31]"
+        className="w-full max-w-[440px] rounded-[16px] border border-line-subtle bg-surface p-6 shadow-xl"
       >
         <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-[#C7D2FE] bg-[#EEF2FF] text-[#4338CA] dark:border-[#818CF8]/30 dark:bg-[#1E293B] dark:text-[#818CF8]">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-primary-border bg-primary-soft text-primary-text">
             <AppIcon name="lock" size="md" />
           </span>
           <div className="min-w-0 flex-1">
             <h2
               id="admin-reauth-title"
-              className="text-[16px] font-bold text-[#0F172A] dark:text-[#F1F5F9]"
+              className="text-[16px] font-bold text-ink"
             >
               {t('session.reauth.title')}
             </h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
+            <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
               {t('session.reauth.subtitle')}
             </p>
           </div>
@@ -88,11 +92,11 @@ export function SessionExpiredReauthModal({
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-4">
           <div>
-            <label className="mb-1.5 block text-[12px] font-bold text-[#475569] dark:text-[#94A3B8]">
+            <label className="mb-1.5 block text-[12px] font-bold text-ink-secondary">
               {t('session.reauth.emailLabel')}
             </label>
-            <div className="flex items-center gap-2.5 rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-[13.5px] font-semibold text-[#334155] dark:border-[#293548] dark:bg-[#0B1120] dark:text-[#CBD5E1]">
-              <AppIcon name="mail" size="sm" className="shrink-0 text-[#94A3B8]" />
+            <div className="flex items-center gap-2.5 rounded-[12px] border border-line-subtle bg-surface-subtle px-3.5 py-2.5 text-[13.5px] font-semibold text-ink-body">
+              <AppIcon name="mail" size="sm" className="shrink-0 text-ink-faint" />
               <span dir="ltr" className="truncate">
                 {email}
               </span>
@@ -102,7 +106,7 @@ export function SessionExpiredReauthModal({
           <div>
             <label
               htmlFor="admin-reauth-password"
-              className="mb-1.5 block text-[12px] font-bold text-[#0F172A] dark:text-[#F1F5F9]"
+              className="mb-1.5 block text-[12px] font-bold text-ink"
             >
               {t('session.reauth.passwordLabel')}
             </label>
@@ -115,7 +119,7 @@ export function SessionExpiredReauthModal({
                 onFocus={() => setErrorText(null)}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={t('session.reauth.passwordPlaceholder')}
-                className="w-full rounded-[12px] border border-[#CBD5E1] bg-[#FFFFFF] py-2.5 ps-3.5 pe-11 text-[14px] text-[#0F172A] outline-none transition-colors focus:border-[#4338CA] dark:border-[#293548] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:focus:border-[#38BDF8]"
+                className="w-full rounded-[12px] border border-line bg-surface py-2.5 ps-3.5 pe-11 text-[14px] text-ink outline-none transition-colors focus:border-primary"
               />
               <button
                 type="button"
@@ -125,7 +129,7 @@ export function SessionExpiredReauthModal({
                     ? 'session.reauth.hidePasswordAria'
                     : 'session.reauth.showPasswordAria',
                 )}
-                className="absolute end-2.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:bg-[#1E293B]"
+                className="absolute end-2.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] text-ink-muted hover:bg-surface-hover hover:text-ink"
               >
                 <AppIcon name={showPassword ? 'eyeOff' : 'eye'} size="sm" />
               </button>
@@ -133,7 +137,7 @@ export function SessionExpiredReauthModal({
           </div>
 
           {errorText && (
-            <div className="rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[12.5px] font-semibold text-[#DC2626] dark:border-[#F87171]/35 dark:bg-[#7F1D1D]/25 dark:text-[#FCA5A5]">
+            <div className="rounded-[12px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-[12.5px] font-semibold text-danger-strong">
               {errorText}
             </div>
           )}
@@ -143,7 +147,7 @@ export function SessionExpiredReauthModal({
               type="button"
               onClick={onSignOut}
               disabled={isSubmitting}
-              className="cursor-pointer rounded-[12px] border border-[#CBD5E1] px-4 py-2.5 text-[13px] font-bold text-[#475569] transition-colors hover:bg-[#F8FAFC] disabled:opacity-50 dark:border-[#293548] dark:text-[#CBD5E1] dark:hover:bg-[#1E293B]"
+              className="cursor-pointer rounded-[12px] border border-line px-4 py-2.5 text-[13px] font-bold text-ink-secondary transition-colors hover:bg-surface-hover disabled:opacity-50"
             >
               {t('session.reauth.signOutButton')}
             </button>
@@ -151,7 +155,7 @@ export function SessionExpiredReauthModal({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[#4338CA] px-5 py-2.5 text-[13.5px] font-bold text-white transition-colors hover:bg-[#3730A3] disabled:opacity-60"
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary px-5 py-2.5 text-[13.5px] font-bold text-on-accent transition-colors hover:bg-primary-hover disabled:opacity-60"
             >
               {t('session.reauth.confirmButton')}
             </button>

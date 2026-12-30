@@ -1,3 +1,4 @@
+using Hamoola.Modules.Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hamoola.Modules.Identity.Infrastructure.Persistence;
@@ -8,6 +9,8 @@ namespace Hamoola.Modules.Identity.Infrastructure.Persistence;
 internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> options) : DbContext(options)
 {
     public const string Schema = "identity";
+
+    public DbSet<TrustedDevice> TrustedDevices => Set<TrustedDevice>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

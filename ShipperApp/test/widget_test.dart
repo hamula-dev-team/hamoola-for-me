@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:drift/native.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -265,28 +264,29 @@ class _FakeAuthRepository implements AuthRepository {
       const Failure<IdentityAuthEnvelope>('');
 
   @override
-  Future<ApiResult<List<UserSessionItem>>> listSessions({
+  Future<ApiResult<List<UserTrustedDevice>>> listDevices({
     required String languageCode,
   }) async =>
-      const Ok<List<UserSessionItem>>(<UserSessionItem>[]);
+      const Ok<List<UserTrustedDevice>>(<UserTrustedDevice>[]);
 
   @override
-  Future<ApiResult<void>> revokeSession({
-    required String tokenFamilyId,
-    required String languageCode,
-  }) async =>
-      const Ok<void>(null);
-
-  @override
-  Future<ApiResult<void>> revokeAllOtherSessions({
-    required String languageCode,
-  }) async =>
-      const Ok<void>(null);
-
-  @override
-  Future<ApiResult<void>> setPrimaryDevice({
+  Future<ApiResult<void>> promotePrimaryDevice({
+    required String deviceRecordId,
     required String currentPassword,
-    required String? deviceId,
+    required String languageCode,
+  }) async =>
+      const Ok<void>(null);
+
+  @override
+  Future<ApiResult<void>> removeDevice({
+    required String deviceRecordId,
+    required String currentPassword,
+    required String languageCode,
+  }) async =>
+      const Ok<void>(null);
+
+  @override
+  Future<ApiResult<void>> logoutOtherDevices({
     required String languageCode,
   }) async =>
       const Ok<void>(null);
@@ -370,6 +370,39 @@ class _FakeVerificationRepository implements VerificationRepository {
       ),
     );
   }
+
+  @override
+  Future<ApiResult<CompanyVerificationState>> fetchMyCompanyVerification({
+    required String languageCode,
+  }) async {
+    return const Ok(CompanyVerificationState(status: 'NOT_SUBMITTED'));
+  }
+
+  @override
+  Future<ApiResult<CompanyVerificationState>> submitCompanyVerification({
+    required String enterpriseName,
+    required String commercialRegistrationNumber,
+    required String crExpiryDate,
+    required Map<CompanyPhotoSlot, CapturedCompanyDocument> documents,
+    required String languageCode,
+  }) async {
+    return const Ok(
+      CompanyVerificationState(
+        requestId: 'cmp-req-1',
+        status: 'SUBMITTED',
+        attemptNumber: 1,
+        isLockedForReview: true,
+        canEdit: false,
+      ),
+    );
+  }
+
+  @override
+  Future<ApiResult<Uint8List>> fetchDocumentBytes({
+    required String attachmentIdOrUrl,
+  }) async {
+    return Failure<Uint8List>('', code: 'http.404');
+  }
 }
 
 class _FakePhotoCaptureService implements IdentityPhotoCaptureService {
@@ -384,6 +417,28 @@ class _FakePhotoCaptureService implements IdentityPhotoCaptureService {
       fileName: '${slot.formFieldName}.jpg',
     );
   }
+
+  @override
+  Future<CapturedCompanyDocument?> captureCompanyPhoto({
+    required CompanyPhotoSlot slot,
+    required PhotoCaptureSource source,
+  }) async {
+    return CapturedCompanyDocument(
+      slot: slot,
+      bytes: Uint8List.fromList(<int>[0xFF, 0xD8, 0xFF, 0xD9]),
+      fileName: '${slot.formFieldName}.jpg',
+    );
+  }
+
+  @override
+  Future<CapturedIdentityPhoto?> recoverLostPhoto(
+    IdentityPhotoSlot slot,
+  ) async => null;
+
+  @override
+  Future<CapturedCompanyDocument?> recoverLostCompanyPhoto(
+    CompanyPhotoSlot slot,
+  ) async => null;
 }
 
 class _MemoryKeyValueStore implements SecureKeyValueStore {
@@ -405,13 +460,13 @@ class _MemoryKeyValueStore implements SecureKeyValueStore {
 }
 
 void main() {
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  sqfliteFfiInit();
 
   testWidgets(
       'RegisterScreen renders in Arabic RTL with Cairo font and zero initial errors',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     await tester.pumpWidget(
       ShipperApp(
         initialLocation: '/register',
@@ -444,7 +499,7 @@ void main() {
       'Language toggle switches live between Arabic RTL and English LTR while preserving inputs',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     await tester.pumpWidget(
       ShipperApp(
         initialLocation: '/register',
@@ -473,7 +528,7 @@ void main() {
       'Enforces sequential single-error validation in visual order and dismisses immediately on focus/interaction',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     await tester.pumpWidget(
       ShipperApp(
         initialLocation: '/register',
@@ -576,7 +631,7 @@ void main() {
   testWidgets('Country selector sheet updates selected code cleanly',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     await tester.pumpWidget(
       ShipperApp(
         initialLocation: '/register',
@@ -601,7 +656,7 @@ void main() {
   testWidgets('Terms modal preserves inputs and Login link navigates to Login route',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     await tester.pumpWidget(
       ShipperApp(
         initialLocation: '/register',
@@ -667,7 +722,7 @@ void main() {
       'LoginScreen renders Arabic RTL, toggles password visibility, enforces sequential validation, and passes phone to PasswordReset',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     final sessionController = ShipperSessionController(
       tokenStorage: SecureTokenStorage(store: _MemoryKeyValueStore()),
       database: db,
@@ -779,7 +834,7 @@ void main() {
     await tester.tap(submitBtn);
     await tester.pumpAndSettle();
     expect(find.byType(HomeTabView), findsOneWidget);
-    expect(find.text('أهلاً، شهاب الحميري'), findsOneWidget);
+    expect(find.text('أهلاً، شهاب'), findsOneWidget);
     sessionController.dispose();
     await db.close();
   });
@@ -788,7 +843,7 @@ void main() {
       'Zero RenderFlex overflow on RegisterScreen and LoginScreen across viewports',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     const viewports = <Size>[
       Size(320, 568),
       Size(375, 812),
@@ -835,7 +890,7 @@ void main() {
       'Registration flows First+Last name to Home & Account, banner is blue, and Account controls work',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     final sessionController = ShipperSessionController(
       tokenStorage: SecureTokenStorage(store: _MemoryKeyValueStore()),
       database: db,
@@ -892,8 +947,8 @@ void main() {
     await tester.tap(savePwdBtn);
     await tester.pumpAndSettle();
 
-    // Home greeting uses strictly First + Last name (not Second name)
-    expect(find.text('أهلاً، شهاب الحميري'), findsOneWidget);
+    // Home greeting uses strictly First name only (Story 16)
+    expect(find.text('أهلاً، شهاب'), findsOneWidget);
     expect(find.textContaining('علي'), findsNothing);
 
     // Unverified banner uses soft blue styling rather than amber/yellow
@@ -919,19 +974,26 @@ void main() {
     await tester.tap(find.text('حسابي').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('HML-CUS-00001'), findsOneWidget);
+    expect(find.text('HML-CUS-00001'), findsNothing);
     expect(find.text('شهاب الحميري'), findsOneWidget);
-    expect(find.text('شاحن'), findsOneWidget);
+    expect(find.text('شاحن عادي'), findsNothing);
     expect(find.text('+967 771234567'), findsOneWidget);
-    expect(find.text('ملف الشاحن'), findsOneWidget);
-    expect(find.text('حمولاتي'), findsOneWidget);
-    expect(find.text('محفظتي'), findsOneWidget);
+    expect(find.text('ملف الشاحن'), findsNothing);
+    expect(find.text('البطاقة الشخصية'), findsNothing);
+    expect(find.text('وثائق النشاط التجاري'), findsNothing);
+    expect(find.text('الترقية إلى شاحن تجاري'), findsNothing);
+    expect(find.text('العنوان والموقع'), findsNothing);
+    expect(find.text('عمليات حمولة'), findsNothing);
+    expect(find.text('حمولاتي'), findsNothing);
+    expect(find.text('محفظتي'), findsNothing);
     expect(find.text('الخصوصية والأمان'), findsOneWidget);
+    expect(find.text('حذف الحساب'), findsNothing);
     expect(find.text('تغيير رمز التأكيد'), findsNothing);
     expect(find.text('الدعم والمساعدة'), findsOneWidget);
     expect(find.text('تخصيص التطبيق'), findsOneWidget);
     expect(find.text('مشاركة تطبيق حمولة'), findsOneWidget);
     expect(find.text('تسجيل الخروج'), findsOneWidget);
+    expect(find.text('طلب حذف الحساب'), findsOneWidget);
 
     // Customization accordion starts collapsed; expanding reveals language toggle
     expect(find.text('لغة التطبيق'), findsNothing);
@@ -940,16 +1002,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('لغة التطبيق'), findsOneWidget);
     expect(find.text('عربي / EN'), findsOneWidget);
-
-    // Biometric switches work cleanly (login ON, payment OFF by default)
-    final switches = find.byType(Switch);
-    expect(switches, findsNWidgets(2));
-    expect(tester.widget<Switch>(switches.at(0)).value, isTrue);
-    expect(tester.widget<Switch>(switches.at(1)).value, isFalse);
-    await tester.ensureVisible(switches.at(1));
-    await tester.tap(switches.at(1));
-    await tester.pumpAndSettle();
-    expect(tester.widget<Switch>(switches.at(1)).value, isTrue);
+    expect(find.byType(Switch), findsNothing);
 
     sessionController.dispose();
     await db.close();
@@ -959,7 +1012,7 @@ void main() {
       'VerifyIdentityScreen enforces Rule 09 validation, submits valid data, and moves status to underReview',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     final sessionController = ShipperSessionController(
       tokenStorage: SecureTokenStorage(store: _MemoryKeyValueStore()),
       database: db,
@@ -1017,13 +1070,13 @@ void main() {
     await tester.enterText(fields.at(5), 'أمانة العاصمة');
     await tester.enterText(fields.at(6), 'صنعاء');
 
-    // Select Issue Date, Expiry Date, Birth Date via Material date picker
+    // Select Issue Date, Expiry Date, Birth Date via 3-wheel numeric date picker
     for (final dateLabel in ['تاريخ الإصدار', 'تاريخ الانتهاء', 'تاريخ الميلاد']) {
       final dateField = find.text(dateLabel).last;
       await tester.ensureVisible(dateField);
       await tester.tap(dateField);
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(TextButton).last);
+      await tester.tap(find.text('تأكيد'));
       await tester.pumpAndSettle();
     }
 
@@ -1048,9 +1101,13 @@ void main() {
     }
     expect(find.text('يرجى إرفاق هذه الصورة للمتابعة.'), findsNothing);
 
-    // Final valid submit uploads via VerificationRepository, moves session to underReview and returns Home
+    // Final valid submit uploads via VerificationRepository, moves session to underReview and returns Home via success dialog
     await tester.ensureVisible(submitBtn);
     await tester.tap(submitBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('الرجوع للصفحة الرئيسية'), findsOneWidget);
+    await tester.tap(find.text('الرجوع للصفحة الرئيسية'));
     await tester.pumpAndSettle();
 
     expect(verificationRepo.submitCalls, 1);
@@ -1070,7 +1127,7 @@ void main() {
       'Zero RenderFlex overflow on Home, Account, and VerifyIdentityScreen across viewports',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
     final sessionController = ShipperSessionController(
       tokenStorage: SecureTokenStorage(store: _MemoryKeyValueStore()),
       database: db,

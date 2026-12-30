@@ -5,57 +5,111 @@ using Hamoola.Modules.Verification.Domain;
 
 namespace Hamoola.Modules.Verification.Application.Features.AdminQueue;
 
-public sealed class ApproveVerificationRequestHandler(
+public sealed class DecideDossierHandler(
     IVerificationQueueRepository queueRepository,
     IVerificationDecisionRepository decisionRepository,
     IUserIdentityCoordinator identityCoordinator,
-    Hamoola.BuildingBlocks.Contracts.IVerificationQueueRealtimeNotifier? queueNotifier = null)
+    Hamoola.BuildingBlocks.Contracts.IVerificationQueueRealtimeNotifier? queueNotifier = null,
+    Hamoola.BuildingBlocks.Contracts.IVerificationUserNotifier? userNotifier = null,
+    TimeProvider? timeProvider = null)
 {
-    public async Task<Result<ApproveVerificationOutcome>> HandleAsync(
-        ApproveVerificationCommand command,
+    public async Task<Result<DecideDossierOutcome>> HandleAsync(
+        DecideDossierCommand command,
         CancellationToken cancellationToken)
     {
-        if (command.RequestId == Guid.Empty || command.StaffId == Guid.Empty)
+        if (command.RequestId == Guid.Empty ||
+            command.StaffId == Guid.Empty ||
+            command.SectionDecisions is not { Count: > 0 })
         {
-            return Result.Failure<ApproveVerificationOutcome>(
+            return Result.Failure<DecideDossierOutcome>(
                 DomainError.Validation(VerificationErrors.AdminApproveInvalidInput));
+        }
+
+        foreach (var dec in command.SectionDecisions)
+        {
+            var normalized = dec.Decision?.Trim().ToUpperInvariant();
+            if (normalized is not ("APPROVE" or "REJECT" or "APPROVED" or "REJECTED"))
+            {
+                return Result.Failure<DecideDossierOutcome>(
+                    DomainError.Validation(VerificationErrors.AdminApproveInvalidInput));
+            }
+            if (normalized is "REJECT" or "REJECTED")
+            {
+                if (string.IsNullOrWhiteSpace(dec.RejectionReason) && string.IsNullOrWhiteSpace(dec.RejectionCode))
+                {
+                    return Result.Failure<DecideDossierOutcome>(
+                        DomainError.Validation(VerificationErrors.AdminRejectReasonRequired));
+                }
+                if (!string.IsNullOrWhiteSpace(dec.RejectType) &&
+                    dec.RejectType.Trim().ToUpperInvariant() is not ("RETRY" or "FINAL"))
+                {
+                    return Result.Failure<DecideDossierOutcome>(
+                        DomainError.Validation(VerificationErrors.AdminRejectInvalidRejectType));
+                }
+            }
         }
 
         var existing = await queueRepository.GetAdminVerificationRequestByIdAsync(command.RequestId, cancellationToken);
         if (existing is null)
         {
-            return Result.Failure<ApproveVerificationOutcome>(
+            return Result.Failure<DecideDossierOutcome>(
                 DomainError.NotFound(VerificationErrors.AdminQueueNotFound));
         }
 
         if (!string.Equals(existing.Status, "SUBMITTED", StringComparison.OrdinalIgnoreCase))
         {
-            return Result.Failure<ApproveVerificationOutcome>(
+            return Result.Failure<DecideDossierOutcome>(
                 DomainError.Conflict(VerificationErrors.AdminApproveInvalidStatus));
         }
 
-        var outcome = await decisionRepository.ApproveRequestAtomicAsync(
+        var normalizedDecisions = command.SectionDecisions
+            .Select(d =>
+            {
+                var decision = d.Decision.Trim().ToUpperInvariant();
+                var isReject = decision is "REJECT" or "REJECTED";
+                return new AdminSectionDecisionInput(
+                    d.SectionType.Trim().ToUpperInvariant(),
+                    decision,
+                    d.RejectionReason?.Trim(),
+                    isReject ? (string.IsNullOrWhiteSpace(d.RejectionCode) ? "DATA_MISMATCH" : d.RejectionCode.Trim().ToUpperInvariant()) : null,
+                    isReject ? (string.IsNullOrWhiteSpace(d.RejectType) ? "RETRY" : d.RejectType.Trim().ToUpperInvariant()) : null);
+            })
+            .ToList();
+
+        var outcome = await decisionRepository.DecideDossierAtomicAsync(
             command.RequestId,
             command.StaffId,
-            command.VerifiedData,
+            normalizedDecisions,
             command.AssignmentVersion,
             cancellationToken);
 
         if (!outcome.Succeeded)
         {
-            return Result.Failure<ApproveVerificationOutcome>(MapApproveError(outcome.ErrorCode));
+            return Result.Failure<DecideDossierOutcome>(outcome.ErrorCode switch
+            {
+                VerificationErrors.AdminQueueNotFound => DomainError.NotFound(VerificationErrors.AdminQueueNotFound),
+                VerificationErrors.AdminApproveInvalidStatus or VerificationErrors.AdminRejectInvalidStatus => DomainError.Conflict(VerificationErrors.AdminApproveInvalidStatus),
+                VerificationErrors.AdminApproveDuplicateIdNumber => DomainError.Conflict(VerificationErrors.AdminApproveDuplicateIdNumber),
+                VerificationErrors.AdminApproveAssignmentConflict or VerificationErrors.AdminRejectAssignmentConflict => DomainError.Conflict(VerificationErrors.AdminApproveAssignmentConflict),
+                VerificationErrors.AdminApproveAssignmentStale or VerificationErrors.AdminRejectAssignmentStale => DomainError.Conflict(VerificationErrors.AdminApproveAssignmentStale),
+                VerificationErrors.AdminApproveForbidden or VerificationErrors.AdminRejectForbidden => DomainError.Forbidden(VerificationErrors.AdminApproveForbidden),
+                VerificationErrors.AdminRejectReasonRequired => DomainError.Validation(VerificationErrors.AdminRejectReasonRequired),
+                VerificationErrors.AdminRejectInvalidReasonCode => DomainError.Validation(VerificationErrors.AdminRejectInvalidReasonCode),
+                VerificationErrors.AdminRejectInvalidRejectType => DomainError.Validation(VerificationErrors.AdminRejectInvalidRejectType),
+                _ => DomainError.Validation(VerificationErrors.AdminApproveInvalidInput)
+            });
         }
 
-        if (string.Equals(outcome.RequestType, "PERSONAL_ID", StringComparison.OrdinalIgnoreCase))
-        {
-            var effectiveDraft = existing.ReviewDraftData is { Count: > 0 }
-                ? MergeDraft(existing.SubmittedDraft, existing.ReviewDraftData)
-                : existing.SubmittedDraft;
+        var personalIdApproved = normalizedDecisions.Any(d =>
+            string.Equals(d.SectionType, "PERSONAL_ID", StringComparison.OrdinalIgnoreCase) &&
+            d.Decision is "APPROVE" or "APPROVED");
 
-            var firstName = ResolveValue(command.VerifiedData, effectiveDraft, "first_name");
-            var secondName = ResolveValue(command.VerifiedData, effectiveDraft, "second_name");
-            var thirdName = ResolveValue(command.VerifiedData, effectiveDraft, "third_name");
-            var lastName = ResolveValue(command.VerifiedData, effectiveDraft, "last_name");
+        if (personalIdApproved)
+        {
+            var firstName = ResolveValue(null, existing.SubmittedDraft, "first_name");
+            var secondName = ResolveValue(null, existing.SubmittedDraft, "second_name");
+            var thirdName = ResolveValue(null, existing.SubmittedDraft, "third_name");
+            var lastName = ResolveValue(null, existing.SubmittedDraft, "last_name");
 
             if (!string.IsNullOrWhiteSpace(firstName) &&
                 !string.IsNullOrWhiteSpace(secondName) &&
@@ -72,7 +126,31 @@ public sealed class ApproveVerificationRequestHandler(
             }
         }
 
-        queueNotifier?.NotifyQueueChanged("REQUEST_APPROVED");
+        if (userNotifier is not null)
+        {
+            var firstRejected = normalizedDecisions.FirstOrDefault(d => d.Decision is "REJECT" or "REJECTED");
+            var eventType = outcome.DossierStatus == "APPROVED"
+                ? "DOSSIER_APPROVED"
+                : string.Equals(firstRejected?.RejectType, "FINAL", StringComparison.OrdinalIgnoreCase)
+                    ? "DOSSIER_FINAL_REJECTED"
+                    : "DOSSIER_PARTIALLY_REJECTED";
+
+            await userNotifier.NotifyAsync(
+                new Hamoola.BuildingBlocks.Contracts.VerificationUserNotificationPayload(
+                    existing.UserId,
+                    existing.PortalAccountId,
+                    existing.RequestId,
+                    eventType,
+                    eventType == "DOSSIER_APPROVED" ? VerificationErrors.AdminApproveSuccess : VerificationErrors.AdminRejectSuccess,
+                    firstRejected?.RejectionReason ?? VerificationErrors.AdminApproveSuccess,
+                    firstRejected?.SectionType,
+                    firstRejected?.RejectionCode,
+                    firstRejected?.RejectType,
+                    (timeProvider ?? TimeProvider.System).GetUtcNow()),
+                cancellationToken);
+        }
+
+        queueNotifier?.NotifyQueueChanged(outcome.DossierStatus == "APPROVED" ? "REQUEST_APPROVED" : "REQUEST_REJECTED");
         return Result.Success(outcome);
     }
 
@@ -101,69 +179,5 @@ public sealed class ApproveVerificationRequestHandler(
             return v.Trim();
         }
         return draft.TryGetValue(key, out var d) ? d.Trim() : null;
-    }
-
-    private static DomainError MapApproveError(string? code) => code switch
-    {
-        VerificationErrors.AdminQueueNotFound => DomainError.NotFound(VerificationErrors.AdminQueueNotFound),
-        VerificationErrors.AdminApproveInvalidStatus => DomainError.Conflict(VerificationErrors.AdminApproveInvalidStatus),
-        VerificationErrors.AdminApproveDuplicateIdNumber => DomainError.Conflict(VerificationErrors.AdminApproveDuplicateIdNumber),
-        VerificationErrors.AdminApproveAssignmentConflict => DomainError.Conflict(VerificationErrors.AdminApproveAssignmentConflict),
-        VerificationErrors.AdminApproveAssignmentStale => DomainError.Conflict(VerificationErrors.AdminApproveAssignmentStale),
-        VerificationErrors.AdminApproveForbidden => DomainError.Forbidden(VerificationErrors.AdminApproveForbidden),
-        _ => DomainError.Validation(VerificationErrors.AdminApproveInvalidInput)
-    };
-}
-
-public sealed class RejectVerificationRequestHandler(
-    IVerificationQueueRepository queueRepository,
-    IVerificationDecisionRepository decisionRepository,
-    Hamoola.BuildingBlocks.Contracts.IVerificationQueueRealtimeNotifier? queueNotifier = null)
-{
-    public async Task<Result<RejectVerificationOutcome>> HandleAsync(
-        RejectVerificationCommand command,
-        CancellationToken cancellationToken)
-    {
-        if (command.RequestId == Guid.Empty || command.StaffId == Guid.Empty || string.IsNullOrWhiteSpace(command.Reason))
-        {
-            return Result.Failure<RejectVerificationOutcome>(
-                DomainError.Validation(VerificationErrors.AdminRejectReasonRequired));
-        }
-
-        var existing = await queueRepository.GetAdminVerificationRequestByIdAsync(command.RequestId, cancellationToken);
-        if (existing is null)
-        {
-            return Result.Failure<RejectVerificationOutcome>(
-                DomainError.NotFound(VerificationErrors.AdminQueueNotFound));
-        }
-
-        if (!string.Equals(existing.Status, "SUBMITTED", StringComparison.OrdinalIgnoreCase))
-        {
-            return Result.Failure<RejectVerificationOutcome>(
-                DomainError.Conflict(VerificationErrors.AdminRejectInvalidStatus));
-        }
-
-        var outcome = await decisionRepository.RejectRequestAtomicAsync(
-            command.RequestId,
-            command.StaffId,
-            command.Reason.Trim(),
-            command.AssignmentVersion,
-            cancellationToken);
-
-        if (!outcome.Succeeded)
-        {
-            return Result.Failure<RejectVerificationOutcome>(outcome.ErrorCode switch
-            {
-                VerificationErrors.AdminQueueNotFound => DomainError.NotFound(VerificationErrors.AdminQueueNotFound),
-                VerificationErrors.AdminRejectInvalidStatus => DomainError.Conflict(VerificationErrors.AdminRejectInvalidStatus),
-                VerificationErrors.AdminRejectAssignmentConflict => DomainError.Conflict(VerificationErrors.AdminRejectAssignmentConflict),
-                VerificationErrors.AdminRejectAssignmentStale => DomainError.Conflict(VerificationErrors.AdminRejectAssignmentStale),
-                VerificationErrors.AdminRejectForbidden => DomainError.Forbidden(VerificationErrors.AdminRejectForbidden),
-                _ => DomainError.Validation(VerificationErrors.AdminRejectReasonRequired)
-            });
-        }
-
-        queueNotifier?.NotifyQueueChanged("REQUEST_REJECTED");
-        return Result.Success(outcome);
     }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,6 +16,7 @@ import 'package:shipper_app/features/auth/domain/set_password_args.dart';
 import 'package:shipper_app/features/auth/presentation/controllers/set_password_controller.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/auth_header_row.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/support_section.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 /// Screen for setting a new password during account creation or password reset.
 class SetPasswordScreen extends StatefulWidget {
@@ -81,6 +84,13 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
     }
 
     if (!isValid || !mounted) return;
+    if (widget.args.setupToken.trim().isEmpty) {
+      await showShipperSystemErrorDialog(
+        context,
+        message: context.l10n.errorUnknown,
+      );
+      return;
+    }
     setState(() => _isSubmitting = true);
 
     try {
@@ -100,17 +110,18 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
 
         switch (result) {
           case final Failure failure:
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  backgroundColor: ShipperColors.error,
-                  content: Text(resolveAuthFailureMessage(context.l10n, failure)),
-                ),
+            if (failure.isNetworkError) {
+              await showShipperOfflineDialog(context);
+            } else {
+              await showShipperSystemErrorDialog(
+                context,
+                message: resolveAuthFailureMessage(context.l10n, failure),
               );
+            }
             return;
           case Ok(value: final envelope):
             await widget.sessionController.applyAuthenticatedEnvelope(envelope);
+            unawaited(widget.sessionController.syncCurrentUserProfile());
             if (!mounted) return;
             context.go('/home');
             return;
@@ -127,29 +138,26 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
 
       switch (resetResult) {
         case Failure<void>():
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                backgroundColor: ShipperColors.error,
-                content: Text(
-                  resolveAuthFailureMessage(context.l10n, resetResult),
-                ),
-              ),
+          if (resetResult.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, resetResult),
             );
+          }
           return;
         case Ok<void>():
           await widget.sessionController
               .rememberFormattedPhone(widget.args.formattedPhone);
           if (!mounted) return;
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                backgroundColor: ShipperColors.success,
-                content: Text(context.l10n.screenSetPasswordResetSuccess),
-              ),
-            );
+          setState(() => _isSubmitting = false);
+          await showShipperSuccessDialog(
+            context,
+            message: context.l10n.screenSetPasswordResetSuccess,
+            buttonLabel: context.l10n.dialogAcknowledgeBtn,
+          );
+          if (!mounted) return;
           context.go('/login');
       }
     } finally {
@@ -162,6 +170,9 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
     final isCreateAccount =
         widget.args.purpose == PasswordPurpose.createAccount;
 
@@ -176,7 +187,7 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
         : l10n.screenSetPasswordResetCta;
 
     return Scaffold(
-      backgroundColor: ShipperColors.background,
+      backgroundColor: sem.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -225,15 +236,15 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
                             child: Container(
                               width: 64,
                               height: 64,
-                              decoration: const BoxDecoration(
-                                color: ShipperColors.softBlueBadgeBg,
+                              decoration: BoxDecoration(
+                                color: sem.infoBg,
                                 shape: BoxShape.circle,
                               ),
                               alignment: AlignmentDirectional.center,
-                              child: const AppIcon(
+                              child: AppIcon(
                                 AppIconName.lockShield,
                                 size: AppIconSize.xl,
-                                color: ShipperColors.primary,
+                                color: sem.primary,
                               ),
                             ),
                           ),
@@ -294,11 +305,11 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
                           Text(
                             l10n.screenSetPasswordHelper,
                             textAlign: TextAlign.start,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: ShipperTheme.fontFamily,
                               fontSize: 12.5,
                               fontWeight: FontWeight.w500,
-                              color: ShipperColors.textSecondary,
+                              color: sem.textSecondary,
                             ),
                           ),
                           const SizedBox(height: 24),
@@ -364,6 +375,9 @@ class _PasswordField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
     return TextField(
       key: fieldKey,
       controller: controller,
@@ -389,7 +403,7 @@ class _PasswordField extends StatelessWidget {
             icon: AppIcon(
               obscureText ? AppIconName.eye : AppIconName.eyeOff,
               size: AppIconSize.md,
-              color: ShipperColors.textSecondary,
+              color: sem.textSecondary,
             ),
           ),
         ),

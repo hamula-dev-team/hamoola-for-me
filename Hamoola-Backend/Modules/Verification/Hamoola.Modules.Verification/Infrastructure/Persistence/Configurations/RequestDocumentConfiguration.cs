@@ -20,9 +20,11 @@ internal sealed class RequestDocumentConfiguration : IEntityTypeConfiguration<Re
                 v => VerificationEnumCodec.ToDatabaseValue(v),
                 v => ParseDocType(v))
             .IsRequired();
+        builder.Property(x => x.SectionType).HasMaxLength(30);
         builder.Property(x => x.FileStorageKey).IsRequired();
         builder.Property(x => x.MimeType).HasMaxLength(80).IsRequired();
         builder.Property(x => x.FileSizeBytes).IsRequired();
+        builder.Property(x => x.ChecksumSha256).HasMaxLength(64);
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()").IsRequired();
         builder.Property(x => x.UpdatedAt).HasDefaultValueSql("now()").IsRequired();
     }

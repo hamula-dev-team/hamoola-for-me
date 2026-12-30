@@ -19,10 +19,10 @@ export function buildPermissionNameMap(
 }
 
 export const STAFF_STATUS_BADGE_STYLES: Record<EmploymentStatus, string> = {
-  ACTIVE: 'bg-[#DCFCE7] text-[#15803D]',
-  ON_LEAVE: 'bg-[#FEF3C7] text-[#92400E]',
-  SUSPENDED: 'bg-[#FEE2E2] text-[#DC2626]',
-  TERMINATED: 'bg-[#FEE2E2] text-[#991B1B]',
+  ACTIVE: 'bg-[#DCFCE7] text-[#15803D] dark:bg-[#14532D]/50 dark:text-[#86EFAC]',
+  ON_LEAVE: 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#78350F]/50 dark:text-[#FDE68A]',
+  SUSPENDED: 'bg-[#FEE2E2] text-[#DC2626] dark:bg-[#7F1D1D]/50 dark:text-[#FCA5A5]',
+  TERMINATED: 'bg-[#FEE2E2] text-[#991B1B] dark:bg-[#7F1D1D]/60 dark:text-[#FECACA]',
 };
 
 export interface DepartmentPermissionStatusItem {

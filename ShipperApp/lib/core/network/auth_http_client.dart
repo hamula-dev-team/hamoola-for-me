@@ -1,18 +1,46 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
 import 'package:shipper_app/core/config/app_api_config.dart';
+import 'package:shipper_app/core/device/device_info_service.dart';
 
-/// Exception indicating the server explicitly rejected the refresh/access credentials (401/403).
+/// Exception indicating the server explicitly rejected the refresh/access credentials (401).
 class RevokeTokenException implements Exception {
   const RevokeTokenException([this.message = 'Refresh token revoked or invalid.']);
   final String message;
 
   @override
   String toString() => 'RevokeTokenException: $message';
+}
+
+/// Exception indicating the user/account is security-blocked (403: locked, banned, suspended, revoked, deleted).
+class SecurityBlockException extends RevokeTokenException {
+  const SecurityBlockException(
+    super.message, {
+    required this.reason,
+    this.minutes = 0,
+  });
+
+  final String reason;
+  final int minutes;
+
+  @override
+  String toString() => 'SecurityBlockException($reason, minutes: $minutes): $message';
+}
+
+/// Maps backend Identity error codes to `/security-block` route reasons.
+String mapSecurityBlockReasonFromCode(String? code) {
+  final normalized = (code ?? '').trim();
+  if (normalized.contains('AccountLocked')) return 'locked';
+  if (normalized.contains('AccountBanned')) return 'banned';
+  if (normalized.contains('AccountSuspended')) return 'suspended';
+  if (normalized.contains('Revoked')) return 'revoked';
+  if (normalized.contains('AccountDeleted')) return 'deleted';
+  return 'suspended';
 }
 
 /// Exception indicating a transient network, timeout, or gateway unavailability (never clears session).
@@ -56,12 +84,14 @@ class AuthHttpClient extends http.BaseClient {
   AuthHttpClient({
     required SessionTokenDelegate tokenDelegate,
     required String Function() languageCodeProvider,
+    DeviceInfoService? deviceInfoService,
     http.Client? innerClient,
     Duration requestTimeout = const Duration(seconds: 20),
     DateTime Function()? nowUtc,
   })  : this._withFields(
           tokenDelegate: tokenDelegate,
           languageCodeProvider: languageCodeProvider,
+          deviceInfoService: deviceInfoService,
           innerClient: innerClient ?? http.Client(),
           requestTimeout: requestTimeout,
           nowUtc: nowUtc ?? (() => DateTime.now().toUtc()),
@@ -70,6 +100,7 @@ class AuthHttpClient extends http.BaseClient {
   AuthHttpClient._withFields({
     required this._tokenDelegate,
     required this._languageCodeProvider,
+    required this._deviceInfoService,
     required this._innerClient,
     required this._requestTimeout,
     required this._nowUtc,
@@ -79,6 +110,7 @@ class AuthHttpClient extends http.BaseClient {
 
   final SessionTokenDelegate _tokenDelegate;
   final String Function() _languageCodeProvider;
+  final DeviceInfoService? _deviceInfoService;
   final http.Client _innerClient;
   final Duration _requestTimeout;
   final DateTime Function() _nowUtc;
@@ -103,6 +135,10 @@ class AuthHttpClient extends http.BaseClient {
   Future<http.StreamedResponse> _sendWithRetry({
     required Future<http.BaseRequest> Function() buildRequest,
   }) async {
+    final deviceInfo = _deviceInfoService;
+    if (deviceInfo != null && !deviceInfo.isResolved) {
+      await deviceInfo.resolve();
+    }
     await _ensureFreshTokenIfExpiring();
 
     final attemptRequest = await buildRequest();
@@ -139,6 +175,8 @@ class AuthHttpClient extends http.BaseClient {
       final retryRequest = await buildRequest();
       _attachStandardHeaders(retryRequest, refreshedToken);
       return await _sendSafely(retryRequest);
+    } on SecurityBlockException {
+      return response;
     } on RevokeTokenException {
       if (_tokenDelegate.tokenSessionGeneration == sentGeneration) {
         _tokenDelegate.handleTerminalUnauthorized();
@@ -157,6 +195,8 @@ class AuthHttpClient extends http.BaseClient {
         await _tokenDelegate.refreshAccessTokenSingleFlight(
           failedWithToken: snapshot.accessToken,
         );
+      } on SecurityBlockException {
+        // Security block transition already dispatched by ShipperSessionController.
       } on RevokeTokenException {
         _tokenDelegate.handleTerminalUnauthorized();
       } on TransientNetworkException {
@@ -172,6 +212,8 @@ class AuthHttpClient extends http.BaseClient {
       throw TransientNetworkException(error.message);
     } on TimeoutException catch (error) {
       throw TransientNetworkException(error.message ?? 'Request timed out');
+    } on http.RequestAbortedException {
+      rethrow;
     } on http.ClientException catch (error) {
       throw TransientNetworkException(error.message);
     }
@@ -180,8 +222,13 @@ class AuthHttpClient extends http.BaseClient {
   void _attachStandardHeaders(http.BaseRequest request, String? accessToken) {
     final lang = _languageCodeProvider().trim().toLowerCase();
     request.headers['Accept-Language'] = lang == 'en' ? 'en' : 'ar';
-    request.headers['X-Client-Platform'] =
-        AppApiConfig.clientPlatformHeaderValue;
+    final deviceHeaders = _deviceInfoService?.current.toHeaders();
+    if (deviceHeaders != null) {
+      request.headers.addAll(deviceHeaders);
+    } else {
+      request.headers['X-Client-Platform'] =
+          AppApiConfig.clientPlatformHeaderValue;
+    }
     final deviceId = _tokenDelegate.deviceId;
     if (deviceId != null && deviceId.isNotEmpty) {
       request.headers['X-Device-Id'] = deviceId;
@@ -192,8 +239,17 @@ class AuthHttpClient extends http.BaseClient {
   }
 
   Future<http.BaseRequest> _cloneRequest(http.BaseRequest original) async {
+    final abortTrigger =
+        original is http.Abortable ? original.abortTrigger : null;
     if (original is http.Request) {
-      final copy = http.Request(original.method, original.url)
+      final copy = abortTrigger != null
+          ? http.AbortableRequest(
+              original.method,
+              original.url,
+              abortTrigger: abortTrigger,
+            )
+          : http.Request(original.method, original.url);
+      copy
         ..followRedirects = original.followRedirects
         ..maxRedirects = original.maxRedirects
         ..persistentConnection = original.persistentConnection
@@ -204,13 +260,29 @@ class AuthHttpClient extends http.BaseClient {
     }
 
     final bytes = await original.finalize().toBytes();
-    final copy = http.Request(original.method, original.url)
+    final copy = abortTrigger != null
+        ? http.AbortableRequest(
+            original.method,
+            original.url,
+            abortTrigger: abortTrigger,
+          )
+        : http.Request(original.method, original.url);
+    copy
       ..followRedirects = original.followRedirects
       ..maxRedirects = original.maxRedirects
       ..persistentConnection = original.persistentConnection
       ..headers.addAll(original.headers)
       ..bodyBytes = bytes;
     return copy;
+  }
+
+  /// Fetches protected binary content (e.g. verification document stream) with auth headers.
+  Future<Uint8List?> getBytes(Uri url) async {
+    final response = await get(url);
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return response.bodyBytes;
+    }
+    return null;
   }
 
   @override

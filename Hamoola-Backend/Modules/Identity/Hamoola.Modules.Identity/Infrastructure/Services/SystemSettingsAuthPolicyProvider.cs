@@ -20,6 +20,12 @@ internal sealed class SystemSettingsAuthPolicyProvider(ISystemSettingsReader set
         var maxSessionsShipper = SystemSettingParser.ParseBoundedInt(values, "identity.auth.max_active_sessions_shipper", 3, 1, 20);
         var maxSessionsDriver = SystemSettingParser.ParseBoundedInt(values, "identity.auth.max_active_sessions_driver", 2, 1, 10);
         var maxSessionsPartner = SystemSettingParser.ParseBoundedInt(values, "identity.auth.max_active_sessions_partner", 5, 1, 25);
+        var deviceTrustEnabled = SystemSettingParser.ParseBool(values, "identity.auth.device_trust_enabled", true);
+        var maxTrustedShipper = SystemSettingParser.ParseBoundedInt(values, "identity.auth.max_trusted_devices_shipper", 5, 1, 20);
+        var maxTrustedDriver = SystemSettingParser.ParseBoundedInt(values, "identity.auth.max_trusted_devices_driver", 3, 1, 10);
+        var maxTrustedPartner = SystemSettingParser.ParseBoundedInt(values, "identity.auth.max_trusted_devices_partner", 8, 1, 30);
+        var deviceTrustTtlDays = SystemSettingParser.ParseBoundedInt(values, "identity.auth.device_trust_ttl_days", 90, 7, 365);
+        var revokeOnReset = SystemSettingParser.ParseBool(values, "identity.auth.revoke_device_trust_on_password_reset", true);
 
         return new AuthPolicy(
             accessTokenMinutes,
@@ -29,6 +35,12 @@ internal sealed class SystemSettingsAuthPolicyProvider(ISystemSettingsReader set
             refreshTokenDays,
             maxSessionsShipper,
             maxSessionsDriver,
-            maxSessionsPartner);
+            maxSessionsPartner,
+            deviceTrustEnabled,
+            maxTrustedShipper,
+            maxTrustedDriver,
+            maxTrustedPartner,
+            deviceTrustTtlDays,
+            revokeOnReset);
     }
 }

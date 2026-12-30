@@ -20,14 +20,13 @@ internal static class IdentityOnboardingCatalogEndpoints
             .WithTags("Identity");
 
         group.MapGet("/portals", async (
-            bool? includeInactive,
             GetPortalsHandler handler,
             IStringLocalizer<IdentityResource> localizer,
             IStringLocalizer<SharedResource> sharedLocalizer,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
-            var result = await handler.HandleAsync(includeInactive ?? false, cancellationToken);
+            var result = await handler.HandleAsync(includeInactive: false, cancellationToken);
             return result.ToHttpResult(IdentityErrors.PortalsListSuccess, localizer, sharedLocalizer, httpContext);
         })
         .WithSummary("Lists Hamoola platform portals and supported authentication methods.");
@@ -46,19 +45,18 @@ internal static class IdentityOnboardingCatalogEndpoints
         .WithSummary("Gets the active bilingual terms version required for onboarding by target role.");
 
         group.MapGet("/nationalities", async (
-            bool? includeInactive,
             GetNationalitiesHandler handler,
             IStringLocalizer<IdentityResource> localizer,
             IStringLocalizer<SharedResource> sharedLocalizer,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
-            var result = await handler.HandleAsync(includeInactive ?? false, cancellationToken);
+            var result = await handler.HandleAsync(includeInactive: false, cancellationToken);
             return result.ToHttpResult(IdentityErrors.NationalitiesListSuccess, localizer, sharedLocalizer, httpContext);
         })
         .AllowAnonymous()
         .WithSummary("Lists supported Arab nationalities.")
-        .WithDescription("Returns active Arab nationalities (or all when includeInactive=true) for KYC dropdowns.");
+        .WithDescription("Returns active Arab nationalities for KYC dropdowns.");
 
         group.MapGet("/countries", async (
             GetNationalitiesHandler handler,

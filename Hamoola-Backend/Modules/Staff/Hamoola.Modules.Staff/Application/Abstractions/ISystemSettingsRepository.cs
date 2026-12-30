@@ -24,4 +24,11 @@ public interface ISystemSettingsRepository
         Guid actorStaffId,
         string? reason,
         CancellationToken cancellationToken);
+
+    Task<bool> SaveBatchUpdatedSettingsAsync(
+        IReadOnlyList<(SystemSetting Setting, int ExpectedVersion, string OldValue)> items,
+        Guid actorStaffId,
+        string? reason,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 }

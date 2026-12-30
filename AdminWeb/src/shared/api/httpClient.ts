@@ -78,6 +78,7 @@ export async function requestAdminApi<T>(
     token?: string | null;
     body?: unknown;
     skipAuthRetry?: boolean;
+    signal?: AbortSignal;
   },
 ): Promise<AdminApiResult<T>> {
   const lang = options.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
@@ -113,6 +114,15 @@ export async function requestAdminApi<T>(
     }
 
     const controller = new AbortController();
+    const externalSignal = options.signal;
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        controller.abort();
+      } else {
+        externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+    }
     const timeoutId = globalThis.setTimeout(() => controller.abort(), 15000);
 
     try {
@@ -161,6 +171,9 @@ export async function requestAdminApi<T>(
       return { ok: false, status: 0, fallbackKey: 'common:errors.unknown' };
     } finally {
       globalThis.clearTimeout(timeoutId);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
     }
   };
 
@@ -239,8 +252,12 @@ export async function fetchAdminBlobApi(
   options: {
     language: string;
     token: string;
+    signal?: AbortSignal;
   },
 ): Promise<Blob | null> {
+  if (options.signal?.aborted) {
+    return null;
+  }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     reportConnectivityOffline();
     return null;
@@ -249,7 +266,19 @@ export async function fetchAdminBlobApi(
   const lang = options.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
 
   const fetchOnce = async (bearerToken: string): Promise<Response | null> => {
+    if (options.signal?.aborted) {
+      return null;
+    }
     const controller = new AbortController();
+    const externalSignal = options.signal;
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        controller.abort();
+      } else {
+        externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+    }
     const timeoutId = globalThis.setTimeout(() => controller.abort(), 20000);
     try {
       const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -270,14 +299,17 @@ export async function fetchAdminBlobApi(
       return null;
     } finally {
       globalThis.clearTimeout(timeoutId);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
     }
   };
 
   const activeToken = (await resolveOutboundToken(options.token, lang, false)) ?? options.token;
   let response = await fetchOnce(activeToken);
-  if (response?.status === 401) {
+  if (response?.status === 401 && !options.signal?.aborted) {
     const refresh = await tryRefreshAdminSession(lang, activeToken);
-    if (refresh.outcome === 'refreshed') {
+    if (refresh.outcome === 'refreshed' && !options.signal?.aborted) {
       response = await fetchOnce(refresh.accessToken);
     }
   }
@@ -446,19 +478,6 @@ function resolveApiUrl(url: string): string {
   return `${API_BASE_URL}${url}`;
 }
 
-function resolveDevRoleHeaders(): Record<string, string> {
-  if (!import.meta.env.DEV) return {};
-  try {
-    const role = window.localStorage.getItem('hamoola.adminweb.activeRole');
-    if (role === 'SuperAdmin' || role === 'Admin' || role === 'FinanceAdmin') {
-      return { 'X-Dev-Actor-Role': role };
-    }
-  } catch {
-    // Ignore storage access errors in restricted environments
-  }
-  return { 'X-Dev-Actor-Role': 'Admin' };
-}
-
 function cloneFormData(formData: FormData): FormData {
   const cloned = new FormData();
   formData.forEach((value, key) => {
@@ -480,10 +499,6 @@ function buildRequestHeaders(
 
   if (accessToken) {
     headers.set('Authorization', `Bearer ${accessToken}`);
-  } else {
-    for (const [key, value] of Object.entries(resolveDevRoleHeaders())) {
-      headers.set(key, value);
-    }
   }
 
   if (initHeaders) {

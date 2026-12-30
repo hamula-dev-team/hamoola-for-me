@@ -7,16 +7,19 @@ namespace Hamoola.Modules.Verification.Infrastructure.Persistence;
 
 internal sealed class VerificationDecisionRepository(NpgsqlDataSource dataSource) : IVerificationDecisionRepository
 {
-    public async Task<ApproveVerificationOutcome> ApproveRequestAtomicAsync(
+    private static readonly JsonSerializerOptions CamelCaseJson = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    public async Task<DecideDossierOutcome> DecideDossierAtomicAsync(
         Guid requestId,
         Guid staffId,
-        IReadOnlyDictionary<string, string>? verifiedData,
+        IReadOnlyList<AdminSectionDecisionInput> sectionDecisions,
         int? expectedAssignmentVersion,
         CancellationToken cancellationToken)
     {
-        var verifiedJson = verifiedData is { Count: > 0 }
-            ? JsonSerializer.Serialize(verifiedData)
-            : null;
+        var decisionsJson = JsonSerializer.Serialize(sectionDecisions, CamelCaseJson);
 
         await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var tx = await conn.BeginTransactionAsync(cancellationToken);
@@ -26,43 +29,64 @@ internal sealed class VerificationDecisionRepository(NpgsqlDataSource dataSource
             const string sql = """
                 SELECT
                     request_id AS RequestId,
-                    request_type AS RequestType,
+                    dossier_status AS DossierStatus,
+                    account_verification_status AS AccountVerificationStatus,
                     identity_id AS IdentityId,
                     company_id AS CompanyId,
-                    shipper_id AS ShipperId
-                FROM verification.approve_request(@RequestId, @StaffId, CAST(@VerifiedJson AS jsonb), @ExpectedVersion);
+                    shipper_id AS ShipperId,
+                    driver_id AS DriverId,
+                    partner_id AS PartnerId
+                FROM verification.decide_dossier(
+                    @RequestId,
+                    @StaffId,
+                    CAST(@DecisionsJson AS jsonb),
+                    @ExpectedVersion
+                );
                 """;
 
-            var row = await conn.QueryFirstAsync<ApproveFunctionRow>(new CommandDefinition(
+            var row = await conn.QueryFirstAsync<DecideDossierFunctionRow>(new CommandDefinition(
                 sql,
                 new
                 {
                     RequestId = requestId,
                     StaffId = staffId,
-                    VerifiedJson = verifiedJson,
+                    DecisionsJson = decisionsJson,
                     ExpectedVersion = expectedAssignmentVersion
                 },
                 tx,
                 cancellationToken: cancellationToken));
 
             await tx.CommitAsync(cancellationToken);
-            return new ApproveVerificationOutcome(
+            return new DecideDossierOutcome(
                 true,
                 null,
                 row.RequestId,
-                row.RequestType,
+                row.DossierStatus,
+                row.AccountVerificationStatus,
                 row.IdentityId,
                 row.CompanyId,
-                row.ShipperId);
+                row.ShipperId,
+                row.DriverId,
+                row.PartnerId);
         }
         catch (PostgresException ex)
         {
             await tx.RollbackAsync(cancellationToken);
-            return new ApproveVerificationOutcome(
+            var isDuplicateId = ex.SqlState == PostgresErrorCodes.UniqueViolation &&
+                string.Equals(ex.ConstraintName, "uq_identities_nationality_id_number", StringComparison.OrdinalIgnoreCase);
+            var isReject = !isDuplicateId &&
+                sectionDecisions.Any(d => string.Equals(d.Decision, "REJECT", StringComparison.OrdinalIgnoreCase));
+            var mappedError = isReject
+                ? VerificationPostgresExceptionMapper.MapReject(ex)
+                : VerificationPostgresExceptionMapper.MapApprove(ex);
+            return new DecideDossierOutcome(
                 false,
-                VerificationPostgresExceptionMapper.MapApprove(ex),
+                mappedError,
                 requestId,
                 string.Empty,
+                string.Empty,
+                null,
+                null,
                 null,
                 null,
                 null);
@@ -74,50 +98,13 @@ internal sealed class VerificationDecisionRepository(NpgsqlDataSource dataSource
         }
     }
 
-    public async Task<RejectVerificationOutcome> RejectRequestAtomicAsync(
-        Guid requestId,
-        Guid staffId,
-        string rejectionReason,
-        int? expectedAssignmentVersion,
-        CancellationToken cancellationToken)
-    {
-        await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
-        await using var tx = await conn.BeginTransactionAsync(cancellationToken);
-
-        try
-        {
-            const string sql = "SELECT verification.reject_request(@RequestId, @StaffId, @Reason, @ExpectedVersion);";
-            await conn.ExecuteScalarAsync<Guid>(new CommandDefinition(
-                sql,
-                new
-                {
-                    RequestId = requestId,
-                    StaffId = staffId,
-                    Reason = rejectionReason,
-                    ExpectedVersion = expectedAssignmentVersion
-                },
-                tx,
-                cancellationToken: cancellationToken));
-
-            await tx.CommitAsync(cancellationToken);
-            return new RejectVerificationOutcome(true, null);
-        }
-        catch (PostgresException ex)
-        {
-            await tx.RollbackAsync(cancellationToken);
-            return new RejectVerificationOutcome(false, VerificationPostgresExceptionMapper.MapReject(ex));
-        }
-        catch
-        {
-            await tx.RollbackAsync(cancellationToken);
-            throw;
-        }
-    }
-
-    private sealed record ApproveFunctionRow(
+    private sealed record DecideDossierFunctionRow(
         Guid RequestId,
-        string RequestType,
+        string DossierStatus,
+        string AccountVerificationStatus,
         Guid? IdentityId,
         Guid? CompanyId,
-        Guid? ShipperId);
+        Guid? ShipperId,
+        Guid? DriverId,
+        Guid? PartnerId);
 }

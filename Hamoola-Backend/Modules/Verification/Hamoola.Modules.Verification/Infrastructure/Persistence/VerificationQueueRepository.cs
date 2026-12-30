@@ -46,7 +46,7 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
                       AND NOT (r.assigned_staff_id = ANY(@SuperAdminStaffIds))
                 )::int AS TeamActiveCount,
                 COUNT(*) FILTER (
-                    WHERE r.status = 'REJECTED'
+                    WHERE r.status IN ('REJECTED', 'PARTIALLY_REJECTED')
                 )::int AS RejectedCount
             FROM verification.requests r;
             """;
@@ -105,20 +105,27 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
             cancellationToken: cancellationToken));
     }
 
-    public async Task<IReadOnlyList<AdminVerificationRequestRecord>> ListAdminVerificationRequestsAsync(
+    public async Task<(IReadOnlyList<AdminVerificationRequestRecord> Items, int TotalCount)> ListAdminVerificationRequestsAsync(
         string? statusFilter,
         string? requestTypeFilter,
         string? scopeFilter,
+        string? pathwayFilter,
         Guid callerStaffId,
         bool canManageQueue,
         IReadOnlyCollection<Guid> superAdminStaffIds,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken)
     {
+        var safePage = Math.Max(1, page);
+        var safePageSize = Math.Clamp(pageSize, 1, 200);
+        var offset = (safePage - 1) * safePageSize;
         var superAdminIds = superAdminStaffIds as Guid[] ?? superAdminStaffIds.ToArray();
         await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
 
         const string reqSql = """
             SELECT
+                COUNT(*) OVER()::int AS TotalCount,
                 r.id AS RequestId,
                 r.user_id AS UserId,
                 r.portal_account_id AS PortalAccountId,
@@ -134,8 +141,6 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
                 r.assigned_at AS AssignedAt,
                 r.assignment_expires_at AS AssignmentExpiresAt,
                 r.assignment_version AS AssignmentVersion,
-                r.review_draft_data::text AS ReviewDraftDataJson,
-                r.review_draft_notes AS ReviewDraftNotes,
                 id_d.first_name,
                 id_d.second_name,
                 id_d.third_name,
@@ -147,11 +152,206 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
                 id_d.id_issue_date,
                 id_d.id_expiry_date,
                 id_d.place_of_birth,
-                id_d.date_of_birth
+                id_d.date_of_birth,
+                cmp_d.company_role,
+                cmp_d.enterprise_name,
+                cmp_d.commercial_registration_number,
+                cmp_d.cr_expiry_date,
+                cmp_d.transport_license_number,
+                cmp_d.transport_license_expiry_date,
+                drv_d.driver_type,
+                drv_d.license_number,
+                drv_d.license_category,
+                drv_d.license_expiry_date
             FROM verification.requests r
+            LEFT JOIN identity.user_portal_accounts upa ON upa.id = r.portal_account_id
             LEFT JOIN verification.id_drafts id_d ON id_d.request_id = r.id
+            LEFT JOIN verification.company_drafts cmp_d ON cmp_d.request_id = r.id
+            LEFT JOIN verification.driver_drafts drv_d ON drv_d.request_id = r.id
             WHERE r.status <> 'DRAFT'
-              AND (@RequestType IS NULL OR r.request_type = @RequestType)
+              AND (
+                    @RequestType IS NULL
+                 OR (
+                        @RequestType = 'INDIVIDUAL_SHIPPER'
+                    AND r.request_type IN ('PERSONAL_ID', 'DOSSIER')
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM verification.request_sections rs
+                        WHERE rs.request_id = r.id
+                          AND rs.section_type IN ('COMPANY_DOCS', 'DRIVER_LICENSE')
+                    )
+                    AND cmp_d.request_id IS NULL
+                    AND drv_d.request_id IS NULL
+                 )
+                 OR (
+                        @RequestType = 'BUSINESS_SHIPPER'
+                    AND (
+                            r.request_type = 'COMPANY'
+                         OR EXISTS (
+                             SELECT 1
+                             FROM verification.request_sections rs
+                             WHERE rs.request_id = r.id
+                               AND rs.section_type = 'COMPANY_DOCS'
+                         )
+                         OR cmp_d.request_id IS NOT NULL
+                    )
+                    AND COALESCE(cmp_d.company_role, '') NOT IN ('PARTNER', 'TRANSPORT_PARTNER')
+                 )
+                 OR (
+                        @RequestType = 'TRANSPORT_PARTNER'
+                    AND cmp_d.company_role IN ('PARTNER', 'TRANSPORT_PARTNER')
+                 )
+                 OR (
+                        @RequestType = 'INDEPENDENT_DRIVER'
+                    AND (
+                            r.request_type = 'DRIVER'
+                         OR EXISTS (
+                             SELECT 1
+                             FROM verification.request_sections rs
+                             WHERE rs.request_id = r.id
+                               AND rs.section_type = 'DRIVER_LICENSE'
+                         )
+                         OR drv_d.request_id IS NOT NULL
+                    )
+                    AND NOT (
+                            r.request_type = 'COMPANY'
+                         OR EXISTS (
+                             SELECT 1
+                             FROM verification.request_sections rs
+                             WHERE rs.request_id = r.id
+                               AND rs.section_type = 'COMPANY_DOCS'
+                         )
+                         OR cmp_d.request_id IS NOT NULL
+                    )
+                    AND drv_d.driver_type = 'INDEPENDENT'
+                 )
+                 OR (
+                        @RequestType = 'FLEET_DRIVER'
+                    AND (
+                            r.request_type = 'DRIVER'
+                         OR EXISTS (
+                             SELECT 1
+                             FROM verification.request_sections rs
+                             WHERE rs.request_id = r.id
+                               AND rs.section_type = 'DRIVER_LICENSE'
+                         )
+                         OR drv_d.request_id IS NOT NULL
+                    )
+                    AND NOT (
+                            r.request_type = 'COMPANY'
+                         OR EXISTS (
+                             SELECT 1
+                             FROM verification.request_sections rs
+                             WHERE rs.request_id = r.id
+                               AND rs.section_type = 'COMPANY_DOCS'
+                         )
+                         OR cmp_d.request_id IS NOT NULL
+                    )
+                    AND COALESCE(drv_d.driver_type, '') <> 'INDEPENDENT'
+                 )
+                 OR (
+                        @RequestType NOT IN (
+                            'INDIVIDUAL_SHIPPER',
+                            'BUSINESS_SHIPPER',
+                            'TRANSPORT_PARTNER',
+                            'INDEPENDENT_DRIVER',
+                            'FLEET_DRIVER'
+                        )
+                    AND r.request_type = @RequestType
+                 )
+              )
+              AND (
+                    @Pathway IS NULL
+                 OR (
+                        @Pathway = 'ACCOUNT_UPGRADE'
+                    AND (cmp_d.company_role = 'BUSINESS_SHIPPER' OR upa.account_type = 'SHIPPER_BUSINESS')
+                    AND r.attempt_number = 1
+                    AND EXISTS (
+                        SELECT 1
+                        FROM verification.request_sections rs
+                        WHERE rs.request_id = r.id
+                          AND rs.section_type = 'PERSONAL_ID'
+                          AND rs.status = 'APPROVED'
+                    )
+                    AND EXISTS (
+                        SELECT 1
+                        FROM verification.request_sections rs
+                        WHERE rs.request_id = r.id
+                          AND rs.section_type IN ('COMPANY_DOCS', 'DRIVER_LICENSE', 'TRANSPORT_LICENSE')
+                          AND rs.status = 'SUBMITTED'
+                    )
+                 )
+                 OR (
+                        @Pathway = 'DOCUMENT_UPDATE'
+                    AND NOT (
+                            (cmp_d.company_role = 'BUSINESS_SHIPPER' OR upa.account_type = 'SHIPPER_BUSINESS')
+                        AND r.attempt_number = 1
+                        AND EXISTS (
+                            SELECT 1
+                            FROM verification.request_sections rs
+                            WHERE rs.request_id = r.id
+                              AND rs.section_type = 'PERSONAL_ID'
+                              AND rs.status = 'APPROVED'
+                        )
+                        AND EXISTS (
+                            SELECT 1
+                            FROM verification.request_sections rs
+                            WHERE rs.request_id = r.id
+                              AND rs.section_type IN ('COMPANY_DOCS', 'DRIVER_LICENSE', 'TRANSPORT_LICENSE')
+                              AND rs.status = 'SUBMITTED'
+                        )
+                    )
+                    AND r.attempt_number > 1
+                    AND EXISTS (
+                        SELECT 1
+                        FROM verification.request_sections rs
+                        WHERE rs.request_id = r.id
+                          AND rs.status = 'APPROVED'
+                    )
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM verification.request_sections rs
+                        WHERE rs.request_id = r.id
+                          AND rs.status = 'REJECTED'
+                    )
+                 )
+                 OR (
+                        @Pathway = 'INITIAL_VERIFICATION'
+                    AND NOT (
+                            (cmp_d.company_role = 'BUSINESS_SHIPPER' OR upa.account_type = 'SHIPPER_BUSINESS')
+                        AND r.attempt_number = 1
+                        AND EXISTS (
+                            SELECT 1
+                            FROM verification.request_sections rs
+                            WHERE rs.request_id = r.id
+                              AND rs.section_type = 'PERSONAL_ID'
+                              AND rs.status = 'APPROVED'
+                        )
+                        AND EXISTS (
+                            SELECT 1
+                            FROM verification.request_sections rs
+                            WHERE rs.request_id = r.id
+                              AND rs.section_type IN ('COMPANY_DOCS', 'DRIVER_LICENSE', 'TRANSPORT_LICENSE')
+                              AND rs.status = 'SUBMITTED'
+                        )
+                    )
+                    AND NOT (
+                            r.attempt_number > 1
+                        AND EXISTS (
+                            SELECT 1
+                            FROM verification.request_sections rs
+                            WHERE rs.request_id = r.id
+                              AND rs.status = 'APPROVED'
+                        )
+                        AND NOT EXISTS (
+                            SELECT 1
+                            FROM verification.request_sections rs
+                            WHERE rs.request_id = r.id
+                              AND rs.status = 'REJECTED'
+                        )
+                    )
+                 )
+              )
               AND (
                     (@Scope = 'MINE' AND r.status = 'SUBMITTED' AND r.assigned_staff_id = @CallerStaffId AND r.assignment_expires_at > NOW())
                  OR (
@@ -172,13 +372,13 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
                  )
                  OR (
                         @Scope = 'TEAM'
-                    AND @CanManageQueue = TRUE
                     AND r.status = 'SUBMITTED'
                     AND r.assigned_staff_id IS NOT NULL
                     AND r.assignment_expires_at > NOW()
                     AND NOT (r.assigned_staff_id = ANY(@SuperAdminStaffIds))
                  )
-                 OR (@Scope = 'HISTORY' AND r.status IN ('APPROVED', 'REJECTED', 'CANCELLED'))
+                 OR (@Scope = 'REJECTED' AND r.status IN ('REJECTED', 'PARTIALLY_REJECTED'))
+                 OR (@Scope = 'HISTORY' AND r.status IN ('APPROVED', 'CANCELLED'))
                  OR (
                         @Scope IS NULL
                     AND (@Status IS NULL OR r.status = @Status)
@@ -199,15 +399,16 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
                             )
                          )
                          OR r.assigned_staff_id = @CallerStaffId
-                         OR (@CanManageQueue = TRUE AND r.assigned_staff_id IS NOT NULL AND NOT (r.assigned_staff_id = ANY(@SuperAdminStaffIds)))
+                         OR (r.assigned_staff_id IS NOT NULL AND NOT (r.assigned_staff_id = ANY(@SuperAdminStaffIds)))
                         )
                     )
                   )
             ORDER BY
+                CASE WHEN @Scope IN ('HISTORY', 'REJECTED') THEN r.reviewed_at END DESC NULLS LAST,
                 CASE WHEN @Scope = 'MINE' THEN r.assignment_expires_at END ASC NULLS LAST,
-                r.submitted_at DESC NULLS LAST,
-                r.created_at DESC
-            LIMIT 200;
+                r.submitted_at ASC NULLS LAST,
+                r.created_at ASC
+            LIMIT @PageSize OFFSET @Offset;
             """;
 
         var rawRows = (await conn.QueryAsync<AdminRequestQueryRow>(new CommandDefinition(
@@ -217,19 +418,25 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
                 Status = statusFilter,
                 RequestType = requestTypeFilter,
                 Scope = scopeFilter,
+                Pathway = pathwayFilter,
                 CallerStaffId = callerStaffId,
                 CanManageQueue = canManageQueue,
-                SuperAdminStaffIds = superAdminIds
+                SuperAdminStaffIds = superAdminIds,
+                PageSize = safePageSize,
+                Offset = offset
             },
             cancellationToken: cancellationToken))).AsList();
 
         if (rawRows.Count == 0)
         {
-            return [];
+            return ([], 0);
         }
 
-        var docsByRequest = await LoadDocumentsByRequestIdsAsync(conn, rawRows.Select(r => r.RequestId).ToArray(), cancellationToken);
-        return rawRows.Select(r => MapAdminRecord(r, docsByRequest)).ToList();
+        var totalCount = rawRows[0].TotalCount;
+        var reqIds = rawRows.Select(r => r.RequestId).ToArray();
+        var docsByRequest = await LoadDocumentsByRequestIdsAsync(conn, reqIds, cancellationToken);
+        var sectionsByRequest = await LoadSectionsByRequestIdsAsync(conn, reqIds, cancellationToken);
+        return (rawRows.Select(r => MapAdminRecord(r, docsByRequest, sectionsByRequest)).ToList(), totalCount);
     }
 
     public async Task<AdminVerificationRequestRecord?> GetAdminVerificationRequestByIdAsync(
@@ -240,6 +447,7 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
 
         const string reqSql = """
             SELECT
+                0 AS TotalCount,
                 r.id AS RequestId,
                 r.user_id AS UserId,
                 r.portal_account_id AS PortalAccountId,
@@ -255,8 +463,6 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
                 r.assigned_at AS AssignedAt,
                 r.assignment_expires_at AS AssignmentExpiresAt,
                 r.assignment_version AS AssignmentVersion,
-                r.review_draft_data::text AS ReviewDraftDataJson,
-                r.review_draft_notes AS ReviewDraftNotes,
                 id_d.first_name,
                 id_d.second_name,
                 id_d.third_name,
@@ -268,9 +474,21 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
                 id_d.id_issue_date,
                 id_d.id_expiry_date,
                 id_d.place_of_birth,
-                id_d.date_of_birth
+                id_d.date_of_birth,
+                cmp_d.company_role,
+                cmp_d.enterprise_name,
+                cmp_d.commercial_registration_number,
+                cmp_d.cr_expiry_date,
+                cmp_d.transport_license_number,
+                cmp_d.transport_license_expiry_date,
+                drv_d.driver_type,
+                drv_d.license_number,
+                drv_d.license_category,
+                drv_d.license_expiry_date
             FROM verification.requests r
             LEFT JOIN verification.id_drafts id_d ON id_d.request_id = r.id
+            LEFT JOIN verification.company_drafts cmp_d ON cmp_d.request_id = r.id
+            LEFT JOIN verification.driver_drafts drv_d ON drv_d.request_id = r.id
             WHERE r.id = @RequestId
             LIMIT 1;
             """;
@@ -286,7 +504,8 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
         }
 
         var docsByRequest = await LoadDocumentsByRequestIdsAsync(conn, [requestId], cancellationToken);
-        return MapAdminRecord(row, docsByRequest);
+        var sectionsByRequest = await LoadSectionsByRequestIdsAsync(conn, [requestId], cancellationToken);
+        return MapAdminRecord(row, docsByRequest, sectionsByRequest);
     }
 
     public Task<QueueOperationOutcome> PickRequestAtomicAsync(
@@ -309,57 +528,19 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
             VerificationErrors.AdminQueuePickInvalidStatus,
             cancellationToken);
 
-    public Task<QueueOperationOutcome> SaveReviewDraftAtomicAsync(
-        Guid requestId,
-        Guid staffId,
-        int expectedAssignmentVersion,
-        IReadOnlyDictionary<string, string>? draftData,
-        string? notes,
-        CancellationToken cancellationToken)
-    {
-        var draftJson = draftData is null
-            ? null
-            : JsonSerializer.Serialize(draftData);
-
-        return ExecuteQueueMutationAsync(
-            "SELECT id FROM verification.save_review_draft(@RequestId, @StaffId, @ExpectedVersion, CAST(@DraftJson AS jsonb), @Notes);",
-            new
-            {
-                RequestId = requestId,
-                StaffId = staffId,
-                ExpectedVersion = expectedAssignmentVersion,
-                DraftJson = draftJson,
-                Notes = notes
-            },
-            VerificationErrors.AdminQueueSaveDraftInvalidStatus,
-            cancellationToken);
-    }
-
     public Task<QueueOperationOutcome> ReturnRequestToQueueAtomicAsync(
         Guid requestId,
         Guid actorStaffId,
         int? expectedAssignmentVersion,
-        IReadOnlyDictionary<string, string>? draftData,
-        string? notes,
-        bool isVoluntaryClose,
-        int cooldownMinutes,
         CancellationToken cancellationToken)
     {
-        var draftJson = draftData is null
-            ? null
-            : JsonSerializer.Serialize(draftData);
-
         return ExecuteQueueMutationAsync(
-            "SELECT id FROM verification.return_request_to_queue(@RequestId, @ActorStaffId, @ExpectedVersion, CAST(@DraftJson AS jsonb), @Notes, @IsVoluntaryClose, @CooldownMinutes);",
+            "SELECT id FROM verification.return_request_to_queue(@RequestId, @ActorStaffId, @ExpectedVersion);",
             new
             {
                 RequestId = requestId,
                 ActorStaffId = actorStaffId,
-                ExpectedVersion = expectedAssignmentVersion,
-                DraftJson = draftJson,
-                Notes = notes,
-                IsVoluntaryClose = isVoluntaryClose,
-                CooldownMinutes = cooldownMinutes
+                ExpectedVersion = expectedAssignmentVersion
             },
             VerificationErrors.AdminQueueReturnInvalidStatus,
             cancellationToken);
@@ -443,6 +624,202 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
             cancellationToken: cancellationToken));
     }
 
+    public async Task<IReadOnlyList<RejectionReasonDto>> ListRejectionReasonsAsync(
+        bool activeOnly,
+        CancellationToken cancellationToken)
+    {
+        await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
+        const string sql = """
+            SELECT
+                code AS Code,
+                title_ar AS TitleAr,
+                title_en AS TitleEn,
+                description_ar AS DescriptionAr,
+                description_en AS DescriptionEn,
+                default_reject_type AS DefaultRejectType,
+                applicable_sections AS ApplicableSections,
+                is_active AS IsActive,
+                sort_order AS SortOrder,
+                xmin::text AS RowVersion
+            FROM verification.rejection_reasons
+            WHERE (@ActiveOnly = FALSE OR is_active = TRUE)
+            ORDER BY sort_order ASC, code ASC;
+            """;
+
+        var rows = await conn.QueryAsync<RejectionReasonQueryRow>(new CommandDefinition(
+            sql,
+            new { ActiveOnly = activeOnly },
+            cancellationToken: cancellationToken));
+
+        return rows.Select(r => new RejectionReasonDto(
+            r.Code,
+            r.TitleAr,
+            r.TitleEn,
+            r.DescriptionAr,
+            r.DescriptionEn,
+            r.DefaultRejectType,
+            r.ApplicableSections ?? [],
+            r.IsActive,
+            r.SortOrder,
+            r.RowVersion)).ToList();
+    }
+
+    public async Task<RejectionReasonDto?> UpsertRejectionReasonAsync(
+        UpsertRejectionReasonRequest request,
+        CancellationToken cancellationToken)
+    {
+        await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
+        var hasExpectedRowVersion = !string.IsNullOrWhiteSpace(request.ExpectedRowVersion);
+        var sql = hasExpectedRowVersion
+            ? """
+              INSERT INTO verification.rejection_reasons (
+                  code, title_ar, title_en, description_ar, description_en,
+                  default_reject_type, applicable_sections, is_active, sort_order
+              ) VALUES (
+                  @Code, @TitleAr, @TitleEn, @DescriptionAr, @DescriptionEn,
+                  @DefaultRejectType, @ApplicableSections, @IsActive, @SortOrder
+              )
+              ON CONFLICT (code) DO UPDATE SET
+                  title_ar = EXCLUDED.title_ar,
+                  title_en = EXCLUDED.title_en,
+                  description_ar = EXCLUDED.description_ar,
+                  description_en = EXCLUDED.description_en,
+                  default_reject_type = EXCLUDED.default_reject_type,
+                  applicable_sections = EXCLUDED.applicable_sections,
+                  is_active = EXCLUDED.is_active,
+                  sort_order = EXCLUDED.sort_order,
+                  updated_at = NOW()
+              WHERE verification.rejection_reasons.xmin::text = @ExpectedRowVersion
+              RETURNING
+                  code AS Code,
+                  title_ar AS TitleAr,
+                  title_en AS TitleEn,
+                  description_ar AS DescriptionAr,
+                  description_en AS DescriptionEn,
+                  default_reject_type AS DefaultRejectType,
+                  applicable_sections AS ApplicableSections,
+                  is_active AS IsActive,
+                  sort_order AS SortOrder,
+                  xmin::text AS RowVersion;
+              """
+            : """
+              INSERT INTO verification.rejection_reasons (
+                  code, title_ar, title_en, description_ar, description_en,
+                  default_reject_type, applicable_sections, is_active, sort_order
+              ) VALUES (
+                  @Code, @TitleAr, @TitleEn, @DescriptionAr, @DescriptionEn,
+                  @DefaultRejectType, @ApplicableSections, @IsActive, @SortOrder
+              )
+              ON CONFLICT (code) DO UPDATE SET
+                  title_ar = EXCLUDED.title_ar,
+                  title_en = EXCLUDED.title_en,
+                  description_ar = EXCLUDED.description_ar,
+                  description_en = EXCLUDED.description_en,
+                  default_reject_type = EXCLUDED.default_reject_type,
+                  applicable_sections = EXCLUDED.applicable_sections,
+                  is_active = EXCLUDED.is_active,
+                  sort_order = EXCLUDED.sort_order,
+                  updated_at = NOW()
+              RETURNING
+                  code AS Code,
+                  title_ar AS TitleAr,
+                  title_en AS TitleEn,
+                  description_ar AS DescriptionAr,
+                  description_en AS DescriptionEn,
+                  default_reject_type AS DefaultRejectType,
+                  applicable_sections AS ApplicableSections,
+                  is_active AS IsActive,
+                  sort_order AS SortOrder,
+                  xmin::text AS RowVersion;
+              """;
+
+        var row = await conn.QueryFirstOrDefaultAsync<RejectionReasonQueryRow>(new CommandDefinition(
+            sql,
+            new
+            {
+                Code = request.Code.Trim().ToUpperInvariant(),
+                TitleAr = request.TitleAr.Trim(),
+                TitleEn = request.TitleEn.Trim(),
+                DescriptionAr = string.IsNullOrWhiteSpace(request.DescriptionAr) ? null : request.DescriptionAr.Trim(),
+                DescriptionEn = string.IsNullOrWhiteSpace(request.DescriptionEn) ? null : request.DescriptionEn.Trim(),
+                DefaultRejectType = request.DefaultRejectType.Trim().ToUpperInvariant(),
+                ApplicableSections = request.ApplicableSections.Select(s => s.Trim().ToUpperInvariant()).ToArray(),
+                request.IsActive,
+                request.SortOrder,
+                ExpectedRowVersion = request.ExpectedRowVersion?.Trim()
+            },
+            cancellationToken: cancellationToken));
+
+        if (row is null)
+        {
+            return null;
+        }
+
+        return new RejectionReasonDto(
+            row.Code,
+            row.TitleAr,
+            row.TitleEn,
+            row.DescriptionAr,
+            row.DescriptionEn,
+            row.DefaultRejectType,
+            row.ApplicableSections ?? [],
+            row.IsActive,
+            row.SortOrder,
+            row.RowVersion);
+    }
+
+    public async Task<(IReadOnlyList<VerificationAuditEventDto> Items, int TotalCount)> ListAuditEventsAsync(
+        Guid requestId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        await using var conn = await dataSource.OpenConnectionAsync(cancellationToken);
+        var offset = (page - 1) * pageSize;
+        const string countSql = """
+            SELECT COUNT(*)::int
+            FROM verification.audit_events
+            WHERE request_id = @RequestId;
+            """;
+        const string sql = """
+            SELECT
+                id AS Id,
+                request_id AS RequestId,
+                section_code AS SectionCode,
+                event_type AS EventType,
+                actor_type AS ActorType,
+                actor_id AS ActorId,
+                payload::text AS Payload,
+                created_at AS CreatedAt
+            FROM verification.audit_events
+            WHERE request_id = @RequestId
+            ORDER BY created_at DESC
+            LIMIT @PageSize OFFSET @Offset;
+            """;
+
+        var totalCount = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
+            countSql,
+            new { RequestId = requestId },
+            cancellationToken: cancellationToken));
+
+        var rows = await conn.QueryAsync<AuditEventQueryRow>(new CommandDefinition(
+            sql,
+            new { RequestId = requestId, PageSize = pageSize, Offset = offset },
+            cancellationToken: cancellationToken));
+
+        var items = rows.Select(e => new VerificationAuditEventDto(
+            e.Id,
+            e.RequestId,
+            e.SectionCode,
+            e.EventType,
+            e.ActorType,
+            e.ActorId,
+            e.Payload,
+            new DateTimeOffset(DateTime.SpecifyKind(e.CreatedAt, DateTimeKind.Utc)))).ToList();
+
+        return (items, totalCount);
+    }
+
     private async Task<QueueOperationOutcome> ExecuteQueueMutationAsync(
         string functionSql,
         object parameters,
@@ -490,14 +867,34 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
                 d.id AS Id,
                 d.request_id AS RequestId,
                 d.document_type AS DocumentType,
+                d.section_type AS SectionType,
                 d.mime_type AS MimeType,
                 d.file_size_bytes AS FileSizeBytes,
+                d.checksum_sha256 AS ChecksumSha256,
                 d.updated_at AS UpdatedAt
             FROM documents.attachments d
             JOIN verification.requests r ON r.id = d.request_id
             WHERE d.request_id = ANY(@RequestIds)
-              AND r.status = 'SUBMITTED'
-            ORDER BY d.document_type;
+              AND r.status IN ('SUBMITTED', 'REJECTED', 'PARTIALLY_REJECTED')
+            UNION ALL
+            SELECT
+                aa.id AS Id,
+                aa.source_request_id AS RequestId,
+                aa.document_type AS DocumentType,
+                documents.section_for_document_type(aa.document_type) AS SectionType,
+                aa.mime_type AS MimeType,
+                aa.file_size_bytes AS FileSizeBytes,
+                aa.checksum_sha256 AS ChecksumSha256,
+                aa.updated_at AS UpdatedAt
+            FROM documents.approved_attachments aa
+            WHERE aa.source_request_id = ANY(@RequestIds)
+              AND aa.is_current = TRUE
+              AND NOT EXISTS (
+                  SELECT 1 FROM documents.attachments d2
+                  WHERE d2.request_id = aa.source_request_id
+                    AND d2.document_type = aa.document_type
+              )
+            ORDER BY DocumentType;
             """;
 
         var docsRows = (await conn.QueryAsync<DocQueryRow>(new CommandDefinition(
@@ -515,13 +912,59 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
                         d.DocumentType,
                         d.MimeType,
                         d.FileSizeBytes,
-                        new DateTimeOffset(DateTime.SpecifyKind(d.UpdatedAt, DateTimeKind.Utc))))
+                        new DateTimeOffset(DateTime.SpecifyKind(d.UpdatedAt, DateTimeKind.Utc)),
+                        d.SectionType,
+                        $"/api/v1/verification/documents/{d.Id}/stream",
+                        d.ChecksumSha256))
+                    .ToList());
+    }
+
+    private static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<VerificationSectionDto>>> LoadSectionsByRequestIdsAsync(
+        NpgsqlConnection conn,
+        Guid[] requestIds,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT
+                request_id AS RequestId,
+                section_type AS SectionType,
+                status AS Status,
+                rejection_reason AS RejectionReason,
+                reject_type AS RejectType,
+                rejection_code AS RejectionCode,
+                submitted_at AS SubmittedAt,
+                reviewed_at AS ReviewedAt
+            FROM verification.request_sections
+            WHERE request_id = ANY(@RequestIds)
+            ORDER BY section_type;
+            """;
+
+        var rows = (await conn.QueryAsync<SectionQueryRow>(new CommandDefinition(
+            sql,
+            new { RequestIds = requestIds },
+            cancellationToken: cancellationToken))).AsList();
+
+        return rows
+            .GroupBy(x => x.RequestId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<VerificationSectionDto>)g
+                    .Select(s => new VerificationSectionDto(
+                        s.SectionType,
+                        s.Status,
+                        s.RejectionReason,
+                        ToUtcOffset(s.SubmittedAt),
+                        ToUtcOffset(s.ReviewedAt),
+                        s.Status != "SUBMITTED" && !string.Equals(s.RejectType, "FINAL", StringComparison.OrdinalIgnoreCase),
+                        s.RejectType,
+                        s.RejectionCode))
                     .ToList());
     }
 
     private static AdminVerificationRequestRecord MapAdminRecord(
         AdminRequestQueryRow row,
-        IReadOnlyDictionary<Guid, IReadOnlyList<VerificationDocumentDto>> docsByRequest)
+        IReadOnlyDictionary<Guid, IReadOnlyList<VerificationDocumentDto>> docsByRequest,
+        IReadOnlyDictionary<Guid, IReadOnlyList<VerificationSectionDto>> sectionsByRequest)
     {
         var reqId = row.RequestId;
         var draft = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -537,19 +980,16 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
         AddDateIfNotNull(draft, "id_expiry_date", row.id_expiry_date);
         AddIfNotEmpty(draft, "place_of_birth", row.place_of_birth);
         AddDateIfNotNull(draft, "date_of_birth", row.date_of_birth);
-
-        Dictionary<string, string>? reviewDraftData = null;
-        if (!string.IsNullOrWhiteSpace(row.ReviewDraftDataJson))
-        {
-            try
-            {
-                reviewDraftData = JsonSerializer.Deserialize<Dictionary<string, string>>(row.ReviewDraftDataJson);
-            }
-            catch (JsonException)
-            {
-                reviewDraftData = null;
-            }
-        }
+        AddIfNotEmpty(draft, "company_role", row.company_role);
+        AddIfNotEmpty(draft, "enterprise_name", row.enterprise_name);
+        AddIfNotEmpty(draft, "commercial_registration_number", row.commercial_registration_number);
+        AddDateIfNotNull(draft, "cr_expiry_date", row.cr_expiry_date);
+        AddIfNotEmpty(draft, "transport_license_number", row.transport_license_number);
+        AddDateIfNotNull(draft, "transport_license_expiry_date", row.transport_license_expiry_date);
+        AddIfNotEmpty(draft, "driver_type", row.driver_type);
+        AddIfNotEmpty(draft, "license_number", row.license_number);
+        AddIfNotEmpty(draft, "license_category", row.license_category);
+        AddDateIfNotNull(draft, "license_expiry_date", row.license_expiry_date);
 
         return new AdminVerificationRequestRecord(
             reqId,
@@ -567,13 +1007,21 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
             ToUtcOffset(row.AssignedAt),
             ToUtcOffset(row.AssignmentExpiresAt),
             row.AssignmentVersion,
-            reviewDraftData,
-            row.ReviewDraftNotes,
             draft,
-            string.Equals(row.Status, "SUBMITTED", StringComparison.OrdinalIgnoreCase) &&
-                docsByRequest.TryGetValue(reqId, out var docs)
-                ? docs
-                : []);
+            docsByRequest.TryGetValue(reqId, out var docs) ? docs : [],
+            sectionsByRequest.TryGetValue(reqId, out var sections) ? sections : []);
+    }
+
+    private sealed class SectionQueryRow
+    {
+        public Guid RequestId { get; init; }
+        public string SectionType { get; init; } = string.Empty;
+        public string Status { get; init; } = string.Empty;
+        public string? RejectionReason { get; init; }
+        public string? RejectType { get; init; }
+        public string? RejectionCode { get; init; }
+        public DateTime? SubmittedAt { get; init; }
+        public DateTime? ReviewedAt { get; init; }
     }
 
     private static DateTimeOffset? ToUtcOffset(DateTime? dt)
@@ -619,6 +1067,7 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
 
     private sealed class AdminRequestQueryRow
     {
+        public int TotalCount { get; init; }
         public Guid RequestId { get; init; }
         public Guid UserId { get; init; }
         public Guid PortalAccountId { get; init; }
@@ -634,8 +1083,6 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
         public DateTime? AssignedAt { get; init; }
         public DateTime? AssignmentExpiresAt { get; init; }
         public int AssignmentVersion { get; init; }
-        public string? ReviewDraftDataJson { get; init; }
-        public string? ReviewDraftNotes { get; init; }
         public string? first_name { get; init; }
         public string? second_name { get; init; }
         public string? third_name { get; init; }
@@ -648,6 +1095,16 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
         public object? id_expiry_date { get; init; }
         public string? place_of_birth { get; init; }
         public object? date_of_birth { get; init; }
+        public string? company_role { get; init; }
+        public string? enterprise_name { get; init; }
+        public string? commercial_registration_number { get; init; }
+        public object? cr_expiry_date { get; init; }
+        public string? transport_license_number { get; init; }
+        public object? transport_license_expiry_date { get; init; }
+        public string? driver_type { get; init; }
+        public string? license_number { get; init; }
+        public string? license_category { get; init; }
+        public object? license_expiry_date { get; init; }
     }
 
     private sealed class DocQueryRow
@@ -655,8 +1112,36 @@ internal sealed class VerificationQueueRepository(NpgsqlDataSource dataSource) :
         public Guid Id { get; init; }
         public Guid RequestId { get; init; }
         public string DocumentType { get; init; } = string.Empty;
+        public string? SectionType { get; init; }
         public string MimeType { get; init; } = string.Empty;
         public int FileSizeBytes { get; init; }
+        public string? ChecksumSha256 { get; init; }
         public DateTime UpdatedAt { get; init; }
+    }
+
+    private sealed class RejectionReasonQueryRow
+    {
+        public string Code { get; init; } = string.Empty;
+        public string TitleAr { get; init; } = string.Empty;
+        public string TitleEn { get; init; } = string.Empty;
+        public string? DescriptionAr { get; init; }
+        public string? DescriptionEn { get; init; }
+        public string DefaultRejectType { get; init; } = "RETRY";
+        public string[]? ApplicableSections { get; init; }
+        public bool IsActive { get; init; }
+        public int SortOrder { get; init; }
+        public string? RowVersion { get; init; }
+    }
+
+    private sealed class AuditEventQueryRow
+    {
+        public Guid Id { get; init; }
+        public Guid RequestId { get; init; }
+        public string? SectionCode { get; init; }
+        public string EventType { get; init; } = string.Empty;
+        public string ActorType { get; init; } = string.Empty;
+        public Guid? ActorId { get; init; }
+        public string Payload { get; init; } = "{}";
+        public DateTime CreatedAt { get; init; }
     }
 }

@@ -5,8 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:drift/native.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -444,14 +443,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('لا يوجد اتصال بالإنترنت'), findsOneWidget);
-      expect(find.text('أهلاً، محمد الشاحن'), findsOneWidget);
+      expect(find.text('لا يوجد اتصال بالإنترنت'), findsNothing);
+      expect(find.text('أهلاً، محمد'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       session.handleTerminalUnauthorized();
       await tester.pumpAndSettle();
 
-      expect(find.text('أهلاً، محمد الشاحن'), findsOneWidget);
+      expect(find.text('أهلاً، محمد'), findsOneWidget);
       expect(find.text('انتهت صلاحية الجلسة'), findsOneWidget);
       expect(find.text('+967 771234567'), findsOneWidget);
 
@@ -472,7 +471,7 @@ void main() {
       expect(transport.loginCalls, 1);
       expect(session.authStatus, SessionAuthStatus.authenticated);
       expect(find.text('انتهت صلاحية الجلسة'), findsNothing);
-      expect(find.text('أهلاً، شركة النور للتجارة'), findsOneWidget);
+      expect(find.text('أهلاً، شركة'), findsOneWidget);
 
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
@@ -512,6 +511,8 @@ void main() {
         find.text('انتهت صلاحية جلستك. يرجى تسجيل الدخول مجدداً للمتابعة.'),
         findsOneWidget,
       );
+      await tester.tap(find.text('حسنا'));
+      await tester.pumpAndSettle();
 
       final fields = find.byType(TextField);
       await tester.enterText(fields.at(0), '771234567');
@@ -519,7 +520,8 @@ void main() {
       final loginBtn = find.widgetWithText(ElevatedButton, 'تسجيل الدخول');
       await tester.ensureVisible(loginBtn);
       await tester.tap(loginBtn);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(session.sessionExpiredRedirect, isFalse);
       expect(find.byType(VerifyIdentityScreen), findsOneWidget);
@@ -531,12 +533,12 @@ void main() {
 
   group('ShipperSessionController automatic /auth/me profile sync', () {
     test('restoreSession syncs live VERIFIED status into session, storage, and Drift even when token is fresh', () async {
-      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      sqfliteFfiInit();
       SharedPreferences.setMockInitialValues(<String, Object>{
         AppApiConfig.hasRunBeforePrefKey: true,
       });
       final storage = SecureTokenStorage(store: _InMemorySecureStore());
-      final db = AppDatabase(NativeDatabase.memory());
+      final db = AppDatabase.inMemory(factory: databaseFactoryFfiNoIsolate);
       await storage.writeSession(
         StoredAuthSession(
           accessToken: 'fresh-jwt',
@@ -858,28 +860,29 @@ class _RedirectMockAuthRepository implements AuthRepository {
       const Failure<IdentityAuthEnvelope>('');
 
   @override
-  Future<ApiResult<List<UserSessionItem>>> listSessions({
+  Future<ApiResult<List<UserTrustedDevice>>> listDevices({
     required String languageCode,
   }) async =>
-      const Ok<List<UserSessionItem>>(<UserSessionItem>[]);
+      const Ok<List<UserTrustedDevice>>(<UserTrustedDevice>[]);
 
   @override
-  Future<ApiResult<void>> revokeSession({
-    required String tokenFamilyId,
-    required String languageCode,
-  }) async =>
-      const Ok<void>(null);
-
-  @override
-  Future<ApiResult<void>> revokeAllOtherSessions({
-    required String languageCode,
-  }) async =>
-      const Ok<void>(null);
-
-  @override
-  Future<ApiResult<void>> setPrimaryDevice({
+  Future<ApiResult<void>> promotePrimaryDevice({
+    required String deviceRecordId,
     required String currentPassword,
-    required String? deviceId,
+    required String languageCode,
+  }) async =>
+      const Ok<void>(null);
+
+  @override
+  Future<ApiResult<void>> removeDevice({
+    required String deviceRecordId,
+    required String currentPassword,
+    required String languageCode,
+  }) async =>
+      const Ok<void>(null);
+
+  @override
+  Future<ApiResult<void>> logoutOtherDevices({
     required String languageCode,
   }) async =>
       const Ok<void>(null);

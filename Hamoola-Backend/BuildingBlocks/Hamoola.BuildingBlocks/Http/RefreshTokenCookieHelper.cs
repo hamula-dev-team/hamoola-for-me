@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Hamoola.BuildingBlocks.Security;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Hamoola.BuildingBlocks.Http;
 
@@ -15,9 +17,12 @@ public static class RefreshTokenCookieHelper
         bool IsMobile,
         string? DeviceId,
         string? ClientIp,
-        string? UserAgent);
+        string? UserAgent,
+        string? DeviceName = null,
+        string? DeviceModel = null,
+        string? OsName = null);
 
-    /// <summary>Extracts normalized client platform, device id, IP, and User-Agent from HTTP headers.</summary>
+    /// <summary>Extracts normalized client platform, device id, IP, User-Agent, and device headers from HTTP requests.</summary>
     public static RefreshClientMetadata ExtractClientMetadata(HttpContext httpContext)
     {
         var platformHeader = httpContext.Request.Headers[RefreshTokenCrypto.ClientPlatformHeader].FirstOrDefault();
@@ -25,27 +30,42 @@ public static class RefreshTokenCookieHelper
         var deviceId = RefreshTokenCrypto.NormalizeDeviceId(
             httpContext.Request.Headers[RefreshTokenCrypto.DeviceIdHeader].FirstOrDefault());
 
-        var forwardedFor = httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-        var ip = !string.IsNullOrWhiteSpace(forwardedFor)
-            ? forwardedFor.Split(',')[0].Trim()
-            : httpContext.Connection.RemoteIpAddress?.ToString();
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString();
         if (!string.IsNullOrWhiteSpace(ip) && ip.Length > 64)
         {
             ip = ip[..64];
         }
 
         var userAgent = httpContext.Request.Headers.UserAgent.FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(userAgent) && userAgent.Length > 256)
+        if (!string.IsNullOrWhiteSpace(userAgent) && userAgent.Length > 512)
         {
-            userAgent = userAgent[..256];
+            userAgent = userAgent[..512];
         }
+
+        var deviceName = NormalizeHeaderValue(httpContext.Request.Headers[RefreshTokenCrypto.DeviceNameHeader].FirstOrDefault(), 120);
+        var deviceModel = NormalizeHeaderValue(httpContext.Request.Headers[RefreshTokenCrypto.DeviceModelHeader].FirstOrDefault(), 120);
+        var osName = NormalizeHeaderValue(httpContext.Request.Headers[RefreshTokenCrypto.DeviceOsHeader].FirstOrDefault(), 60);
 
         return new RefreshClientMetadata(
             clientPlatform,
             RefreshTokenCrypto.IsMobileClient(clientPlatform),
             deviceId,
             ip,
-            userAgent);
+            userAgent,
+            deviceName,
+            deviceModel,
+            osName);
+    }
+
+    private static string? NormalizeHeaderValue(string? rawValue, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            return null;
+        }
+
+        var trimmed = rawValue.Trim();
+        return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];
     }
 
     /// <summary>Resolves incoming refresh token from optional JSON body (mobile) or HttpOnly cookie (web).</summary>
@@ -70,6 +90,15 @@ public static class RefreshTokenCookieHelper
             catch (JsonException)
             {
                 // Ignore empty/malformed optional JSON body and fall back to HttpOnly cookie.
+            }
+        }
+
+        if (httpContext.Request.Headers.TryGetValue("X-Refresh-Token", out var headerValues))
+        {
+            var headerToken = headerValues.FirstOrDefault()?.Trim();
+            if (!string.IsNullOrWhiteSpace(headerToken))
+            {
+                return headerToken;
             }
         }
 
@@ -111,15 +140,7 @@ public static class RefreshTokenCookieHelper
         httpContext.Response.Cookies.Append(
             cookieName,
             refreshToken,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = httpContext.Request.IsHttps,
-                SameSite = SameSiteMode.Lax,
-                Path = cookiePath,
-                Expires = expiresAt,
-                IsEssential = true
-            });
+            BuildRefreshCookieOptions(httpContext, cookiePath, expiresAt));
     }
 
     /// <summary>Deletes the refresh token cookie upon sign-out or revoked refresh.</summary>
@@ -130,13 +151,26 @@ public static class RefreshTokenCookieHelper
     {
         httpContext.Response.Cookies.Delete(
             cookieName,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = httpContext.Request.IsHttps,
-                SameSite = SameSiteMode.Lax,
-                Path = cookiePath,
-                IsEssential = true
-            });
+            BuildRefreshCookieOptions(httpContext, cookiePath));
+    }
+
+    private static CookieOptions BuildRefreshCookieOptions(
+        HttpContext httpContext,
+        string cookiePath,
+        DateTimeOffset? expiresAt = null)
+    {
+        var hostEnvironment = httpContext.RequestServices?.GetService<IHostEnvironment>();
+        var isDevelopment = hostEnvironment?.IsDevelopment() ?? false;
+        var useCrossSiteCookie = !isDevelopment;
+
+        return new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = useCrossSiteCookie || httpContext.Request.IsHttps,
+            SameSite = useCrossSiteCookie ? SameSiteMode.None : SameSiteMode.Lax,
+            Path = cookiePath,
+            Expires = expiresAt,
+            IsEssential = true
+        };
     }
 }

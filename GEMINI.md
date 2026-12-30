@@ -29,6 +29,7 @@ All file-creation, code-modification, deletion, and repository gates live in [`.
 * `.agent/rules/14-github-mcp-research-governance.md` (`model_decision`) — GitHub MCP reference research governance before major architectural phases.
 * `.agent/rules/15-session-hygiene-rtl-and-team-sync.md` (`always_on`) — RTL bullet-list formatting, Mandatory Compact Gate & read-only Shehab sync protocol.
 * `.agent/rules/16-keyboard-shortcuts.md` (`glob`: `*Web`) — Physical-key (`event.code`) Web shortcuts, LIFO `Escape` stack & `Ctrl/Cmd+K`.
+* `.agent/rules/17-mobile-modal-messages.md` (`glob`: `DriverApp`, `ShipperApp`) — Centered modal dialogs for offline, data-fetch failure & system messages (Rule 17).
 
 ### B. `.agent/skills/` & Canonical Design Sources of Truth
 * `.agent/skills/hamoola-db-spec/SKILL.md` — Database-First 8-section table blueprint & 5-platform visibility matrix.

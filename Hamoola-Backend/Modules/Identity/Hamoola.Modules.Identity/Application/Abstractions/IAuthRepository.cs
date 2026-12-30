@@ -48,22 +48,16 @@ public interface IAuthRepository
         Guid userId,
         CancellationToken cancellationToken);
 
-    Task SetPrimaryDeviceIfUnsetAsync(
+    Task<Result> VerifyCurrentPasswordAsync(
         Guid userId,
-        string deviceId,
+        Func<User, bool> verifyCurrentPassword,
+        string invalidPasswordErrorCode,
         CancellationToken cancellationToken);
 
     Task<Result> ChangePasswordAsync(
         Guid userId,
         Func<User, bool> verifyCurrentPassword,
         Func<User, string> hashNewPassword,
-        DateTimeOffset nowUtc,
-        CancellationToken cancellationToken);
-
-    Task<Result> AssignPrimaryDeviceAsync(
-        Guid userId,
-        string deviceId,
-        Func<User, bool> verifyCurrentPassword,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken);
 }

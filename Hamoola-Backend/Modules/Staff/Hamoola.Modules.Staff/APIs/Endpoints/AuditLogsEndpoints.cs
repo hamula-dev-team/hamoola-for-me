@@ -20,6 +20,14 @@ internal static class AuditLogsEndpoints
         endpoints.MapGet("/api/v1/staff/audit-logs", async (
             string? actionCode,
             string? targetSchema,
+            string? category,
+            string? search,
+            Guid? actorStaffId,
+            Guid? targetId,
+            DateTimeOffset? fromUtc,
+            DateTimeOffset? toUtc,
+            int? page,
+            int? pageSize,
             int? limit,
             GetAuditLogsHandler handler,
             IStringLocalizer<StaffResource> localizer,
@@ -27,7 +35,19 @@ internal static class AuditLogsEndpoints
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
-            var result = await handler.HandleAsync(actionCode, targetSchema, limit, cancellationToken);
+            var result = await handler.HandleAsync(
+                actionCode,
+                targetSchema,
+                category,
+                search,
+                actorStaffId,
+                targetId,
+                fromUtc,
+                toUtc,
+                page,
+                pageSize,
+                limit,
+                cancellationToken);
             return result.ToHttpResult(StaffErrors.AuditLogsListSuccess, localizer, sharedLocalizer, httpContext);
         })
         .WithTags("Staff - Audit Logs")

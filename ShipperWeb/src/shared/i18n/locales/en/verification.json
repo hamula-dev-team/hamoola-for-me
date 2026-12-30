@@ -68,7 +68,8 @@
     },
     "Dropzone": {
       "preservedBadge": "Saved on server",
-      "newFileBadge": "New file ready to upload"
+      "newFileBadge": "New file ready to upload",
+      "acceptedHint": "Supported formats: JPG, PNG, or PDF (max 5 MB)"
     },
     "VerifyIdentityScreen": {
       "breadcrumbParent": "My Profile & Documents",

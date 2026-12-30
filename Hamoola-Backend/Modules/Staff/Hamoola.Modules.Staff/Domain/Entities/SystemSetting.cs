@@ -9,6 +9,8 @@ namespace Hamoola.Modules.Staff.Domain.Entities;
 /// </summary>
 public sealed class SystemSetting
 {
+    public const string MaskedSecretSentinel = "••••••••";
+
     private SystemSetting() { }
 
     public string Key { get; private set; } = string.Empty;
@@ -107,6 +109,11 @@ public sealed class SystemSetting
         return Result.Success(oldValue);
     }
 
+    internal void ApplyProtectedValue(string protectedValueText)
+    {
+        ValueText = protectedValueText;
+    }
+
     private bool IsWithinNumericBounds(decimal value)
         => (!MinNumericValue.HasValue || value >= MinNumericValue.Value)
            && (!MaxNumericValue.HasValue || value <= MaxNumericValue.Value);
@@ -121,6 +128,8 @@ public sealed class SystemSetting
         new(StringComparer.Ordinal)
         {
             ["identity.otp.delivery_provider"] = ValidateDeliveryProvider,
+            ["identity.otp.sms_brand_ar"] = ValidateSmsBrand,
+            ["identity.otp.sms_brand_en"] = ValidateSmsBrand,
             ["identity.otp.sms_template_ar"] = ValidateSmsTemplate,
             ["identity.otp.sms_template_en"] = ValidateSmsTemplate,
             ["identity.sms_gateway.base_url"] = ValidateGatewayBaseUrl,
@@ -137,8 +146,13 @@ public sealed class SystemSetting
             : Result.Failure<string>(DomainError.Validation(StaffErrors.SystemSettingsUpdateInvalidValue));
     }
 
+    private static Result<string> ValidateSmsBrand(string raw) =>
+        raw.Length <= 100
+            ? Result.Success(raw)
+            : Result.Failure<string>(DomainError.Validation(StaffErrors.SystemSettingsUpdateInvalidValue));
+
     private static Result<string> ValidateSmsTemplate(string raw) =>
-        raw.Contains("{code}", StringComparison.Ordinal)
+        raw.Length <= 500 && raw.Contains("{code}", StringComparison.Ordinal)
             ? Result.Success(raw)
             : Result.Failure<string>(DomainError.Validation(StaffErrors.SystemSettingsUpdateInvalidValue));
 

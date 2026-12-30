@@ -53,7 +53,7 @@ export function getExpiryMeta(
       health: 'VALID',
       daysLeft: 999,
       label: i18n.t('admin:profiles.expiry.notSet', { lng }),
-      badgeClass: 'bg-[#F1F5F9] text-[#475569]',
+      badgeClass: 'bg-[#F1F5F9] text-[#475569] dark:bg-[#334155] dark:text-[#CBD5E1]',
     };
   }
 
@@ -65,7 +65,7 @@ export function getExpiryMeta(
       health: 'EXPIRED',
       daysLeft,
       label: i18n.t('admin:profiles.expiry.expiredDaysAgo', { days: overdue, lng }),
-      badgeClass: 'bg-[#FEE2E2] text-[#B91C1C]',
+      badgeClass: 'bg-[#FEE2E2] text-[#B91C1C] dark:bg-rose-500/15 dark:text-rose-300',
     };
   }
 
@@ -74,7 +74,7 @@ export function getExpiryMeta(
       health: 'EXPIRING_SOON',
       daysLeft,
       label: i18n.t('admin:profiles.expiry.expiresInDays', { days: daysLeft, lng }),
-      badgeClass: 'bg-[#FEF3C7] text-[#B45309]',
+      badgeClass: 'bg-[#FEF3C7] text-[#B45309] dark:bg-amber-500/15 dark:text-amber-300',
     };
   }
 
@@ -82,7 +82,7 @@ export function getExpiryMeta(
     health: 'VALID',
     daysLeft,
     label: i18n.t('admin:profiles.expiry.valid', { lng }),
-    badgeClass: 'bg-[#DCFCE7] text-[#15803D]',
+    badgeClass: 'bg-[#DCFCE7] text-[#15803D] dark:bg-emerald-500/15 dark:text-emerald-300',
   };
 }
 
@@ -129,7 +129,11 @@ export function getDocTypeLabel(docType: string, isAr: boolean): string {
 }
 
 export function getOperationalStatusBadgeClass(status: OperationalStatus): string {
-  if (status === 'ACTIVE') return 'bg-[#DCFCE7] text-[#15803D]';
-  if (status === 'SUSPENDED') return 'bg-[#FEF3C7] text-[#B45309]';
-  return 'bg-[#FEE2E2] text-[#B91C1C]';
+  if (status === 'ACTIVE') {
+    return 'bg-[#DCFCE7] text-[#15803D] dark:bg-emerald-500/15 dark:text-emerald-300';
+  }
+  if (status === 'SUSPENDED') {
+    return 'bg-[#FEF3C7] text-[#B45309] dark:bg-amber-500/15 dark:text-amber-300';
+  }
+  return 'bg-[#FEE2E2] text-[#B91C1C] dark:bg-rose-500/15 dark:text-rose-300';
 }

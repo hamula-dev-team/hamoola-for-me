@@ -2,10 +2,12 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Reflection;
 using System.Text;
+using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Options;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Identity.APIs;
 using Hamoola.Modules.Identity.Application.Abstractions;
+using Hamoola.Modules.Identity.Application.Features.Admin;
 using Hamoola.Modules.Identity.Application.Features.Auth;
 using Hamoola.Modules.Identity.Application.Features.Nationalities;
 using Hamoola.Modules.Identity.Application.Features.Portals;
@@ -179,9 +181,11 @@ public sealed class IdentityUnitTests
 
     [Theory]
     [InlineData("Abc12345", 8, true)]
-    [InlineData("abc12345", 8, false)]
-    [InlineData("ABC12345", 8, false)]
-    [InlineData("Abcdefgh", 8, false)]
+    [InlineData("abc12345", 8, true)]
+    [InlineData("ABC12345", 8, true)]
+    [InlineData("Abcdefgh", 8, true)]
+    [InlineData("12345678", 8, true)]
+    [InlineData("أبجد1234", 8, false)]
     [InlineData("Abc1234", 8, false)]
     [InlineData(" Abc12345", 8, false)]
     public void User_IsStrongPassword_EnforcesPolicyRules(string password, int minLength, bool expected)
@@ -228,11 +232,13 @@ public sealed class IdentityUnitTests
 
         var handler = new SetPasswordHandler(
             new FakeAuthRepository(),
+            new FakeTrustedDeviceRepository(),
             new FakeIdentityRefreshTokenRepository(),
             new FakeAuthPolicyProvider(),
             setupService,
             new AspNetPasswordHashingService(),
             new JwtAccessTokenIssuer(jwtIssuer),
+            new DeviceMetadataResolver(),
             TimeProvider.System);
 
         var result = await handler.HandleAsync(
@@ -265,6 +271,7 @@ public sealed class IdentityUnitTests
 
         var handler = new ForgotPasswordResetHandler(
             new FakeAuthRepository(),
+            new FakeTrustedDeviceRepository(),
             new FakeIdentityRefreshTokenRepository(),
             new FakeAuthPolicyProvider(),
             setupService,
@@ -318,6 +325,122 @@ public sealed class IdentityUnitTests
         Assert.StartsWith("Basic ", handler.LastAuthorizationHeader);
         Assert.Contains("كود حمولة: 482910 ينتهي خلال 5 د", handler.LastBody);
         Assert.Contains("+967770123456", handler.LastBody);
+        Assert.DoesNotContain("deviceId", handler.LastBody);
+    }
+
+    [Fact]
+    public async Task CompositeOtpDeliverySender_CloudGatewayMode_UsesMessagesEndpointIncludesDeviceIdAndOverridesCredentials()
+    {
+        var handler = new RecordingHttpHandler();
+        var clientFactory = new SimpleHttpClientFactory(handler);
+
+        var sender = new CompositeOtpDeliverySender(
+            clientFactory,
+            Options.Create(new SmsGatewayOptions
+            {
+                BaseUrl = "http://fallback.invalid:8080",
+                Username = "fallback-user",
+                Password = "fallback-password",
+                DeviceId = "fallback-device",
+                TimeoutSeconds = 5
+            }),
+            new FakeHostEnvironment(Environments.Production),
+            NullLogger<CompositeOtpDeliverySender>.Instance);
+
+        var result = await sender.SendAsync(
+            new OtpDeliveryMessage(
+                "+967",
+                "770123456",
+                "991122",
+                300,
+                "en",
+                OtpDeliveryProviderNames.AndroidSmsGateway,
+                false,
+                "Hamoola",
+                "{brand} code: {code}",
+                "https://api.sms-gate.app/3rdparty/v1",
+                15,
+                "cloud-user",
+                "cloud-secret",
+                "device-abc-123"),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("https://api.sms-gate.app/3rdparty/v1/messages", handler.LastUri);
+        var expectedAuth = "Basic " + Convert.ToBase64String(System.Text.Encoding.ASCII.GetBytes("cloud-user:cloud-secret"));
+        Assert.Equal(expectedAuth, handler.LastAuthorizationHeader);
+        Assert.Contains("\"deviceId\":\"device-abc-123\"", handler.LastBody);
+        Assert.Contains("+967770123456", handler.LastBody);
+    }
+
+    [Fact]
+    public async Task SystemSettingsOtpPolicyProvider_ReadsCloudGatewayFieldsAndFallsBackToOptions()
+    {
+        var reader = new StubGatewaySettingsReader(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["identity.sms_gateway.base_url"] = "https://api.sms-gate.app/3rdparty/v1",
+            ["identity.sms_gateway.username"] = "db-user",
+            ["identity.sms_gateway.password"] = "db-pass",
+            ["identity.sms_gateway.device_id"] = "   "
+        });
+
+        var provider = new SystemSettingsOtpPolicyProvider(
+            reader,
+            Options.Create(new SmsGatewayOptions
+            {
+                BaseUrl = "http://fallback.local:8080",
+                Username = "opt-user",
+                Password = "opt-pass",
+                DeviceId = "opt-device"
+            }));
+
+        var policy = await provider.GetPolicyAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("https://api.sms-gate.app/3rdparty/v1", policy.GatewayBaseUrl);
+        Assert.Equal("db-user", policy.GatewayUsername);
+        Assert.Equal("db-pass", policy.GatewayPassword);
+        Assert.Equal("opt-device", policy.GatewayDeviceId);
+    }
+
+    [Fact]
+    public async Task SmsGatewayTestService_TestsCloudGatewayEvenWhenDeliveryProviderIsDevPreview()
+    {
+        var handler = new RecordingHttpHandler();
+        var clientFactory = new SimpleHttpClientFactory(handler);
+        var sender = new CompositeOtpDeliverySender(
+            clientFactory,
+            Options.Create(new SmsGatewayOptions()),
+            new FakeHostEnvironment(Environments.Development),
+            NullLogger<CompositeOtpDeliverySender>.Instance);
+
+        var policy = new OtpPolicy(
+            CodeLength: 6,
+            ExpirySeconds: 300,
+            MaxAttempts: 5,
+            ResendCooldownSeconds: 60,
+            MaxRequestsPerHour: 5,
+            SetupTokenMinutes: 15,
+            DeliveryProvider: OtpDeliveryProviderNames.DevPreview,
+            DevPreviewEnabled: true,
+            SmsBrandAr: "حمولة",
+            SmsBrandEn: "Hamoola",
+            SmsTemplateAr: "{code}",
+            SmsTemplateEn: "{code}",
+            GatewayBaseUrl: "https://api.sms-gate.app/3rdparty/v1",
+            GatewayTimeoutSeconds: 10,
+            GatewayUsername: "cloud-user",
+            GatewayPassword: "cloud-password",
+            GatewayDeviceId: "dev-01");
+
+        var testService = new SmsGatewayTestService(new StubOtpPolicyProvider(policy), sender);
+        var result = await testService.SendTestSmsAsync("+967770123456", "Ping!", TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.Delivered);
+        Assert.Equal(OtpDeliveryProviderNames.AndroidSmsGateway, result.Value.Provider);
+        Assert.Equal("https://api.sms-gate.app/3rdparty/v1/messages", result.Value.Endpoint);
+        Assert.Contains("Ping!", handler.LastBody);
+        Assert.Contains("\"deviceId\":\"dev-01\"", handler.LastBody);
     }
 
     [Theory]
@@ -490,11 +613,12 @@ public sealed class IdentityUnitTests
             CancellationToken cancellationToken)
             => Task.FromResult<(User?, UserPortalAccount?)>((null, null));
 
-        public Task SetPrimaryDeviceIfUnsetAsync(
+        public Task<Result> VerifyCurrentPasswordAsync(
             Guid userId,
-            string deviceId,
+            Func<User, bool> verifyCurrentPassword,
+            string invalidPasswordErrorCode,
             CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => Task.FromResult(Result.Success());
 
         public Task<Result> ChangePasswordAsync(
             Guid userId,
@@ -503,14 +627,45 @@ public sealed class IdentityUnitTests
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
             => Task.FromResult(Result.Success());
+    }
 
-        public Task<Result> AssignPrimaryDeviceAsync(
-            Guid userId,
-            string deviceId,
-            Func<User, bool> verifyCurrentPassword,
-            DateTimeOffset nowUtc,
-            CancellationToken cancellationToken)
+    private sealed class FakeTrustedDeviceRepository : ITrustedDeviceRepository
+    {
+        public Task<TrustedDevice?> GetActiveByUserAndDeviceIdAsync(Guid userId, string deviceId, CancellationToken cancellationToken)
+            => Task.FromResult<TrustedDevice?>(null);
+
+        public Task<TrustedDevice?> GetActiveByIdAsync(Guid userId, Guid deviceRecordId, CancellationToken cancellationToken)
+            => Task.FromResult<TrustedDevice?>(null);
+
+        public Task<IReadOnlyList<TrustedDevice>> ListActiveByUserAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<TrustedDevice>>(Array.Empty<TrustedDevice>());
+
+        public Task<int> CountActiveByUserAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(0);
+
+        public Task<TrustedDevice?> GetActivePrimaryByUserAsync(Guid userId, CancellationToken cancellationToken)
+            => Task.FromResult<TrustedDevice?>(null);
+
+        public Task<TrustedDevice> AddAsync(TrustedDevice device, CancellationToken cancellationToken)
+            => Task.FromResult(device);
+
+        public Task UpdateAsync(TrustedDevice device, CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public Task<Result> PromoteToPrimaryAsync(Guid userId, Guid deviceRecordId, DateTimeOffset? demotedSecondaryTrustExpiresAt, DateTimeOffset nowUtc, CancellationToken cancellationToken)
             => Task.FromResult(Result.Success());
+
+        public Task<Result> RevokeDeviceAsync(Guid userId, Guid deviceRecordId, bool allowRevokePrimary, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task RevokeSecondaryDevicesAsync(Guid userId, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public Task<Result> ResetPrimaryDeviceAsync(Guid userId, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<Result<int>> RevokeAllDevicesAsync(Guid userId, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success(0));
     }
 
     private sealed class FakeIdentityRefreshTokenRepository : IIdentityRefreshTokenRepository
@@ -522,7 +677,9 @@ public sealed class IdentityUnitTests
             DateTimeOffset expiresAt,
             DateTimeOffset absoluteExpiresAt,
             DateTimeOffset nowUtc,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Guid? trustedDeviceId = null,
+            string? deviceName = null)
             => Task.FromResult(new IssuedIdentityRefreshToken("unused", expiresAt));
 
         public Task<IdentityRefreshRotationResult> RotateAsync(
@@ -555,8 +712,9 @@ public sealed class IdentityUnitTests
             DateTimeOffset absoluteExpiresAt,
             DateTimeOffset nowUtc,
             int maxActiveSessions,
-            string? primaryDeviceId,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Guid? trustedDeviceId = null,
+            string? deviceName = null)
             => Task.FromResult(new IssuedIdentityRefreshToken("unused", expiresAt));
 
         public Task<IReadOnlyList<ActiveUserSessionSnapshot>> ListActiveSessionsAsync(
@@ -573,7 +731,6 @@ public sealed class IdentityUnitTests
         public Task<RevokeSecondarySessionStatus> RevokeSecondarySessionByFamilyAsync(
             Guid userId,
             Guid tokenFamilyId,
-            string? primaryDeviceId,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
@@ -582,10 +739,578 @@ public sealed class IdentityUnitTests
         public Task RevokeAllSecondarySessionsAsync(
             Guid userId,
             Guid? exceptFamilyId,
-            string? primaryDeviceId,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
             => Task.CompletedTask;
+
+        public Task RevokeByTrustedDeviceAsync(
+            Guid trustedDeviceId,
+            string reason,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public Task RevokeOtherDevicesSessionsAsync(
+            Guid userId,
+            Guid? currentTrustedDeviceId,
+            string? currentDeviceId,
+            string reason,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        public Task<HashSet<Guid>> GetActiveTrustedDeviceIdsAsync(
+            Guid userId,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult(new HashSet<Guid>());
+    }
+
+    [Fact]
+    public async Task AdminUserManagementHandler_ListUsersAsync_ForwardsVerificationStatusAndReturnsSegmentCounts()
+    {
+        var repo = new FakeIdentityUserAdminRepository();
+        var handler = new AdminUserManagementHandler(
+            repo,
+            new FakeIdentityRefreshTokenRepository(),
+            new PhoneNumberValidator(),
+            new FakeStaffAuditWriter(),
+            TimeProvider.System);
+
+        var result = await handler.ListUsersAsync(
+            search: "خالد",
+            role: "SHIPPER",
+            globalStatus: null,
+            page: 0,
+            pageSize: 500,
+            ct: TestContext.Current.CancellationToken,
+            segment: "new",
+            verificationStatus: "REJECTED");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("خالد", repo.LastSearch);
+        Assert.Equal("SHIPPER", repo.LastRole);
+        Assert.Equal("new", repo.LastSegment);
+        Assert.Equal("REJECTED", repo.LastVerificationStatus);
+        Assert.Equal(1, repo.LastPage);
+        Assert.Equal(100, repo.LastPageSize);
+        Assert.Equal(new AdminIdentitySegmentCountsDto(2, 3, 1, 1, 4), result.Value.SegmentCounts);
+    }
+
+    [Fact]
+    public async Task AdminUserManagementHandler_LockUserAsync_RejectsPastOrCurrentLockedUntil()
+    {
+        var repo = new FakeIdentityUserAdminRepository();
+        var handler = new AdminUserManagementHandler(
+            repo,
+            new FakeIdentityRefreshTokenRepository(),
+            new PhoneNumberValidator(),
+            new FakeStaffAuditWriter(),
+            TimeProvider.System);
+
+        var pastUntil = DateTimeOffset.UtcNow.AddMinutes(-5);
+        var result = await handler.LockUserAsync(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "1",
+            pastUntil,
+            "Locking for policy violation",
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorKind.Validation, result.Error.Kind);
+        Assert.Equal(IdentityErrors.AdminUsersLockInvalidUntil, result.Error.Code);
+    }
+
+    [Fact]
+    public async Task AdminUserManagementHandler_ChangePhoneAsync_IncludesOldAndNewPhoneInAuditReason()
+    {
+        var repo = new FakeIdentityUserAdminRepository { OldPhoneToReturn = "+967770000001" };
+        var auditWriter = new FakeStaffAuditWriter();
+        var handler = new AdminUserManagementHandler(
+            repo,
+            new FakeIdentityRefreshTokenRepository(),
+            new PhoneNumberValidator(),
+            auditWriter,
+            TimeProvider.System);
+
+        var result = await handler.ChangePhoneAsync(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "1",
+            "+967",
+            "770000002",
+            "Verified user request",
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(auditWriter.LastEntry);
+        Assert.Contains("Verified user request", auditWriter.LastEntry!.Reason);
+        Assert.Contains("+967770000001", auditWriter.LastEntry.Reason);
+        Assert.Contains("+967770000002", auditWriter.LastEntry.Reason);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("abcd")]
+    public async Task AdminSessionAndSupportHandler_RequiresMinLengthReason(string? reason)
+    {
+        var handler = new AdminSessionAndSupportHandler(
+            new FakeIdentitySessionAdminRepository(),
+            new FakeStaffAuditWriter(),
+            TimeProvider.System);
+        var ct = TestContext.Current.CancellationToken;
+        var staffId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var familyId = Guid.NewGuid();
+
+        var r1 = await handler.RevokeSessionAsync(staffId, userId, familyId, reason, ct);
+        var r2 = await handler.RevokeAllSessionsAsync(staffId, userId, reason, ct);
+        var r3 = await handler.ResetOtpRateLimitAsync(staffId, userId, reason, ct);
+
+        Assert.All(new[] { r1, r2, r3 }, r =>
+        {
+            Assert.True(r.IsFailure);
+            Assert.Equal(ErrorKind.Validation, r.Error.Kind);
+            Assert.Equal(IdentityErrors.AdminUsersReasonRequired, r.Error.Code);
+        });
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("abcd")]
+    public async Task AdminDeletionAndCatalogHandler_RejectDeletionRequestAsync_RequiresMinLengthReason(string? reason)
+    {
+        var handler = new AdminDeletionAndCatalogHandler(
+            new FakeAccountDeletionAdminRepository(),
+            new FakeIdentityCatalogAdminRepository(),
+            new FakeStaffAuditWriter(),
+            TimeProvider.System);
+
+        var result = await handler.RejectDeletionRequestAsync(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "1",
+            reason,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorKind.Validation, result.Error.Kind);
+        Assert.Equal(IdentityErrors.AdminUsersReasonRequired, result.Error.Code);
+    }
+
+    [Fact]
+    public async Task AdminDeletionAndCatalogHandler_ListDeletionRequestsAsync_ForwardsSearchAndReturnsTabCounts()
+    {
+        var repo = new FakeAccountDeletionAdminRepository();
+        var handler = new AdminDeletionAndCatalogHandler(
+            repo,
+            new FakeIdentityCatalogAdminRepository(),
+            new FakeStaffAuditWriter(),
+            TimeProvider.System);
+
+        var result = await handler.ListDeletionRequestsAsync(
+            "770123",
+            "PENDING",
+            2,
+            15,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("770123", repo.LastSearch);
+        Assert.Equal("PENDING", repo.LastStatus);
+        Assert.Equal(2, result.Value.Page);
+        Assert.Equal(15, result.Value.PageSize);
+        Assert.Equal(3, result.Value.PendingCount);
+        Assert.Equal(7, result.Value.HistoryCount);
+    }
+
+    [Fact]
+    public void AdminUserSessionItemDto_SupportsOptionalUserAgentWithNullDefault()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var familyId = Guid.NewGuid();
+
+        var withoutUserAgent = new AdminUserSessionItemDto(
+            familyId,
+            "WEB",
+            "dev-1",
+            "SHIPPER_WEB",
+            "127.0.0.1",
+            now,
+            now.AddDays(7),
+            null,
+            null,
+            true);
+
+        var withUserAgent = new AdminUserSessionItemDto(
+            familyId,
+            "WEB",
+            "dev-1",
+            "SHIPPER_WEB",
+            "127.0.0.1",
+            now,
+            now.AddDays(7),
+            null,
+            null,
+            true,
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+
+        Assert.Null(withoutUserAgent.UserAgent);
+        Assert.Equal("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", withUserAgent.UserAgent);
+    }
+
+    private sealed class FakeStaffAuditWriter : IStaffAuditWriter
+    {
+        public StaffAuditEntry? LastEntry { get; private set; }
+
+        public Task WriteAsync(StaffAuditEntry entry, CancellationToken cancellationToken)
+        {
+            LastEntry = entry;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeAccountDeletionAdminRepository : IAccountDeletionAdminRepository
+    {
+        public string? LastSearch { get; private set; }
+        public string? LastStatus { get; private set; }
+
+        public Task<AdminDeletionRequestsPageDto> ListDeletionRequestsAsync(
+            string? search,
+            string? status,
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken)
+        {
+            LastSearch = search;
+            LastStatus = status;
+            return Task.FromResult(new AdminDeletionRequestsPageDto(
+                Array.Empty<AdminDeletionRequestItemDto>(),
+                page,
+                pageSize,
+                0,
+                3,
+                7));
+        }
+
+        public Task<Result> RejectDeletionRequestAsync(
+            Guid requestId,
+            Guid staffId,
+            uint expectedRowVersion,
+            string reason,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<Result> ApproveDeletionRequestAsync(
+            Guid requestId,
+            Guid staffId,
+            uint expectedRowVersion,
+            string? note,
+            DateTimeOffset nowUtc,
+            CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+    }
+
+    private sealed class FakeIdentityCatalogAdminRepository : IIdentityCatalogAdminRepository
+    {
+        public Task<IReadOnlyList<AdminPortalCatalogItemDto>> ListPortalsAsync(CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<AdminPortalCatalogItemDto>>(Array.Empty<AdminPortalCatalogItemDto>());
+
+        public Task<Result> TogglePortalAsync(string portalCode, uint expectedRowVersion, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<AdminPagedResult<AdminNationalityCatalogItemDto>> ListNationalitiesAsync(int page, int pageSize, CancellationToken cancellationToken)
+            => Task.FromResult(new AdminPagedResult<AdminNationalityCatalogItemDto>(Array.Empty<AdminNationalityCatalogItemDto>(), page, pageSize, 0));
+
+        public Task<Result<string>> CreateNationalityAsync(string code, string nameAr, string nameEn, CancellationToken cancellationToken)
+            => Task.FromResult(Result<string>.Success(code));
+
+        public Task<Result> UpdateNationalityAsync(string code, uint expectedRowVersion, string nameAr, string nameEn, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<Result> ToggleNationalityAsync(string code, uint expectedRowVersion, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<AdminPagedResult<AdminTermsVersionItemDto>> ListTermsAsync(string? targetRole, int page, int pageSize, CancellationToken cancellationToken)
+            => Task.FromResult(new AdminPagedResult<AdminTermsVersionItemDto>(Array.Empty<AdminTermsVersionItemDto>(), page, pageSize, 0));
+
+        public Task<Result<Guid>> PublishTermsAsync(string targetRole, string versionCode, string titleAr, string titleEn, string contentAr, string contentEn, Guid staffId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result<Guid>.Success(Guid.NewGuid()));
+    }
+
+    private sealed class FakeIdentitySessionAdminRepository : IIdentitySessionAdminRepository
+    {
+        public Task<AdminPagedResult<AdminUserSessionItemDto>> ListUserSessionsAsync(Guid userId, string? filter, int page, int pageSize, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(new AdminPagedResult<AdminUserSessionItemDto>(Array.Empty<AdminUserSessionItemDto>(), page, pageSize, 0));
+
+        public Task<Result> RevokeSessionAsync(Guid userId, Guid tokenFamilyId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<Result> RevokeAllSessionsAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<AdminPagedResult<AdminOtpLogItemDto>> ListOtpLogsAsync(Guid userId, string? purpose, int page, int pageSize, CancellationToken cancellationToken)
+            => Task.FromResult(new AdminPagedResult<AdminOtpLogItemDto>(Array.Empty<AdminOtpLogItemDto>(), page, pageSize, 0));
+
+        public Task<Result> ResetOtpRateLimitAsync(Guid userId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<AdminPagedResult<AdminUserTermsAcceptanceItemDto>> ListTermsAcceptancesAsync(Guid userId, int page, int pageSize, CancellationToken cancellationToken)
+            => Task.FromResult(new AdminPagedResult<AdminUserTermsAcceptanceItemDto>(Array.Empty<AdminUserTermsAcceptanceItemDto>(), page, pageSize, 0));
+    }
+
+    private sealed class FakeIdentityUserAdminRepository : IIdentityUserAdminRepository
+    {
+        public string OldPhoneToReturn { get; init; } = "+967770000000";
+        public string? LastSearch { get; private set; }
+        public string? LastRole { get; private set; }
+        public string? LastSegment { get; private set; }
+        public string? LastVerificationStatus { get; private set; }
+        public int LastPage { get; private set; }
+        public int LastPageSize { get; private set; }
+
+        public Task<AdminIdentityUsersPageDto> ListUsersAsync(
+            string? search,
+            string? role,
+            string? globalStatus,
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken,
+            string? segment = null,
+            string? verificationStatus = null)
+        {
+            LastSearch = search;
+            LastRole = role;
+            LastSegment = segment;
+            LastVerificationStatus = verificationStatus;
+            LastPage = page;
+            LastPageSize = pageSize;
+            return Task.FromResult(new AdminIdentityUsersPageDto(
+                Array.Empty<AdminIdentityUserListItemDto>(),
+                page,
+                pageSize,
+                0,
+                new AdminIdentitySegmentCountsDto(2, 3, 1, 1, 4)));
+        }
+
+        public Task<AdminIdentityUserDetailDto?> GetUserDetailAsync(Guid userId, CancellationToken cancellationToken)
+            => Task.FromResult<AdminIdentityUserDetailDto?>(null);
+
+        public Task<Result> LockUserAsync(Guid userId, uint expectedRowVersion, DateTimeOffset? lockedUntil, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<Result> UnlockUserAsync(Guid userId, uint expectedRowVersion, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<Result> ResetLoginLockoutAsync(Guid userId, uint expectedRowVersion, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<Result> BanUserAsync(Guid userId, uint expectedRowVersion, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<Result> UnbanUserAsync(Guid userId, uint expectedRowVersion, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<Result<string>> ChangePhoneAsync(Guid userId, uint expectedRowVersion, string countryCode, string phoneNumber, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success(OldPhoneToReturn));
+
+        public Task<Result> SuspendPortalAccountAsync(Guid userId, Guid accountId, uint expectedRowVersion, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<Result> UnsuspendPortalAccountAsync(Guid userId, Guid accountId, uint expectedRowVersion, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<Result> RevokePortalAccountAsync(Guid userId, Guid accountId, uint expectedRowVersion, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+
+        public Task<Result> RestorePortalAccountAsync(Guid userId, Guid accountId, uint expectedRowVersion, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success());
+    }
+
+    [Fact]
+    public async Task OtpChallengeDispatcher_WhenRateLimitReset_UnblocksHourlyCapAndCooldown()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var baseNow = new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero);
+        var timeProvider = new MutableTestTimeProvider(baseNow);
+        var repo = new InMemoryOtpRegistrationRepository();
+        var policy = new OtpPolicy(
+            CodeLength: 6,
+            ExpirySeconds: 300,
+            MaxAttempts: 5,
+            ResendCooldownSeconds: 60,
+            MaxRequestsPerHour: 3,
+            SetupTokenMinutes: 15,
+            DeliveryProvider: OtpDeliveryProviderNames.DevPreview,
+            DevPreviewEnabled: true,
+            SmsBrandAr: "حمولة",
+            SmsBrandEn: "Hamoola",
+            SmsTemplateAr: "رمزك {code}",
+            SmsTemplateEn: "Code {code}",
+            GatewayBaseUrl: null,
+            GatewayTimeoutSeconds: 10);
+
+        var dispatcher = new OtpChallengeDispatcher(
+            repo,
+            new StubOtpPolicyProvider(policy),
+            new StubOtpCodeGenerator(),
+            new StubOtpDeliverySender(),
+            timeProvider);
+
+        var userId = Guid.NewGuid();
+        for (var i = 0; i < policy.MaxRequestsPerHour; i++)
+        {
+            var res = await dispatcher.IssueAndSendAsync(
+                userId,
+                "SHIPPER_WEB",
+                "+967",
+                "770000123",
+                OtpPurpose.Registration,
+                "ar",
+                (otp, token) => repo.SaveOtpChallengeAsync(otp, token),
+                ct);
+            Assert.True(res.IsSuccess);
+            timeProvider.Advance(TimeSpan.FromSeconds(policy.ResendCooldownSeconds + 1));
+        }
+
+        // Now hourly cap is reached even after cooldown
+        var blockedByHourlyCap = await dispatcher.IssueAndSendAsync(
+            userId,
+            "SHIPPER_WEB",
+            "+967",
+            "770000123",
+            OtpPurpose.Registration,
+            "ar",
+            (otp, token) => repo.SaveOtpChallengeAsync(otp, token),
+            ct);
+        Assert.True(blockedByHourlyCap.IsFailure);
+        Assert.Equal(ErrorKind.TooManyRequests, blockedByHourlyCap.Error.Kind);
+        Assert.Equal(IdentityErrors.OtpResendRateLimitExceeded, blockedByHourlyCap.Error.Code);
+
+        // Reset rate limit at current time -> unblocks hourly cap immediately
+        repo.ResetAt = timeProvider.GetUtcNow();
+        var afterReset = await dispatcher.IssueAndSendAsync(
+            userId,
+            "SHIPPER_WEB",
+            "+967",
+            "770000123",
+            OtpPurpose.Registration,
+            "ar",
+            (otp, token) => repo.SaveOtpChallengeAsync(otp, token),
+            ct);
+        Assert.True(afterReset.IsSuccess);
+
+        // Immediately issuing another OTP (within 60s) hits cooldown
+        var blockedByCooldown = await dispatcher.IssueAndSendAsync(
+            userId,
+            "SHIPPER_WEB",
+            "+967",
+            "770000123",
+            OtpPurpose.Registration,
+            "ar",
+            (otp, token) => repo.SaveOtpChallengeAsync(otp, token),
+            ct);
+        Assert.True(blockedByCooldown.IsFailure);
+        Assert.Equal(IdentityErrors.OtpResendCooldownActive, blockedByCooldown.Error.Code);
+
+        // Reset rate limit 1 second later -> unblocks 60s cooldown too
+        timeProvider.Advance(TimeSpan.FromSeconds(1));
+        repo.ResetAt = timeProvider.GetUtcNow();
+        var afterCooldownReset = await dispatcher.IssueAndSendAsync(
+            userId,
+            "SHIPPER_WEB",
+            "+967",
+            "770000123",
+            OtpPurpose.Registration,
+            "ar",
+            (otp, token) => repo.SaveOtpChallengeAsync(otp, token),
+            ct);
+        Assert.True(afterCooldownReset.IsSuccess);
+    }
+
+    private sealed class MutableTestTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        private DateTimeOffset _utcNow = utcNow;
+        public override DateTimeOffset GetUtcNow() => _utcNow;
+        public void Advance(TimeSpan delta) => _utcNow = _utcNow.Add(delta);
+    }
+
+    private sealed class StubOtpPolicyProvider(OtpPolicy policy) : IOtpPolicyProvider
+    {
+        public Task<OtpPolicy> GetPolicyAsync(CancellationToken cancellationToken) => Task.FromResult(policy);
+    }
+
+    private sealed class StubGatewaySettingsReader(IReadOnlyDictionary<string, string> smsGatewayValues) : ISystemSettingsReader
+    {
+        public Task<string?> GetRawValueAsync(string key, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+        public Task<int> GetInt32Async(string key, int fallback, CancellationToken cancellationToken) => Task.FromResult(fallback);
+        public Task<IReadOnlyDictionary<string, string>> GetCategoryValuesAsync(string category, CancellationToken cancellationToken)
+            => Task.FromResult(category == "SMS_GATEWAY" ? smsGatewayValues : new Dictionary<string, string>());
+    }
+
+    private sealed class StubOtpCodeGenerator : IOtpCodeGenerator
+    {
+        public string GenerateNumericCode(int length) => new('1', length);
+        public string ComputeHash(Guid otpId, string code) => $"hash:{otpId}:{code}";
+        public bool VerifyHash(Guid otpId, string providedCode, string expectedHash) => expectedHash == ComputeHash(otpId, providedCode);
+    }
+
+    private sealed class StubOtpDeliverySender : IOtpDeliverySender
+    {
+        public Task<Result<OtpDeliveryResult>> SendAsync(OtpDeliveryMessage message, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success(new OtpDeliveryResult(message.Code)));
+    }
+
+    private sealed class InMemoryOtpRegistrationRepository : IRegistrationRepository
+    {
+        private readonly List<OtpVerification> _otps = [];
+        public DateTimeOffset? ResetAt { get; set; }
+
+        public Task<Portal?> GetActiveTransactionalPortalAsync(string portalCode, CancellationToken cancellationToken) => throw new NotImplementedException();
+        public Task<TermsVersion?> GetActiveTermsByIdAsync(Guid termsVersionId, CancellationToken cancellationToken) => throw new NotImplementedException();
+        public Task<User?> FindUserByPhoneAsync(string countryCode, string phoneNumber, CancellationToken cancellationToken) => throw new NotImplementedException();
+        public Task<UserPortalAccount?> GetPortalAccountByUserIdAsync(Guid userId, CancellationToken cancellationToken) => throw new NotImplementedException();
+        public Task<bool> HasTermsAcceptanceAsync(Guid userId, Guid termsVersionId, CancellationToken cancellationToken) => throw new NotImplementedException();
+
+        public Task<OtpVerification?> GetLatestOpenOtpAsync(string countryCode, string phoneNumber, string portalCode, OtpPurpose purpose, CancellationToken cancellationToken)
+        {
+            var query = _otps.Where(x => x.CountryCode == countryCode && x.PhoneNumber == phoneNumber && x.PortalCode == portalCode && x.Purpose == purpose && x.VerifiedAt == null);
+            if (ResetAt.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt >= ResetAt.Value);
+            }
+            return Task.FromResult(query.OrderByDescending(x => x.CreatedAt).FirstOrDefault());
+        }
+
+        public Task<int> CountRecentOtpRequestsAsync(string countryCode, string phoneNumber, DateTimeOffset sinceUtc, CancellationToken cancellationToken)
+        {
+            var effectiveSince = ResetAt.HasValue && ResetAt.Value > sinceUtc ? ResetAt.Value : sinceUtc;
+            return Task.FromResult(_otps.Count(x => x.CountryCode == countryCode && x.PhoneNumber == phoneNumber && x.CreatedAt >= effectiveSince));
+        }
+
+        public Task<bool> HasActiveUnverifiedOtpAsync(string countryCode, string phoneNumber, DateTimeOffset nowUtc, CancellationToken cancellationToken) => throw new NotImplementedException();
+        public Task DeleteUnverifiedOrphanUserAsync(Guid userId, CancellationToken cancellationToken) => throw new NotImplementedException();
+        public Task SaveRegistrationAndOtpAsync(User user, UserPortalAccount? newAccount, UserTermsAcceptance? newAcceptance, OtpVerification otp, bool isNewUser, CancellationToken cancellationToken) => throw new NotImplementedException();
+
+        public Task SaveOtpChallengeAsync(OtpVerification otp, CancellationToken cancellationToken)
+        {
+            _otps.Add(otp);
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteOtpChallengeAsync(Guid otpId, CancellationToken cancellationToken)
+        {
+            _otps.RemoveAll(x => x.Id == otpId);
+            return Task.CompletedTask;
+        }
+
+        public Task<OtpVerificationOutcome> VerifyLatestOtpAtomicAsync(string countryCode, string phoneNumber, string portalCode, OtpPurpose purpose, string providedCode, int maxAttempts, DateTimeOffset nowUtc, Func<Guid, string, string, bool> verifyHash, CancellationToken cancellationToken) => throw new NotImplementedException();
     }
 }

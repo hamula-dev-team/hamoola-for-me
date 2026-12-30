@@ -1,10 +1,12 @@
-import { SearchableSelect } from '../ui/SearchableSelect.tsx';
 import { useTranslation } from 'react-i18next';
-import type { AdminPortalRole } from '../../auth/adminSessionContext.ts';
+import type { AdminPortalRole } from '../../admin/types.ts';
 import type { AdminNavGroup } from '../../config/navigationMap.ts';
 import { getModKeySymbol } from '../../keyboard/keyboardUtils.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
+import { SearchableSelect } from '../ui/SearchableSelect.tsx';
 import { AdminSidebarNav } from './AdminSidebarNav.tsx';
+
+const ALL_ROLES: AdminPortalRole[] = ['Admin', 'FinanceAdmin', 'SuperAdmin'];
 
 export interface AdminSidebarProps {
   isExpanded: boolean;
@@ -23,12 +25,6 @@ export interface AdminSidebarProps {
   onItemSelect: () => void;
 }
 
-const ALL_ROLES: AdminPortalRole[] = ['Admin', 'FinanceAdmin', 'SuperAdmin'];
-
-/**
- * Full sidebar anatomy supporting Mini (72px centered icons), Hover-Overlay (260px),
- * and Pinned-Push (260px) states with smooth width/opacity transitions and header Pin toggle.
- */
 export function AdminSidebar({
   isExpanded,
   isPinned,
@@ -146,7 +142,7 @@ export function AdminSidebar({
       <div className="border-t border-line-subtle p-3">
         {isExpanded ? (
           <>
-            {showRoleSwitcher && onChangeRole && (
+            {showRoleSwitcher && onChangeRole ? (
               <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3">
                 <p className="truncate text-[11px] font-semibold text-ink-muted">
                   {t('roles.switchRoleLabel')}
@@ -166,6 +162,17 @@ export function AdminSidebar({
                   ))}
                 </SearchableSelect>
               </div>
+            ) : (
+              showRoleSwitcher && (
+                <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3">
+                  <p className="truncate text-[11px] font-semibold text-ink-muted">
+                    {t('roles.switchRoleLabel')}
+                  </p>
+                  <p className="mt-1 truncate text-[12.5px] font-bold text-ink">
+                    {t(`roles.${role}`)}
+                  </p>
+                </div>
+              )
             )}
 
             <button

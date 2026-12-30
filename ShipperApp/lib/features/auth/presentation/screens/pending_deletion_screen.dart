@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,6 +10,7 @@ import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/core/utils/command.dart';
 import 'package:shipper_app/features/auth/data/auth_repository.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/auth_header_row.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 /// Standalone gate shown when the user's account is in PENDING_DELETION state.
 class PendingDeletionScreen extends StatefulWidget {
@@ -36,6 +35,7 @@ class _PendingDeletionScreenState extends State<PendingDeletionScreen> {
   Future<void> _cancelDeletion() async {
     if (_isCancelling) return;
     setState(() => _isCancelling = true);
+    widget.sessionController.setActiveWork(true);
     try {
       final result = await widget.authRepository.cancelAccountDeletion(
         languageCode: widget.localeController.locale.languageCode,
@@ -48,31 +48,42 @@ class _PendingDeletionScreenState extends State<PendingDeletionScreen> {
           if (!mounted) return;
           context.go('/home');
         case final Failure<void> failure:
-          final msg = resolveAuthFailureMessage(context.l10n, failure);
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(msg)));
+          if (failure.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, failure),
+            );
+          }
       }
     } finally {
+      widget.sessionController.setActiveWork(false);
       if (mounted) {
         setState(() => _isCancelling = false);
       }
     }
   }
 
-  void _signOut() {
-    unawaited(widget.sessionController.signOut());
+  Future<void> _signOut() async {
+    if (_isCancelling) return;
+    await widget.sessionController.signOut();
+    if (!mounted) return;
     context.go('/login');
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
 
     return PopScope(
       canPop: true,
       child: Scaffold(
-        backgroundColor: ShipperColors.background,
+        backgroundColor: sem.canvas,
         body: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsetsDirectional.symmetric(
@@ -100,15 +111,15 @@ class _PendingDeletionScreenState extends State<PendingDeletionScreen> {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: ShipperColors.amberBadgeBg,
+                          color: sem.warningBg,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           l10n.screenPendingDeletionBadge,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: ShipperColors.accentOrange,
+                            color: sem.warning,
                           ),
                         ),
                       ),
@@ -118,14 +129,14 @@ class _PendingDeletionScreenState extends State<PendingDeletionScreen> {
                       l10n.screenPendingDeletionTitle,
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w800,
-                            color: ShipperColors.textPrimary,
+                            color: sem.textPrimary,
                           ),
                     ),
                     const SizedBox(height: 10),
                     Text(
                       l10n.screenPendingDeletionSubtitle,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: ShipperColors.textSecondary,
+                            color: sem.textSecondary,
                             height: 1.5,
                           ),
                     ),
@@ -135,18 +146,27 @@ class _PendingDeletionScreenState extends State<PendingDeletionScreen> {
                       child: ElevatedButton.icon(
                         onPressed: _isCancelling ? null : _cancelDeletion,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: ShipperColors.primary,
-                          foregroundColor: Colors.white,
+                          backgroundColor: sem.primary,
+                          foregroundColor: onPrimary,
                           shape: RoundedRectangleBorder(
                             borderRadius:
                                 BorderRadius.circular(ShipperRadii.button),
                           ),
                         ),
-                        icon: const AppIcon(
-                          AppIconName.check,
-                          size: AppIconSize.sm,
-                          color: Colors.white,
-                        ),
+                        icon: _isCancelling
+                            ? SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: onPrimary,
+                                ),
+                              )
+                            : AppIcon(
+                                AppIconName.check,
+                                size: AppIconSize.sm,
+                                color: onPrimary,
+                              ),
                         label: Text(l10n.screenPendingDeletionCancelBtn),
                       ),
                     ),
@@ -154,21 +174,21 @@ class _PendingDeletionScreenState extends State<PendingDeletionScreen> {
                     SizedBox(
                       height: ShipperSizes.ctaHeight,
                       child: OutlinedButton.icon(
-                        onPressed: _signOut,
+                        onPressed: _isCancelling ? null : _signOut,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: ShipperColors.textPrimary,
-                          side: const BorderSide(
-                            color: ShipperColors.borderDefault,
+                          foregroundColor: sem.textPrimary,
+                          side: BorderSide(
+                            color: sem.borderDefault,
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius:
                                 BorderRadius.circular(ShipperRadii.button),
                           ),
                         ),
-                        icon: const AppIcon(
+                        icon: AppIcon(
                           AppIconName.logOut,
                           size: AppIconSize.sm,
-                          color: ShipperColors.textPrimary,
+                          color: sem.textPrimary,
                           matchTextDirection: true,
                         ),
                         label: Text(l10n.screenPendingDeletionSignOutBtn),

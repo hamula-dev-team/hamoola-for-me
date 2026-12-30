@@ -60,6 +60,11 @@ internal sealed class ArabNationalityConfiguration : IEntityTypeConfiguration<Ar
             .HasDefaultValue(true)
             .IsRequired();
 
+        builder.Property(x => x.RowVersion)
+            .HasColumnName("xmin")
+            .HasColumnType("xid")
+            .IsRowVersion();
+
         builder.HasIndex(x => x.NameAr).IsUnique().HasDatabaseName("uq_arab_nationalities_name_ar");
         builder.HasIndex(x => x.NameEn).IsUnique().HasDatabaseName("uq_arab_nationalities_name_en");
         builder.HasIndex(x => x.DialCode)

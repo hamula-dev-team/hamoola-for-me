@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Staff.Application.Abstractions;
 using Hamoola.Modules.Staff.Domain;
@@ -12,7 +13,8 @@ public sealed record CreateDepartmentCommand(
     string DefaultRoleNameAr,
     string DefaultRoleNameEn,
     IReadOnlyList<string>? PermissionCodes,
-    Guid ActorStaffId);
+    Guid ActorStaffId,
+    string? RowVersion = null);
 
 public sealed record UpdateDepartmentCommand(
     string DepartmentCode,
@@ -22,7 +24,8 @@ public sealed record UpdateDepartmentCommand(
     string DefaultRoleNameAr,
     string DefaultRoleNameEn,
     IReadOnlyList<string>? PermissionCodes,
-    Guid ActorStaffId);
+    Guid ActorStaffId,
+    string? RowVersion = null);
 
 public sealed record UpdatePermissionCommand(
     string PermissionCode,
@@ -30,7 +33,8 @@ public sealed record UpdatePermissionCommand(
     string NameEn,
     string DepartmentCode,
     bool IsActive,
-    Guid ActorStaffId);
+    Guid ActorStaffId,
+    string? RowVersion = null);
 
 public sealed record CreateRoleCommand(
     string? Code,
@@ -38,7 +42,8 @@ public sealed record CreateRoleCommand(
     string NameAr,
     string NameEn,
     IReadOnlyList<string>? PermissionCodes,
-    Guid ActorStaffId);
+    Guid ActorStaffId,
+    string? RowVersion = null);
 
 public sealed record UpdateRoleCommand(
     string RoleCode,
@@ -46,7 +51,8 @@ public sealed record UpdateRoleCommand(
     string NameEn,
     bool IsActive,
     IReadOnlyList<string>? PermissionCodes,
-    Guid ActorStaffId);
+    Guid ActorStaffId,
+    string? RowVersion = null);
 
 public sealed partial class CreateDepartmentHandler(
     IRbacManagementRepository repository,
@@ -78,8 +84,9 @@ public sealed partial class CreateDepartmentHandler(
         }
 
         var rawCode = command.Code?.Trim().ToUpperInvariant();
+        _ = timeProvider;
         var deptCode = string.IsNullOrWhiteSpace(rawCode)
-            ? $"DEPT_{timeProvider.GetUtcNow().ToUnixTimeMilliseconds().ToString()[^8..]}"
+            ? $"DEPT_{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}"
             : rawCode;
 
         if (!CodeRegex().IsMatch(deptCode))
@@ -149,7 +156,8 @@ public sealed class UpdateDepartmentHandler(IRbacManagementRepository repository
                 roleNameAr,
                 roleNameEn,
                 perms,
-                command.ActorStaffId),
+                command.ActorStaffId,
+                command.RowVersion),
             cancellationToken);
     }
 }
@@ -178,6 +186,11 @@ public sealed class UpdatePermissionHandler(IRbacManagementRepository repository
             return Result.Failure<AdminPermissionCatalogDto>(DomainError.Validation(StaffErrors.RbacPermissionInvalidInput));
         }
 
+        if (!RowVersionToken.TryParse(command.RowVersion, out var expectedXmin))
+        {
+            return Result.Failure<AdminPermissionCatalogDto>(DomainError.Conflict("Common.Concurrency.InvalidToken"));
+        }
+
         return await repository.UpdatePermissionAsync(
             new UpdatePermissionPersistenceRequest(
                 permCode,
@@ -185,7 +198,8 @@ public sealed class UpdatePermissionHandler(IRbacManagementRepository repository
                 nameEn,
                 deptCode,
                 command.IsActive,
-                command.ActorStaffId),
+                command.ActorStaffId,
+                RowVersionToken.Format(expectedXmin)),
             cancellationToken);
     }
 }
@@ -218,8 +232,9 @@ public sealed partial class CreateRoleHandler(
         }
 
         var rawCode = command.Code?.Trim().ToUpperInvariant();
+        _ = timeProvider;
         var roleCode = string.IsNullOrWhiteSpace(rawCode)
-            ? $"{deptCode[..Math.Min(deptCode.Length, 16)]}_ROLE_{timeProvider.GetUtcNow().ToUnixTimeMilliseconds().ToString()[^6..]}"
+            ? $"{deptCode[..Math.Min(deptCode.Length, 16)]}_ROLE_{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}"
             : rawCode;
 
         if (!RoleCodeRegex().IsMatch(roleCode))
@@ -268,7 +283,7 @@ public sealed class UpdateRoleHandler(IRbacManagementRepository repository)
             .ToArray();
 
         return await repository.UpdateRoleAsync(
-            new UpdateRolePersistenceRequest(roleCode, nameAr, nameEn, command.IsActive, perms, command.ActorStaffId),
+            new UpdateRolePersistenceRequest(roleCode, nameAr, nameEn, command.IsActive, perms, command.ActorStaffId, command.RowVersion),
             cancellationToken);
     }
 }

@@ -99,16 +99,7 @@ class _SessionExpiredReauthSheetState extends State<SessionExpiredReauthSheet> {
         password: _passwordController.text,
       );
       if (!mounted) return;
-      final l10n = context.l10n;
       Navigator.of(context).pop();
-      ScaffoldMessenger.maybeOf(context)
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            backgroundColor: DriverColors.success,
-            content: Text(l10n.reauthSheetSuccessMessage),
-          ),
-        );
     } on AuthSubmissionException catch (error) {
       if (!mounted) return;
       setState(() {

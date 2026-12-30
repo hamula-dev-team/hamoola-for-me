@@ -37,6 +37,8 @@ public static class BuildingBlocksExtensions
         services.AddSingleton<IHamoolaJwtIssuer, HamoolaJwtIssuer>();
         services.AddSingleton<IFileStorageService, LocalDiskFileStorageService>();
         services.TryAddSingleton<IVerificationQueueRealtimeNotifier, NullVerificationQueueRealtimeNotifier>();
+        services.TryAddScoped<IVerificationOperationalEligibilityReader, PermissiveVerificationOperationalEligibilityReader>();
+        services.TryAddScoped<IVerificationUserNotifier, NullVerificationUserNotifier>();
 
         services.AddOptions<FileStorageOptions>()
             .Bind(configuration.GetSection(FileStorageOptions.SectionName))
@@ -57,6 +59,11 @@ public static class BuildingBlocksExtensions
 
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<RateLimitingOptions>()
+            .Bind(configuration.GetSection(RateLimitingOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 

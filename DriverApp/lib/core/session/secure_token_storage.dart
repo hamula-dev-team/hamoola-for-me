@@ -18,6 +18,7 @@ class StoredAuthSession {
     this.fullName,
     this.countryCode,
     this.phoneNumber,
+    this.globalStatus,
     this.verificationStatus,
   });
 
@@ -30,6 +31,7 @@ class StoredAuthSession {
   final String? fullName;
   final String? countryCode;
   final String? phoneNumber;
+  final String? globalStatus;
   final String? verificationStatus;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -42,6 +44,7 @@ class StoredAuthSession {
         'fullName': fullName,
         'countryCode': countryCode,
         'phoneNumber': phoneNumber,
+        'globalStatus': globalStatus,
         'verificationStatus': verificationStatus,
       };
 
@@ -75,6 +78,7 @@ class StoredAuthSession {
         fullName: decoded['fullName'] as String?,
         countryCode: decoded['countryCode'] as String?,
         phoneNumber: decoded['phoneNumber'] as String?,
+        globalStatus: decoded['globalStatus'] as String?,
         verificationStatus: decoded['verificationStatus'] as String?,
       );
     } catch (_) {

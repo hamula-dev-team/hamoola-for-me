@@ -63,58 +63,8 @@ public sealed class PickVerificationRequestHandler(
     }
 }
 
-public sealed class SaveVerificationReviewDraftHandler(
-    IVerificationQueueRepository repository,
-    IIdentityReader identityReader,
-    IStaffSummaryReader staffSummaryReader,
-    TimeProvider timeProvider)
-{
-    public async Task<Result<AdminVerificationRequestDto>> HandleAsync(
-        SaveVerificationReviewDraftCommand command,
-        bool canManageQueue,
-        CancellationToken cancellationToken)
-    {
-        if (command.RequestId == Guid.Empty || command.StaffId == Guid.Empty)
-        {
-            return Result.Failure<AdminVerificationRequestDto>(DomainError.Validation(VerificationErrors.AdminQueueSaveDraftInvalidData));
-        }
-
-        var outcome = await repository.SaveReviewDraftAtomicAsync(
-            command.RequestId,
-            command.StaffId,
-            command.AssignmentVersion,
-            command.DraftData,
-            command.Notes,
-            cancellationToken);
-
-        if (!outcome.Succeeded || outcome.Request is null)
-        {
-            return Result.Failure<AdminVerificationRequestDto>(outcome.ErrorCode switch
-            {
-                VerificationErrors.AdminQueueNotFound => DomainError.NotFound(VerificationErrors.AdminQueueNotFound),
-                VerificationErrors.AdminQueueSaveDraftAssignmentStale => DomainError.Conflict(VerificationErrors.AdminQueueSaveDraftAssignmentStale),
-                VerificationErrors.AdminQueueSaveDraftInvalidData => DomainError.Validation(VerificationErrors.AdminQueueSaveDraftInvalidData),
-                _ => DomainError.Conflict(VerificationErrors.AdminQueueSaveDraftInvalidStatus)
-            });
-        }
-
-        var staffMap = await staffSummaryReader.GetStaffDisplaySummariesByIdsAsync([command.StaffId], cancellationToken);
-        var dto = await AdminVerificationDtoMapper.MapSingleAsync(
-            outcome.Request,
-            identityReader,
-            staffMap,
-            command.StaffId,
-            canManageQueue,
-            timeProvider.GetUtcNow(),
-            cancellationToken);
-
-        return Result.Success(dto);
-    }
-}
-
 public sealed class ReturnVerificationRequestHandler(
     IVerificationQueueRepository repository,
-    ISystemSettingsReader settingsReader,
     IIdentityReader identityReader,
     TimeProvider timeProvider,
     IVerificationQueueRealtimeNotifier? queueNotifier = null)
@@ -134,16 +84,10 @@ public sealed class ReturnVerificationRequestHandler(
             return Result.Failure<AdminVerificationRequestDto>(DomainError.Forbidden(VerificationErrors.AdminQueueReturnForbidden));
         }
 
-        var cooldownMinutes = await QueuePolicyDefaults.ReadCooldownMinutesAsync(settingsReader, cancellationToken);
-
         var outcome = await repository.ReturnRequestToQueueAtomicAsync(
             command.RequestId,
             command.ActorStaffId,
             command.AssignmentVersion,
-            command.DraftData,
-            command.Notes,
-            command.VoluntaryClose,
-            cooldownMinutes,
             cancellationToken);
 
         if (!outcome.Succeeded || outcome.Request is null)
@@ -153,7 +97,6 @@ public sealed class ReturnVerificationRequestHandler(
                 VerificationErrors.AdminQueueNotFound => DomainError.NotFound(VerificationErrors.AdminQueueNotFound),
                 VerificationErrors.AdminQueueReturnForbidden => DomainError.Forbidden(VerificationErrors.AdminQueueReturnForbidden),
                 VerificationErrors.AdminQueueReturnAssignmentStale => DomainError.Conflict(VerificationErrors.AdminQueueReturnAssignmentStale),
-                VerificationErrors.AdminQueueSaveDraftInvalidData => DomainError.Validation(VerificationErrors.AdminQueueSaveDraftInvalidData),
                 _ => DomainError.Conflict(VerificationErrors.AdminQueueReturnInvalidStatus)
             });
         }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,10 +8,14 @@ import 'package:driver_app/core/icons/app_icon.dart';
 import 'package:driver_app/core/icons/app_icon_name.dart';
 import 'package:driver_app/core/l10n/l10n_extension.dart';
 import 'package:driver_app/core/l10n/locale_controller.dart';
+import 'package:driver_app/core/session/driver_session_controller.dart';
 import 'package:driver_app/core/theme/driver_theme.dart';
 import 'package:driver_app/core/validation/form_validators.dart';
+import 'package:driver_app/features/auth/data/driver_auth_repository.dart';
+import 'package:driver_app/features/auth/domain/country_code_option.dart';
 import 'package:driver_app/features/auth/domain/otp_verification_args.dart';
 import 'package:driver_app/features/auth/presentation/controllers/login_controller.dart';
+import 'package:driver_app/shared/widgets/system_message_dialog.dart';
 import 'package:driver_app/features/auth/presentation/widgets/auth_header_row.dart';
 import 'package:driver_app/features/auth/presentation/widgets/country_code_sheet.dart';
 import 'package:driver_app/features/auth/presentation/widgets/phone_country_row.dart';
@@ -20,9 +26,13 @@ class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,
     required this.localeController,
+    this.sessionController,
+    this.authRepository,
   });
 
   final LocaleController localeController;
+  final DriverSessionController? sessionController;
+  final DriverAuthRepository? authRepository;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -34,14 +44,36 @@ class _LoginScreenState extends State<LoginScreen> {
   };
 
   late final LoginController _controller;
+  late final DriverAuthRepository _authRepository;
   late final TapGestureRecognizer _registerLinkRecognizer;
-  int _otpRequestCounter = 0;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
     super.initState();
     _controller = LoginController();
+    _authRepository = widget.authRepository ?? DriverAuthRepository();
     _registerLinkRecognizer = TapGestureRecognizer()..onTap = _navigateToRegister;
+    unawaited(_hydrateRememberedPhone());
+    unawaited(
+      _authRepository.syncCountries(
+        languageCode: widget.localeController.locale.languageCode,
+      ),
+    );
+  }
+
+  Future<void> _hydrateRememberedPhone() async {
+    final remembered = await widget.sessionController?.loadRememberedPhone();
+    if (!mounted || remembered == null) return;
+    if (_controller.phoneController.text.trim().isNotEmpty) return;
+
+    _controller.selectCountry(
+      CountryCodeOption.fromDialCode(remembered.countryCode),
+    );
+    _controller.phoneController.text = remembered.phoneNumber;
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
@@ -56,20 +88,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _navigateToPasswordReset() {
-    final formattedPhone = formatDisplayPhoneNumber(
-      dialCode: _controller.selectedCountry.dialCode,
-      rawDigits: _controller.phoneController.text,
-    );
-    final requestId =
-        '${DateTime.now().microsecondsSinceEpoch}-${++_otpRequestCounter}';
-    context.push(
-      '/otp',
-      extra: OtpVerificationArgs(
-        purpose: OtpPurpose.passwordReset,
-        formattedPhone: formattedPhone,
-        requestId: requestId,
-      ),
-    );
+    final rawPhone = _controller.phoneController.text.trim();
+    final query = rawPhone.isNotEmpty
+        ? '?phone=${Uri.encodeQueryComponent('${_controller.selectedCountry.dialCode}$rawPhone')}'
+        : '';
+    context.push('/password-reset$query');
   }
 
   Future<void> _openCountrySelector() async {
@@ -101,7 +124,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
     FocusManager.instance.primaryFocus?.unfocus();
 
     final isValid = _controller.submit();
@@ -111,15 +134,93 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    if (isValid && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            backgroundColor: DriverColors.success,
-            content: Text(context.l10n.screenLoginValidationReadyMessage),
-          ),
-        );
+    if (!isValid || _isSubmitting || !mounted) return;
+
+    if (widget.sessionController == null) {
+      await showDriverSystemErrorDialog(
+        context,
+        message: context.l10n.screenLoginValidationReadyMessage,
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    final rawDigits =
+        _controller.phoneController.text.replaceAll(RegExp(r'\s+'), '');
+    final result = await _authRepository.loginWithPassword(
+      countryCode: _controller.selectedCountry.dialCode,
+      phoneNumber: rawDigits,
+      password: _controller.passwordController.text,
+      languageCode: widget.localeController.locale.languageCode,
+      deviceId: widget.sessionController?.deviceId,
+    );
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    switch (result) {
+      case DriverAuthOk<DriverLoginOutcome>(:final value):
+        if (value.requiresDeviceOtp) {
+          context.push(
+            '/otp',
+            extra: OtpVerificationArgs(
+              purpose: OtpPurpose.deviceVerification,
+              formattedPhone: formatDisplayPhoneNumber(
+                dialCode: _controller.selectedCountry.dialCode,
+                rawDigits: rawDigits,
+              ),
+              requestId: value.challengeId ??
+                  '${DateTime.now().microsecondsSinceEpoch}',
+              countryCode: _controller.selectedCountry.dialCode,
+              rawPhoneNumber: rawDigits,
+              challengeId: value.challengeId ?? '',
+            ),
+          );
+          return;
+        }
+        if (value.envelope != null) {
+          await widget.sessionController!.applyAuthenticatedEnvelope(
+            value.envelope!,
+          );
+          unawaited(widget.sessionController!.syncCurrentUserProfile());
+          if (!mounted) return;
+          context.go('/home');
+        }
+      case DriverAuthFailure<DriverLoginOutcome>(
+          :final message,
+          :final code,
+          :final isNetworkError,
+        ):
+        const blockReasonMap = <String, String>{
+          'Identity.Auth.Login.AccountLocked': 'locked',
+          'Identity.Auth.Login.AccountBanned': 'banned',
+          'Identity.Auth.Login.AccountSuspended': 'suspended',
+          'Identity.Auth.Login.AccountRevoked': 'revoked',
+          'Identity.Auth.Login.AccountDeleted': 'deleted',
+          'Identity.Auth.Login.AccountPendingDeletion': 'pending_deletion',
+        };
+        final blockReason = blockReasonMap[code];
+        if (blockReason != null) {
+          final match = RegExp(r'(\d+)').firstMatch(message);
+          final minutes =
+              match != null ? int.tryParse(match.group(1) ?? '') ?? 0 : 0;
+          final uri = Uri(
+            path: '/security-block',
+            queryParameters: <String, String>{
+              'reason': blockReason,
+              if (blockReason == 'locked' && minutes > 0) 'minutes': '$minutes',
+            },
+          );
+          context.go(uri.toString());
+          return;
+        }
+        if (isNetworkError) {
+          await showDriverOfflineDialog(context);
+        } else {
+          await showDriverSystemErrorDialog(
+            context,
+            message: message,
+          );
+        }
     }
   }
 
@@ -127,9 +228,11 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final sem = Theme.of(context).extension<HamoulaDriverSemanticTheme>() ??
+        HamoulaDriverSemanticTheme.light;
 
     return Scaffold(
-      backgroundColor: DriverColors.background,
+      backgroundColor: sem.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -250,38 +353,47 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               child: Text(
                                 l10n.screenLoginForgotPassword,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: DriverTheme.fontFamily,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
-                                  color: DriverColors.primary,
+                                  color: sem.primary,
                                 ),
                               ),
                             ),
                           ),
                           const SizedBox(height: 22),
                           ElevatedButton(
-                            onPressed: _handleSubmit,
-                            child: Text(l10n.screenLoginSubmitBtn),
+                            onPressed: _isSubmitting ? null : _handleSubmit,
+                            child: _isSubmitting
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(l10n.screenLoginSubmitBtn),
                           ),
                           const SizedBox(height: 16),
                           Center(
                             child: Text.rich(
                               TextSpan(
                                 text: l10n.screenLoginRegisterPrompt,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: DriverTheme.fontFamily,
                                   fontSize: 13.5,
-                                  color: DriverColors.textSecondary,
+                                  color: sem.textSecondary,
                                 ),
                                 children: [
                                   TextSpan(
                                     text: l10n.screenLoginRegisterLink,
                                     recognizer: _registerLinkRecognizer,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: DriverTheme.fontFamily,
                                       fontWeight: FontWeight.w700,
-                                      color: DriverColors.primary,
+                                      color: sem.primary,
                                     ),
                                   ),
                                 ],

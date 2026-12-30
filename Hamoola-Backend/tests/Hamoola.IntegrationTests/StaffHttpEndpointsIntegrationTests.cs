@@ -126,6 +126,40 @@ public sealed class StaffHttpEndpointsIntegrationTests
 
             var staffListResp = await client.GetAsync("/api/v1/staff/members?search=HML-EMP-001", ct);
             Assert.Equal(HttpStatusCode.OK, staffListResp.StatusCode);
+            using (var doc = JsonDocument.Parse(await staffListResp.Content.ReadAsStringAsync(ct)))
+            {
+                var data = doc.RootElement.GetProperty("data");
+                Assert.Equal(1, data.GetProperty("items").GetArrayLength());
+                var statusCounts = data.GetProperty("statusCounts");
+                Assert.Equal(1, statusCounts.GetProperty("all").GetInt32());
+                Assert.Equal(1, statusCounts.GetProperty("active").GetInt32());
+                Assert.Equal(0, statusCounts.GetProperty("onLeave").GetInt32());
+                Assert.Equal(0, statusCounts.GetProperty("suspended").GetInt32());
+                Assert.Equal(0, statusCounts.GetProperty("terminated").GetInt32());
+                var deptCounts = data.GetProperty("departmentCounts");
+                Assert.Equal(1, deptCounts.GetProperty("EXECUTIVE").GetInt32());
+            }
+
+            // Verify both status and legacy employmentStatus query params filter items while preserving statusCounts
+            var suspendedFilterResp = await client.GetAsync("/api/v1/staff/members?search=HML-EMP-001&status=SUSPENDED", ct);
+            Assert.Equal(HttpStatusCode.OK, suspendedFilterResp.StatusCode);
+            using (var doc = JsonDocument.Parse(await suspendedFilterResp.Content.ReadAsStringAsync(ct)))
+            {
+                var data = doc.RootElement.GetProperty("data");
+                Assert.Equal(0, data.GetProperty("items").GetArrayLength());
+                Assert.Equal(0, data.GetProperty("pagination").GetProperty("totalCount").GetInt32());
+                var statusCounts = data.GetProperty("statusCounts");
+                Assert.Equal(1, statusCounts.GetProperty("all").GetInt32());
+                Assert.Equal(1, statusCounts.GetProperty("active").GetInt32());
+            }
+
+            var legacyParamResp = await client.GetAsync("/api/v1/staff/members?search=HML-EMP-001&employmentStatus=ACTIVE", ct);
+            Assert.Equal(HttpStatusCode.OK, legacyParamResp.StatusCode);
+            using (var doc = JsonDocument.Parse(await legacyParamResp.Content.ReadAsStringAsync(ct)))
+            {
+                var data = doc.RootElement.GetProperty("data");
+                Assert.Equal(1, data.GetProperty("items").GetArrayLength());
+            }
 
             // 3. Detail endpoint for SuperAdmin returns 200 and updatedAt stamp; unknown ID returns 404 in English
             var rootResp = await client.GetAsync($"/api/v1/staff/members/{SuperAdminStaffId}", ct);
@@ -359,6 +393,304 @@ public sealed class StaffHttpEndpointsIntegrationTests
                         CancellationToken.None);
                 }
             }
+            client.Dispose();
+            await app.StopAsync(CancellationToken.None);
+            await app.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task StaffDirectorySearch_WildcardCharacters_AreEscapedLiterally()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, client, adminJwt) = await StartTestServerAsync(ct);
+
+        try
+        {
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminJwt);
+
+            var allResp = await client.GetAsync("/api/v1/staff/members", ct);
+            Assert.Equal(HttpStatusCode.OK, allResp.StatusCode);
+            int unfilteredCount;
+            using (var allDoc = JsonDocument.Parse(await allResp.Content.ReadAsStringAsync(ct)))
+            {
+                unfilteredCount = allDoc.RootElement.GetProperty("data").GetProperty("pagination").GetProperty("totalCount").GetInt32();
+                Assert.True(unfilteredCount >= 1);
+            }
+
+            foreach (var query in new[] { "%25", "_" })
+            {
+                var searchResp = await client.GetAsync($"/api/v1/staff/members?search={query}", ct);
+                Assert.Equal(HttpStatusCode.OK, searchResp.StatusCode);
+
+                using var doc = JsonDocument.Parse(await searchResp.Content.ReadAsStringAsync(ct));
+                var data = doc.RootElement.GetProperty("data");
+                var items = data.GetProperty("items");
+                var totalCount = data.GetProperty("pagination").GetProperty("totalCount").GetInt32();
+
+                Assert.True(totalCount < unfilteredCount);
+                Assert.Equal(0, items.GetArrayLength());
+                Assert.Equal(0, totalCount);
+                Assert.Equal(0, data.GetProperty("statusCounts").GetProperty("all").GetInt32());
+            }
+        }
+        finally
+        {
+            client.Dispose();
+            await app.StopAsync(CancellationToken.None);
+            await app.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task UpdatePermission_EnforcesRowVersion_And_RevokesAffectedNonSuperAdminRefreshTokens()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, client, adminJwt) = await StartTestServerAsync(ct);
+
+        Guid? createdStaffId = null;
+        string? affectedTokenHash = null;
+        string? superAdminTokenHash = null;
+        string? originalNameAr = null;
+        string? originalNameEn = null;
+        string? originalDept = null;
+        bool originalIsActive = true;
+        string? latestRowVersion = null;
+
+        try
+        {
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminJwt);
+
+            // 1. Read permissions catalog and capture rowVersion
+            var catalogResp = await client.GetAsync("/api/v1/staff/permissions", ct);
+            Assert.Equal(HttpStatusCode.OK, catalogResp.StatusCode);
+
+            using (var catalogDoc = JsonDocument.Parse(await catalogResp.Content.ReadAsStringAsync(ct)))
+            {
+                var perm = catalogDoc.RootElement
+                    .GetProperty("data")
+                    .GetProperty("permissions")
+                    .EnumerateArray()
+                    .First(p => p.GetProperty("code").GetString() == "verification.view");
+
+                originalNameAr = perm.GetProperty("nameAr").GetString()!;
+                originalNameEn = perm.GetProperty("nameEn").GetString()!;
+                originalDept = perm.GetProperty("departmentCode").GetString()!;
+                originalIsActive = perm.GetProperty("isActive").GetBoolean();
+                latestRowVersion = perm.GetProperty("rowVersion").GetString();
+                Assert.False(string.IsNullOrWhiteSpace(latestRowVersion));
+            }
+
+            // 2. Find default role for VERIFICATION and create a non-SUPER_ADMIN staff member holding verification.view
+            var deptsResp = await client.GetAsync("/api/v1/staff/departments", ct);
+            Assert.Equal(HttpStatusCode.OK, deptsResp.StatusCode);
+            string verificationDefaultRole;
+            using (var deptsDoc = JsonDocument.Parse(await deptsResp.Content.ReadAsStringAsync(ct)))
+            {
+                verificationDefaultRole = deptsDoc.RootElement
+                    .GetProperty("data")
+                    .EnumerateArray()
+                    .First(d => d.GetProperty("code").GetString() == "VERIFICATION")
+                    .GetProperty("defaultRoleCode")
+                    .GetString()!;
+            }
+
+            var createResp = await client.PostAsJsonAsync(
+                "/api/v1/staff/members",
+                new
+                {
+                    fullNameAr = "موظف اختبار إلغاء الجلسة",
+                    fullNameEn = "Permission Revoke Test Staff",
+                    email = $"perm.revoke.{Guid.NewGuid():N}@hamoola.com",
+                    departmentCode = "VERIFICATION",
+                    initialPassword = "StrongPass#2026",
+                    roleCodes = new[] { verificationDefaultRole },
+                    directPermissionCodes = new[] { "verification.view" },
+                    auditReason = "Permission revocation integration test"
+                },
+                ct);
+            Assert.Equal(HttpStatusCode.Created, createResp.StatusCode);
+
+            using (var createDoc = JsonDocument.Parse(await createResp.Content.ReadAsStringAsync(ct)))
+            {
+                createdStaffId = createDoc.RootElement.GetProperty("data").GetProperty("id").GetGuid();
+            }
+
+            // 3. Issue active refresh tokens for both the affected staff member and SUPER_ADMIN
+            using (var scope = app.Services.CreateScope())
+            {
+                var rtRepo = scope.ServiceProvider.GetRequiredService<IStaffRefreshTokenRepository>();
+                var now = DateTimeOffset.UtcNow;
+
+                var affectedIssued = await rtRepo.CreateAsync(
+                    createdStaffId.Value,
+                    new StaffRefreshMetadata("WEB", null, "127.0.0.1", "PermRevokeTest"),
+                    now.AddHours(2),
+                    now,
+                    ct);
+                affectedTokenHash = RefreshTokenCrypto.HashToken(affectedIssued.RawToken);
+
+                var superAdminIssued = await rtRepo.CreateAsync(
+                    SuperAdminStaffId,
+                    new StaffRefreshMetadata("WEB", null, "127.0.0.1", "PermRevokeTest"),
+                    now.AddHours(2),
+                    now,
+                    ct);
+                superAdminTokenHash = RefreshTokenCrypto.HashToken(superAdminIssued.RawToken);
+            }
+
+            // 4. Missing rowVersion returns 409 Conflict (Common.Concurrency.InvalidToken)
+            using (var missingRvReq = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/staff/permissions/verification.view")
+            {
+                Content = JsonContent.Create(new
+                {
+                    nameAr = originalNameAr,
+                    nameEn = originalNameEn,
+                    departmentCode = originalDept,
+                    isActive = false
+                })
+            })
+            {
+                using var missingRvResp = await client.SendAsync(missingRvReq, ct);
+                Assert.Equal(HttpStatusCode.Conflict, missingRvResp.StatusCode);
+                using var doc = JsonDocument.Parse(await missingRvResp.Content.ReadAsStringAsync(ct));
+                Assert.Equal("Common.Concurrency.InvalidToken", doc.RootElement.GetProperty("code").GetString());
+            }
+
+            // 5. Stale rowVersion returns 409 Conflict (Common.Concurrency.Conflict)
+            var staleRowVersion = (uint.Parse(latestRowVersion!) + 1).ToString();
+            using (var staleRvReq = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/staff/permissions/verification.view")
+            {
+                Content = JsonContent.Create(new
+                {
+                    nameAr = originalNameAr,
+                    nameEn = originalNameEn,
+                    departmentCode = originalDept,
+                    isActive = false,
+                    rowVersion = staleRowVersion
+                })
+            })
+            {
+                using var staleRvResp = await client.SendAsync(staleRvReq, ct);
+                Assert.Equal(HttpStatusCode.Conflict, staleRvResp.StatusCode);
+                using var doc = JsonDocument.Parse(await staleRvResp.Content.ReadAsStringAsync(ct));
+                Assert.Equal("Common.Concurrency.Conflict", doc.RootElement.GetProperty("code").GetString());
+            }
+
+            // 6. Fresh rowVersion succeeds, returns new rowVersion, and revokes affected non-SUPER_ADMIN refresh tokens
+            using (var validReq = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/staff/permissions/verification.view")
+            {
+                Content = JsonContent.Create(new
+                {
+                    nameAr = originalNameAr,
+                    nameEn = originalNameEn,
+                    departmentCode = originalDept,
+                    isActive = false,
+                    rowVersion = latestRowVersion
+                })
+            })
+            {
+                using var validResp = await client.SendAsync(validReq, ct);
+                Assert.Equal(HttpStatusCode.OK, validResp.StatusCode);
+
+                using var doc = JsonDocument.Parse(await validResp.Content.ReadAsStringAsync(ct));
+                var data = doc.RootElement.GetProperty("data");
+                Assert.False(data.GetProperty("isActive").GetBoolean());
+                var newRowVersion = data.GetProperty("rowVersion").GetString();
+                Assert.False(string.IsNullOrWhiteSpace(newRowVersion));
+                Assert.NotEqual(latestRowVersion, newRowVersion);
+                latestRowVersion = newRowVersion;
+            }
+
+            // 7. Verify DB state: affected non-SUPER_ADMIN token revoked with PERMISSION_UPDATED; SUPER_ADMIN token untouched
+            using (var verifyScope = app.Services.CreateScope())
+            {
+                var db = verifyScope.ServiceProvider.GetRequiredService<Hamoola.Modules.Staff.Infrastructure.Persistence.StaffDbContext>();
+                var conn = db.Database.GetDbConnection();
+                await conn.OpenAsync(ct);
+
+                await using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT revoked_at IS NOT NULL, revoke_reason FROM staff.refresh_tokens WHERE token_hash = @h";
+                    var p = cmd.CreateParameter();
+                    p.ParameterName = "@h";
+                    p.Value = affectedTokenHash!;
+                    cmd.Parameters.Add(p);
+
+                    await using var reader = await cmd.ExecuteReaderAsync(ct);
+                    Assert.True(await reader.ReadAsync(ct));
+                    Assert.True(reader.GetBoolean(0));
+                    Assert.Equal("PERMISSION_UPDATED", reader.GetString(1));
+                }
+
+                await using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT revoked_at IS NULL FROM staff.refresh_tokens WHERE token_hash = @h";
+                    var p = cmd.CreateParameter();
+                    p.ParameterName = "@h";
+                    p.Value = superAdminTokenHash!;
+                    cmd.Parameters.Add(p);
+
+                    var isActive = (bool)(await cmd.ExecuteScalarAsync(ct))!;
+                    Assert.True(isActive);
+                }
+            }
+        }
+        finally
+        {
+            if (latestRowVersion is not null && originalNameAr is not null && originalNameEn is not null && originalDept is not null)
+            {
+                using var restoreReq = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/staff/permissions/verification.view")
+                {
+                    Content = JsonContent.Create(new
+                    {
+                        nameAr = originalNameAr,
+                        nameEn = originalNameEn,
+                        departmentCode = originalDept,
+                        isActive = originalIsActive,
+                        rowVersion = latestRowVersion
+                    })
+                };
+                await client.SendAsync(restoreReq, CancellationToken.None);
+            }
+
+            using (var cleanupScope = app.Services.CreateScope())
+            {
+                var db = cleanupScope.ServiceProvider.GetRequiredService<Hamoola.Modules.Staff.Infrastructure.Persistence.StaffDbContext>();
+                if (!string.IsNullOrWhiteSpace(affectedTokenHash))
+                {
+                    await db.Database.ExecuteSqlInterpolatedAsync(
+                        $"DELETE FROM staff.refresh_tokens WHERE token_hash = {affectedTokenHash}",
+                        CancellationToken.None);
+                }
+                if (!string.IsNullOrWhiteSpace(superAdminTokenHash))
+                {
+                    await db.Database.ExecuteSqlInterpolatedAsync(
+                        $"DELETE FROM staff.refresh_tokens WHERE token_hash = {superAdminTokenHash}",
+                        CancellationToken.None);
+                }
+                if (createdStaffId.HasValue)
+                {
+                    await db.Database.ExecuteSqlInterpolatedAsync(
+                        $"DELETE FROM staff.employee_permissions WHERE staff_id = {createdStaffId.Value}",
+                        CancellationToken.None);
+                    await db.Database.ExecuteSqlInterpolatedAsync(
+                        $"DELETE FROM staff.employee_roles WHERE staff_id = {createdStaffId.Value}",
+                        CancellationToken.None);
+                    await db.Database.ExecuteSqlInterpolatedAsync(
+                        $"DELETE FROM staff.employees WHERE id = {createdStaffId.Value}",
+                        CancellationToken.None);
+                    await db.Database.ExecuteSqlRawAsync(
+                        """
+                        SELECT setval(
+                            'staff.seq_employee_code',
+                            GREATEST(2, COALESCE((SELECT MAX(substring(employee_code from 9)::bigint) + 1 FROM staff.employees WHERE employee_code ~ '^HML-EMP-[0-9]+$'), 2)),
+                            false);
+                        """,
+                        CancellationToken.None);
+                }
+            }
+
             client.Dispose();
             await app.StopAsync(CancellationToken.None);
             await app.DisposeAsync();

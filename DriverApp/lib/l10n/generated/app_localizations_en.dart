@@ -392,6 +392,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorValidationNameTooShort => 'Enter at least 2 characters.';
 
   @override
+  String get errorValidationNameTooLong =>
+      'Name must not exceed 50 characters.';
+
+  @override
   String get errorValidationTermsRequired =>
       'Please agree to the Terms & Conditions to continue.';
 
@@ -412,7 +416,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorValidationPasswordStrength =>
-      'Password must be at least 8 characters and include letters and numbers.';
+      'Password must be at least 8 characters using English letters or numbers.';
 
   @override
   String get errorValidationConfirmPasswordRequired =>
@@ -485,4 +489,665 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reauthSheetSuccessMessage => 'Session restored successfully.';
+
+  @override
+  String get screenHomeRejectedTitle => 'Driver Verification Rejected';
+
+  @override
+  String get screenHomeRejectedTapHint =>
+      'Tap here to view details in Notifications';
+
+  @override
+  String screenHomeApprovedGreeting(String firstName) {
+    return 'Welcome $firstName, your account is verified';
+  }
+
+  @override
+  String get screenHomeRejectedBodyFallback =>
+      'Please review your details and attachments, then resubmit.';
+
+  @override
+  String get screenHomeRejectedBtn => 'Edit & Resubmit';
+
+  @override
+  String get screenAccountStatusRejected => 'Rejected';
+
+  @override
+  String get screenVerifyDriverFormTitle => 'Driver Verification';
+
+  @override
+  String get screenVerifyDriverStepIdentity => 'Step 1: Personal Identity';
+
+  @override
+  String get screenVerifyDriverStepLicense =>
+      'Step 2: Driver License & Guarantee';
+
+  @override
+  String get screenVerifyDriverTypeLabel => 'Driver Type';
+
+  @override
+  String get screenVerifyDriverTypeIndependent => 'Independent Driver';
+
+  @override
+  String get screenVerifyDriverTypeFleet => 'Fleet Driver';
+
+  @override
+  String get screenVerifyDriverFirstNameLabel => 'First Name';
+
+  @override
+  String get screenVerifyDriverSecondNameLabel => 'Father\'s Name';
+
+  @override
+  String get screenVerifyDriverThirdNameLabel => 'Grandfather\'s Name';
+
+  @override
+  String get screenVerifyDriverLastNameLabel => 'Last Name';
+
+  @override
+  String get screenVerifyDriverNationalityLabel => 'Nationality';
+
+  @override
+  String get screenVerifyDriverIdNumberLabel => 'National ID Number';
+
+  @override
+  String get screenVerifyDriverIssuingAuthLabel => 'Issuing Authority';
+
+  @override
+  String get screenVerifyDriverIssueDateLabel => 'ID Issue Date';
+
+  @override
+  String get screenVerifyDriverExpiryDateLabel => 'ID Expiry Date';
+
+  @override
+  String get screenVerifyDriverBirthPlaceLabel => 'Place of Birth';
+
+  @override
+  String get screenVerifyDriverBirthDateLabel => 'Date of Birth';
+
+  @override
+  String get screenVerifyDriverLicenseNumberLabel => 'Driver License Number';
+
+  @override
+  String get screenVerifyDriverLicenseCategoryLabel => 'License Category';
+
+  @override
+  String get screenVerifyDriverLicenseExpiryLabel => 'License Expiry Date';
+
+  @override
+  String get screenVerifyDriverIdFrontLabel => 'National ID (Front)';
+
+  @override
+  String get screenVerifyDriverIdBackLabel => 'National ID (Back)';
+
+  @override
+  String get screenVerifyDriverSelfieLabel => 'Selfie with National ID';
+
+  @override
+  String get screenVerifyDriverLicenseFrontLabel => 'Driver License (Front)';
+
+  @override
+  String get screenVerifyDriverLicenseBackLabel => 'Driver License (Back)';
+
+  @override
+  String get screenVerifyDriverGuaranteeLabel =>
+      'Commercial Guarantee (Required for Independent)';
+
+  @override
+  String get screenVerifyDriverSubmitBtn => 'Submit Verification';
+
+  @override
+  String get screenVerifyDriverResubmitBtn => 'Resubmit Verification';
+
+  @override
+  String get screenVerifyDriverLockedNote =>
+      'Your driver verification request is currently under review.';
+
+  @override
+  String get screenVerifyDriverApprovedNote =>
+      'Your account is verified. You can submit a document renewal update if needed.';
+
+  @override
+  String get screenVerifyDriverSubmitSuccess =>
+      'Driver verification request submitted for review.';
+
+  @override
+  String get errorValidationDriverRequiredField =>
+      'Please complete this required field.';
+
+  @override
+  String get errorValidationDriverExpiredDate =>
+      'The selected expiry date cannot be in the past.';
+
+  @override
+  String get errorValidationDriverLicenseTooLong =>
+      'License number must not exceed 12 characters.';
+
+  @override
+  String get errorValidationDriverAttachmentRequired =>
+      'Please attach this required document.';
+
+  @override
+  String get errorValidationDriverNoChanges =>
+      'No changes were made to the data or attachments.';
+
+  @override
+  String get dialogOfflineMessage => 'You are offline';
+
+  @override
+  String get dialogAcknowledgeBtn => 'OK';
+
+  @override
+  String get dialogSignOutConfirmTitle => 'Do you want to sign out?';
+
+  @override
+  String get dialogSignOutBackBtn => 'Back';
+
+  @override
+  String get dialogSignOutConfirmBtn => 'Confirm';
+
+  @override
+  String get dialogBackToHomeBtn => 'Back to Home';
+
+  @override
+  String get dialogDataUpdatedSuccess => 'Data updated successfully';
+
+  @override
+  String get dialogRequestUnderReview => 'The request is under review';
+
+  @override
+  String get screenVerifyUpdateDataBtn => 'Update Data';
+
+  @override
+  String get screenVerifyDriverStepType => 'Driver Type';
+
+  @override
+  String get screenVerifyDriverStepTypeTitle => 'Choose your driver path';
+
+  @override
+  String get screenVerifyDriverTypeIndependentDesc =>
+      'Owner-operator or independent driver (requires commercial guarantee).';
+
+  @override
+  String get screenVerifyDriverTypeFleetDesc =>
+      'Driver working under a transport company or fleet (no commercial guarantee).';
+
+  @override
+  String get screenVerifyDriverContinueBtn => 'Continue';
+
+  @override
+  String get screenVerifyDriverPreviousBtn => 'Back';
+
+  @override
+  String get screenVerifyDriverPhotoAttached => 'Photo attached';
+
+  @override
+  String get screenVerifyDriverPhotoTapToUpload =>
+      'Tap to choose camera or gallery';
+
+  @override
+  String get screenVerifyDriverPhotoSourceTitle => 'Choose image source';
+
+  @override
+  String get screenVerifyDriverPhotoSourceCamera => 'Take photo with camera';
+
+  @override
+  String get screenVerifyDriverPhotoSourceGallery => 'Choose from gallery';
+
+  @override
+  String get screenVerifyDriverLicenseCatHeavy => 'Heavy Truck';
+
+  @override
+  String get screenVerifyDriverLicenseCatMedium => 'Medium Truck';
+
+  @override
+  String get screenVerifyDriverLicenseCatLight => 'Light Truck';
+
+  @override
+  String get screenVerifyDriverStepIdShort => 'Identity';
+
+  @override
+  String get screenVerifyDriverStepLicenseShort => 'License';
+
+  @override
+  String get screenVerifyDriverDateHint => 'Select date';
+
+  @override
+  String get screenVerifyDriverDateDay => 'Day';
+
+  @override
+  String get screenVerifyDriverDateMonth => 'Month';
+
+  @override
+  String get screenVerifyDriverDateYear => 'Year';
+
+  @override
+  String get screenVerifyDriverDateConfirm => 'Confirm';
+
+  @override
+  String get screenVerifyDriverDateCancel => 'Cancel';
+
+  @override
+  String get screenVerifyDriverLicenseCatPublicWorks => 'Public Works';
+
+  @override
+  String get errorValidationDriverInvalidName =>
+      'Each name must be between 2 and 50 characters.';
+
+  @override
+  String get errorValidationDriverInvalidIdNumber =>
+      'ID number must contain only letters, digits, or \'-\'.';
+
+  @override
+  String get errorValidationDriverUnderAge =>
+      'Driver must be at least 18 years old.';
+
+  @override
+  String get errorValidationDriverIssueBeforeBirth =>
+      'Issue date must be after birth date and not in the future.';
+
+  @override
+  String get errorValidationDriverExpiryBeforeIssue =>
+      'Expiry date must be after issue date.';
+
+  @override
+  String get screenHomeDefaultDriverRoleName => 'Driver';
+
+  @override
+  String get screenAccountPhoneLabel => 'Phone Number';
+
+  @override
+  String get screenAccountPhoneCopied => 'Phone number copied';
+
+  @override
+  String get screenAccountSectionInfo => 'Account Details';
+
+  @override
+  String get screenAccountDriverProfile => 'Driver Profile';
+
+  @override
+  String get screenAccountNationalId => 'National ID';
+
+  @override
+  String get screenAccountDrivingLicense => 'Driving License';
+
+  @override
+  String get screenAccountCommercialGuarantee => 'Commercial Guarantee';
+
+  @override
+  String get screenAccountPrivacyTitle => 'Privacy & Security';
+
+  @override
+  String get screenAccountChangePassword => 'Change Password';
+
+  @override
+  String get screenAccountSessionsMenu => 'Manage Devices';
+
+  @override
+  String get screenAccountBiometricLogin => 'Use Biometrics to Sign In';
+
+  @override
+  String get screenAccountTerms => 'Terms & Conditions';
+
+  @override
+  String get screenAccountPrivacyPolicy => 'Privacy Policy';
+
+  @override
+  String get screenAccountPrivacyPolicyBody =>
+      'Hamoola keeps your personal data, national ID, and driving license photos strictly confidential and never shares them with external parties. Attachments are isolated and used solely for verification.';
+
+  @override
+  String get screenAccountSupportTitle => 'Support & Help';
+
+  @override
+  String get screenAccountCustomerService => 'Customer Service';
+
+  @override
+  String get screenAccountSocialMedia => 'Social Media';
+
+  @override
+  String get screenAccountTollFree => 'Toll-Free Number';
+
+  @override
+  String get screenAccountServicePoints => 'Service Points';
+
+  @override
+  String get screenAccountCustomization => 'App Customization';
+
+  @override
+  String get screenAccountShareApp => 'Share Hamoola App';
+
+  @override
+  String get screenAccountFeatureSoon => 'This feature will be available soon.';
+
+  @override
+  String get screenAccountDeleteMenu => 'Request Account Deletion';
+
+  @override
+  String get screenAccountDeletionTitle => 'Request Account Deletion';
+
+  @override
+  String get screenAccountDeletionWarning =>
+      'Your operations will be paused immediately upon submitting the request while reviewed by administration.';
+
+  @override
+  String get screenAccountDeletionReasonLabel => 'Reason (optional)';
+
+  @override
+  String get screenAccountDeletionReasonHint =>
+      'Write your reason if desired...';
+
+  @override
+  String get screenAccountDeletionPasswordLabel => 'Confirm Current Password';
+
+  @override
+  String get screenAccountDeletionSubmitBtn => 'Submit Deletion Request';
+
+  @override
+  String get screenAccountDeletionSuccess =>
+      'Account deletion request submitted.';
+
+  @override
+  String get screenChangePasswordTitle => 'Change Password';
+
+  @override
+  String get screenChangePasswordCurrentLabel => 'Current Password';
+
+  @override
+  String get screenChangePasswordNewLabel => 'New Password';
+
+  @override
+  String get screenChangePasswordConfirmLabel => 'Confirm New Password';
+
+  @override
+  String get screenChangePasswordSubmitBtn => 'Save Password';
+
+  @override
+  String get screenChangePasswordSuccess => 'Password updated successfully.';
+
+  @override
+  String get screenSessionsTitle => 'Manage Devices';
+
+  @override
+  String get screenSessionsCurrentBadge => 'Current Device';
+
+  @override
+  String get screenSessionsPrimaryBadge => 'Primary Device';
+
+  @override
+  String get screenSessionsActiveBadge => 'Active';
+
+  @override
+  String get screenSessionsRevokeBtn => 'Remove Device';
+
+  @override
+  String get screenDevicesRemoveTitle => 'Remove Device';
+
+  @override
+  String get screenDevicesRemoveSubtitle =>
+      'Enter your current password to confirm removing this device and ending all of its sessions.';
+
+  @override
+  String get screenSessionsRevokeSuccess => 'Device removed successfully.';
+
+  @override
+  String get screenSessionsRevokeOthersBtn => 'Sign Out of All Other Devices';
+
+  @override
+  String get screenSessionsRevokeOthersSuccess =>
+      'Signed out of all other devices while keeping them trusted.';
+
+  @override
+  String get screenSessionsSetPrimaryBtn => 'Set as Primary Device';
+
+  @override
+  String get screenSessionsSetPrimaryTitle => 'Set Primary Device';
+
+  @override
+  String get screenSessionsSetPrimarySubtitle =>
+      'Enter your current password to confirm setting this device as your primary device.';
+
+  @override
+  String get screenSessionsSetPrimarySuccess =>
+      'This device is now set as your primary device.';
+
+  @override
+  String screenDevicesLastLoginLabel(String date) {
+    return 'Last login: $date';
+  }
+
+  @override
+  String get screenDevicesPlatformAndroid => 'Android';
+
+  @override
+  String get screenDevicesPlatformIos => 'iPhone';
+
+  @override
+  String get screenDevicesPlatformWeb => 'Web';
+
+  @override
+  String get screenDevicesPlatformUnknown => 'Other Device';
+
+  @override
+  String get screenSessionsEmpty => 'No trusted devices found.';
+
+  @override
+  String get screenProfileDocSubmitBtn => 'Submit';
+
+  @override
+  String get screenProfileDocSaved =>
+      'Document details saved to verification request.';
+
+  @override
+  String get screenPendingDeletionTitle => 'Account Deletion Pending';
+
+  @override
+  String get screenPendingDeletionHeading =>
+      'Your Account Is Scheduled for Deletion';
+
+  @override
+  String get screenPendingDeletionBody =>
+      'Your account deletion request has been submitted. You can cancel this request and restore your account before final approval.';
+
+  @override
+  String get screenPendingDeletionCancelBtn => 'Cancel Deletion Request';
+
+  @override
+  String get screenPendingDeletionCancelSuccess =>
+      'Deletion request cancelled and your account is active again.';
+
+  @override
+  String get screenPendingDeletionSignOutBtn => 'Sign Out';
+
+  @override
+  String get screenSecurityBlockBackToLogin => 'Back to Sign In';
+
+  @override
+  String get screenSecurityBlockForgotPassword => 'Forgot Password?';
+
+  @override
+  String get screenSecurityBlockCreateAccount => 'Create New Account';
+
+  @override
+  String get screenSecurityBlockLockedTitle => 'Sign-In Temporarily Restricted';
+
+  @override
+  String get screenSecurityBlockLockedSubtitle =>
+      'Sign-in attempts have been temporarily paused for security. Please try again later or reset your password.';
+
+  @override
+  String screenSecurityBlockLockedCountdown(int minutes) {
+    return 'Time remaining: $minutes min';
+  }
+
+  @override
+  String get screenSecurityBlockBannedTitle => 'Account Restricted';
+
+  @override
+  String get screenSecurityBlockBannedSubtitle =>
+      'Access to this account has been restricted. Please contact support for assistance.';
+
+  @override
+  String get screenSecurityBlockSuspendedTitle => 'Portal Access Suspended';
+
+  @override
+  String get screenSecurityBlockSuspendedSubtitle =>
+      'Access to this portal is temporarily suspended. Please contact support.';
+
+  @override
+  String get screenSecurityBlockRevokedTitle => 'Portal Access Revoked';
+
+  @override
+  String get screenSecurityBlockRevokedSubtitle =>
+      'This account is no longer authorized to access this portal.';
+
+  @override
+  String get screenSecurityBlockDeletedTitle => 'Account Inactive';
+
+  @override
+  String get screenSecurityBlockDeletedSubtitle =>
+      'This account is no longer available for sign-in. You can create a new account at any time.';
+
+  @override
+  String get dialogDataFetchErrorMessage => 'Unable to fetch data';
+
+  @override
+  String get dialogRetryBtn => 'Try again';
+
+  @override
+  String get toastVerificationRejectedGeneral =>
+      'Verification request rejected — check notifications';
+
+  @override
+  String toastSectionUpdateApproved(String section) {
+    return 'Update approved for $section';
+  }
+
+  @override
+  String toastSectionUpdateRejected(String section) {
+    return 'Update rejected for $section — check notifications';
+  }
+
+  @override
+  String get toastDocumentExpiringSoonGeneral =>
+      'One of your documents is expiring soon — check notifications';
+
+  @override
+  String get toastDocumentExpiredGeneral =>
+      'One of your documents has expired — check notifications';
+
+  @override
+  String get screenAccountBadgeApproved => 'Approved';
+
+  @override
+  String get screenAccountBadgeExpiringSoon => 'Expiring soon';
+
+  @override
+  String get screenAccountBadgeExpired => 'Expired';
+
+  @override
+  String get screenAccountUpdateDocumentBtn => 'Update Document';
+
+  @override
+  String get screenVerifyDriverAccountTitle => 'Account Verification';
+
+  @override
+  String screenVerifyDriverStepOf(int current, int total) {
+    return 'Step $current of $total';
+  }
+
+  @override
+  String get screenVerifyDriverSubmitShortBtn => 'Submit';
+
+  @override
+  String get screenVerifyDriverTypeChoiceTitle =>
+      'Choose your work nature as a driver';
+
+  @override
+  String get screenVerifyDriverTypeIndependentCardDesc =>
+      'Work on your own, drive your vehicle, and receive transport requests directly.';
+
+  @override
+  String get screenVerifyDriverTypeFleetCardTitle => 'Fleet Company Driver';
+
+  @override
+  String get screenVerifyDriverTypeFleetCardDesc =>
+      'Work as a driver for a transport company and drive company vehicles.';
+
+  @override
+  String get screenVerifyDriverIdentitySectionHeading =>
+      'Personal Identity Data';
+
+  @override
+  String get screenVerifyDriverFullNameSection => 'Full Name';
+
+  @override
+  String get screenVerifyDriverIdDetailsSection => 'ID Card Details';
+
+  @override
+  String get screenVerifyDriverDocTypeLabel => 'Document Type';
+
+  @override
+  String get screenVerifyDriverDocTypeNationalId => 'National ID';
+
+  @override
+  String get screenVerifyDriverIdPhotosSection => 'ID Card Photos';
+
+  @override
+  String get screenVerifyDriverIdFrontSubtitle =>
+      'Take a clear front photo of your ID';
+
+  @override
+  String get screenVerifyDriverIdBackSubtitle =>
+      'Take a clear back photo of your ID';
+
+  @override
+  String get screenVerifyDriverSelfieSubtitle =>
+      'Take a clear selfie holding your ID card';
+
+  @override
+  String get screenVerifyDriverLicenseSectionHeading =>
+      'Driving License Details';
+
+  @override
+  String get screenVerifyDriverLicenseFrontSubtitle =>
+      'Tap to attach front license photo';
+
+  @override
+  String get screenVerifyDriverLicenseBackSubtitle =>
+      'Tap to attach back license photo';
+
+  @override
+  String get screenVerifyDriverGuaranteeTitle =>
+      'Commercial Guarantee Document';
+
+  @override
+  String get screenVerifyDriverGuaranteeSubtitle =>
+      'Tap to attach commercial guarantee';
+
+  @override
+  String get screenVerifyDriverPhotoReplaceBtn => 'Replace';
+
+  @override
+  String get screenVerifyDriverPhotoDeleteBtn => 'Delete';
+
+  @override
+  String get screenVerifyDriverPhotoLoadError => 'Unable to load photo';
+
+  @override
+  String get commonCountryYemen => 'Yemen';
+
+  @override
+  String get screenOtpDeviceVerificationHeading => 'Verify Device';
+
+  @override
+  String get screenOtpDeviceVerificationCta => 'Verify & Sign In';
+
+  @override
+  String errorRateLimitWithSeconds(int seconds) {
+    return 'Too many attempts. Please wait $seconds seconds and try again.';
+  }
+
+  @override
+  String get errorRateLimitGeneric =>
+      'Too many attempts. Please wait a moment and try again.';
 }

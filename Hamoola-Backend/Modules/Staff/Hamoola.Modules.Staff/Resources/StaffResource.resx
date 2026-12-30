@@ -363,4 +363,16 @@
   <data name="Staff.SystemSettings.Update.Success" xml:space="preserve">
     <value>System setting updated and audited successfully.</value>
   </data>
+  <data name="Staff.SystemSettings.SmsGatewayTest.Success" xml:space="preserve">
+    <value>Test SMS dispatched via Android SMS Gateway successfully.</value>
+  </data>
+  <data name="Staff.SystemSettings.SmsGatewayTest.InvalidPhone" xml:space="preserve">
+    <value>Please provide a valid recipient phone number for the test SMS.</value>
+  </data>
+  <data name="Staff.SystemSettings.SmsGatewayTest.MissingConfig" xml:space="preserve">
+    <value>Android SMS Gateway URL or credentials are missing: {0}</value>
+  </data>
+  <data name="Staff.SystemSettings.SmsGatewayTest.Failed" xml:space="preserve">
+    <value>Android SMS Gateway test failed: {0}</value>
+  </data>
 </root>

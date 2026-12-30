@@ -84,7 +84,10 @@ internal static class StaffCatalogAndDirectoryEndpoints
         staffGroup.MapGet("/", async (
             string? departmentCode,
             string? status,
+            string? employmentStatus,
             string? search,
+            int? page,
+            int? pageSize,
             ICurrentActorContext actorContext,
             GetStaffDirectoryHandler handler,
             IStringLocalizer<StaffResource> localizer,
@@ -92,12 +95,15 @@ internal static class StaffCatalogAndDirectoryEndpoints
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
+            var effectiveStatus = !string.IsNullOrWhiteSpace(status) ? status : employmentStatus;
             var result = await handler.HandleAsync(
                 departmentCode,
-                status,
+                effectiveStatus,
                 search,
                 cancellationToken,
-                actorContext.ActorUserId);
+                actorContext.ActorUserId,
+                page,
+                pageSize);
             return result.ToHttpResult(StaffErrors.StaffListSuccess, localizer, sharedLocalizer, httpContext);
         })
         .WithSummary("Lists internal staff members strictly below the actor's hierarchy level.")

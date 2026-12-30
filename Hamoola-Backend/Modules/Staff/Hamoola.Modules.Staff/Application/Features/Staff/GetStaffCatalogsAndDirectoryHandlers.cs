@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Staff.Application.Abstractions;
 using Hamoola.Modules.Staff.Domain;
@@ -37,14 +38,35 @@ public sealed class GetPermissionsCatalogHandler(IAdminStaffReadRepository repos
     }
 }
 
+public sealed record StaffDirectoryStatusCountsDto(
+    int All,
+    int Active,
+    int OnLeave,
+    int Suspended,
+    int Terminated);
+
+public sealed record StaffDirectoryReadResult(
+    IReadOnlyList<AdminStaffDirectoryItemDto> Items,
+    int TotalCount,
+    StaffDirectoryStatusCountsDto StatusCounts,
+    IReadOnlyDictionary<string, int> DepartmentCounts);
+
+public sealed record PagedAdminStaffDirectoryDto(
+    IReadOnlyList<AdminStaffDirectoryItemDto> Items,
+    PaginationMeta Pagination,
+    StaffDirectoryStatusCountsDto StatusCounts,
+    IReadOnlyDictionary<string, int>? DepartmentCounts = null);
+
 public sealed class GetStaffDirectoryHandler(IAdminStaffReadRepository repository)
 {
-    public async Task<Result<IReadOnlyList<AdminStaffDirectoryItemDto>>> HandleAsync(
+    public async Task<Result<PagedAdminStaffDirectoryDto>> HandleAsync(
         string? departmentCode,
         string? employmentStatus,
         string? search,
         CancellationToken cancellationToken,
-        Guid? actorStaffId = null)
+        Guid? actorStaffId = null,
+        int? page = null,
+        int? pageSize = null)
     {
         var normalizedDept = string.IsNullOrWhiteSpace(departmentCode)
             ? null
@@ -55,15 +77,23 @@ public sealed class GetStaffDirectoryHandler(IAdminStaffReadRepository repositor
         var normalizedSearch = string.IsNullOrWhiteSpace(search)
             ? null
             : search.Trim();
+        var (safePage, safePageSize) = PaginationMeta.Normalize(page, pageSize);
 
-        var staff = await repository.GetStaffDirectoryAsync(
+        var directory = await repository.GetStaffDirectoryAsync(
             normalizedDept,
             normalizedStatus,
             normalizedSearch,
+            safePage,
+            safePageSize,
             cancellationToken,
             actorStaffId);
 
-        return Result.Success(staff);
+        var hasNextPage = safePage * safePageSize < directory.TotalCount;
+        return Result.Success(new PagedAdminStaffDirectoryDto(
+            directory.Items,
+            new PaginationMeta(safePage, safePageSize, directory.TotalCount, hasNextPage),
+            directory.StatusCounts,
+            directory.DepartmentCounts));
     }
 }
 

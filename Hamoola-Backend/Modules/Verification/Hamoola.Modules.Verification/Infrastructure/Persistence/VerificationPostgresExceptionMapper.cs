@@ -17,15 +17,37 @@ internal static class VerificationPostgresExceptionMapper
         }
 
         var msg = ex.MessageText ?? string.Empty;
+        if (msg.Contains("already verified for another user", StringComparison.OrdinalIgnoreCase))
+        {
+            return VerificationErrors.PersonalIdSubmitDuplicateIdNumber;
+        }
         if (msg.Contains("VERIFICATION_LOCKED_FOR_REVIEW", StringComparison.OrdinalIgnoreCase))
         {
             return VerificationErrors.PersonalIdSubmitLockedForReview;
+        }
+        if (msg.Contains("VERIFICATION_SECTION_FINAL_REJECTED", StringComparison.OrdinalIgnoreCase))
+        {
+            return VerificationErrors.SectionFinalRejected;
+        }
+        if (msg.Contains("VERIFICATION_SECTION_LOCKED", StringComparison.OrdinalIgnoreCase))
+        {
+            return VerificationErrors.SectionLockedForReview;
+        }
+        if (msg.Contains("VERIFICATION_UNDER_AGE", StringComparison.OrdinalIgnoreCase))
+        {
+            return VerificationErrors.PersonalIdSubmitUnderAge;
         }
         if (msg.Contains("expired", StringComparison.OrdinalIgnoreCase))
         {
             return VerificationErrors.PersonalIdSubmitExpiredDocument;
         }
-        if (msg.Contains("incomplete", StringComparison.OrdinalIgnoreCase))
+        if (msg.Contains("incomplete", StringComparison.OrdinalIgnoreCase) ||
+            msg.Contains("requires all 3 documents", StringComparison.OrdinalIgnoreCase) ||
+            msg.Contains("requires LICENSE_FRONT", StringComparison.OrdinalIgnoreCase) ||
+            msg.Contains("requires COMMERCIAL_GUARANTEE", StringComparison.OrdinalIgnoreCase) ||
+            msg.Contains("requires TAX_CARD", StringComparison.OrdinalIgnoreCase) ||
+            msg.Contains("requires TRANSPORT_LICENSE", StringComparison.OrdinalIgnoreCase) ||
+            msg.Contains("requires either CR_PDF", StringComparison.OrdinalIgnoreCase))
         {
             return VerificationErrors.PersonalIdSubmitMissingDocuments;
         }
@@ -72,13 +94,7 @@ internal static class VerificationPostgresExceptionMapper
         }
         if (msg.Contains("VERIFICATION_ASSIGNMENT_STALE", StringComparison.OrdinalIgnoreCase))
         {
-            return defaultStatusError == VerificationErrors.AdminQueueReturnInvalidStatus
-                ? VerificationErrors.AdminQueueReturnAssignmentStale
-                : VerificationErrors.AdminQueueSaveDraftAssignmentStale;
-        }
-        if (msg.Contains("VERIFICATION_DRAFT_INVALID_JSON", StringComparison.OrdinalIgnoreCase))
-        {
-            return VerificationErrors.AdminQueueSaveDraftInvalidData;
+            return VerificationErrors.AdminQueueReturnAssignmentStale;
         }
         return defaultStatusError;
     }
@@ -158,6 +174,19 @@ internal static class VerificationPostgresExceptionMapper
         if (msg.Contains("must be in SUBMITTED", StringComparison.OrdinalIgnoreCase))
         {
             return VerificationErrors.AdminRejectInvalidStatus;
+        }
+        if (msg.Contains("VERIFICATION_INVALID_REJECTION_CODE", StringComparison.OrdinalIgnoreCase))
+        {
+            return VerificationErrors.AdminRejectInvalidReasonCode;
+        }
+        if (msg.Contains("VERIFICATION_INVALID_REJECT_TYPE", StringComparison.OrdinalIgnoreCase))
+        {
+            return VerificationErrors.AdminRejectInvalidRejectType;
+        }
+        if (msg.Contains("Missing or invalid decision", StringComparison.OrdinalIgnoreCase) ||
+            msg.Contains("No SUBMITTED sections", StringComparison.OrdinalIgnoreCase))
+        {
+            return VerificationErrors.AdminApproveInvalidInput;
         }
 
         return VerificationErrors.AdminRejectReasonRequired;

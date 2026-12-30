@@ -17,12 +17,14 @@ public sealed record VerifyDeviceOtpCommand(
 public sealed class VerifyDeviceOtpHandler(
     IRegistrationRepository registrationRepository,
     IAuthRepository authRepository,
+    ITrustedDeviceRepository trustedDeviceRepository,
     IIdentityRefreshTokenRepository refreshTokenRepository,
     IPhoneNumberValidator phoneValidator,
     IOtpPolicyProvider otpPolicyProvider,
     IAuthPolicyProvider authPolicyProvider,
     IOtpCodeGenerator codeGenerator,
     IAccessTokenIssuer accessTokenIssuer,
+    IDeviceMetadataResolver deviceMetadataResolver,
     TimeProvider timeProvider)
 {
     public async Task<Result<AuthSessionResponse>> HandleAsync(
@@ -97,6 +99,71 @@ public sealed class VerifyDeviceOtpHandler(
 
         var authPolicy = await authPolicyProvider.GetPolicyAsync(cancellationToken);
         var meta = command.ClientMetadata ?? new IdentityRefreshMetadata("WEB", null, null, null);
+        var resolved = deviceMetadataResolver.Resolve(meta);
+        Guid? trustedDeviceId = null;
+
+        if (!string.IsNullOrWhiteSpace(meta.DeviceId))
+        {
+            var existing = await trustedDeviceRepository.GetActiveByUserAndDeviceIdAsync(
+                user.Id,
+                meta.DeviceId,
+                cancellationToken);
+
+            if (existing is not null && existing.IsExpired(now))
+            {
+                await trustedDeviceRepository.RevokeDeviceAsync(
+                    user.Id,
+                    existing.Id,
+                    allowRevokePrimary: true,
+                    "TRUST_EXPIRED",
+                    now,
+                    cancellationToken);
+                existing = null;
+            }
+
+            if (existing is not null)
+            {
+                existing.RecordLogin(
+                    resolved.DeviceName,
+                    resolved.DeviceModel,
+                    resolved.OsName,
+                    meta.ClientIp,
+                    now);
+                await trustedDeviceRepository.UpdateAsync(existing, cancellationToken);
+                trustedDeviceId = existing.Id;
+            }
+            else
+            {
+                var activeCount = await trustedDeviceRepository.CountActiveByUserAsync(user.Id, now, cancellationToken);
+                var maxDevices = authPolicy.ResolveMaxTrustedDevices(user.PrimaryRole);
+                if (activeCount >= maxDevices)
+                {
+                    return Result.Failure<AuthSessionResponse>(
+                        DomainError.Forbidden(IdentityErrors.AuthLoginDeviceLimitReached));
+                }
+
+                var hasActivePrimary = (await trustedDeviceRepository.GetActivePrimaryByUserAsync(user.Id, cancellationToken)) is not null;
+                var isPrimary = !hasActivePrimary;
+                DateTimeOffset? trustExpiresAt = isPrimary ? null : now.AddDays(authPolicy.DeviceTrustTtlDays);
+
+                var newDevice = TrustedDevice.Create(
+                    user.Id,
+                    meta.DeviceId,
+                    resolved.DeviceName,
+                    resolved.DeviceModel,
+                    resolved.OsName,
+                    resolved.ClientPlatform,
+                    isPrimary,
+                    "DEVICE_OTP",
+                    trustExpiresAt,
+                    meta.ClientIp,
+                    now);
+
+                await trustedDeviceRepository.AddAsync(newDevice, cancellationToken);
+                trustedDeviceId = newDevice.Id;
+            }
+        }
+
         var token = accessTokenIssuer.IssueAccessToken(user, account, authPolicy.AccessTokenMinutes);
         var slidingExpiresAt = now.AddDays(authPolicy.RefreshTokenDays);
         var absoluteExpiresAt = now.AddDays(Math.Clamp(authPolicy.RefreshTokenDays * 2, authPolicy.RefreshTokenDays, 90));
@@ -108,8 +175,9 @@ public sealed class VerifyDeviceOtpHandler(
             absoluteExpiresAt,
             now,
             authPolicy.ResolveMaxActiveSessions(user.PrimaryRole),
-            user.PrimaryDeviceId,
-            cancellationToken);
+            cancellationToken,
+            trustedDeviceId,
+            resolved.DeviceName);
 
         return Result.Success(new AuthSessionResponse(
             token.Token,

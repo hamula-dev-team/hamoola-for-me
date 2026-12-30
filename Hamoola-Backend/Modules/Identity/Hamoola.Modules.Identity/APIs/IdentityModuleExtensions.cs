@@ -69,6 +69,7 @@ public static class IdentityModuleExtensions
 
         services.AddScoped<IRegistrationRepository, RegistrationRepository>();
         services.AddScoped<IAuthRepository, AuthRepository>();
+        services.AddScoped<ITrustedDeviceRepository, TrustedDeviceRepository>();
         services.AddScoped<IIdentityRefreshTokenRepository, IdentityRefreshTokenRepository>();
         services.AddScoped<IAccountDeletionRepository, AccountDeletionRepository>();
         services.AddScoped<IIdentityUserAdminRepository, IdentityUserAdminRepository>();
@@ -80,7 +81,10 @@ public static class IdentityModuleExtensions
         services.AddSingleton<IPhoneNumberValidator, PhoneNumberValidator>();
         services.AddSingleton<IOtpCodeGenerator, HmacOtpCodeService>();
         services.AddSingleton<IPasswordHashingService, AspNetPasswordHashingService>();
-        services.AddScoped<IOtpDeliverySender, CompositeOtpDeliverySender>();
+        services.AddSingleton<IDeviceMetadataResolver, DeviceMetadataResolver>();
+        services.AddScoped<CompositeOtpDeliverySender>();
+        services.AddScoped<IOtpDeliverySender>(sp => sp.GetRequiredService<CompositeOtpDeliverySender>());
+        services.AddScoped<ISmsGatewayTestService, SmsGatewayTestService>();
         services.AddSingleton<JwtSetupTokenIssuer>();
         services.AddSingleton<ISetupTokenIssuer>(sp => sp.GetRequiredService<JwtSetupTokenIssuer>());
         services.AddSingleton<ISetupTokenValidator>(sp => sp.GetRequiredService<JwtSetupTokenIssuer>());
@@ -104,6 +108,7 @@ public static class IdentityModuleExtensions
         services.AddScoped<VerifyDeviceOtpHandler>();
         services.AddScoped<ChangePasswordHandler>();
         services.AddScoped<UserSessionsHandler>();
+        services.AddScoped<UserDevicesHandler>();
         services.AddScoped<RequestAccountDeletionHandler>();
         services.AddScoped<CancelAccountDeletionHandler>();
         services.AddScoped<AdminUserManagementHandler>();
@@ -127,6 +132,7 @@ public static class IdentityModuleExtensions
     {
         endpoints.MapIdentityRoutes();
         endpoints.MapIdentityAuthRoutes();
+        endpoints.MapUserDeviceRoutes();
         endpoints.MapAccountDeletionRoutes();
         endpoints.MapAdminIdentityRoutes();
         return endpoints;

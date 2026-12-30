@@ -363,4 +363,16 @@
   <data name="Staff.SystemSettings.Update.Success" xml:space="preserve">
     <value>تم تحديث إعداد النظام وتسجيل التغيير بنجاح.</value>
   </data>
+  <data name="Staff.SystemSettings.SmsGatewayTest.Success" xml:space="preserve">
+    <value>تم إرسال رسالة الاختبار عبر بوابة الرسائل بنجاح.</value>
+  </data>
+  <data name="Staff.SystemSettings.SmsGatewayTest.InvalidPhone" xml:space="preserve">
+    <value>يرجى إدخال رقم هاتف صحيح لإرسال رسالة الاختبار.</value>
+  </data>
+  <data name="Staff.SystemSettings.SmsGatewayTest.MissingConfig" xml:space="preserve">
+    <value>بيانات الاتصال أو اعتماد بوابة الرسائل غير مكتملة: {0}</value>
+  </data>
+  <data name="Staff.SystemSettings.SmsGatewayTest.Failed" xml:space="preserve">
+    <value>فشل اختبار بوابة الرسائل: {0}</value>
+  </data>
 </root>

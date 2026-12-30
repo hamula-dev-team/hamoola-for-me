@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Http;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Resources;
@@ -16,17 +18,9 @@ namespace Hamoola.Modules.Verification.APIs.Endpoints;
 
 internal static class VerificationAdminQueueQueryEndpoints
 {
-    /// <summary>Request payload for saving reviewer edits and internal notes while retaining queue claim.</summary>
-    public sealed record SaveDraftRequestBody(
-        int AssignmentVersion,
-        IReadOnlyDictionary<string, string>? DraftData,
-        string? Notes);
-
     /// <summary>Request payload for releasing an active claim back to the verification queue.</summary>
     public sealed record ReturnRequestBody(
         int? AssignmentVersion,
-        IReadOnlyDictionary<string, string>? DraftData,
-        string? Notes,
         bool VoluntaryClose = false);
 
     public static void MapVerificationAdminQueueQueryRoutes(this IEndpointRouteBuilder endpoints)
@@ -40,14 +34,31 @@ internal static class VerificationAdminQueueQueryEndpoints
 
         group.MapGet("/stream", async (
             HttpContext httpContext,
+            ICurrentActorContext actorContext,
             IVerificationQueueRealtimeStream realtimeStream,
             CancellationToken cancellationToken) =>
         {
+            var staffId = actorContext.ActorUserId ?? Guid.Empty;
+            if (staffId == Guid.Empty)
+            {
+                return Results.Unauthorized();
+            }
+
+            if (!realtimeStream.TrySubscribe(staffId, out var subscriptionId, out var reader))
+            {
+                httpContext.Response.Headers.RetryAfter = "5";
+                return Results.Json(
+                    ApiResponse.Fail(
+                        "Verification.AdminQueue.SseLimitExceeded",
+                        "Too many active real-time queue stream connections for this staff member.",
+                        traceId: EndpointResultMapper.ResolveTraceId(httpContext)),
+                    statusCode: StatusCodes.Status429TooManyRequests);
+            }
+
             httpContext.Response.Headers.ContentType = "text/event-stream; charset=utf-8";
             httpContext.Response.Headers.CacheControl = "no-cache, no-transform";
             httpContext.Response.Headers["X-Accel-Buffering"] = "no";
 
-            var (subscriptionId, reader) = realtimeStream.Subscribe();
             try
             {
                 await httpContext.Response.WriteAsync(": connected\n\n", cancellationToken);
@@ -61,8 +72,9 @@ internal static class VerificationAdminQueueQueryEndpoints
                     try
                     {
                         var reason = await reader.ReadAsync(keepaliveCts.Token);
+                        var payload = JsonSerializer.Serialize(new { reason });
                         await httpContext.Response.WriteAsync(
-                            $"event: queue_changed\ndata: {{\"reason\":\"{reason}\"}}\n\n",
+                            $"event: queue_changed\ndata: {payload}\n\n",
                             cancellationToken);
                         await httpContext.Response.Body.FlushAsync(cancellationToken);
                     }
@@ -81,6 +93,8 @@ internal static class VerificationAdminQueueQueryEndpoints
             {
                 realtimeStream.Unsubscribe(subscriptionId);
             }
+
+            return Results.Empty;
         })
         .WithSummary("Streams real-time queue change notifications (SSE) to active Verification Center sessions.")
         .RequireAuthorization(viewQueuePolicy);
@@ -106,6 +120,9 @@ internal static class VerificationAdminQueueQueryEndpoints
             string? status,
             string? requestType,
             string? scope,
+            string? pathway,
+            int? page,
+            int? pageSize,
             HttpContext httpContext,
             ICurrentActorContext actorContext,
             IAuthorizationService authorizationService,
@@ -116,10 +133,19 @@ internal static class VerificationAdminQueueQueryEndpoints
         {
             var staffId = actorContext.ActorUserId ?? Guid.Empty;
             var isSuperAdmin = (await authorizationService.AuthorizeAsync(httpContext.User, superAdminPolicy)).Succeeded;
-            var result = await handler.HandleAsync(status, requestType, scope, staffId, isSuperAdmin, cancellationToken);
+            var result = await handler.HandleAsync(
+                status,
+                requestType,
+                scope,
+                pathway,
+                staffId,
+                isSuperAdmin,
+                page ?? 1,
+                pageSize ?? 50,
+                cancellationToken);
             return result.ToHttpResult(VerificationErrors.AdminQueueListSuccess, localizer, sharedLocalizer, httpContext);
         })
-        .WithSummary("Lists verification queue requests scoped strictly to caller clearance (AVAILABLE, MINE, TEAM, ALL).")
+        .WithSummary("Lists verification queue requests with FIFO ordering and pagination (AVAILABLE, MINE, TEAM, REJECTED, HISTORY).")
         .RequireAuthorization(viewQueuePolicy);
 
         group.MapGet("/{requestId:guid}", async (
@@ -158,28 +184,6 @@ internal static class VerificationAdminQueueQueryEndpoints
         .WithSummary("Claims an available verification request exclusively for review with bounded lease.")
         .RequireAuthorization(manageVerificationPolicy);
 
-        group.MapPut("/{requestId:guid}/draft", async (
-            Guid requestId,
-            SaveDraftRequestBody body,
-            HttpContext httpContext,
-            ICurrentActorContext actorContext,
-            IAuthorizationService authorizationService,
-            SaveVerificationReviewDraftHandler handler,
-            IStringLocalizer<VerificationResource> localizer,
-            IStringLocalizer<SharedResource> sharedLocalizer,
-            CancellationToken cancellationToken) =>
-        {
-            var staffId = actorContext.ActorUserId ?? Guid.Empty;
-            var isSuperAdmin = (await authorizationService.AuthorizeAsync(httpContext.User, superAdminPolicy)).Succeeded;
-            var result = await handler.HandleAsync(
-                new SaveVerificationReviewDraftCommand(requestId, staffId, body.AssignmentVersion, body.DraftData, body.Notes),
-                isSuperAdmin,
-                cancellationToken);
-            return result.ToHttpResult(VerificationErrors.AdminQueueSaveDraftSuccess, localizer, sharedLocalizer, httpContext);
-        })
-        .WithSummary("Saves intermediate reviewer field edits and internal notes for an actively claimed request.")
-        .RequireAuthorization(manageVerificationPolicy);
-
         group.MapPost("/notices/{requestId:guid}/acknowledge", async (
             Guid requestId,
             HttpContext httpContext,
@@ -214,8 +218,6 @@ internal static class VerificationAdminQueueQueryEndpoints
                     requestId,
                     staffId,
                     body?.AssignmentVersion,
-                    body?.DraftData,
-                    body?.Notes,
                     body?.VoluntaryClose ?? false),
                 isSuperAdmin,
                 cancellationToken);
@@ -223,5 +225,53 @@ internal static class VerificationAdminQueueQueryEndpoints
         })
         .WithSummary("Unlocks an assigned verification request back to the available queue (Super Admin force-unlock or active assignee voluntary close).")
         .RequireAuthorization(manageVerificationPolicy);
+
+        group.MapGet("/{requestId:guid}/audit-events", async (
+            Guid requestId,
+            int? page,
+            int? pageSize,
+            HttpContext httpContext,
+            VerificationAuditEventsHandler handler,
+            IStringLocalizer<VerificationResource> localizer,
+            IStringLocalizer<SharedResource> sharedLocalizer,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await handler.ListAsync(requestId, page ?? 1, pageSize ?? 50, cancellationToken);
+            return result.ToHttpResult(VerificationErrors.AdminQueueGetDetailSuccess, localizer, sharedLocalizer, httpContext);
+        })
+        .WithSummary("Lists immutable audit events for a verification dossier.")
+        .RequireAuthorization(viewQueuePolicy);
+
+        var reasonsGroup = endpoints.MapGroup("/api/v1/verification/admin/rejection-reasons")
+            .WithTags("Verification - Rejection Reasons");
+
+        reasonsGroup.MapGet("/", async (
+            bool? activeOnly,
+            HttpContext httpContext,
+            RejectionReasonsHandler handler,
+            IStringLocalizer<VerificationResource> localizer,
+            IStringLocalizer<SharedResource> sharedLocalizer,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await handler.ListAsync(activeOnly ?? true, cancellationToken);
+            return result.ToHttpResult(VerificationErrors.RejectionReasonsListSuccess, localizer, sharedLocalizer, httpContext);
+        })
+        .WithSummary("Lists structured verification rejection reasons.")
+        .RequireAuthorization(viewQueuePolicy);
+
+        reasonsGroup.MapPut("/", async (
+            UpsertRejectionReasonRequest body,
+            ICurrentActorContext actorContext,
+            HttpContext httpContext,
+            RejectionReasonsHandler handler,
+            IStringLocalizer<VerificationResource> localizer,
+            IStringLocalizer<SharedResource> sharedLocalizer,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await handler.UpsertAsync(body, actorContext.ActorUserId, cancellationToken);
+            return result.ToHttpResult(VerificationErrors.RejectionReasonsUpsertSuccess, localizer, sharedLocalizer, httpContext);
+        })
+        .WithSummary("Creates or updates a structured verification rejection reason (SuperAdmin only).")
+        .RequireAuthorization(superAdminPolicy);
     }
 }

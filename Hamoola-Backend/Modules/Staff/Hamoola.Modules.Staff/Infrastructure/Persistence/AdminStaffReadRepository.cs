@@ -52,12 +52,13 @@ internal sealed class AdminStaffReadRepository(StaffDbContext dbContext)
                                       OR (s.is_system_protected = FALSE
                                           AND s.department_code <> 'EXECUTIVE'
                                           AND staff.get_staff_hierarchy_level(s.id) < @ActorLevel))
-                           ), 0)::int AS ActiveStaffCount
+                           ), 0)::int AS ActiveStaffCount,
+                           d.xmin::text AS RowVersion
                     FROM rbac.departments d
                     JOIN rbac.roles dr ON dr.code = d.default_role_code
                     LEFT JOIN staff.employees s ON s.department_code = d.code
                     WHERE (@IsSuperAdmin = TRUE OR d.code <> 'EXECUTIVE')
-                    GROUP BY d.code, d.name_ar, d.name_en, d.description_ar, d.description_en, d.is_active, d.default_role_code, dr.name_ar, dr.name_en
+                    GROUP BY d.code, d.name_ar, d.name_en, d.description_ar, d.description_en, d.is_active, d.default_role_code, dr.name_ar, dr.name_en, d.xmin
                     ORDER BY d.code;
                     """,
                     new { actorScope.IsSuperAdmin, actorScope.ActorLevel },
@@ -102,7 +103,8 @@ internal sealed class AdminStaffReadRepository(StaffDbContext dbContext)
                            description_ar AS DescriptionAr,
                            description_en AS DescriptionEn,
                            is_system AS IsSystem,
-                           is_active AS IsActive
+                           is_active AS IsActive,
+                           xmin::text AS RowVersion
                     FROM rbac.roles
                     WHERE (@IsSuperAdmin = TRUE OR (department_code <> 'EXECUTIVE' AND hierarchy_level < @ActorLevel))
                     ORDER BY hierarchy_level DESC, department_code, is_system DESC, code;
@@ -149,7 +151,8 @@ internal sealed class AdminStaffReadRepository(StaffDbContext dbContext)
                     r.IsActive,
                     map.TryGetValue(r.Code, out var perms) ? perms : [],
                     r.DepartmentCode,
-                    r.HierarchyLevel))
+                    r.HierarchyLevel,
+                    r.RowVersion))
                 .ToList();
         }
         finally
@@ -186,7 +189,8 @@ internal sealed class AdminStaffReadRepository(StaffDbContext dbContext)
                            name_en AS NameEn,
                            description_ar AS DescriptionAr,
                            description_en AS DescriptionEn,
-                           is_active AS IsActive
+                           is_active AS IsActive,
+                           xmin::text AS RowVersion
                     FROM rbac.permissions
                     WHERE (@IsSuperAdmin = TRUE OR department_code <> 'EXECUTIVE')
                     ORDER BY department_code, code;
@@ -208,10 +212,12 @@ internal sealed class AdminStaffReadRepository(StaffDbContext dbContext)
         }
     }
 
-    public async Task<IReadOnlyList<AdminStaffDirectoryItemDto>> GetStaffDirectoryAsync(
+    public async Task<StaffDirectoryReadResult> GetStaffDirectoryAsync(
         string? departmentCode,
         string? employmentStatus,
         string? search,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken,
         Guid? actorStaffId = null)
     {
@@ -226,7 +232,110 @@ internal sealed class AdminStaffReadRepository(StaffDbContext dbContext)
         {
             var dbTx = dbContext.Database.CurrentTransaction?.GetDbTransaction();
             var actorScope = await ResolveActorScopeAsync(connection, dbTx, actorStaffId, cancellationToken);
-            var searchPattern = string.IsNullOrEmpty(search) ? null : $"%{search}%";
+            var searchPattern = string.IsNullOrEmpty(search) ? null : $"%{EscapeLikePattern(search)}%";
+            var offset = (page - 1) * pageSize;
+            var queryParams = new
+            {
+                DepartmentCode = departmentCode,
+                EmploymentStatus = employmentStatus,
+                SearchPattern = searchPattern,
+                actorScope.IsSuperAdmin,
+                actorScope.ActorLevel,
+                PageSize = pageSize,
+                Offset = offset
+            };
+
+            var statusCounts = await connection.QuerySingleAsync<StaffDirectoryStatusCountsDto>(
+                new CommandDefinition(
+                    """
+                    SELECT COUNT(*)::int AS All,
+                           COUNT(*) FILTER (WHERE s.employment_status = 'ACTIVE')::int AS Active,
+                           COUNT(*) FILTER (WHERE s.employment_status = 'ON_LEAVE')::int AS OnLeave,
+                           COUNT(*) FILTER (WHERE s.employment_status = 'SUSPENDED')::int AS Suspended,
+                           COUNT(*) FILTER (WHERE s.employment_status = 'TERMINATED')::int AS Terminated
+                    FROM staff.employees s
+                    JOIN rbac.departments d ON d.code = s.department_code
+                    WHERE (@DepartmentCode IS NULL OR s.department_code = @DepartmentCode)
+                      AND (@SearchPattern IS NULL
+                           OR s.employee_code ILIKE @SearchPattern ESCAPE '\'
+                           OR s.full_name_ar ILIKE @SearchPattern ESCAPE '\'
+                           OR s.full_name_en ILIKE @SearchPattern ESCAPE '\'
+                           OR s.email ILIKE @SearchPattern ESCAPE '\')
+                      AND (
+                           @IsSuperAdmin = TRUE
+                           OR (
+                               s.is_system_protected = FALSE
+                               AND s.department_code <> 'EXECUTIVE'
+                               AND staff.get_staff_hierarchy_level(s.id) < @ActorLevel
+                           )
+                      );
+                    """,
+                    queryParams,
+                    transaction: dbTx,
+                    cancellationToken: cancellationToken));
+
+            var departmentCountRows = await connection.QueryAsync<StaffDepartmentCountRow>(
+                new CommandDefinition(
+                    """
+                    SELECT s.department_code AS DepartmentCode,
+                           COUNT(*)::int AS Count
+                    FROM staff.employees s
+                    JOIN rbac.departments d ON d.code = s.department_code
+                    WHERE (@EmploymentStatus IS NULL OR s.employment_status = @EmploymentStatus)
+                      AND (@SearchPattern IS NULL
+                           OR s.employee_code ILIKE @SearchPattern ESCAPE '\'
+                           OR s.full_name_ar ILIKE @SearchPattern ESCAPE '\'
+                           OR s.full_name_en ILIKE @SearchPattern ESCAPE '\'
+                           OR s.email ILIKE @SearchPattern ESCAPE '\')
+                      AND (
+                           @IsSuperAdmin = TRUE
+                           OR (
+                               s.is_system_protected = FALSE
+                               AND s.department_code <> 'EXECUTIVE'
+                               AND staff.get_staff_hierarchy_level(s.id) < @ActorLevel
+                           )
+                      )
+                    GROUP BY s.department_code;
+                    """,
+                    queryParams,
+                    transaction: dbTx,
+                    cancellationToken: cancellationToken));
+
+            var departmentCounts = departmentCountRows
+                .ToDictionary(r => r.DepartmentCode, r => r.Count, StringComparer.Ordinal);
+
+            var totalCount = string.IsNullOrEmpty(employmentStatus)
+                ? statusCounts.All
+                : await connection.ExecuteScalarAsync<int>(
+                    new CommandDefinition(
+                        """
+                        SELECT COUNT(*)::int
+                        FROM staff.employees s
+                        JOIN rbac.departments d ON d.code = s.department_code
+                        WHERE (@DepartmentCode IS NULL OR s.department_code = @DepartmentCode)
+                          AND (@EmploymentStatus IS NULL OR s.employment_status = @EmploymentStatus)
+                          AND (@SearchPattern IS NULL
+                               OR s.employee_code ILIKE @SearchPattern ESCAPE '\'
+                               OR s.full_name_ar ILIKE @SearchPattern ESCAPE '\'
+                               OR s.full_name_en ILIKE @SearchPattern ESCAPE '\'
+                               OR s.email ILIKE @SearchPattern ESCAPE '\')
+                          AND (
+                               @IsSuperAdmin = TRUE
+                               OR (
+                                   s.is_system_protected = FALSE
+                                   AND s.department_code <> 'EXECUTIVE'
+                                   AND staff.get_staff_hierarchy_level(s.id) < @ActorLevel
+                               )
+                          );
+                        """,
+                        queryParams,
+                        transaction: dbTx,
+                        cancellationToken: cancellationToken));
+
+            if (totalCount == 0)
+            {
+                return new StaffDirectoryReadResult([], 0, statusCounts, departmentCounts);
+            }
 
             var staffRows = (await connection.QueryAsync<StaffDirectoryRow>(
                 new CommandDefinition(
@@ -249,10 +358,10 @@ internal sealed class AdminStaffReadRepository(StaffDbContext dbContext)
                     WHERE (@DepartmentCode IS NULL OR s.department_code = @DepartmentCode)
                       AND (@EmploymentStatus IS NULL OR s.employment_status = @EmploymentStatus)
                       AND (@SearchPattern IS NULL
-                           OR s.employee_code ILIKE @SearchPattern
-                           OR s.full_name_ar ILIKE @SearchPattern
-                           OR s.full_name_en ILIKE @SearchPattern
-                           OR s.email ILIKE @SearchPattern)
+                           OR s.employee_code ILIKE @SearchPattern ESCAPE '\'
+                           OR s.full_name_ar ILIKE @SearchPattern ESCAPE '\'
+                           OR s.full_name_en ILIKE @SearchPattern ESCAPE '\'
+                           OR s.email ILIKE @SearchPattern ESCAPE '\')
                       AND (
                            @IsSuperAdmin = TRUE
                            OR (
@@ -261,22 +370,16 @@ internal sealed class AdminStaffReadRepository(StaffDbContext dbContext)
                                AND staff.get_staff_hierarchy_level(s.id) < @ActorLevel
                            )
                       )
-                    ORDER BY s.is_system_protected DESC, staff.get_staff_hierarchy_level(s.id) DESC, s.employee_code ASC;
+                    ORDER BY s.is_system_protected DESC, staff.get_staff_hierarchy_level(s.id) DESC, s.employee_code ASC
+                    LIMIT @PageSize OFFSET @Offset;
                     """,
-                    new
-                    {
-                        DepartmentCode = departmentCode,
-                        EmploymentStatus = employmentStatus,
-                        SearchPattern = searchPattern,
-                        actorScope.IsSuperAdmin,
-                        actorScope.ActorLevel
-                    },
+                    queryParams,
                     transaction: dbTx,
                     cancellationToken: cancellationToken))).AsList();
 
             if (staffRows.Count == 0)
             {
-                return [];
+                return new StaffDirectoryReadResult([], totalCount, statusCounts, departmentCounts);
             }
 
             var staffIds = staffRows.Select(r => r.Id).ToArray();
@@ -308,7 +411,7 @@ internal sealed class AdminStaffReadRepository(StaffDbContext dbContext)
                 list.Add(roleRow.RoleCode);
             }
 
-            return staffRows
+            var items = staffRows
                 .Select(s => new AdminStaffDirectoryItemDto(
                     s.Id,
                     s.EmployeeCode,
@@ -325,6 +428,8 @@ internal sealed class AdminStaffReadRepository(StaffDbContext dbContext)
                     roleMap.TryGetValue(s.Id, out var roles) ? roles : [],
                     s.HierarchyLevel))
                 .ToList();
+
+            return new StaffDirectoryReadResult(items, totalCount, statusCounts, departmentCounts);
         }
         finally
         {
@@ -775,7 +880,8 @@ internal sealed class AdminStaffReadRepository(StaffDbContext dbContext)
         string? DescriptionAr,
         string? DescriptionEn,
         bool IsSystem,
-        bool IsActive);
+        bool IsActive,
+        string? RowVersion = null);
 
     private sealed record RolePermissionRow(string RoleCode, string PermissionCode);
 
@@ -795,6 +901,8 @@ internal sealed class AdminStaffReadRepository(StaffDbContext dbContext)
         int HierarchyLevel);
 
     private sealed record StaffActiveRoleCodeRow(Guid StaffId, string RoleCode);
+
+    private sealed record StaffDepartmentCountRow(string DepartmentCode, int Count);
 
     private sealed record StaffRoleAssignmentRow(
         string RoleCode,
@@ -847,6 +955,11 @@ internal sealed class AdminStaffReadRepository(StaffDbContext dbContext)
         DateTime UpdatedAt,
         string RowVersion,
         int TargetHierarchyLevel);
+
+    private static string EscapeLikePattern(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
 
     private sealed record StaffCodeLookupRow(Guid Id, string EmployeeCode);
 

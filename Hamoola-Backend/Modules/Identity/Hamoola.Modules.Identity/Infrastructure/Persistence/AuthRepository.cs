@@ -205,32 +205,27 @@ internal sealed class AuthRepository(IdentityDbContext dbContext) : IAuthReposit
         return (user, account);
     }
 
-    public async Task SetPrimaryDeviceIfUnsetAsync(
+    public async Task<Result> VerifyCurrentPasswordAsync(
         Guid userId,
-        string deviceId,
+        Func<User, bool> verifyCurrentPassword,
+        string invalidPasswordErrorCode,
         CancellationToken cancellationToken)
     {
-        if (userId == Guid.Empty || string.IsNullOrWhiteSpace(deviceId))
+        var user = await dbContext.Set<User>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == userId, cancellationToken);
+
+        if (user is null || (user.GlobalStatus != UserGlobalStatus.Active && user.GlobalStatus != UserGlobalStatus.PendingDeletion))
         {
-            return;
+            return Result.Failure(DomainError.Forbidden(IdentityErrors.AuthMeAccountNotFound));
         }
 
-        var trimmed = deviceId.Trim();
-        await dbContext.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-            UPDATE identity.users
-            SET primary_device_id = {trimmed}
-            WHERE id = {userId}
-              AND primary_device_id IS NULL
-            """,
-            cancellationToken);
-
-        var trackedUser = dbContext.ChangeTracker.Entries<User>()
-            .FirstOrDefault(e => e.Entity.Id == userId);
-        if (trackedUser is not null)
+        if (!verifyCurrentPassword(user))
         {
-            await trackedUser.ReloadAsync(cancellationToken);
+            return Result.Failure(DomainError.Unauthorized(invalidPasswordErrorCode));
         }
+
+        return Result.Success();
     }
 
     public async Task<Result> ChangePasswordAsync(
@@ -269,58 +264,6 @@ internal sealed class AuthRepository(IdentityDbContext dbContext) : IAuthReposit
             }
 
             user.SetPasswordHash(hashNewPassword(user));
-            await dbContext.SaveChangesAsync(cancellationToken);
-
-            if (ownedTx is not null)
-            {
-                await ownedTx.CommitAsync(cancellationToken);
-            }
-
-            return Result.Success();
-        }
-        catch
-        {
-            if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
-            throw;
-        }
-    }
-
-    public async Task<Result> AssignPrimaryDeviceAsync(
-        Guid userId,
-        string deviceId,
-        Func<User, bool> verifyCurrentPassword,
-        DateTimeOffset nowUtc,
-        CancellationToken cancellationToken)
-    {
-        await using var ownedTx = dbContext.Database.CurrentTransaction is null
-            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
-            : null;
-
-        try
-        {
-            var user = await dbContext.Set<User>()
-                .FromSqlInterpolated(
-                    $"""
-                    SELECT *, xmin
-                    FROM identity.users
-                    WHERE id = {userId}
-                    FOR UPDATE
-                    """)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (user is null || user.GlobalStatus != UserGlobalStatus.Active)
-            {
-                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
-                return Result.Failure(DomainError.Forbidden(IdentityErrors.AuthMeAccountNotFound));
-            }
-
-            if (!verifyCurrentPassword(user))
-            {
-                if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
-                return Result.Failure(DomainError.Unauthorized(IdentityErrors.AuthSessionSetPrimaryInvalidCurrentPassword));
-            }
-
-            user.AssignPrimaryDevice(deviceId);
             await dbContext.SaveChangesAsync(cancellationToken);
 
             if (ownedTx is not null)

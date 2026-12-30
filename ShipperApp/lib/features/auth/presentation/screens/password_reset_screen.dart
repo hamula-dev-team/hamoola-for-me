@@ -18,6 +18,7 @@ import 'package:shipper_app/features/auth/presentation/widgets/auth_header_row.d
 import 'package:shipper_app/features/auth/presentation/widgets/country_code_sheet.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/phone_country_row.dart';
 import 'package:shipper_app/features/auth/presentation/widgets/support_section.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 /// Password reset (PASSWORD_RESET OTP) entry screen connected to Identity API.
 class PasswordResetScreen extends StatefulWidget {
@@ -54,6 +55,11 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
     _phoneFocusNode.addListener(_onPhoneFocus);
     _prefillInitialPhone();
     unawaited(_hydrateRememberedIfEmpty());
+    unawaited(
+      widget.authRepository.syncCountries(
+        languageCode: widget.localeController.locale.languageCode,
+      ),
+    );
   }
 
   void _prefillInitialPhone() {
@@ -68,7 +74,7 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
         return;
       }
     }
-    _phoneController.text = raw;
+    _phoneController.text = raw.replaceAll(RegExp(r'\D'), '');
   }
 
   Future<void> _hydrateRememberedIfEmpty() async {
@@ -150,14 +156,39 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
 
       switch (result) {
         case Failure<OtpChallengeResult>():
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                backgroundColor: ShipperColors.error,
-                content: Text(resolveAuthFailureMessage(context.l10n, result)),
-              ),
+          final code = result.code ?? '';
+          final blockReason = switch (code) {
+            _ when code.contains('AccountLocked') => 'locked',
+            _ when code.contains('AccountBanned') => 'banned',
+            _ when code.contains('AccountSuspended') => 'suspended',
+            _ when code.contains('Revoked') => 'revoked',
+            _ when code.contains('AccountDeleted') => 'deleted',
+            _ when code.contains('AccountPendingDeletion') => 'pending_deletion',
+            _ => null,
+          };
+          if (blockReason != null) {
+            final match = RegExp(r'(\d+)').firstMatch(result.message);
+            final minutes =
+                match != null ? int.tryParse(match.group(1) ?? '') ?? 0 : 0;
+            final uri = Uri(
+              path: '/security-block',
+              queryParameters: <String, String>{
+                'reason': blockReason,
+                if (blockReason == 'locked' && minutes > 0)
+                  'minutes': '$minutes',
+              },
             );
+            context.go(uri.toString());
+            return;
+          }
+          if (result.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, result),
+            );
+          }
           return;
         case Ok<OtpChallengeResult>(value: final challenge):
           final formattedPhone = formatDisplayPhoneNumber(
@@ -193,9 +224,12 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final hasPhone = _phoneController.text.trim().isNotEmpty;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
 
     return Scaffold(
-      backgroundColor: ShipperColors.background,
+      backgroundColor: sem.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -230,15 +264,15 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                         child: Container(
                           width: 64,
                           height: 64,
-                          decoration: const BoxDecoration(
-                            color: ShipperColors.softBlueBadgeBg,
+                          decoration: BoxDecoration(
+                            color: sem.infoBg,
                             shape: BoxShape.circle,
                           ),
                           alignment: AlignmentDirectional.center,
-                          child: const AppIcon(
+                          child: AppIcon(
                             AppIconName.lock,
                             size: AppIconSize.xl,
-                            color: ShipperColors.primary,
+                            color: sem.primary,
                           ),
                         ),
                       ),
@@ -259,12 +293,12 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                         Container(
                           padding: const EdgeInsetsDirectional.all(12),
                           decoration: BoxDecoration(
-                            color: ShipperColors.surface,
+                            color: sem.surface,
                             borderRadius: BorderRadius.circular(
                               ShipperRadii.input,
                             ),
                             border: Border.all(
-                              color: ShipperColors.borderSubtle,
+                              color: sem.borderSubtle,
                               width: 1.2,
                             ),
                           ),
@@ -273,11 +307,11 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                               '\u2066${_selectedCountry.dialCode}${_phoneController.text.trim()}\u2069',
                             ),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: ShipperTheme.fontFamily,
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: ShipperColors.textPrimary,
+                              color: sem.textPrimary,
                             ),
                           ),
                         ),
@@ -327,11 +361,11 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                           },
                           child: Text(
                             l10n.screenPasswordResetBackToLoginBtn,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: ShipperTheme.fontFamily,
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: ShipperColors.primary,
+                              color: sem.primary,
                             ),
                           ),
                         ),

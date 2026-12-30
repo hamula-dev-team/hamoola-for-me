@@ -267,7 +267,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenHomeGreetingPrefix => 'Hello, ';
 
   @override
-  String get screenHomeDefaultShipperName => 'Shipper Partner';
+  String get screenHomeDefaultShipperName => 'Shipper';
 
   @override
   String get screenHomeNotificationsSemantics => 'Notifications';
@@ -390,6 +390,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorValidationNameTooShort => 'Enter at least 2 characters.';
 
   @override
+  String get errorValidationNameTooLong =>
+      'Name must not exceed 50 characters.';
+
+  @override
   String get errorValidationPhoneRequired => 'Please enter your mobile number.';
 
   @override
@@ -413,7 +417,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorValidationPasswordStrength =>
-      'Password must be at least 8 characters and include letters and numbers.';
+      'Password must be at least 8 characters using English letters or numbers.';
 
   @override
   String get errorValidationConfirmPasswordRequired =>
@@ -443,6 +447,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorHttpConflict =>
       'A data conflict occurred. Please refresh and try again.';
+
+  @override
+  String get errorRateLimited =>
+      'Too many attempts. Please wait a moment and try again.';
 
   @override
   String get errorHttpServerError =>
@@ -594,9 +602,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get screenShipmentsErrorSubtitle =>
       'A connection error occurred. Please try again.';
-
-  @override
-  String get screenShipmentsRetryBtn => 'Retry';
 
   @override
   String get screenShipmentsOfflineBanner =>
@@ -1621,17 +1626,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenVerifyPhotoProcessingLabel => 'Optimizing photo...';
 
   @override
-  String get screenVerifyLockedUnderReviewBanner =>
-      'Your verification request is currently under review and cannot be edited until review completes.';
-
-  @override
-  String get screenVerifyApprovedBanner =>
-      'Your personal identity has been approved and your account is verified.';
-
-  @override
-  String get screenVerifyRejectedBannerTitle => 'Updates Required';
-
-  @override
   String get screenVerifySubmitBtn => 'Submit';
 
   @override
@@ -1736,7 +1730,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'A sign-in from a new device was detected. Enter the verification code sent to your phone.';
 
   @override
-  String get screenAccountSessionsMenu => 'Active Sessions & Devices';
+  String get screenAccountSessionsMenu => 'Manage Devices';
 
   @override
   String get screenAccountDeleteMenu => 'Delete Account';
@@ -1830,45 +1824,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get screenChangePasswordSuccess => 'Your password has been updated.';
 
   @override
-  String get screenSessionsTitle => 'Active Sessions & Devices';
+  String get screenSessionsTitle => 'Manage Devices';
 
   @override
   String get screenSessionsSubtitle =>
-      'Your primary device is protected and cannot be revoked directly; you may promote this device to primary.';
+      'Your primary device is protected and cannot be removed directly; you may set this device as primary or remove other devices.';
 
   @override
-  String get screenSessionsEmpty => 'No active sessions found.';
+  String get screenSessionsEmpty => 'No trusted devices found.';
 
   @override
   String get screenSessionsPrimaryBadge => 'Primary Device';
 
   @override
-  String get screenSessionsSecondaryBadge => 'Secondary Device';
+  String get screenSessionsCurrentDeviceBadge => 'Current Device';
 
   @override
-  String get screenSessionsCurrentBadge => 'Current Session';
+  String get screenSessionsActiveBadge => 'Active';
 
   @override
-  String get screenSessionsRevokeBtn => 'Revoke Session';
+  String get screenSessionsLastLoginLabel => 'Last login';
 
   @override
-  String get screenSessionsRevokeOthersBtn => 'Revoke All Secondary Sessions';
+  String get screenSessionsPlatformAndroid => 'Android';
 
   @override
-  String get screenSessionsPromoteBtn => 'Set This Device as Primary';
+  String get screenSessionsPlatformIos => 'iPhone';
+
+  @override
+  String get screenSessionsPlatformWeb => 'Web';
+
+  @override
+  String get screenSessionsPlatformOther => 'Device';
+
+  @override
+  String get screenSessionsRemoveBtn => 'Remove Device';
+
+  @override
+  String get screenSessionsRemoveTitle => 'Remove Device';
+
+  @override
+  String get screenSessionsRemoveSubtitle =>
+      'Enter your current password to confirm removing this device from trusted devices.';
+
+  @override
+  String get screenSessionsLogoutOthersBtn => 'Log out from all other devices';
+
+  @override
+  String get screenSessionsPromoteBtn => 'Set as Primary Device';
 
   @override
   String get screenSessionsPromoteTitle => 'Set Primary Device';
 
   @override
   String get screenSessionsPromoteSubtitle =>
-      'Enter your current password to promote this device as your primary device.';
+      'Enter your current password to confirm setting this device as your primary device.';
 
   @override
   String get screenSessionsCancelBtn => 'Cancel';
 
   @override
   String get screenSessionsConfirmBtn => 'Confirm';
+
+  @override
+  String get screenSessionsRemovedSuccess => 'Device removed successfully.';
+
+  @override
+  String get screenSessionsLogoutOthersSuccess =>
+      'Logged out from all other devices successfully.';
+
+  @override
+  String get screenSessionsPromotedSuccess =>
+      'This device has been set as your primary device.';
 
   @override
   String get screenAccountDeletionTitle => 'Request Account Deletion';
@@ -1897,4 +1924,259 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorValidationActionSuccessFallback =>
       'Action completed successfully.';
+
+  @override
+  String get screenHomeRejectedTitle => 'Account Verification Rejected';
+
+  @override
+  String get screenHomeRejectedTapHint =>
+      'Tap here to view details in Notifications';
+
+  @override
+  String screenHomeApprovedGreeting(String firstName) {
+    return 'Welcome $firstName, your account is verified';
+  }
+
+  @override
+  String get screenHomeRejectedBodyFallback =>
+      'Please review your details and attachments, then resubmit.';
+
+  @override
+  String get screenHomeRejectedBtn => 'Edit & Resubmit';
+
+  @override
+  String get screenAccountTypeIndividual => 'Individual Shipper';
+
+  @override
+  String get screenAccountTypeBusiness => 'Business Shipper';
+
+  @override
+  String get screenAccountUpgradeBusinessTitle => 'Upgrade to Business Shipper';
+
+  @override
+  String get screenAccountUpgradeBusinessSubtitle =>
+      'Verify commercial registration & tax card';
+
+  @override
+  String get screenAccountProfileDocumentsTitle => 'My Profile & Documents';
+
+  @override
+  String get screenAccountProfileDocumentsSubtitle =>
+      'View approved documents & submit renewals';
+
+  @override
+  String get screenUpgradeBusinessTitle => 'Upgrade to Business Shipper';
+
+  @override
+  String get screenUpgradeBusinessEnterpriseLabel =>
+      'Enterprise / Company Name';
+
+  @override
+  String get screenUpgradeBusinessEnterpriseHint =>
+      'Enter enterprise name as in commercial registration';
+
+  @override
+  String get screenUpgradeBusinessCrNumberLabel =>
+      'Commercial Registration Number';
+
+  @override
+  String get screenUpgradeBusinessCrExpiryLabel => 'CR Expiry Date';
+
+  @override
+  String get screenUpgradeBusinessDocsSectionTitle =>
+      'Required Company Documents';
+
+  @override
+  String get screenUpgradeBusinessCrModeLabel =>
+      'Commercial Registration Format';
+
+  @override
+  String get screenUpgradeBusinessCrModeImages => 'Images (Front & Back)';
+
+  @override
+  String get screenUpgradeBusinessCrModePdf => 'PDF File';
+
+  @override
+  String get screenUpgradeBusinessCrFrontLabel =>
+      'Commercial Registration (Front)';
+
+  @override
+  String get screenUpgradeBusinessCrBackLabel =>
+      'Commercial Registration (Back)';
+
+  @override
+  String get screenUpgradeBusinessCrPdfLabel => 'Commercial Registration (PDF)';
+
+  @override
+  String get screenUpgradeBusinessTaxCardLabel => 'Tax Card';
+
+  @override
+  String get screenUpgradeBusinessSubmitBtn => 'Submit Upgrade Request';
+
+  @override
+  String get screenUpgradeBusinessResubmitBtn => 'Resubmit Upgrade Request';
+
+  @override
+  String get screenUpgradeBusinessSubmitSuccess =>
+      'Business upgrade request submitted for review.';
+
+  @override
+  String get screenProfileDocsTitle => 'My Profile & Documents';
+
+  @override
+  String get screenProfileDocsPersonalIdTitle => 'National ID';
+
+  @override
+  String get screenProfileDocsCompanyTitle => 'Company Documents';
+
+  @override
+  String get screenProfileDocsStatusVerified => 'Verified';
+
+  @override
+  String get screenProfileDocsStatusExpiringSoon => 'Expiring Soon';
+
+  @override
+  String get screenProfileDocsStatusExpired => 'Expired';
+
+  @override
+  String get screenProfileDocsStatusRejected => 'Rejected';
+
+  @override
+  String get screenProfileDocsUpdateBtn => 'Update Document';
+
+  @override
+  String get screenProfileDocsUpgradeHint =>
+      'You can upgrade to Business Shipper after Personal ID approval.';
+
+  @override
+  String get errorValidationCompanyEnterpriseRequired =>
+      'Please enter the enterprise name.';
+
+  @override
+  String get errorValidationCompanyCrNumberRequired =>
+      'Please enter the commercial registration number.';
+
+  @override
+  String get errorValidationCompanyCrExpiryRequired =>
+      'Please select the CR expiry date.';
+
+  @override
+  String get errorValidationCompanyCrExpired =>
+      'Commercial registration expiry date cannot be in the past.';
+
+  @override
+  String get errorValidationCompanyCrFrontRequired =>
+      'Please attach the commercial registration (front) photo.';
+
+  @override
+  String get errorValidationCompanyCrBackRequired =>
+      'Please attach the commercial registration (back) photo.';
+
+  @override
+  String get errorValidationCompanyTaxCardRequired =>
+      'Please attach the tax card photo.';
+
+  @override
+  String get errorValidationNoChangesToSubmit =>
+      'No changes were made to the data or attachments.';
+
+  @override
+  String get dialogOfflineMessage => 'You are offline';
+
+  @override
+  String get dialogDataFetchErrorMessage => 'Unable to fetch data';
+
+  @override
+  String get dialogRetryBtn => 'Try again';
+
+  @override
+  String get dialogAcknowledgeBtn => 'OK';
+
+  @override
+  String get toastVerificationRejectedGeneral =>
+      'Verification request rejected — check notifications';
+
+  @override
+  String get toastVerificationExpiringSoonGeneral =>
+      'One of your documents is expiring soon — please update';
+
+  @override
+  String get toastVerificationExpiredGeneral =>
+      'One of your documents has expired — please update';
+
+  @override
+  String toastSectionUpdateRejected(String sectionLabel) {
+    return 'Update rejected for $sectionLabel — check notifications';
+  }
+
+  @override
+  String toastSectionUpdateApproved(String sectionLabel) {
+    return 'Update approved for $sectionLabel';
+  }
+
+  @override
+  String get dialogSignOutConfirmTitle => 'Do you want to sign out?';
+
+  @override
+  String get dialogSignOutBackBtn => 'Back';
+
+  @override
+  String get dialogSignOutConfirmBtn => 'Confirm';
+
+  @override
+  String get dialogBackToHomeBtn => 'Back to Home';
+
+  @override
+  String get dialogDataUpdatedSuccess => 'Data updated successfully';
+
+  @override
+  String get dialogRequestUnderReview => 'The request is under review';
+
+  @override
+  String get screenVerifyUpdateDataBtn => 'Update Data';
+
+  @override
+  String get screenVerifyDateDay => 'Day';
+
+  @override
+  String get screenVerifyDateMonth => 'Month';
+
+  @override
+  String get screenVerifyDateYear => 'Year';
+
+  @override
+  String get screenVerifyDateCancel => 'Cancel';
+
+  @override
+  String get screenVerifyDateConfirm => 'Confirm';
+
+  @override
+  String get errorValidationInvalidIdNumber =>
+      'ID number must contain only letters, digits, or \'-\'.';
+
+  @override
+  String get errorValidationUnderAge =>
+      'Applicant must be at least 18 years old.';
+
+  @override
+  String get errorValidationIssueBeforeBirth =>
+      'Issue date must be after birth date and not in the future.';
+
+  @override
+  String get errorValidationIssueInFuture =>
+      'Issue date cannot be in the future.';
+
+  @override
+  String get errorValidationExpiryBeforeIssue =>
+      'Expiry date must be after issue date.';
+
+  @override
+  String get errorValidationDocumentExpired =>
+      'Document expiry date cannot be in the past.';
+
+  @override
+  String get screenAccountNationalId => 'National ID';
+
+  @override
+  String get screenAccountBusinessDocs => 'Business Documents';
 }

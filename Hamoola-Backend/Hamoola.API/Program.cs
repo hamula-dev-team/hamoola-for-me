@@ -13,6 +13,8 @@ using Hamoola.Modules.Profiles.APIs;
 using Hamoola.Modules.Staff.APIs;
 using Hamoola.Modules.TransportRequests;
 using Hamoola.Modules.Verification.APIs;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
@@ -22,10 +24,28 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Shared infrastructure: TimeProvider, .resx localization (en default / ar), validated options, ICurrentActorContext, JWT issuer, file storage.
 builder.Services.AddBuildingBlocks(builder.Configuration);
+
+var dataProtectionKeysDirectory = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "dataprotection-keys");
+Directory.CreateDirectory(dataProtectionKeysDirectory);
+builder.Services.AddDataProtection()
+    .SetApplicationName("Hamoola.API")
+    .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysDirectory));
+
 builder.Services.AddHamoolaJwtAuthentication();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddAuthorization();
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Keep KnownProxies and KnownIPNetworks empty by default so untrusted X-Forwarded-For headers are ignored
+    // unless explicitly configured for a trusted reverse proxy.
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+builder.Services.AddHamoolaRateLimiting(builder.Configuration);
 
 // Single shared PostGIS-aware NpgsqlDataSource (one pool) for Dapper/EF consumers in Staff/Identity/Profiles/Verification.
 builder.Services.TryAddSingleton(sp =>
@@ -119,6 +139,7 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())
 {
@@ -132,6 +153,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("HamoolaWebPortals");
 app.UseHttpsRedirection();
+app.UseRateLimiter();
 app.UseRequestLocalization();
 app.UseAuthentication();
 app.UseAuthorization();

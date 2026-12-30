@@ -17,6 +17,7 @@ public sealed record ForgotPasswordResetResponse(
 /// <summary>Completes a password reset using a verified OTP setup token and revokes all existing sessions.</summary>
 public sealed class ForgotPasswordResetHandler(
     IAuthRepository authRepository,
+    ITrustedDeviceRepository trustedDeviceRepository,
     IIdentityRefreshTokenRepository refreshTokenRepository,
     IAuthPolicyProvider policyProvider,
     ISetupTokenValidator setupTokenValidator,
@@ -83,6 +84,15 @@ public sealed class ForgotPasswordResetHandler(
             "PASSWORD_RESET",
             now,
             cancellationToken);
+
+        if (policy.RevokeDeviceTrustOnPasswordReset)
+        {
+            await trustedDeviceRepository.RevokeSecondaryDevicesAsync(
+                tokenClaims.UserId,
+                "PASSWORD_RESET",
+                now,
+                cancellationToken);
+        }
 
         return Result.Success(new ForgotPasswordResetResponse(now));
     }

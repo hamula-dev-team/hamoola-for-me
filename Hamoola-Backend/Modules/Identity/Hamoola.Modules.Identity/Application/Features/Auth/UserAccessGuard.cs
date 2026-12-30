@@ -17,7 +17,6 @@ internal static class UserAccessGuard
         {
             UserGlobalStatus.Locked => DomainError.Forbidden(IdentityErrors.AuthLoginAccountLocked),
             UserGlobalStatus.Banned => DomainError.Forbidden(IdentityErrors.AuthLoginAccountBanned),
-            UserGlobalStatus.PendingDeletion => DomainError.Forbidden(IdentityErrors.AuthLoginAccountPendingDeletion),
             UserGlobalStatus.Deleted => DomainError.Forbidden(IdentityErrors.AuthLoginAccountDeleted),
             _ => null
         };
@@ -40,7 +39,7 @@ internal static class UserAccessGuard
         };
     }
 
-    public static DomainError? EvaluateMe(User user, UserPortalAccount account)
+    public static DomainError? EvaluateMe(User user, UserPortalAccount account, DateTimeOffset? now = null)
     {
         var globalError = user.GlobalStatus switch
         {
@@ -52,6 +51,11 @@ internal static class UserAccessGuard
         if (globalError is not null)
         {
             return globalError;
+        }
+
+        if (user.IsTemporarilyLocked(now ?? DateTimeOffset.UtcNow))
+        {
+            return DomainError.Forbidden(IdentityErrors.AuthMeAccountLocked);
         }
 
         return account.AccountStatus switch
@@ -73,7 +77,6 @@ internal static class UserAccessGuard
         {
             UserGlobalStatus.Locked => DomainError.Unauthorized(IdentityErrors.AuthRefreshAccountLocked),
             UserGlobalStatus.Banned => DomainError.Unauthorized(IdentityErrors.AuthRefreshAccountBanned),
-            UserGlobalStatus.PendingDeletion => DomainError.Unauthorized(IdentityErrors.AuthRefreshAccountPendingDeletion),
             UserGlobalStatus.Deleted => DomainError.Unauthorized(IdentityErrors.AuthRefreshAccountDeleted),
             _ => null
         };

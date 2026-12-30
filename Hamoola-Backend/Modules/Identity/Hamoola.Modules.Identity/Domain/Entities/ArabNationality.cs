@@ -17,6 +17,7 @@ public sealed class ArabNationality
     public int PhoneMaxLength { get; private set; } = 12;
     public int DisplayOrder { get; private set; } = 100;
     public bool IsActive { get; private set; }
+    public uint RowVersion { get; private set; }
 
     public static ArabNationality Create(
         string code,

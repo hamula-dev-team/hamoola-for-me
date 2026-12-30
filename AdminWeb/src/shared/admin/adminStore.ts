@@ -1,7 +1,12 @@
 import { createContext, useContext } from 'react';
+import type { AdminAuditLogsQueryParams } from '../api/verificationAdminApi.ts';
 import type {
+  AdminAuditLogActionOption,
   AdminAuditLogItem,
+  AdminAuditLogKpis,
+  AdminPortalRole,
   AdminQueueNotice,
+  AdminSectionDecisionInput,
   AdminStaffMember,
   AdminVerificationQueueSummary,
   EffectivePermissionEntry,
@@ -10,6 +15,7 @@ import type {
   PermissionCode,
   ProfileEntityKind,
   StatusCascadePreview,
+  VerificationPaginationMeta,
   VerificationRequestItem,
   VerifiedCompanyRecord,
   VerifiedDriverProfile,
@@ -40,6 +46,7 @@ export interface AdminStoreValue {
   effectivePermissions: EffectivePermissionEntry[];
   hasPermission: (code: PermissionCode) => boolean;
   requests: VerificationRequestItem[];
+  verificationRevision: number;
   queueSummary: AdminVerificationQueueSummary | null;
   pendingNotices: AdminQueueNotice[];
   entities: VerifiedEntityItem[];
@@ -50,6 +57,10 @@ export interface AdminStoreValue {
   partners: VerifiedPartnerProfile[];
   affiliations: FleetAffiliationItem[];
   auditLogs: AdminAuditLogItem[];
+  auditLogsPagination: VerificationPaginationMeta;
+  auditLogsAvailableActionCodes: string[];
+  auditLogsAvailableActions: AdminAuditLogActionOption[];
+  auditLogsKpis: AdminAuditLogKpis | null;
   loginWithCredentials: (
     email: string,
     password: string,
@@ -67,36 +78,16 @@ export interface AdminStoreValue {
       voluntaryClose?: boolean;
     },
   ) => void;
-  approveRequest: (
+  decideDossier: (
     requestId: string,
-    verifiedData: Record<string, string>,
-    assignmentVersion?: number | null,
-  ) => Promise<AdminActionResult>;
-  approveRequestBatch: (
-    entries: Array<{
-      requestId: string;
-      verifiedData: Record<string, string>;
-      assignmentVersion?: number | null;
-    }>,
-  ) => Promise<AdminActionResult>;
-  rejectRequest: (
-    requestId: string,
-    reason: string,
+    sectionDecisions: AdminSectionDecisionInput[],
     assignmentVersion?: number | null,
   ) => Promise<AdminActionResult>;
   pickRequest: (requestId: string) => Promise<AdminItemActionResult>;
-  saveReviewDraft: (
-    requestId: string,
-    assignmentVersion: number,
-    draftData: Record<string, string> | null,
-    notes: string | null,
-  ) => Promise<AdminItemActionResult>;
   returnRequestToQueue: (
     requestId: string,
     payload: {
       assignmentVersion?: number | null;
-      draftData?: Record<string, string> | null;
-      notes?: string | null;
       voluntaryClose?: boolean;
     },
   ) => Promise<AdminActionResult>;
@@ -108,7 +99,7 @@ export interface AdminStoreValue {
     assignmentVersion?: number | null,
   ) => Promise<AdminActionResult>;
   refreshVerificationData: () => Promise<void>;
-  refreshAuditLogs: () => Promise<void>;
+  refreshAuditLogs: (query?: AdminAuditLogsQueryParams, signal?: AbortSignal) => Promise<void>;
   previewStatusCascade: (
     kind: ProfileEntityKind,
     profileId: string,
@@ -119,7 +110,19 @@ export interface AdminStoreValue {
     profileId: string,
     nextStatus: OperationalStatus,
     reason: string,
+    rowVersion?: string,
   ) => Promise<AdminActionResult>;
+}
+
+export function deriveAdminPortalRole(
+  roles: readonly string[],
+  departmentCode: string,
+): AdminPortalRole {
+  if (roles.includes('SUPER_ADMIN')) return 'SuperAdmin';
+  if (roles.includes('FINANCE_AUDITOR') || departmentCode === 'FINANCE') {
+    return 'FinanceAdmin';
+  }
+  return 'Admin';
 }
 
 export const AdminStoreContext = createContext<AdminStoreValue | null>(null);

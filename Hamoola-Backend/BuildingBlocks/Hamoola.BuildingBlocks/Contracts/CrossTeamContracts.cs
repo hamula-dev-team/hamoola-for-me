@@ -95,7 +95,8 @@ public interface IStaffAuthorizationReader
 }
 
 /// <summary>
-/// Cross-module read contract exposing non-sensitive authentication, OTP, and verification queue settings.
+/// Cross-module read contract exposing authentication, OTP, SMS gateway, and verification queue settings.
+/// Sensitive values are transparently unprotected for internal backend consumers.
 /// </summary>
 public interface ISystemSettingsReader
 {
@@ -105,8 +106,29 @@ public interface ISystemSettingsReader
     /// <summary>Returns a parsed integer setting value or <paramref name="fallback"/> if absent or invalid.</summary>
     Task<int> GetInt32Async(string key, int fallback, CancellationToken cancellationToken);
 
-    /// <summary>Returns all non-sensitive key/value pairs inside <paramref name="category"/>.</summary>
+    /// <summary>Returns all key/value pairs inside <paramref name="category"/>.</summary>
     Task<IReadOnlyDictionary<string, string>> GetCategoryValuesAsync(string category, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Diagnostic outcome returned when testing the configured Android SMS Gateway from the Admin portal.
+/// </summary>
+public sealed record SmsGatewayTestResult(
+    bool Delivered,
+    string Provider,
+    string Endpoint,
+    string Detail);
+
+/// <summary>
+/// Cross-module contract allowing Staff endpoints to test live Android SMS Gateway connectivity via Identity.
+/// </summary>
+public interface ISmsGatewayTestService
+{
+    /// <summary>Dispatches a test SMS through the configured Android SMS Gateway regardless of the active OTP provider toggle.</summary>
+    Task<Hamoola.BuildingBlocks.Results.Result<SmsGatewayTestResult>> SendTestSmsAsync(
+        string phoneNumber,
+        string? message,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -121,4 +143,65 @@ public interface IVerificationQueueRealtimeNotifier
 internal sealed class NullVerificationQueueRealtimeNotifier : IVerificationQueueRealtimeNotifier
 {
     public void NotifyQueueChanged(string reason = "QUEUE_UPDATED") { }
+}
+
+/// <summary>Shared localization keys for cross-module verification gates.</summary>
+public static class VerificationCrossModuleErrorCodes
+{
+    public const string AccountVerificationDocumentExpired = "Common.Account.VerificationDocumentExpired";
+}
+
+/// <summary>
+/// Operational document-expiry snapshot for a portal account, read from <c>documents.approved_attachments</c>.
+/// </summary>
+public sealed record VerificationOperationalEligibilitySnapshot(
+    bool HasExpiredMandatoryDocument,
+    string? FirstExpiredDocumentType = null,
+    DateOnly? FirstExpiredAt = null);
+
+/// <summary>
+/// Verification-owned cross-module contract checking whether a portal account has any current mandatory document in <c>EXPIRED</c> state.
+/// </summary>
+public interface IVerificationOperationalEligibilityReader
+{
+    Task<VerificationOperationalEligibilitySnapshot> CheckOperationalEligibilityAsync(
+        Guid portalAccountId,
+        CancellationToken cancellationToken);
+}
+
+internal sealed class PermissiveVerificationOperationalEligibilityReader : IVerificationOperationalEligibilityReader
+{
+    public Task<VerificationOperationalEligibilitySnapshot> CheckOperationalEligibilityAsync(
+        Guid portalAccountId,
+        CancellationToken cancellationToken)
+        => Task.FromResult(new VerificationOperationalEligibilitySnapshot(false));
+}
+
+/// <summary>
+/// Notification payload emitted by Verification when a dossier decision or document expiry event occurs.
+/// </summary>
+public sealed record VerificationUserNotificationPayload(
+    Guid UserId,
+    Guid PortalAccountId,
+    Guid RequestId,
+    string EventType,
+    string TitleKey,
+    string BodyKey,
+    string? SectionCode,
+    string? RejectionCode,
+    string? RejectType,
+    DateTimeOffset OccurredAtUtc);
+
+/// <summary>
+/// Cross-module user notification boundary until <c>identity.notifications</c> / Outbox contract is finalized.
+/// </summary>
+public interface IVerificationUserNotifier
+{
+    Task NotifyAsync(VerificationUserNotificationPayload payload, CancellationToken cancellationToken);
+}
+
+internal sealed class NullVerificationUserNotifier : IVerificationUserNotifier
+{
+    public Task NotifyAsync(VerificationUserNotificationPayload payload, CancellationToken cancellationToken)
+        => Task.CompletedTask;
 }

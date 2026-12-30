@@ -14,15 +14,18 @@ import 'package:shipper_app/features/auth/presentation/screens/password_reset_sc
 import 'package:shipper_app/features/auth/presentation/screens/pending_deletion_screen.dart';
 import 'package:shipper_app/features/auth/presentation/screens/register_screen.dart';
 import 'package:shipper_app/features/auth/presentation/screens/security_block_screen.dart';
-import 'package:shipper_app/features/auth/presentation/screens/sessions_screen.dart';
+import 'package:shipper_app/features/auth/presentation/screens/manage_devices_screen.dart';
 import 'package:shipper_app/features/auth/presentation/screens/set_password_screen.dart';
 import 'package:shipper_app/features/home/presentation/screens/home_shell_screen.dart';
+import 'package:shipper_app/features/home/presentation/screens/notifications_screen.dart';
 import 'package:shipper_app/features/shipments/presentation/screens/create_shipment_screen.dart';
 import 'package:shipper_app/features/shipments/presentation/screens/draft_details_screen.dart';
 import 'package:shipper_app/features/shipments/presentation/screens/edit_draft_screen.dart';
 import 'package:shipper_app/features/shipments/presentation/screens/shipment_drafts_screen.dart';
 import 'package:shipper_app/features/verification/data/identity_photo_capture_service.dart';
 import 'package:shipper_app/features/verification/data/verification_repository.dart';
+import 'package:shipper_app/features/verification/presentation/screens/profile_documents_screen.dart';
+import 'package:shipper_app/features/verification/presentation/screens/upgrade_business_screen.dart';
 import 'package:shipper_app/features/verification/presentation/screens/verify_identity_screen.dart';
 
 const Set<String> _publicAuthRoutes = <String>{
@@ -166,6 +169,7 @@ GoRouter createAppRouter(
         builder: (context, state) => HomeShellScreen(
           localeController: localeController,
           sessionController: sessionController,
+          authRepository: authRepository,
         ),
       ),
       GoRoute(
@@ -178,6 +182,24 @@ GoRouter createAppRouter(
           loadRemoteOnInit:
               loadRemoteVerificationOnInit ||
               sessionController.currentTokens != null,
+        ),
+      ),
+      GoRoute(
+        path: '/upgrade-business',
+        builder: (context, state) => UpgradeBusinessScreen(
+          localeController: localeController,
+          sessionController: sessionController,
+          verificationRepository: verificationRepository,
+          photoCaptureService: photoCaptureService,
+          loadRemoteOnInit:
+              loadRemoteVerificationOnInit ||
+              sessionController.currentTokens != null,
+        ),
+      ),
+      GoRoute(
+        path: '/profile/documents',
+        builder: (context, state) => ProfileDocumentsScreen(
+          sessionController: sessionController,
         ),
       ),
       GoRoute(
@@ -214,12 +236,16 @@ GoRouter createAppRouter(
         ),
       ),
       GoRoute(
-        path: '/sessions',
-        builder: (context, state) => SessionsScreen(
+        path: '/devices',
+        builder: (context, state) => ManageDevicesScreen(
           localeController: localeController,
           sessionController: sessionController,
           authRepository: authRepository,
         ),
+      ),
+      GoRoute(
+        path: '/sessions',
+        redirect: (context, state) => '/devices',
       ),
       GoRoute(
         path: '/account-deletion',
@@ -227,6 +253,12 @@ GoRouter createAppRouter(
           localeController: localeController,
           sessionController: sessionController,
           authRepository: authRepository,
+        ),
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) => NotificationsScreen(
+          sessionController: sessionController,
         ),
       ),
       GoRoute(

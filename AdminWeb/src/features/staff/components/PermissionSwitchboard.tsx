@@ -155,10 +155,10 @@ export function PermissionSwitchboard({
         return (
         <div
           key={section.key}
-          className="space-y-2.5 rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 dark:border-[#334155] dark:bg-[#0F172A]/60"
+          className="overflow-hidden rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] dark:border-[#334155] dark:bg-[#1E293B]"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-bold text-[#475569] dark:text-[#94A3B8]">
+          <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 dark:border-[#334155] dark:bg-[#0F172A]">
+            <span className="text-[12.5px] font-bold text-[#334155] dark:text-[#CBD5E1]">
               {t(`staff.switchboard.groups.${section.key}`)}
             </span>
             <span
@@ -169,7 +169,7 @@ export function PermissionSwitchboard({
             </span>
           </div>
 
-          <div className={`grid gap-2.5 ${columnsClassName}`}>
+          <div className={`grid divide-y divide-[#E2E8F0] dark:divide-[#334155] ${columnsClassName}`}>
             {section.items.map((perm) => {
               const isLockedCore =
                 (protectedCoreLocked && CORE_GOVERNANCE_PERMS.has(perm.code)) ||
@@ -224,10 +224,10 @@ export function PermissionSwitchboard({
                 <div
                   key={perm.code}
                   className={[
-                    'flex min-h-[46px] items-center justify-between gap-3 rounded-[6px] border px-3.5 py-2 transition-colors',
+                    'flex min-h-[44px] items-center justify-between gap-3 px-3.5 py-2 transition-colors hover:bg-[#F8FAFC] dark:hover:bg-[#0F172A]/40 sm:border-e sm:border-[#E2E8F0] dark:sm:border-[#334155]',
                     isChecked
-                      ? 'border-[#14B8A6]/45 bg-[#FFFFFF] dark:border-[#14B8A6]/50 dark:bg-[#1E293B]'
-                      : 'border-[#E2E8F0] bg-[#F1F5F9]/75 dark:border-[#334155] dark:bg-[#1E293B]/45',
+                      ? 'bg-[#F0FDFA]/50 dark:bg-[#14B8A6]/5'
+                      : '',
                     isControlDisabled ? 'opacity-65' : '',
                   ].join(' ')}
                 >

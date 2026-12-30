@@ -33,6 +33,10 @@ class WalletTabView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
     return _TabScaffoldContainer(
       title: l10n.screenHomeShellNavWallet,
       child: Column(
@@ -41,7 +45,7 @@ class WalletTabView extends StatelessWidget {
           Container(
             padding: const EdgeInsetsDirectional.all(18),
             decoration: BoxDecoration(
-              color: ShipperColors.primary,
+              color: sem.primary,
               borderRadius: BorderRadius.circular(ShipperRadii.supportCard),
             ),
             child: Column(
@@ -49,21 +53,21 @@ class WalletTabView extends StatelessWidget {
               children: [
                 Text(
                   l10n.screenWalletBalanceLabel,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: ShipperTheme.fontFamily,
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: Colors.white70,
+                    color: onPrimary.withValues(alpha: 0.78),
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   l10n.screenWalletBalanceZero,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: ShipperTheme.fontFamily,
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: onPrimary,
                   ),
                 ),
               ],
@@ -141,16 +145,19 @@ class _EmptySectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
     return Container(
       padding: const EdgeInsetsDirectional.symmetric(
         horizontal: 20,
         vertical: 28,
       ),
       decoration: BoxDecoration(
-        color: ShipperColors.surface,
+        color: sem.surface,
         borderRadius: BorderRadius.circular(ShipperRadii.supportCard),
         border: Border.all(
-          color: ShipperColors.borderSubtle,
+          color: sem.borderSubtle,
           width: 1.2,
         ),
       ),
@@ -159,29 +166,29 @@ class _EmptySectionCard extends StatelessWidget {
           AppIcon(
             iconName,
             size: AppIconSize.xxl,
-            color: ShipperColors.placeholder,
+            color: sem.textMuted,
             matchTextDirection: matchTextDirection,
           ),
           const SizedBox(height: 14),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: ShipperTheme.fontFamily,
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: ShipperColors.textPrimary,
+              color: sem.textPrimary,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: ShipperTheme.fontFamily,
               fontSize: 13,
               fontWeight: FontWeight.w400,
-              color: ShipperColors.textSecondary,
+              color: sem.textSecondary,
               height: 1.45,
             ),
           ),

@@ -10,6 +10,9 @@ public static class RefreshTokenCrypto
 {
     public const string ClientPlatformHeader = "X-Client-Platform";
     public const string DeviceIdHeader = "X-Device-Id";
+    public const string DeviceNameHeader = "X-Device-Name";
+    public const string DeviceModelHeader = "X-Device-Model";
+    public const string DeviceOsHeader = "X-Device-Os";
     public const string StaffCookieName = "hamoola_staff_rt";
     public const string IdentityCookieName = "hamoola_identity_rt";
 

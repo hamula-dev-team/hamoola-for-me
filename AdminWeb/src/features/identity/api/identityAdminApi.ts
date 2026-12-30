@@ -1,8 +1,8 @@
 import { requestAdminApi, type AdminApiResult } from '../../../shared/api/httpClient.ts';
 import type {
-  AdminDeletionRequestItem,
+  AdminDeletionRequestsPage,
   AdminIdentityUserDetail,
-  AdminIdentityUserListItem,
+  AdminIdentityUsersPage,
   AdminNationalityCatalogItem,
   AdminOtpLogItem,
   AdminPagedResult,
@@ -28,13 +28,34 @@ function buildQuery(params: Record<string, string | number | undefined | null>):
 export const identityAdminApi = {
   listUsers(
     language: string,
-    params: { search?: string; role?: string; globalStatus?: string; page: number; pageSize: number },
-  ): Promise<AdminApiResult<AdminPagedResult<AdminIdentityUserListItem>>> {
-    return requestAdminApi(`${BASE}/users${buildQuery(params)}`, { method: 'GET', language });
+    params: {
+      search?: string;
+      role?: string;
+      globalStatus?: string;
+      verificationStatus?: string;
+      segment?: string;
+      page: number;
+      pageSize: number;
+    },
+    signal?: AbortSignal,
+  ): Promise<AdminApiResult<AdminIdentityUsersPage>> {
+    return requestAdminApi(`${BASE}/users${buildQuery(params)}`, {
+      method: 'GET',
+      language,
+      signal,
+    });
   },
 
-  getUserDetail(language: string, userId: string): Promise<AdminApiResult<AdminIdentityUserDetail>> {
-    return requestAdminApi(`${BASE}/users/${userId}`, { method: 'GET', language });
+  getUserDetail(
+    language: string,
+    userId: string,
+    signal?: AbortSignal,
+  ): Promise<AdminApiResult<AdminIdentityUserDetail>> {
+    return requestAdminApi(`${BASE}/users/${userId}`, {
+      method: 'GET',
+      language,
+      signal,
+    });
   },
 
   lockUser(
@@ -85,14 +106,6 @@ export const identityAdminApi = {
     return requestAdminApi(`${BASE}/users/${userId}/change-phone`, { method: 'POST', language, body });
   },
 
-  updatePreferredLanguage(
-    language: string,
-    userId: string,
-    body: { rowVersion: string; preferredLanguage: 'ar' | 'en'; reason?: string },
-  ): Promise<AdminApiResult<null>> {
-    return requestAdminApi(`${BASE}/users/${userId}/preferred-language`, { method: 'PATCH', language, body });
-  },
-
   suspendPortalAccount(
     language: string,
     userId: string,
@@ -133,8 +146,13 @@ export const identityAdminApi = {
     language: string,
     userId: string,
     params: { filter?: string; page: number; pageSize: number },
+    signal?: AbortSignal,
   ): Promise<AdminApiResult<AdminPagedResult<AdminUserSessionItem>>> {
-    return requestAdminApi(`${BASE}/users/${userId}/sessions${buildQuery(params)}`, { method: 'GET', language });
+    return requestAdminApi(`${BASE}/users/${userId}/sessions${buildQuery(params)}`, {
+      method: 'GET',
+      language,
+      signal,
+    });
   },
 
   revokeSession(
@@ -162,12 +180,54 @@ export const identityAdminApi = {
     });
   },
 
+  revokeUserTrustedDevice(
+    language: string,
+    userId: string,
+    deviceRecordId: string,
+    body: { reason: string },
+  ): Promise<AdminApiResult<null>> {
+    return requestAdminApi(`${BASE}/users/${userId}/devices/${deviceRecordId}/revoke`, {
+      method: 'POST',
+      language,
+      body,
+    });
+  },
+
+  resetUserPrimaryDevice(
+    language: string,
+    userId: string,
+    body: { reason: string },
+  ): Promise<AdminApiResult<null>> {
+    return requestAdminApi(`${BASE}/users/${userId}/devices/reset-primary`, {
+      method: 'POST',
+      language,
+      body,
+    });
+  },
+
+  revokeAllUserTrustedDevices(
+    language: string,
+    userId: string,
+    body: { reason: string },
+  ): Promise<AdminApiResult<null>> {
+    return requestAdminApi(`${BASE}/users/${userId}/devices/revoke-all`, {
+      method: 'POST',
+      language,
+      body,
+    });
+  },
+
   listOtpLogs(
     language: string,
     userId: string,
     params: { purpose?: string; page: number; pageSize: number },
+    signal?: AbortSignal,
   ): Promise<AdminApiResult<AdminPagedResult<AdminOtpLogItem>>> {
-    return requestAdminApi(`${BASE}/users/${userId}/otp-logs${buildQuery(params)}`, { method: 'GET', language });
+    return requestAdminApi(`${BASE}/users/${userId}/otp-logs${buildQuery(params)}`, {
+      method: 'GET',
+      language,
+      signal,
+    });
   },
 
   resetOtpRateLimit(
@@ -186,15 +246,25 @@ export const identityAdminApi = {
     language: string,
     userId: string,
     params: { page: number; pageSize: number },
+    signal?: AbortSignal,
   ): Promise<AdminApiResult<AdminPagedResult<AdminUserTermsAcceptanceItem>>> {
-    return requestAdminApi(`${BASE}/users/${userId}/terms-acceptances${buildQuery(params)}`, { method: 'GET', language });
+    return requestAdminApi(`${BASE}/users/${userId}/terms-acceptances${buildQuery(params)}`, {
+      method: 'GET',
+      language,
+      signal,
+    });
   },
 
   listDeletionRequests(
     language: string,
-    params: { status?: string; page: number; pageSize: number },
-  ): Promise<AdminApiResult<AdminPagedResult<AdminDeletionRequestItem>>> {
-    return requestAdminApi(`${BASE}/deletion-requests${buildQuery(params)}`, { method: 'GET', language });
+    params: { status?: string; search?: string; page: number; pageSize: number },
+    signal?: AbortSignal,
+  ): Promise<AdminApiResult<AdminDeletionRequestsPage>> {
+    return requestAdminApi(`${BASE}/deletion-requests${buildQuery(params)}`, {
+      method: 'GET',
+      language,
+      signal,
+    });
   },
 
   rejectDeletionRequest(
@@ -246,13 +316,21 @@ export const identityAdminApi = {
   updateNationality(
     language: string,
     code: string,
-    body: { nameAr: string; nameEn: string },
+    body: { rowVersion: string; nameAr: string; nameEn: string },
   ): Promise<AdminApiResult<null>> {
     return requestAdminApi(`${BASE}/nationalities/${encodeURIComponent(code)}`, { method: 'PUT', language, body });
   },
 
-  toggleNationality(language: string, code: string): Promise<AdminApiResult<null>> {
-    return requestAdminApi(`${BASE}/nationalities/${encodeURIComponent(code)}/toggle`, { method: 'POST', language });
+  toggleNationality(
+    language: string,
+    code: string,
+    rowVersion: string,
+  ): Promise<AdminApiResult<null>> {
+    return requestAdminApi(`${BASE}/nationalities/${encodeURIComponent(code)}/toggle`, {
+      method: 'POST',
+      language,
+      body: { rowVersion },
+    });
   },
 
   listTerms(

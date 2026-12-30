@@ -9,6 +9,7 @@ import {
 } from './verificationSchemas.ts';
 
 const MODULE_ORDER: Record<VerificationRequestType, number> = {
+  DOSSIER: 0,
   PERSONAL_ID: 1,
   DRIVER: 2,
   COMPANY: 2,
@@ -42,32 +43,64 @@ export interface FlattenedCaseStep {
   step: VerificationStageStep;
 }
 
+export type CanonicalRoleKey =
+  | 'individualShipper'
+  | 'businessShipper'
+  | 'transportPartner'
+  | 'independentDriver'
+  | 'fleetDriver';
+
+export function resolveCanonicalRoleKey(
+  item: VerificationRequestItem,
+): CanonicalRoleKey {
+  const secTypes = new Set(item.sections.map((s) => s.sectionType));
+  if (
+    item.requestType === 'COMPANY' ||
+    secTypes.has('COMPANY_DOCS') ||
+    Boolean(item.submittedDraft.enterprise_name)
+  ) {
+    return item.subRoleLabel === 'TRANSPORT_PARTNER' ||
+      item.subRoleLabel === 'PARTNER'
+      ? 'transportPartner'
+      : 'businessShipper';
+  }
+  if (
+    item.requestType === 'DRIVER' ||
+    secTypes.has('DRIVER_LICENSE') ||
+    Boolean(item.submittedDraft.license_number)
+  ) {
+    return item.subRoleLabel === 'INDEPENDENT'
+      ? 'independentDriver'
+      : 'fleetDriver';
+  }
+  if (
+    item.subRoleLabel === 'PARTNER' ||
+    item.subRoleLabel === 'TRANSPORT_PARTNER'
+  ) {
+    return 'transportPartner';
+  }
+  return 'individualShipper';
+}
+
+const CANONICAL_ROLE_FALLBACK_LABELS: Record<
+  CanonicalRoleKey,
+  { ar: string; en: string }
+> = {
+  individualShipper: { ar: 'الشاحن العادي', en: 'Individual Shipper' },
+  businessShipper: { ar: 'الشاحن التجاري', en: 'Business Shipper' },
+  transportPartner: { ar: 'شريك النقل', en: 'Transport Partner' },
+  independentDriver: { ar: 'سائق مستقل', en: 'Independent Driver' },
+  fleetDriver: { ar: 'سائق أسطول', en: 'Fleet Driver' },
+};
+
 export function getModuleTabTitle(
   item: VerificationRequestItem,
   isAr: boolean,
 ): string {
-  if (item.requestType === 'PERSONAL_ID') {
-    return item.subRoleLabel === 'PARTNER'
-      ? isAr
-        ? 'هوية الممثل'
-        : 'Rep. Identity'
-      : isAr
-        ? 'الهوية الشخصية'
-        : 'Personal ID';
-  }
-  if (item.requestType === 'DRIVER') {
-    return item.subRoleLabel === 'INDEPENDENT'
-      ? isAr
-        ? 'رخصة القيادة والضمان'
-        : 'License & Guarantee'
-      : isAr
-        ? 'رخصة القيادة'
-        : 'Driver License';
-  }
-  if (item.requestType === 'COMPANY') {
-    return isAr ? 'بيانات المنشأة والترخيص' : 'Company & License';
-  }
-  return item.requestType;
+  const key = resolveCanonicalRoleKey(item);
+  return isAr
+    ? CANONICAL_ROLE_FALLBACK_LABELS[key].ar
+    : CANONICAL_ROLE_FALLBACK_LABELS[key].en;
 }
 
 export function groupRequestsIntoApplicantCases(
@@ -94,13 +127,16 @@ export function groupRequestsIntoApplicantCases(
       return a.submittedAt.localeCompare(b.submittedAt);
     });
 
+    const dossierMod = modules.find((m) => m.requestType === 'DOSSIER');
     const companyMod = modules.find((m) => m.requestType === 'COMPANY');
     const driverMod = modules.find((m) => m.requestType === 'DRIVER');
     const idMod = modules.find((m) => m.requestType === 'PERSONAL_ID');
 
     const displayName =
+      dossierMod?.submittedDraft.enterprise_name ??
       companyMod?.verifiedProfile?.enterprise_name ??
       companyMod?.submittedDraft.enterprise_name ??
+      dossierMod?.applicantName ??
       driverMod?.applicantName ??
       idMod?.applicantName ??
       modules[0].applicantName;
@@ -111,7 +147,28 @@ export function groupRequestsIntoApplicantCases(
     let roleSummaryAr = 'شاحن فردي';
     let roleSummaryEn = 'Individual Shipper';
 
-    if (companyMod) {
+    if (dossierMod) {
+      const secTypes = new Set(dossierMod.sections.map((s) => s.sectionType));
+      if (secTypes.has('COMPANY_DOCS') || dossierMod.submittedDraft.enterprise_name) {
+        primaryFilterType = 'COMPANY';
+        roleSummaryAr = formatHumanValue(dossierMod.subRoleLabel, true);
+        roleSummaryEn = formatHumanValue(dossierMod.subRoleLabel, false);
+      } else if (secTypes.has('DRIVER_LICENSE') || dossierMod.submittedDraft.license_number) {
+        primaryFilterType = 'DRIVER';
+        roleSummaryAr = formatHumanValue(dossierMod.subRoleLabel, true);
+        roleSummaryEn = formatHumanValue(dossierMod.subRoleLabel, false);
+      } else {
+        primaryFilterType = 'PERSONAL_ID';
+        roleSummaryAr =
+          dossierMod.subRoleLabel === 'SHIPPER'
+            ? 'شاحن فردي'
+            : formatHumanValue(dossierMod.subRoleLabel, true);
+        roleSummaryEn =
+          dossierMod.subRoleLabel === 'SHIPPER'
+            ? 'Individual Shipper'
+            : formatHumanValue(dossierMod.subRoleLabel, false);
+      }
+    } else if (companyMod) {
       primaryFilterType = 'COMPANY';
       roleSummaryAr = formatHumanValue(companyMod.subRoleLabel, true);
       roleSummaryEn = formatHumanValue(companyMod.subRoleLabel, false);
@@ -131,13 +188,15 @@ export function groupRequestsIntoApplicantCases(
           : formatHumanValue(idMod.subRoleLabel, false);
     }
 
-    const hasRejected = modules.some((m) => m.status === 'REJECTED');
+    const hasRejected = modules.some(
+      (m) => m.status === 'REJECTED' || m.status === 'PARTIALLY_REJECTED',
+    );
     const hasSubmitted = modules.some((m) => m.status === 'SUBMITTED');
     const hasApproved = modules.some((m) => m.status === 'APPROVED');
-    const overallStatus: ApplicantCase['overallStatus'] = hasRejected
-      ? 'REJECTED'
-      : hasSubmitted
-        ? 'SUBMITTED'
+    const overallStatus: ApplicantCase['overallStatus'] = hasSubmitted
+      ? 'SUBMITTED'
+      : hasRejected
+        ? 'REJECTED'
         : hasApproved
           ? 'APPROVED'
           : 'CANCELLED';
@@ -147,8 +206,12 @@ export function groupRequestsIntoApplicantCases(
     );
 
     const isBusinessShipperUpgrade =
-      companyMod?.subRoleLabel === 'BUSINESS_SHIPPER' &&
-      idMod?.status === 'APPROVED';
+      (dossierMod?.subRoleLabel === 'BUSINESS_SHIPPER' &&
+        dossierMod.sections.some(
+          (s) => s.sectionType === 'PERSONAL_ID' && s.status === 'APPROVED',
+        )) ||
+      (companyMod?.subRoleLabel === 'BUSINESS_SHIPPER' &&
+        idMod?.status === 'APPROVED');
     const hasAttemptGreaterThanOne = modules.some((m) => m.attemptNumber > 1);
     const isUpdateWorkstream =
       isBusinessShipperUpgrade || hasAttemptGreaterThanOne;
@@ -158,9 +221,22 @@ export function groupRequestsIntoApplicantCases(
       : 'FIRST_TIME';
 
     let accountDocSummaryKey = 'queue.docSummaries.shipperId';
-    if (companyMod) {
+    if (dossierMod) {
+      const secTypes = new Set(dossierMod.sections.map((s) => s.sectionType));
+      if (secTypes.has('COMPANY_DOCS') || dossierMod.submittedDraft.enterprise_name) {
+        accountDocSummaryKey =
+          dossierMod.subRoleLabel === 'TRANSPORT_PARTNER' || dossierMod.subRoleLabel === 'PARTNER'
+            ? 'queue.docSummaries.partnerCompany'
+            : 'queue.docSummaries.businessShipper';
+      } else if (secTypes.has('DRIVER_LICENSE') || dossierMod.submittedDraft.license_number) {
+        accountDocSummaryKey =
+          dossierMod.subRoleLabel === 'INDEPENDENT'
+            ? 'queue.docSummaries.driverIndependent'
+            : 'queue.docSummaries.driverFleet';
+      }
+    } else if (companyMod) {
       accountDocSummaryKey =
-        companyMod.subRoleLabel === 'TRANSPORT_PARTNER'
+        companyMod.subRoleLabel === 'TRANSPORT_PARTNER' || companyMod.subRoleLabel === 'PARTNER'
           ? 'queue.docSummaries.partnerCompany'
           : 'queue.docSummaries.businessShipper';
     } else if (driverMod) {

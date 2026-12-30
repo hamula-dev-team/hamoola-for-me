@@ -43,34 +43,64 @@ internal sealed class RegistrationRepository(IdentityDbContext dbContext) : IReg
             .AsNoTracking()
             .AnyAsync(x => x.UserId == userId && x.TermsVersionId == termsVersionId, cancellationToken);
 
-    public Task<OtpVerification?> GetLatestOpenOtpAsync(
+    private Task<DateTimeOffset?> GetOtpRateLimitResetAtAsync(
+        string countryCode,
+        string phoneNumber,
+        CancellationToken cancellationToken)
+        => dbContext.Set<User>()
+            .AsNoTracking()
+            .Where(x => x.CountryCode == countryCode
+                        && x.PhoneNumber == phoneNumber
+                        && x.GlobalStatus != UserGlobalStatus.Deleted)
+            .Select(x => x.OtpRateLimitResetAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<OtpVerification?> GetLatestOpenOtpAsync(
         string countryCode,
         string phoneNumber,
         string portalCode,
         OtpPurpose purpose,
         CancellationToken cancellationToken)
-        => dbContext.Set<OtpVerification>()
+    {
+        var resetAt = await GetOtpRateLimitResetAtAsync(countryCode, phoneNumber, cancellationToken);
+
+        var query = dbContext.Set<OtpVerification>()
             .AsNoTracking()
             .Where(x => x.CountryCode == countryCode
                         && x.PhoneNumber == phoneNumber
                         && x.PortalCode == portalCode
                         && x.Purpose == purpose
-                        && x.VerifiedAt == null)
+                        && x.VerifiedAt == null);
+
+        if (resetAt.HasValue)
+        {
+            query = query.Where(x => x.CreatedAt >= resetAt.Value);
+        }
+
+        return await query
             .OrderByDescending(x => x.CreatedAt)
             .FirstOrDefaultAsync(cancellationToken);
+    }
 
-    public Task<int> CountRecentOtpRequestsAsync(
+    public async Task<int> CountRecentOtpRequestsAsync(
         string countryCode,
         string phoneNumber,
         DateTimeOffset sinceUtc,
         CancellationToken cancellationToken)
-        => dbContext.Set<OtpVerification>()
+    {
+        var resetAt = await GetOtpRateLimitResetAtAsync(countryCode, phoneNumber, cancellationToken);
+        var effectiveSinceUtc = resetAt.HasValue && resetAt.Value > sinceUtc
+            ? resetAt.Value
+            : sinceUtc;
+
+        return await dbContext.Set<OtpVerification>()
             .AsNoTracking()
             .CountAsync(
                 x => x.CountryCode == countryCode
                      && x.PhoneNumber == phoneNumber
-                     && x.CreatedAt >= sinceUtc,
+                     && x.CreatedAt >= effectiveSinceUtc,
                 cancellationToken);
+    }
 
     public Task<bool> HasActiveUnverifiedOtpAsync(
         string countryCode,

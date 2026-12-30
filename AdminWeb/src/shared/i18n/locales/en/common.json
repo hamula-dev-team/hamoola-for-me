@@ -125,7 +125,7 @@
       "ledgerSagas": "Ledger & Reversals",
       "verificationQueue": "Verification",
       "securitySettings": "Security & Identity Settings",
-      "usersDirectory": "Users Directory",
+      "usersDirectory": "Approved Profiles Directory",
       "identityUsers": "Identity Accounts",
       "deletionRequests": "Account Deletions",
       "identityCatalogs": "Identity & Catalogs",

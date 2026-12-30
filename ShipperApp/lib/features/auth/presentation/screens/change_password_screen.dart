@@ -10,6 +10,7 @@ import 'package:shipper_app/core/theme/shipper_theme.dart';
 import 'package:shipper_app/core/utils/command.dart';
 import 'package:shipper_app/core/validation/form_validators.dart';
 import 'package:shipper_app/features/auth/data/auth_repository.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 enum _ChangePwdField { currentPwd, newPwd, confirmPwd }
 
@@ -31,6 +32,10 @@ class ChangePasswordScreen extends StatefulWidget {
 }
 
 class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
+  final Map<_ChangePwdField, GlobalKey> _fieldKeys = {
+    for (final field in _ChangePwdField.values) field: GlobalKey(),
+  };
+
   final _currentCtrl = TextEditingController();
   final _newCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
@@ -78,12 +83,29 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     super.dispose();
   }
 
+  void _scrollToActiveErrorField(_ChangePwdField field) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final fieldContext = _fieldKeys[field]?.currentContext;
+      if (fieldContext == null || !mounted) return;
+      Scrollable.ensureVisible(
+        fieldContext,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOut,
+        alignment: 0.25,
+      );
+    });
+  }
+
   Future<void> _submit() async {
     if (_submitting) return;
+    FocusManager.instance.primaryFocus?.unfocus();
 
     final checks = <(_ChangePwdField, ValidationErrorKey?)>[
       (_ChangePwdField.currentPwd, FormValidators.validatePassword(_currentCtrl.text)),
-      (_ChangePwdField.newPwd, FormValidators.validatePassword(_newCtrl.text)),
+      (
+        _ChangePwdField.newPwd,
+        FormValidators.validateStrongPassword(_newCtrl.text),
+      ),
       (
         _ChangePwdField.confirmPwd,
         FormValidators.validateConfirmPassword(
@@ -99,6 +121,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           _errorField = field;
           _errorKey = key;
         });
+        _scrollToActiveErrorField(field);
         return;
       }
     }
@@ -119,21 +142,27 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       if (!mounted) return;
       switch (result) {
         case Ok<void>():
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(content: Text(context.l10n.screenChangePasswordSuccess)),
-            );
+          setState(() => _submitting = false);
+          await showShipperSuccessDialog(
+            context,
+            message: context.l10n.screenChangePasswordSuccess,
+            buttonLabel: context.l10n.dialogAcknowledgeBtn,
+          );
+          if (!mounted) return;
           if (context.canPop()) {
             context.pop();
           } else {
             context.go('/home');
           }
         case final Failure<void> failure:
-          final msg = resolveAuthFailureMessage(context.l10n, failure);
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(msg)));
+          if (failure.isNetworkError) {
+            await showShipperOfflineDialog(context);
+          } else {
+            await showShipperSystemErrorDialog(
+              context,
+              message: resolveAuthFailureMessage(context.l10n, failure),
+            );
+          }
       }
     } finally {
       if (mounted) {
@@ -146,13 +175,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final errorMessage = FormValidators.resolveValidationError(l10n, _errorKey);
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
 
     return PopScope(
       canPop: true,
       child: Scaffold(
-        backgroundColor: ShipperColors.background,
+        backgroundColor: sem.canvas,
         appBar: AppBar(
-          backgroundColor: ShipperColors.surface,
+          backgroundColor: sem.surface,
           elevation: 0,
           leading: IconButton(
             onPressed: () {
@@ -162,18 +194,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 context.go('/home');
               }
             },
-            icon: const AppIcon(
+            icon: AppIcon(
               AppIconName.arrowBack,
               size: AppIconSize.md,
-              color: ShipperColors.textPrimary,
+              color: sem.textPrimary,
               matchTextDirection: true,
             ),
           ),
           title: Text(
             l10n.screenChangePasswordTitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w800,
-              color: ShipperColors.textPrimary,
+              color: sem.textPrimary,
             ),
           ),
         ),
@@ -191,11 +223,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     Text(
                       l10n.screenChangePasswordSubtitle,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: ShipperColors.textSecondary,
+                            color: sem.textSecondary,
                           ),
                     ),
                     const SizedBox(height: 20),
                     _buildPasswordField(
+                      fieldKey: _fieldKeys[_ChangePwdField.currentPwd]!,
                       label: l10n.screenChangePasswordCurrentLabel,
                       controller: _currentCtrl,
                       focusNode: _currentFocus,
@@ -207,6 +240,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     ),
                     const SizedBox(height: 16),
                     _buildPasswordField(
+                      fieldKey: _fieldKeys[_ChangePwdField.newPwd]!,
                       label: l10n.screenChangePasswordNewLabel,
                       controller: _newCtrl,
                       focusNode: _newFocus,
@@ -218,6 +252,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     ),
                     const SizedBox(height: 16),
                     _buildPasswordField(
+                      fieldKey: _fieldKeys[_ChangePwdField.confirmPwd]!,
                       label: l10n.screenChangePasswordConfirmLabel,
                       controller: _confirmCtrl,
                       focusNode: _confirmFocus,
@@ -233,14 +268,23 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       child: ElevatedButton(
                         onPressed: _submitting ? null : _submit,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: ShipperColors.primary,
-                          foregroundColor: Colors.white,
+                          backgroundColor: sem.primary,
+                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
                           shape: RoundedRectangleBorder(
                             borderRadius:
                                 BorderRadius.circular(ShipperRadii.button),
                           ),
                         ),
-                        child: Text(l10n.screenChangePasswordSubmitBtn),
+                        child: _submitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Text(l10n.screenChangePasswordSubmitBtn),
                       ),
                     ),
                   ],
@@ -254,6 +298,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   }
 
   Widget _buildPasswordField({
+    required GlobalKey fieldKey,
     required String label,
     required TextEditingController controller,
     required FocusNode focusNode,
@@ -261,15 +306,21 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     required VoidCallback onToggleObscure,
     required String? errorText,
   }) {
+    final sem =
+        Theme.of(context).extension<HamoulaSemanticTheme>() ??
+        HamoulaSemanticTheme.light;
+    final errorColor = Theme.of(context).colorScheme.error;
+
     return Column(
+      key: fieldKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: ShipperColors.textPrimary,
+            color: sem.textPrimary,
           ),
         ),
         const SizedBox(height: 8),
@@ -277,9 +328,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           controller: controller,
           focusNode: focusNode,
           obscureText: obscure,
+          textDirection: TextDirection.ltr,
+          textAlign: Directionality.of(context) == TextDirection.rtl
+              ? TextAlign.right
+              : TextAlign.left,
+          style: Theme.of(context).textTheme.bodyLarge,
           decoration: InputDecoration(
             filled: true,
-            fillColor: ShipperColors.surface,
+            fillColor: sem.surface,
             contentPadding: const EdgeInsetsDirectional.symmetric(
               horizontal: 14,
               vertical: 14,
@@ -289,23 +345,19 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               icon: AppIcon(
                 obscure ? AppIconName.eye : AppIconName.eyeOff,
                 size: AppIconSize.sm,
-                color: ShipperColors.textSecondary,
+                color: sem.textSecondary,
               ),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(ShipperRadii.input),
               borderSide: BorderSide(
-                color: errorText != null
-                    ? ShipperColors.error
-                    : ShipperColors.borderDefault,
+                color: errorText != null ? errorColor : sem.borderDefault,
               ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(ShipperRadii.input),
               borderSide: BorderSide(
-                color: errorText != null
-                    ? ShipperColors.error
-                    : ShipperColors.primary,
+                color: errorText != null ? errorColor : sem.primary,
                 width: 1.5,
               ),
             ),
@@ -315,10 +367,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           const SizedBox(height: 6),
           Text(
             errorText,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: ShipperColors.error,
+              color: sem.danger,
             ),
           ),
         ],

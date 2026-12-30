@@ -34,8 +34,6 @@ internal sealed class VerificationRequestConfiguration : IEntityTypeConfiguratio
         builder.Property(x => x.AssignedAt);
         builder.Property(x => x.AssignmentExpiresAt);
         builder.Property(x => x.AssignmentVersion).HasDefaultValue(0).IsConcurrencyToken().IsRequired();
-        builder.Property(x => x.ReviewDraftData).HasColumnType("jsonb");
-        builder.Property(x => x.ReviewDraftNotes);
         builder.Property(x => x.RowVersion).HasColumnName("xmin").HasColumnType("xid").IsRowVersion();
     }
 
