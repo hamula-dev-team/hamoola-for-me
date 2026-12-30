@@ -195,32 +195,6 @@ public sealed class AdminSessionAndSupportHandler
         return Result.Success();
     }
 
-    public async Task<Result> ResetPrimaryDeviceAsync(
-        Guid staffId,
-        Guid userId,
-        string? reason,
-        CancellationToken ct)
-    {
-        if (!TryValidateReason(reason, out var auditReason, out var error))
-            return Result.Failure(error);
-
-        if (_trustedDeviceRepo is null)
-            return Result.Failure(DomainError.Unexpected(IdentityErrors.AdminUsersNotFound));
-
-        var result = await _trustedDeviceRepo.ResetPrimaryDeviceAsync(
-            userId,
-            "ADMIN_RESET",
-            _timeProvider.GetUtcNow(),
-            ct);
-        if (result.IsFailure)
-            return result;
-
-        await _auditWriter.WriteAsync(
-            new StaffAuditEntry(staffId, "IDENTITY_DEVICE_PRIMARY_RESET", "identity", "trusted_devices", userId, "identity.sessions.manage", auditReason),
-            ct);
-        return Result.Success();
-    }
-
     public async Task<Result> RevokeAllDevicesAsync(
         Guid staffId,
         Guid userId,

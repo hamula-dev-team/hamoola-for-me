@@ -661,9 +661,6 @@ public sealed class IdentityUnitTests
         public Task RevokeSecondaryDevicesAsync(Guid userId, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
             => Task.CompletedTask;
 
-        public Task<Result> ResetPrimaryDeviceAsync(Guid userId, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
-            => Task.FromResult(Result.Success());
-
         public Task<Result<int>> RevokeAllDevicesAsync(Guid userId, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
             => Task.FromResult(Result.Success(0));
     }

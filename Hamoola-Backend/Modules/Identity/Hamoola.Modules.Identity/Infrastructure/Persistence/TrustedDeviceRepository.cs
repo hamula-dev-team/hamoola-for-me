@@ -285,64 +285,6 @@ internal sealed class TrustedDeviceRepository(IdentityDbContext dbContext) : ITr
         }
     }
 
-    public async Task<Result> ResetPrimaryDeviceAsync(
-        Guid userId,
-        string reason,
-        DateTimeOffset nowUtc,
-        CancellationToken cancellationToken)
-    {
-        var userStatus = await dbContext.Set<User>()
-            .AsNoTracking()
-            .Where(x => x.Id == userId)
-            .Select(x => (UserGlobalStatus?)x.GlobalStatus)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (userStatus is null)
-        {
-            return Result.Failure(DomainError.NotFound(IdentityErrors.AdminUsersNotFound));
-        }
-
-        if (userStatus == UserGlobalStatus.Deleted)
-        {
-            return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersInvalidStateTransition));
-        }
-
-        await using var ownedTx = dbContext.Database.CurrentTransaction is null
-            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
-            : null;
-
-        try
-        {
-            var primaries = await dbContext.TrustedDevices
-                .Where(x => x.UserId == userId && x.IsPrimary && x.RevokedAt == null)
-                .ToListAsync(cancellationToken);
-
-            foreach (var primary in primaries)
-            {
-                primary.Revoke(reason, nowUtc);
-            }
-
-            await dbContext.SaveChangesAsync(cancellationToken);
-
-            foreach (var primary in primaries)
-            {
-                await RevokeRefreshTokensForDeviceSqlAsync(primary.Id, nowUtc, cancellationToken);
-            }
-
-            if (ownedTx is not null)
-            {
-                await ownedTx.CommitAsync(cancellationToken);
-            }
-
-            return Result.Success();
-        }
-        catch
-        {
-            if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
-            throw;
-        }
-    }
-
     public async Task<Result<int>> RevokeAllDevicesAsync(
         Guid userId,
         string reason,

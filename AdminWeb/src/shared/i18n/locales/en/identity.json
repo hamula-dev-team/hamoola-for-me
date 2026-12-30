@@ -219,7 +219,6 @@
       "trustedDevicesCardTitle": "Trusted Devices",
       "trustedDevicesEmpty": "No trusted devices recorded for this user.",
       "revokeDeviceTrustBtn": "Revoke Trust",
-      "resetPrimaryDeviceBtn": "Reset Primary Device",
       "revokeAllDevicesBtn": "Revoke All Devices",
       "deviceActiveSessionBadge": "Active Session",
       "deviceTrustedBadge": "Trusted",
@@ -366,7 +365,6 @@
         "revokeSession": "Revoke User Session",
         "revokeAllSessions": "Revoke All Active Sessions",
         "revokeTrustedDevice": "Revoke Device Trust",
-        "resetPrimaryDevice": "Reset Primary Device",
         "revokeAllTrustedDevices": "Revoke All Trusted Devices",
         "resetOtpRateLimit": "Reset Hourly OTP Rate Limit"
       },

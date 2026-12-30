@@ -537,9 +537,6 @@
   <data name="Identity.Admin.Devices.NotFound" xml:space="preserve">
     <value>الجهاز المعتمد المطلوب غير موجود.</value>
   </data>
-  <data name="Identity.Admin.Devices.ResetPrimary.Success" xml:space="preserve">
-    <value>تمت إعادة تعيين الجهاز الرئيسي بنجاح؛ سيصبح الجهاز التالي عند التحقق هو الرئيسي.</value>
-  </data>
   <data name="Identity.Admin.Devices.RevokeAll.Success" xml:space="preserve">
     <value>تم إلغاء اعتماد جميع الأجهزة وإسقاط جميع الجلسات النشطة.</value>
   </data>

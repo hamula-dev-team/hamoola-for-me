@@ -219,7 +219,6 @@
       "trustedDevicesCardTitle": "الأجهزة المعتمدة",
       "trustedDevicesEmpty": "لا توجد أجهزة معتمدة مسجلة لهذا المستخدم.",
       "revokeDeviceTrustBtn": "إلغاء الاعتماد",
-      "resetPrimaryDeviceBtn": "إعادة تعيين الجهاز الرئيسي",
       "revokeAllDevicesBtn": "إلغاء جميع الأجهزة",
       "deviceActiveSessionBadge": "جلسة نشطة",
       "deviceTrustedBadge": "معتمد",
@@ -366,7 +365,6 @@
         "revokeSession": "إنهاء جلسة المستخدم",
         "revokeAllSessions": "إنهاء جميع الجلسات النشطة",
         "revokeTrustedDevice": "إلغاء اعتماد الجهاز",
-        "resetPrimaryDevice": "إعادة تعيين الجهاز الرئيسي",
         "revokeAllTrustedDevices": "إلغاء جميع الأجهزة المعتمدة",
         "resetOtpRateLimit": "تصفير حد إرسال OTP الساعي"
       },

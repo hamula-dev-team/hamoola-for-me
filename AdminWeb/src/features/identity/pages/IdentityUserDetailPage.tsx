@@ -63,7 +63,6 @@ type ConfirmModalKind =
   | { kind: 'revokeSession'; tokenFamilyId: string }
   | { kind: 'revokeAllSessions' }
   | { kind: 'revokeTrustedDevice'; deviceRecordId: string }
-  | { kind: 'resetPrimaryDevice' }
   | { kind: 'revokeAllTrustedDevices' }
   | { kind: 'resetOtpRateLimit' };
 
@@ -255,11 +254,6 @@ export function IdentityUserDetailPage() {
           confirmModal.deviceRecordId,
           { reason: payload.reason },
         );
-        break;
-      case 'resetPrimaryDevice':
-        res = await identityAdminApi.resetUserPrimaryDevice(locale, detail.userId, {
-          reason: payload.reason,
-        });
         break;
       case 'revokeAllTrustedDevices':
         res = await identityAdminApi.revokeAllUserTrustedDevices(locale, detail.userId, {
@@ -800,15 +794,6 @@ export function IdentityUserDetailPage() {
                   </div>
                   {!isDeleted && !isBanned && (
                     <div className="flex flex-wrap gap-2">
-                      {detail.trustedDevices.some((d) => d.isPrimary && d.revokedAt === null) && (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmModal({ kind: 'resetPrimaryDevice' })}
-                          className="h-[36px] cursor-pointer rounded-[6px] border border-amber-300 bg-amber-50 px-3.5 text-[12.5px] font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
-                        >
-                          {t('identity:screens.IdentityUserDetailScreen.resetPrimaryDeviceBtn')}
-                        </button>
-                      )}
                       {detail.trustedDevices.some((d) => d.revokedAt === null) && (
                         <button
                           type="button"
