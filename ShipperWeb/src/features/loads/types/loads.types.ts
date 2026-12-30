@@ -220,7 +220,14 @@ export interface MyCargoItemSuggestionDto {
   cargoCategoryId: string;
   proposedName: string;
   shortDescription?: string | null;
-  status: 'Pending' | 'NeedsClarification' | 'Approved' | 'MatchedExisting' | 'Rejected' | 'ReferredToSafety';
+  status:
+    | 'Pending'
+    | 'NeedsClarification'
+    | 'Approved'
+    | 'MatchedExisting'
+    | 'Rejected'
+    | 'ReferredToSafety'
+    | 'Withdrawn';
   matchedItemTypeId?: string | null;
   matchedItemNameAr?: string | null;
   matchedItemNameEn?: string | null;
@@ -230,6 +237,10 @@ export interface MyCargoItemSuggestionDto {
   firstSeenAtUtc: string;
   lastSeenAtUtc: string;
   lastRejectedAtUtc?: string | null;
+  lastClarificationReply?: string | null;
+  lastClarifiedAtUtc?: string | null;
+  canWithdraw?: boolean;
+  canHide?: boolean;
 }
 
 export type DocumentTriggerKind =

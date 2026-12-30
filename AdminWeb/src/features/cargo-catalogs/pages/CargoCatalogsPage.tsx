@@ -16,6 +16,7 @@ import {
 import { KpiCard } from '../../../shared/components/ui/KpiCard.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
+import { useAdminQueueLiveSync } from '../../../shared/hooks/useAdminQueueLiveSync.ts';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import {
   cargoCatalogsApi,
@@ -117,6 +118,7 @@ export function CargoCatalogsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<AnyCatalogRow | null>(null);
   const [drawerDirty, setDrawerDirty] = useState(false);
+  const [suggestionEditing, setSuggestionEditing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [drawerServerError, setDrawerServerError] = useState<string | null>(
     null,
@@ -208,6 +210,16 @@ export function CargoCatalogsPage() {
     }
   }, [mapApiErrorMessage, pushToast]);
 
+  const {
+    hasPendingUpdate: hasPendingSuggestionUpdate,
+    applyPendingUpdate: applyPendingSuggestionUpdate,
+  } = useAdminQueueLiveSync({
+    topics: ['cargo_suggestions'],
+    onRefresh: refreshSuggestionsOnly,
+    isEditing: suggestionEditing || itemTypeModalOpen || drawerOpen,
+    language: i18n.language,
+  });
+
   const handleRulesCountChange = useCallback((active: number, total: number) => {
     setDocRulesCount({ active, total });
   }, []);
@@ -293,9 +305,11 @@ export function CargoCatalogsPage() {
       filter === 'ReferredToSafety' ||
       filter === 'Approved' ||
       filter === 'MatchedExisting' ||
-      filter === 'Rejected'
+      filter === 'Rejected' ||
+      filter === 'Withdrawn' ||
+      filter === 'activeQueue'
         ? filter
-        : 'all';
+        : 'activeQueue';
     return filterAndSortSuggestions(
       suggestions,
       cargoItems,
@@ -440,7 +454,13 @@ export function CargoCatalogsPage() {
 
     if (activeTab === 'suggestions') {
       return [
-        { value: 'all', label: t('catalogs:filters.all'), count: suggestions.length },
+        {
+          value: 'activeQueue',
+          label: t('catalogs:suggestions.activeQueueFilter'),
+          count: suggestions.filter(
+            (s) => s.status !== 'Rejected' && s.status !== 'Withdrawn',
+          ).length,
+        },
         {
           value: 'Pending',
           label: t('catalogs:suggestions.status.Pending'),
@@ -470,6 +490,11 @@ export function CargoCatalogsPage() {
           value: 'Rejected',
           label: t('catalogs:suggestions.status.Rejected'),
           count: suggestions.filter((s) => s.status === 'Rejected').length,
+        },
+        {
+          value: 'Withdrawn',
+          label: t('catalogs:suggestions.status.Withdrawn'),
+          count: suggestions.filter((s) => s.status === 'Withdrawn').length,
         },
       ];
     }
@@ -610,13 +635,18 @@ export function CargoCatalogsPage() {
   const handleSuggestionReviewAction = async (
     suggestion: CargoItemSuggestionDto,
     action: Exclude<CargoSuggestionReviewAction, 'Approve'>,
-    options?: { matchedItemTypeId?: string; adminNote?: string },
+    options?: {
+      matchedItemTypeId?: string;
+      adminNote?: string;
+      newCargoCategoryId?: string;
+    },
   ) => {
     try {
       await cargoCatalogsApi.reviewCargoItemSuggestion(suggestion.suggestionId, {
         action,
         matchedItemTypeId: options?.matchedItemTypeId ?? null,
         adminNote: options?.adminNote ?? null,
+        newCargoCategoryId: options?.newCargoCategoryId ?? null,
         rowVersion: suggestion.rowVersion,
       });
       pushToast('success', t('catalogs:toasts.updated', { name: suggestion.proposedName }));
@@ -1221,20 +1251,39 @@ export function CargoCatalogsPage() {
             onAddNew={handleOpenCreate}
           />
         ) : activeTab === 'suggestions' ? (
-          <CargoItemSuggestionsPanel
-            suggestions={filteredSuggestions}
-            categories={cargoItems}
-            itemTypes={itemTypes}
-            loading={loading}
-            onRefresh={() => void refreshSuggestionsOnly()}
-            onApproveCreate={(s) => {
-              setEditingItemType(null);
-              setApprovingSuggestion(s);
-              setDrawerServerError(null);
-              setItemTypeModalOpen(true);
-            }}
-            onReviewAction={handleSuggestionReviewAction}
-          />
+          <div className="space-y-3">
+            {hasPendingSuggestionUpdate && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-primary/25 bg-primary-soft px-4 py-2.5 text-[13px] font-semibold text-ink"
+              >
+                <span>{t('catalogs:suggestions.liveUpdateBanner')}</span>
+                <button
+                  type="button"
+                  onClick={applyPendingSuggestionUpdate}
+                  className="cursor-pointer rounded-[8px] bg-primary px-3 py-1 text-[12px] font-bold text-white hover:bg-primary-hover"
+                >
+                  {t('catalogs:suggestions.showUpdatesNow')}
+                </button>
+              </div>
+            )}
+            <CargoItemSuggestionsPanel
+              suggestions={filteredSuggestions}
+              categories={cargoItems}
+              itemTypes={itemTypes}
+              loading={loading}
+              onRefresh={() => void refreshSuggestionsOnly()}
+              onEditingChange={setSuggestionEditing}
+              onApproveCreate={(s) => {
+                setEditingItemType(null);
+                setApprovingSuggestion(s);
+                setDrawerServerError(null);
+                setItemTypeModalOpen(true);
+              }}
+              onReviewAction={handleSuggestionReviewAction}
+            />
+          </div>
         ) : (
           <div className="space-y-5">
             <CargoCatalogsTable

@@ -5,6 +5,7 @@ import type {
 
 export type SuggestionStatusFilter =
   | 'all'
+  | 'activeQueue'
   | CargoItemSuggestionDto['status'];
 
 const STATUS_PRIORITY: Record<CargoItemSuggestionDto['status'], number> = {
@@ -14,6 +15,7 @@ const STATUS_PRIORITY: Record<CargoItemSuggestionDto['status'], number> = {
   Approved: 3,
   MatchedExisting: 4,
   Rejected: 5,
+  Withdrawn: 6,
 };
 
 export function filterAndSortSuggestions(
@@ -27,7 +29,11 @@ export function filterAndSortSuggestions(
 
   return suggestions
     .filter((s) => {
-      if (statusFilter !== 'all' && s.status !== statusFilter) {
+      if (statusFilter === 'activeQueue') {
+        if (s.status === 'Rejected' || s.status === 'Withdrawn') {
+          return false;
+        }
+      } else if (statusFilter !== 'all' && s.status !== statusFilter) {
         return false;
       }
       if (!q) return true;
@@ -38,6 +44,7 @@ export function filterAndSortSuggestions(
         cat?.nameAr ?? '',
         cat?.nameEn ?? '',
         s.adminResolutionNote ?? '',
+        s.lastClarificationReply ?? '',
       ]
         .join(' ')
         .toLowerCase();

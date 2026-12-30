@@ -10,6 +10,7 @@ import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
+import { useAdminQueueLiveSync } from '../../../shared/hooks/useAdminQueueLiveSync.ts';
 import { safetyReviewApi } from '../api/safetyReviewApi.ts';
 import type {
   SafetyReviewDetailDto,
@@ -68,6 +69,13 @@ export function SafetyReviewQueuePage() {
     void loadList(controller.signal);
     return () => controller.abort();
   }, [loadList]);
+
+  const { hasPendingUpdate, applyPendingUpdate } = useAdminQueueLiveSync({
+    topics: ['safety_reviews'],
+    onRefresh: () => loadList(),
+    isEditing: Boolean(detail),
+    language: i18n.language,
+  });
 
   const openTicket = useCallback(async (reviewId: string) => {
     setDetailLoading(true);
@@ -211,6 +219,22 @@ export function SafetyReviewQueuePage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
+          {hasPendingUpdate && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex w-full flex-wrap items-center justify-between gap-2 rounded-[12px] border border-primary/25 bg-primary-soft px-4 py-2.5 text-[13px] font-semibold text-ink"
+            >
+              <span>{t('catalogs:suggestions.liveUpdateBanner')}</span>
+              <button
+                type="button"
+                onClick={applyPendingUpdate}
+                className="cursor-pointer rounded-[8px] bg-primary px-3 py-1 text-[12px] font-bold text-white hover:bg-primary-hover"
+              >
+                {t('catalogs:suggestions.showUpdatesNow')}
+              </button>
+            </div>
+          )}
           <input
             type="search"
             value={search}

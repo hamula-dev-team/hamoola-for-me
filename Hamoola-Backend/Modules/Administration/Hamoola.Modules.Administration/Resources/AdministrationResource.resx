@@ -402,4 +402,19 @@
   <data name="Administration.SafetyReview.NoteRequired" xml:space="preserve">
     <value>A clear reason of at least 5 characters is required when rejecting a safety review ticket.</value>
   </data>
+  <data name="Administration.CargoCatalogs.ClarificationReplyRequired" xml:space="preserve">
+    <value>A clear clarification of at least 5 characters is required before resubmitting for review.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.SuggestionNotAwaitingClarification" xml:space="preserve">
+    <value>This suggestion is not currently awaiting clarification.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.SuggestionDuplicateInCategory" xml:space="preserve">
+    <value>An active suggestion with the same name already exists in the selected category.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.SuggestionCannotBeWithdrawn" xml:space="preserve">
+    <value>This suggestion can no longer be withdrawn after its status changed or other accounts followed it.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.SuggestionMustBeClosedToHide" xml:space="preserve">
+    <value>Only closed suggestions can be hidden; withdraw active suggestions instead.</value>
+  </data>
 </root>

@@ -70,7 +70,8 @@ export type CargoSuggestionStatus =
   | 'Approved'
   | 'MatchedExisting'
   | 'Rejected'
-  | 'ReferredToSafety';
+  | 'ReferredToSafety'
+  | 'Withdrawn';
 
 export interface CargoItemSuggestionDto {
   suggestionId: string;
@@ -89,6 +90,8 @@ export interface CargoItemSuggestionDto {
   appealCount?: number;
   appealJustification?: string | null;
   safetyReviewId?: string | null;
+  lastClarificationReply?: string | null;
+  lastClarifiedAtUtc?: string | null;
 }
 
 export type CargoSuggestionReviewAction =
@@ -96,7 +99,8 @@ export type CargoSuggestionReviewAction =
   | 'MatchExisting'
   | 'NeedsClarification'
   | 'Reject'
-  | 'ReferToSafety';
+  | 'ReferToSafety'
+  | 'ReassignCategory';
 
 export interface MeasurementUnitDto {
   unitId: string;

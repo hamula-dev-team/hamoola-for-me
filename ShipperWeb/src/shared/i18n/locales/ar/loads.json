@@ -620,14 +620,33 @@
     "followingBadge": "متابع للاقتراح",
     "matchedOfficial": "الصنف الرسمي المعتمد / المدموج: «{{name}}»",
     "adminNote": "ملاحظة الإدارة",
+    "yourReply": "توضيحك المرسل",
     "appealCount": "إعادة مراجعة: {{count}}",
+    "categoryLabel": "التصنيف الرئيسي",
+    "clarifyBtn": "إرسال توضيح",
+    "clarifyReplyLabel": "رد التوضيح للإدارة",
+    "clarifyReplyPlaceholder": "اكتب التفاصيل المطلوبة لإكمال مراجعة الصنف...",
+    "clarifyReplyMinError": "يرجى كتابة توضيح واضح لا يقل عن 5 أحرف.",
+    "clarifyCategoryLabel": "تعديل التصنيف الرئيسي (اختياري)",
+    "clarifyDescriptionLabel": "الوصف المختصر (اختياري)",
+    "submitClarifyBtn": "إرسال الرد للمراجعة",
+    "cancelBtn": "إلغاء",
+    "clarifySentToast": "تم إرسال توضيحك وإعادة الاقتراح لقائمة المراجعة.",
+    "withdrawBtn": "سحب",
+    "confirmWithdrawBtn": "تأكيد السحب",
+    "withdrawHint": "سيُلغى المقترح ويُحرّر اسمه فوراً.",
+    "withdrawSuccessToast": "تم سحب المقترح بنجاح.",
+    "hideBtn": "إخفاء من قائمتي",
+    "hideSuccessToast": "تم إخفاء المقترح من قائمتك (يبقى سجل الحوكمة محفوظاً).",
+    "actionError": "تعذر تنفيذ الإجراء، يرجى المحاولة مجدداً.",
     "status": {
       "Pending": "قيد المراجعة",
       "NeedsClarification": "بانتظار توضيحك",
       "ReferredToSafety": "محال لمراجعة السلامة",
       "Approved": "معتمد",
       "MatchedExisting": "مدمج مع صنف قائم",
-      "Rejected": "مرفوض"
+      "Rejected": "مرفوض",
+      "Withdrawn": "تم السحب"
     }
   }
 }

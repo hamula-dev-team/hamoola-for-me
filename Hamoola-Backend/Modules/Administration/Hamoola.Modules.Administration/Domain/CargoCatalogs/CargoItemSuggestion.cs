@@ -13,6 +13,7 @@ public sealed class CargoItemSuggestion
     public const string StatusMatchedExisting = "MatchedExisting";
     public const string StatusRejected = "Rejected";
     public const string StatusReferredToSafety = "ReferredToSafety";
+    public const string StatusWithdrawn = "Withdrawn";
 
     private CargoItemSuggestion() { }
 
@@ -32,6 +33,9 @@ public sealed class CargoItemSuggestion
     public DateTimeOffset? LastRejectedAtUtc { get; private set; }
     public int AppealCount { get; private set; }
     public string? AppealJustification { get; private set; }
+    public string? LastClarificationReply { get; private set; }
+    public DateTimeOffset? LastClarifiedAtUtc { get; private set; }
+    public DateTimeOffset? OwnerHiddenAtUtc { get; private set; }
     public DateTimeOffset FirstSeenAtUtc { get; private set; }
     public DateTimeOffset LastSeenAtUtc { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
@@ -103,6 +107,55 @@ public sealed class CargoItemSuggestion
         {
             LastRejectedAtUtc = nowUtc;
         }
+        UpdatedAtUtc = nowUtc;
+    }
+
+    public void SubmitClarification(
+        string reply,
+        Guid? newCargoCategoryId,
+        string? newShortDescription,
+        DateTimeOffset nowUtc)
+    {
+        LastClarificationReply = reply.Trim();
+        LastClarifiedAtUtc = nowUtc;
+        if (newCargoCategoryId.HasValue && newCargoCategoryId.Value != Guid.Empty)
+        {
+            CargoCategoryId = newCargoCategoryId.Value;
+        }
+        if (newShortDescription is not null)
+        {
+            ShortDescription = string.IsNullOrWhiteSpace(newShortDescription) ? null : newShortDescription.Trim();
+        }
+        Status = StatusPending;
+        UpdatedAtUtc = nowUtc;
+        LastSeenAtUtc = nowUtc;
+    }
+
+    public void ReassignCategory(
+        Guid newCargoCategoryId,
+        string? adminNote,
+        Guid staffId,
+        DateTimeOffset nowUtc)
+    {
+        CargoCategoryId = newCargoCategoryId;
+        if (!string.IsNullOrWhiteSpace(adminNote))
+        {
+            AdminResolutionNote = adminNote.Trim();
+        }
+        ReviewedByStaffId = staffId;
+        ReviewedAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    public void Withdraw(DateTimeOffset nowUtc)
+    {
+        Status = StatusWithdrawn;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    public void HideForOwner(DateTimeOffset nowUtc)
+    {
+        OwnerHiddenAtUtc ??= nowUtc;
         UpdatedAtUtc = nowUtc;
     }
 }

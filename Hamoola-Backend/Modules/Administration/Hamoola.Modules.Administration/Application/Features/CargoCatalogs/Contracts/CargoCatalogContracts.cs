@@ -91,7 +91,9 @@ public sealed record CargoItemSuggestionDto(
     DateTimeOffset? LastRejectedAtUtc = null,
     int AppealCount = 0,
     string? AppealJustification = null,
-    Guid? SafetyReviewId = null);
+    Guid? SafetyReviewId = null,
+    string? LastClarificationReply = null,
+    DateTimeOffset? LastClarifiedAtUtc = null);
 
 /// <summary>Shipper-facing "My Suggestions" item returned strictly to owner/follower accounts.</summary>
 public sealed record MyCargoItemSuggestionDto(
@@ -108,7 +110,17 @@ public sealed record MyCargoItemSuggestionDto(
     int AppealCount,
     DateTimeOffset FirstSeenAtUtc,
     DateTimeOffset LastSeenAtUtc,
-    DateTimeOffset? LastRejectedAtUtc);
+    DateTimeOffset? LastRejectedAtUtc,
+    string? LastClarificationReply = null,
+    DateTimeOffset? LastClarifiedAtUtc = null,
+    bool CanWithdraw = false,
+    bool CanHide = false);
+
+/// <summary>Shipper request payload replying to an admin NeedsClarification request.</summary>
+public sealed record ClarifyCargoItemSuggestionRequest(
+    string Reply,
+    Guid? CargoCategoryId = null,
+    string? ShortDescription = null);
 
 /// <summary>Shipper request payload to submit a new cargo item suggestion or appeal a rejected one.</summary>
 public sealed record SubmitCargoItemSuggestionRequest(
@@ -141,7 +153,8 @@ public sealed record ReviewCargoItemSuggestionRequest(
     string? AdminNote,
     Guid? MatchedItemTypeId,
     CargoItemTypeUpsertRequest? NewItemType,
-    string? RowVersion);
+    string? RowVersion,
+    Guid? NewCargoCategoryId = null);
 
 /// <summary>Safety &amp; Dangerous Goods (DG) review queue item DTO.</summary>
 public sealed record SafetyReviewItemDto(

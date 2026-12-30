@@ -24,6 +24,7 @@ using Hamoola.Modules.Administration.Application.Features.Vehicles;
 using Hamoola.Modules.Administration.Application.Features.Vehicles.Sync;
 using Hamoola.Modules.Administration.Infrastructure.ExternalSources;
 using Hamoola.Modules.Administration.Infrastructure.Persistence;
+using Hamoola.Modules.Administration.Infrastructure.Realtime;
 using Hamoola.Modules.Administration.Infrastructure.Persistence.Spatial;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -90,6 +91,9 @@ public static class AdministrationModuleExtensions
         services.AddScoped<CargoCategoriesService>();
         services.AddScoped<CargoCatalogEligibilityService>();
         services.AddScoped<CargoItemTypesService>();
+        services.AddSingleton<AdminOperationsRealtimeBroker>();
+        services.AddSingleton<IAdminOperationsRealtimeNotifier>(sp => sp.GetRequiredService<AdminOperationsRealtimeBroker>());
+        services.AddSingleton<IAdminOperationsRealtimeStream>(sp => sp.GetRequiredService<AdminOperationsRealtimeBroker>());
         services.AddScoped<CargoItemSuggestionsService>();
         services.AddScoped<SafetyReviewService>();
         services.AddScoped<MeasurementUnitsService>();
@@ -137,6 +141,7 @@ public static class AdministrationModuleExtensions
 
         adminGroup.MapGeographyEndpoints();
         adminGroup.MapCargoCatalogEndpoints();
+        adminGroup.MapAdminOperationsStreamEndpoints();
         adminGroup.MapVehicleCatalogEndpoints();
         adminGroup.MapCurrencyCatalogEndpoints();
         adminGroup.MapGovernancePoliciesEndpoints();

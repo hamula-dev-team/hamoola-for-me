@@ -23,7 +23,8 @@ internal sealed class CargoItemSuggestionsService(
     GeographyAccessGuard accessGuard,
     CatalogMutationSupport mutationSupport,
     TimeProvider timeProvider,
-    INotificationPublisher? notifications = null)
+    INotificationPublisher? notifications = null,
+    IAdminOperationsRealtimeNotifier? realtime = null)
 {
     public const int RejectionCooldownDays = 30;
 
@@ -178,6 +179,7 @@ internal sealed class CargoItemSuggestionsService(
             existing.RecordDuplicateOccurrence(request.ShortDescription, nowUtc);
             var followed = await EnsureFollowerAsync(existing.SuggestionId, accountId, existing.SubmittedByAccountId, nowUtc, ct);
             await db.SaveChangesAsync(ct);
+            realtime?.Notify(AdminOperationsTopics.CargoSuggestions, "DUPLICATE_FOLLOWED");
             return Result<CargoItemSuggestionCheckResult>.Success(new CargoItemSuggestionCheckResult(
                 DuplicateFound: true,
                 SuggestionId: existing.SuggestionId,
@@ -227,6 +229,7 @@ internal sealed class CargoItemSuggestionsService(
             await db.SaveChangesAsync(ct);
 
             await PublishAdminAppealNotificationAsync(rejected, ct);
+            realtime?.Notify(AdminOperationsTopics.CargoSuggestions, "APPEALED");
 
             return Result<CargoItemSuggestionCheckResult>.Success(new CargoItemSuggestionCheckResult(
                 DuplicateFound: false,
@@ -273,6 +276,9 @@ internal sealed class CargoItemSuggestionsService(
                 true, winner.SuggestionId, winner.ProposedName, winner.Status, winner.OccurrenceCount, MatchKind: "ActiveSuggestion"));
         }
 
+        await PublishAdminSubmittedNotificationAsync(suggestion, ct);
+        realtime?.Notify(AdminOperationsTopics.CargoSuggestions, "SUBMITTED");
+
         return Result<CargoItemSuggestionCheckResult>.Success(new CargoItemSuggestionCheckResult(
             DuplicateFound: false,
             SuggestionId: suggestion.SuggestionId,
@@ -281,6 +287,160 @@ internal sealed class CargoItemSuggestionsService(
             OccurrenceCount: suggestion.OccurrenceCount,
             MatchKind: "Created",
             FollowedByCaller: accountId.HasValue));
+    }
+
+    public async Task<Result<MyCargoItemSuggestionDto>> ClarifyAsync(
+        Guid id,
+        ClarifyCargoItemSuggestionRequest request,
+        CancellationToken ct)
+    {
+        if (!actor.IsAuthenticated || !actor.AccountId.HasValue)
+        {
+            return Result<MyCargoItemSuggestionDto>.Failure(
+                new DomainError("Shared.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Reply) || request.Reply.Trim().Length < 5)
+        {
+            return Result<MyCargoItemSuggestionDto>.Failure(
+                new DomainError("Administration.CargoCatalogs.ClarificationReplyRequired", ErrorKind.Validation));
+        }
+
+        var suggestion = await db.CargoItemSuggestions.FirstOrDefaultAsync(s => s.SuggestionId == id, ct);
+        if (suggestion is null)
+        {
+            return Result<MyCargoItemSuggestionDto>.Failure(
+                new DomainError("Administration.CargoCatalogs.SuggestionNotFound", ErrorKind.NotFound));
+        }
+
+        if (suggestion.SubmittedByAccountId != actor.AccountId.Value)
+        {
+            return Result<MyCargoItemSuggestionDto>.Failure(
+                new DomainError("Shared.Forbidden", ErrorKind.Forbidden));
+        }
+
+        if (!string.Equals(suggestion.Status, CargoItemSuggestion.StatusNeedsClarification, StringComparison.Ordinal))
+        {
+            return Result<MyCargoItemSuggestionDto>.Failure(
+                new DomainError("Administration.CargoCatalogs.SuggestionNotAwaitingClarification", ErrorKind.Conflict));
+        }
+
+        var targetCategoryId = request.CargoCategoryId.HasValue && request.CargoCategoryId.Value != Guid.Empty
+            ? request.CargoCategoryId.Value
+            : suggestion.CargoCategoryId;
+
+        if (targetCategoryId != suggestion.CargoCategoryId)
+        {
+            var categoryExists = await db.CargoCategories
+                .AsNoTracking()
+                .AnyAsync(c => c.CargoCategoryId == targetCategoryId && c.IsActive, ct);
+            if (!categoryExists)
+            {
+                return Result<MyCargoItemSuggestionDto>.Failure(
+                    new DomainError("Administration.CargoCatalogs.CargoNotFound", ErrorKind.Unprocessable));
+            }
+
+            var conflict = await db.CargoItemSuggestions
+                .AsNoTracking()
+                .AnyAsync(s => s.SuggestionId != suggestion.SuggestionId
+                            && s.CargoCategoryId == targetCategoryId
+                            && s.NormalizedName == suggestion.NormalizedName
+                            && ActiveStatuses.Contains(s.Status), ct);
+            if (conflict)
+            {
+                return Result<MyCargoItemSuggestionDto>.Failure(
+                    new DomainError("Administration.CargoCatalogs.SuggestionDuplicateInCategory", ErrorKind.Conflict));
+            }
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        suggestion.SubmitClarification(request.Reply, targetCategoryId, request.ShortDescription, nowUtc);
+        await db.SaveChangesAsync(ct);
+
+        await PublishAdminClarifiedNotificationAsync(suggestion, ct);
+        realtime?.Notify(AdminOperationsTopics.CargoSuggestions, "CLARIFIED");
+
+        return Result<MyCargoItemSuggestionDto>.Success(ToMyDto(suggestion, actor.AccountId.Value, null));
+    }
+
+    public async Task<Result<bool>> WithdrawAsync(Guid id, CancellationToken ct)
+    {
+        if (!actor.IsAuthenticated || !actor.AccountId.HasValue)
+        {
+            return Result<bool>.Failure(new DomainError("Shared.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var suggestion = await db.CargoItemSuggestions.FirstOrDefaultAsync(s => s.SuggestionId == id, ct);
+        if (suggestion is null)
+        {
+            return Result<bool>.Failure(
+                new DomainError("Administration.CargoCatalogs.SuggestionNotFound", ErrorKind.NotFound));
+        }
+
+        if (suggestion.SubmittedByAccountId != actor.AccountId.Value)
+        {
+            return Result<bool>.Failure(new DomainError("Shared.Forbidden", ErrorKind.Forbidden));
+        }
+
+        var canWithdrawStatus = suggestion.Status is CargoItemSuggestion.StatusPending
+            or CargoItemSuggestion.StatusNeedsClarification;
+        var hasFollowers = await db.CargoItemSuggestionFollowers
+            .AsNoTracking()
+            .AnyAsync(f => f.SuggestionId == suggestion.SuggestionId, ct);
+
+        if (!canWithdrawStatus || suggestion.OccurrenceCount > 1 || hasFollowers)
+        {
+            return Result<bool>.Failure(
+                new DomainError("Administration.CargoCatalogs.SuggestionCannotBeWithdrawn", ErrorKind.Conflict));
+        }
+
+        suggestion.Withdraw(timeProvider.GetUtcNow());
+        await db.SaveChangesAsync(ct);
+        realtime?.Notify(AdminOperationsTopics.CargoSuggestions, "WITHDRAWN");
+
+        return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<bool>> HideMineAsync(Guid id, CancellationToken ct)
+    {
+        if (!actor.IsAuthenticated || !actor.AccountId.HasValue)
+        {
+            return Result<bool>.Failure(new DomainError("Shared.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var accountId = actor.AccountId.Value;
+        var suggestion = await db.CargoItemSuggestions.FirstOrDefaultAsync(s => s.SuggestionId == id, ct);
+        if (suggestion is null)
+        {
+            return Result<bool>.Failure(
+                new DomainError("Administration.CargoCatalogs.SuggestionNotFound", ErrorKind.NotFound));
+        }
+
+        var isClosed = IsClosedStatus(suggestion.Status);
+        if (!isClosed)
+        {
+            return Result<bool>.Failure(
+                new DomainError("Administration.CargoCatalogs.SuggestionMustBeClosedToHide", ErrorKind.Conflict));
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        if (suggestion.SubmittedByAccountId == accountId)
+        {
+            suggestion.HideForOwner(nowUtc);
+            await db.SaveChangesAsync(ct);
+            return Result<bool>.Success(true);
+        }
+
+        var follower = await db.CargoItemSuggestionFollowers
+            .FirstOrDefaultAsync(f => f.SuggestionId == id && f.AccountId == accountId, ct);
+        if (follower is null)
+        {
+            return Result<bool>.Failure(new DomainError("Shared.Forbidden", ErrorKind.Forbidden));
+        }
+
+        follower.Hide(nowUtc);
+        await db.SaveChangesAsync(ct);
+        return Result<bool>.Success(true);
     }
 
     public async Task<Result<IReadOnlyList<MyCargoItemSuggestionDto>>> ListMineAsync(CancellationToken ct)
@@ -292,18 +452,28 @@ internal sealed class CargoItemSuggestionsService(
         }
 
         var accountId = actor.AccountId.Value;
-        var followedIds = await db.CargoItemSuggestionFollowers
+        var visibleFollowedIds = await db.CargoItemSuggestionFollowers
             .AsNoTracking()
-            .Where(f => f.AccountId == accountId)
+            .Where(f => f.AccountId == accountId && f.HiddenAtUtc == null)
             .Select(f => f.SuggestionId)
             .ToListAsync(ct);
 
         var rows = await db.CargoItemSuggestions
             .AsNoTracking()
-            .Where(s => s.SubmittedByAccountId == accountId || followedIds.Contains(s.SuggestionId))
+            .Where(s => (s.SubmittedByAccountId == accountId && s.OwnerHiddenAtUtc == null)
+                     || visibleFollowedIds.Contains(s.SuggestionId))
             .OrderByDescending(s => s.UpdatedAtUtc)
             .Take(100)
             .ToListAsync(ct);
+
+        var rowIds = rows.Select(r => r.SuggestionId).ToList();
+        var rowsWithFollowers = rowIds.Count == 0
+            ? new HashSet<Guid>()
+            : (await db.CargoItemSuggestionFollowers.AsNoTracking()
+                .Where(f => rowIds.Contains(f.SuggestionId))
+                .Select(f => f.SuggestionId)
+                .Distinct()
+                .ToListAsync(ct)).ToHashSet();
 
         var matchedIds = rows
             .Where(r => r.MatchedItemTypeId.HasValue)
@@ -322,21 +492,7 @@ internal sealed class CargoItemSuggestionsService(
             (string Ar, string En)? matchedName = s.MatchedItemTypeId.HasValue && itemNames.TryGetValue(s.MatchedItemTypeId.Value, out var n)
                 ? n
                 : null;
-            return new MyCargoItemSuggestionDto(
-                s.SuggestionId,
-                s.CargoCategoryId,
-                s.ProposedName,
-                s.ShortDescription,
-                s.Status,
-                s.MatchedItemTypeId,
-                matchedName?.Ar,
-                matchedName?.En,
-                s.AdminResolutionNote,
-                IsFollower: s.SubmittedByAccountId != accountId,
-                s.AppealCount,
-                s.FirstSeenAtUtc,
-                s.LastSeenAtUtc,
-                s.LastRejectedAtUtc);
+            return ToMyDto(s, accountId, matchedName, hasFollowers: rowsWithFollowers.Contains(s.SuggestionId));
         }).ToList();
 
         return Result<IReadOnlyList<MyCargoItemSuggestionDto>>.Success(result);
@@ -395,7 +551,9 @@ internal sealed class CargoItemSuggestionsService(
             s.LastRejectedAtUtc,
             s.AppealCount,
             s.AppealJustification,
-            safetyReviews.TryGetValue(s.SuggestionId, out var revId) ? revId : null)).ToList();
+            safetyReviews.TryGetValue(s.SuggestionId, out var revId) ? revId : null,
+            s.LastClarificationReply,
+            s.LastClarifiedAtUtc)).ToList();
 
         return Result<IReadOnlyList<CargoItemSuggestionDto>>.Success(dtos);
     }
@@ -493,6 +651,44 @@ internal sealed class CargoItemSuggestionsService(
                 nextStatus = CargoItemSuggestion.StatusRejected;
                 break;
 
+            case "ReassignCategory":
+                if (!request.NewCargoCategoryId.HasValue || request.NewCargoCategoryId.Value == Guid.Empty)
+                {
+                    return Result<CargoItemSuggestionDto>.Failure(
+                        new DomainError("Administration.CargoCatalogs.CargoNotFound", ErrorKind.Validation));
+                }
+                if (IsClosedStatus(suggestion.Status))
+                {
+                    return Result<CargoItemSuggestionDto>.Failure(
+                        new DomainError("Administration.CargoCatalogs.InvalidReviewAction", ErrorKind.Conflict));
+                }
+                var newCatId = request.NewCargoCategoryId.Value;
+                var newCatExists = await db.CargoCategories
+                    .AsNoTracking()
+                    .AnyAsync(c => c.CargoCategoryId == newCatId && c.IsActive, ct);
+                if (!newCatExists)
+                {
+                    return Result<CargoItemSuggestionDto>.Failure(
+                        new DomainError("Administration.CargoCatalogs.CargoNotFound", ErrorKind.Unprocessable));
+                }
+                if (newCatId != suggestion.CargoCategoryId)
+                {
+                    var duplicateInTarget = await db.CargoItemSuggestions
+                        .AsNoTracking()
+                        .AnyAsync(s => s.SuggestionId != suggestion.SuggestionId
+                                    && s.CargoCategoryId == newCatId
+                                    && s.NormalizedName == suggestion.NormalizedName
+                                    && ActiveStatuses.Contains(s.Status), ct);
+                    if (duplicateInTarget)
+                    {
+                        return Result<CargoItemSuggestionDto>.Failure(
+                            new DomainError("Administration.CargoCatalogs.SuggestionDuplicateInCategory", ErrorKind.Conflict));
+                    }
+                }
+                nextStatus = suggestion.Status;
+                suggestion.ReassignCategory(newCatId, request.AdminNote, staffId, nowUtc);
+                break;
+
             case "ReferToSafety":
                 nextStatus = CargoItemSuggestion.StatusReferredToSafety;
                 var openTicket = await db.SafetyReviewItems
@@ -537,7 +733,10 @@ internal sealed class CargoItemSuggestionsService(
                     new DomainError("Administration.CargoCatalogs.InvalidReviewAction", ErrorKind.Validation));
         }
 
-        suggestion.Resolve(nextStatus, matchedId, request.AdminNote, staffId, nowUtc);
+        if (action != "ReassignCategory")
+        {
+            suggestion.Resolve(nextStatus, matchedId, request.AdminNote, staffId, nowUtc);
+        }
         await mutationSupport.BumpVersionAndAuditAsync(
             CargoCatalogSupport.ItemTypesKey,
             nameof(CargoItemSuggestion),
@@ -559,7 +758,16 @@ internal sealed class CargoItemSuggestionsService(
         }
 
         // Notify submitter + followers (and Admin staff for Safety referrals)
-        await NotifySuggestionStakeholdersAsync(suggestion, nextStatus, matchedNameAr, request.AdminNote, safetyReviewId, ct);
+        if (action != "ReassignCategory")
+        {
+            await NotifySuggestionStakeholdersAsync(suggestion, nextStatus, matchedNameAr, request.AdminNote, safetyReviewId, ct);
+        }
+
+        realtime?.Notify(AdminOperationsTopics.CargoSuggestions, action.ToUpperInvariant());
+        if (nextStatus == CargoItemSuggestion.StatusReferredToSafety)
+        {
+            realtime?.Notify(AdminOperationsTopics.SafetyReviews, "OPENED_FROM_SUGGESTION");
+        }
 
         return Result<CargoItemSuggestionDto>.Success(new CargoItemSuggestionDto(
             suggestion.SuggestionId,
@@ -577,7 +785,9 @@ internal sealed class CargoItemSuggestionsService(
             suggestion.LastRejectedAtUtc,
             suggestion.AppealCount,
             suggestion.AppealJustification,
-            safetyReviewId));
+            safetyReviewId,
+            suggestion.LastClarificationReply,
+            suggestion.LastClarifiedAtUtc));
     }
 
     internal async Task NotifySuggestionStakeholdersAsync(
@@ -687,6 +897,88 @@ internal sealed class CargoItemSuggestionsService(
         {
             await notifications.PublishBatchAsync(batch, ct);
         }
+    }
+
+    private async Task PublishAdminSubmittedNotificationAsync(CargoItemSuggestion suggestion, CancellationToken ct)
+    {
+        if (notifications is null) return;
+        await notifications.PublishAsync(new NotificationPublishRequest(
+            PortalScope: NotificationPortalScopes.AdminWeb,
+            RecipientAccountId: null,
+            RecipientStaffId: null,
+            TargetStaffRole: NotificationStaffRoles.Admin,
+            Category: NotificationCategories.System,
+            Severity: NotificationSeverities.Info,
+            EventCode: "CargoSuggestion.Submitted",
+            TitleAr: "اقتراح صنف بضاعة جديد",
+            TitleEn: "New cargo item suggestion",
+            BodyAr: $"ورد اقتراح صنف جديد «{suggestion.ProposedName}» بانتظار المراجعة الإدارية.",
+            BodyEn: $"A new cargo item suggestion \"{suggestion.ProposedName}\" is awaiting admin review.",
+            ActionRoute: "/catalogs/cargo-specs?tab=suggestions",
+            EntityType: nameof(CargoItemSuggestion),
+            EntityId: suggestion.SuggestionId,
+            DedupeKey: $"cis:{suggestion.SuggestionId}:submitted"), ct);
+    }
+
+    private async Task PublishAdminClarifiedNotificationAsync(CargoItemSuggestion suggestion, CancellationToken ct)
+    {
+        if (notifications is null) return;
+        await notifications.PublishAsync(new NotificationPublishRequest(
+            PortalScope: NotificationPortalScopes.AdminWeb,
+            RecipientAccountId: null,
+            RecipientStaffId: null,
+            TargetStaffRole: NotificationStaffRoles.Admin,
+            Category: NotificationCategories.System,
+            Severity: NotificationSeverities.Info,
+            EventCode: "CargoSuggestion.Clarified",
+            TitleAr: "تم استلام توضيح الشاحن",
+            TitleEn: "Shipper clarification received",
+            BodyAr: $"أضاف الشاحن توضيحاً على «{suggestion.ProposedName}» وأعيد الاقتراح لقائمة المراجعة.",
+            BodyEn: $"The shipper clarified \"{suggestion.ProposedName}\" and it is back in the review queue.",
+            ActionRoute: "/catalogs/cargo-specs?tab=suggestions",
+            EntityType: nameof(CargoItemSuggestion),
+            EntityId: suggestion.SuggestionId,
+            DedupeKey: $"cis:{suggestion.SuggestionId}:clarified:{suggestion.LastClarifiedAtUtc?.ToUnixTimeSeconds() ?? 0}"), ct);
+    }
+
+    private static bool IsClosedStatus(string status) => status is
+        CargoItemSuggestion.StatusApproved
+        or CargoItemSuggestion.StatusMatchedExisting
+        or CargoItemSuggestion.StatusRejected
+        or CargoItemSuggestion.StatusWithdrawn;
+
+    private static MyCargoItemSuggestionDto ToMyDto(
+        CargoItemSuggestion s,
+        Guid accountId,
+        (string Ar, string En)? matchedName,
+        bool hasFollowers = false)
+    {
+        var isOwner = s.SubmittedByAccountId == accountId;
+        var isClosed = IsClosedStatus(s.Status);
+        var canWithdraw = isOwner
+            && (s.Status is CargoItemSuggestion.StatusPending or CargoItemSuggestion.StatusNeedsClarification)
+            && s.OccurrenceCount <= 1
+            && !hasFollowers;
+
+        return new MyCargoItemSuggestionDto(
+            s.SuggestionId,
+            s.CargoCategoryId,
+            s.ProposedName,
+            s.ShortDescription,
+            s.Status,
+            s.MatchedItemTypeId,
+            matchedName?.Ar,
+            matchedName?.En,
+            s.AdminResolutionNote,
+            IsFollower: !isOwner,
+            s.AppealCount,
+            s.FirstSeenAtUtc,
+            s.LastSeenAtUtc,
+            s.LastRejectedAtUtc,
+            s.LastClarificationReply,
+            s.LastClarifiedAtUtc,
+            CanWithdraw: canWithdraw,
+            CanHide: isClosed);
     }
 
     private async Task PublishAdminAppealNotificationAsync(CargoItemSuggestion suggestion, CancellationToken ct)

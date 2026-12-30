@@ -18,7 +18,8 @@ internal sealed class SafetyReviewService(
     GeographyAccessGuard accessGuard,
     CatalogMutationSupport mutationSupport,
     CargoItemSuggestionsService suggestionsService,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IAdminOperationsRealtimeNotifier? realtime = null)
 {
     public const string PermissionCode = "safety.dg_review.manage";
 
@@ -192,6 +193,12 @@ internal sealed class SafetyReviewService(
                 request.DecisionNote,
                 item.ReviewId,
                 ct);
+        }
+
+        realtime?.Notify(AdminOperationsTopics.SafetyReviews, $"RESOLVED_{nextStatus.ToUpperInvariant()}");
+        if (linkedSuggestion is not null && linkedNextStatus is not null)
+        {
+            realtime?.Notify(AdminOperationsTopics.CargoSuggestions, "SAFETY_RESOLVED");
         }
 
         return await GetDetailAsync(reviewId, ct);

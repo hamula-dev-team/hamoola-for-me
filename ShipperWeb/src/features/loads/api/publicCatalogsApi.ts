@@ -191,6 +191,36 @@ export function listMyCargoItemSuggestions(
   >('/api/v1/catalogs/cargo-item-suggestions/mine', { signal });
 }
 
+export function clarifyCargoItemSuggestion(
+  id: string,
+  payload: {
+    reply: string;
+    cargoCategoryId?: string | null;
+    shortDescription?: string | null;
+  },
+): Promise<import('../types/loads.types.ts').MyCargoItemSuggestionDto> {
+  return requestShipperApi<
+    import('../types/loads.types.ts').MyCargoItemSuggestionDto
+  >(`/api/v1/catalogs/cargo-item-suggestions/${encodeURIComponent(id)}/clarify`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function withdrawCargoItemSuggestion(id: string): Promise<boolean> {
+  return requestShipperApi<boolean>(
+    `/api/v1/catalogs/cargo-item-suggestions/${encodeURIComponent(id)}/withdraw`,
+    { method: 'POST' },
+  );
+}
+
+export function hideMyCargoItemSuggestion(id: string): Promise<boolean> {
+  return requestShipperApi<boolean>(
+    `/api/v1/catalogs/cargo-item-suggestions/${encodeURIComponent(id)}/hide`,
+    { method: 'POST' },
+  );
+}
+
 async function syncVehiclesCatalog(): Promise<CachedVehiclesCatalog> {
   const cached =
     await shipperIndexedDb.getCachedCatalog<CachedVehiclesCatalog>('VEHICLES');

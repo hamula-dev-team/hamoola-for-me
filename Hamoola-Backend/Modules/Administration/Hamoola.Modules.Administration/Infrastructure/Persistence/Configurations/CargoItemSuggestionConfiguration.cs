@@ -27,6 +27,9 @@ internal sealed class CargoItemSuggestionConfiguration : IEntityTypeConfiguratio
         builder.Property(x => x.LastRejectedAtUtc).HasColumnName("last_rejected_at_utc");
         builder.Property(x => x.AppealCount).HasColumnName("appeal_count").IsRequired();
         builder.Property(x => x.AppealJustification).HasColumnName("appeal_justification");
+        builder.Property(x => x.LastClarificationReply).HasColumnName("last_clarification_reply");
+        builder.Property(x => x.LastClarifiedAtUtc).HasColumnName("last_clarified_at_utc");
+        builder.Property(x => x.OwnerHiddenAtUtc).HasColumnName("owner_hidden_at_utc");
         builder.Property(x => x.FirstSeenAtUtc).HasColumnName("first_seen_at_utc").IsRequired();
         builder.Property(x => x.LastSeenAtUtc).HasColumnName("last_seen_at_utc").IsRequired();
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
@@ -50,6 +53,7 @@ internal sealed class CargoItemSuggestionFollowerConfiguration : IEntityTypeConf
         builder.Property(x => x.SuggestionId).HasColumnName("suggestion_id").IsRequired();
         builder.Property(x => x.AccountId).HasColumnName("account_id").IsRequired();
         builder.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
+        builder.Property(x => x.HiddenAtUtc).HasColumnName("hidden_at_utc");
 
         builder.HasOne<CargoItemSuggestion>()
             .WithMany()

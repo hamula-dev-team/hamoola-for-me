@@ -206,6 +206,7 @@ export const cargoCatalogsApi = {
       matchedItemTypeId?: string | null;
       newItemType?: Record<string, unknown> | null;
       rowVersion?: string;
+      newCargoCategoryId?: string | null;
     },
   ): Promise<CargoItemSuggestionDto> {
     return requestJson<CargoItemSuggestionDto>(

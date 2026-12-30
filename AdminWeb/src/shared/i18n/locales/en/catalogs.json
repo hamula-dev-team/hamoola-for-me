@@ -277,20 +277,29 @@
     "clarifyHint": "Sends an in-app notification asking the shipper for clarification.",
     "appealedBadge": "Appealed (×{{count}})",
     "appealJustificationLabel": "Appeal Justification",
+    "clarificationReplyLabel": "Shipper Clarification",
     "openSafetyTicket": "Open Safety Ticket",
     "confirmAction": "Confirm Decision",
     "adminNoteLabel": "Admin Note",
+    "selectCategoryPlaceholder": "Select the correct parent category...",
+    "reassignHint": "Moves this suggestion directly to the right category without rejecting it.",
+    "confirmReassign": "Confirm Category Move",
+    "activeQueueFilter": "Active Queue",
+    "liveUpdateBanner": "New queue updates arrived while you are editing.",
+    "showUpdatesNow": "Show updates now",
     "status": {
       "Pending": "Pending",
       "NeedsClarification": "Awaiting Shipper Clarification",
       "Approved": "Approved",
       "MatchedExisting": "Matched Existing",
       "Rejected": "Rejected",
-      "ReferredToSafety": "Referred to Safety"
+      "ReferredToSafety": "Referred to Safety",
+      "Withdrawn": "Withdrawn"
     },
     "actions": {
       "approve": "Approve as New",
       "matchExisting": "Match Existing",
+      "reassignCategory": "Move Category",
       "clarify": "Request Shipper Clarification",
       "referSafety": "Refer to Safety",
       "reject": "Reject"

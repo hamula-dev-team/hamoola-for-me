@@ -90,6 +90,25 @@ describe('cargoSuggestionsFilter and catalog terminology', () => {
       status: 'ReferredToSafety',
       occurrenceCount: 2,
     }),
+    makeSuggestion({
+      suggestionId: 's-rejected',
+      proposedName: 'عنصر مرفوض',
+      status: 'Rejected',
+      occurrenceCount: 1,
+    }),
+    makeSuggestion({
+      suggestionId: 's-withdrawn',
+      proposedName: 'عنصر مسحوب',
+      status: 'Withdrawn',
+      occurrenceCount: 1,
+    }),
+    makeSuggestion({
+      suggestionId: 's-clarified',
+      proposedName: 'كابلات كهربائية',
+      status: 'Pending',
+      lastClarificationReply: 'معبأة بكراتين وليست بكرات صناعية',
+      occurrenceCount: 1,
+    }),
   ];
 
   it('orders actionable statuses before closed ones and prioritizes repeats', () => {
@@ -97,9 +116,30 @@ describe('cargoSuggestionsFilter and catalog terminology', () => {
     expect(result.map((s) => s.suggestionId)).toEqual([
       's-pending-high',
       's-pending-low',
+      's-clarified',
       's-safety',
       's-approved',
+      's-rejected',
+      's-withdrawn',
     ]);
+  });
+
+  it('hides Rejected and Withdrawn clutter in activeQueue while allowing explicit filter and reply search', () => {
+    const active = filterAndSortSuggestions(list, CATEGORIES, 'activeQueue', '');
+    expect(active.map((s) => s.suggestionId)).not.toContain('s-rejected');
+    expect(active.map((s) => s.suggestionId)).not.toContain('s-withdrawn');
+
+    expect(
+      filterAndSortSuggestions(list, CATEGORIES, 'Withdrawn', '').map(
+        (s) => s.suggestionId,
+      ),
+    ).toEqual(['s-withdrawn']);
+
+    expect(
+      filterAndSortSuggestions(list, CATEGORIES, 'activeQueue', 'بكرات صناعية').map(
+        (s) => s.suggestionId,
+      ),
+    ).toEqual(['s-clarified']);
   });
 
   it('filters by status chip and searches name, description, and category', () => {

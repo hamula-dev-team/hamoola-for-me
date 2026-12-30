@@ -617,14 +617,33 @@
     "followingBadge": "Following suggestion",
     "matchedOfficial": "Approved / merged official item: \"{{name}}\"",
     "adminNote": "Admin note",
+    "yourReply": "Your clarification",
     "appealCount": "Appeals: {{count}}",
+    "categoryLabel": "Category",
+    "clarifyBtn": "Reply & Clarify",
+    "clarifyReplyLabel": "Clarification for Admin",
+    "clarifyReplyPlaceholder": "Provide the requested details so review can continue...",
+    "clarifyReplyMinError": "Please enter at least 5 characters.",
+    "clarifyCategoryLabel": "Fix parent category (optional)",
+    "clarifyDescriptionLabel": "Short description (optional)",
+    "submitClarifyBtn": "Send Clarification",
+    "cancelBtn": "Cancel",
+    "clarifySentToast": "Clarification sent and suggestion returned to review.",
+    "withdrawBtn": "Withdraw",
+    "confirmWithdrawBtn": "Confirm Withdraw",
+    "withdrawHint": "Cancels this suggestion and frees the name immediately.",
+    "withdrawSuccessToast": "Suggestion withdrawn.",
+    "hideBtn": "Hide from my list",
+    "hideSuccessToast": "Hidden from your list (moderation history remains intact).",
+    "actionError": "Could not complete this action. Please try again.",
     "status": {
       "Pending": "Pending Review",
       "NeedsClarification": "Needs Your Clarification",
       "ReferredToSafety": "Safety Review",
       "Approved": "Approved",
       "MatchedExisting": "Merged with Existing",
-      "Rejected": "Rejected"
+      "Rejected": "Rejected",
+      "Withdrawn": "Withdrawn"
     }
   }
 }

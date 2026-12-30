@@ -402,4 +402,19 @@
   <data name="Administration.SafetyReview.NoteRequired" xml:space="preserve">
     <value>يجب كتابة سبب واضح لا يقل عن 5 أحرف عند رفض تذكرة مراجعة السلامة.</value>
   </data>
+  <data name="Administration.CargoCatalogs.ClarificationReplyRequired" xml:space="preserve">
+    <value>يجب كتابة توضيح واضح لا يقل عن 5 أحرف قبل إعادة الإرسال للمراجعة.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.SuggestionNotAwaitingClarification" xml:space="preserve">
+    <value>هذا الاقتراح ليس بانتظار توضيح حالياً.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.SuggestionDuplicateInCategory" xml:space="preserve">
+    <value>يوجد اقتراح نشط بنفس الاسم داخل التصنيف المحدد.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.SuggestionCannotBeWithdrawn" xml:space="preserve">
+    <value>لا يمكن سحب هذا الاقتراح بعد تغيير حالته أو انضمام متابعين آخرين إليه.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.SuggestionMustBeClosedToHide" xml:space="preserve">
+    <value>لا يمكن إخفاء إلا المقترحات المغلقة؛ استخدم خيار السحب للمقترحات قيد المراجعة.</value>
+  </data>
 </root>

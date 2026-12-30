@@ -277,20 +277,29 @@
     "clarifyHint": "يُرسل إشعاراً فورياً للشاحن بطلب توضيح وتظهر الملاحظة في شاشة «مقترحاتي».",
     "appealedBadge": "إعادة مراجعة (×{{count}})",
     "appealJustificationLabel": "مبرر إعادة المراجعة",
+    "clarificationReplyLabel": "توضيح الشاحن",
     "openSafetyTicket": "فتح تذكرة السلامة",
     "confirmAction": "تأكيد القرار",
     "adminNoteLabel": "ملاحظة الإدارة",
+    "selectCategoryPlaceholder": "اختر التصنيف الرئيسي الصحيح...",
+    "reassignHint": "ينقل الاقتراح مباشرةً إلى التصنيف الصحيح دون رفضه أو طلب إعادة تقديمه.",
+    "confirmReassign": "تأكيد نقل التصنيف",
+    "activeQueueFilter": "القائمة النشطة",
+    "liveUpdateBanner": "وصلت تحديثات جديدة على القائمة أثناء عملك.",
+    "showUpdatesNow": "عرض التحديثات الآن",
     "status": {
       "Pending": "قيد المراجعة",
       "NeedsClarification": "بانتظار توضيح من الشاحن",
       "Approved": "معتمد",
       "MatchedExisting": "مدمج مع قائم",
       "Rejected": "مرفوض",
-      "ReferredToSafety": "محال للسلامة"
+      "ReferredToSafety": "محال للسلامة",
+      "Withdrawn": "مسحوب"
     },
     "actions": {
       "approve": "اعتماد كصنف جديد",
       "matchExisting": "دمج مع صنف قائم",
+      "reassignCategory": "تغيير التصنيف",
       "clarify": "طلب توضيح من الشاحن",
       "referSafety": "إحالة للسلامة",
       "reject": "رفض"

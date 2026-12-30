@@ -91,6 +91,49 @@ internal static class PublicCargoCatalogEndpoints
             .WithSummary("Lists cargo item suggestions submitted or followed by the authenticated shipper account.")
             .Produces<ApiResponse<IReadOnlyList<MyCargoItemSuggestionDto>>>(StatusCodes.Status200OK);
 
+        suggestions.MapPost("/{id:guid}/clarify", async (
+            Guid id,
+            ClarifyCargoItemSuggestionRequest request,
+            CargoItemSuggestionsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await svc.ClarifyAsync(id, request, ct),
+                http, loc, shared))
+            .WithName("ClarifyCargoItemSuggestion")
+            .WithSummary("Submits shipper clarification (and optional category/description correction) for a NeedsClarification suggestion.")
+            .Produces<ApiResponse<MyCargoItemSuggestionDto>>(StatusCodes.Status200OK);
+
+        suggestions.MapPost("/{id:guid}/withdraw", async (
+            Guid id,
+            CargoItemSuggestionsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await svc.WithdrawAsync(id, ct),
+                http, loc, shared))
+            .WithName("WithdrawCargoItemSuggestion")
+            .WithSummary("Withdraws an unfollowed Pending/NeedsClarification suggestion owned by the caller, freeing its name.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
+
+        suggestions.MapPost("/{id:guid}/hide", async (
+            Guid id,
+            CargoItemSuggestionsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await svc.HideMineAsync(id, ct),
+                http, loc, shared))
+            .WithName("HideMyCargoItemSuggestion")
+            .WithSummary("Hides a closed suggestion from the caller's personal list without breaking global moderation or dedupe.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
+
         return endpoints;
     }
 }

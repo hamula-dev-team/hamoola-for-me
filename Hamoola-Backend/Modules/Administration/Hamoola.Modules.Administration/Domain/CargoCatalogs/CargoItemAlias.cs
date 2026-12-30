@@ -8,6 +8,7 @@ public sealed class CargoItemSuggestionFollower
     public Guid SuggestionId { get; private set; }
     public Guid AccountId { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
+    public DateTimeOffset? HiddenAtUtc { get; private set; }
 
     public static CargoItemSuggestionFollower Create(Guid suggestionId, Guid accountId, DateTimeOffset nowUtc)
         => new()
@@ -16,6 +17,11 @@ public sealed class CargoItemSuggestionFollower
             AccountId = accountId,
             CreatedAtUtc = nowUtc,
         };
+
+    public void Hide(DateTimeOffset nowUtc)
+    {
+        HiddenAtUtc ??= nowUtc;
+    }
 }
 
 /// <summary>Flat 1-hop searchable synonym created when merging a suggestion into an official <see cref="CargoItemType"/>.</summary>

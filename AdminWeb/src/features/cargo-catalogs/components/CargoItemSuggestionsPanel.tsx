@@ -22,8 +22,13 @@ export interface CargoItemSuggestionsPanelProps {
   onReviewAction: (
     suggestion: CargoItemSuggestionDto,
     action: Exclude<CargoSuggestionReviewAction, 'Approve'>,
-    options?: { matchedItemTypeId?: string; adminNote?: string },
+    options?: {
+      matchedItemTypeId?: string;
+      adminNote?: string;
+      newCargoCategoryId?: string;
+    },
   ) => Promise<void>;
+  onEditingChange?: (editing: boolean) => void;
 }
 
 const STATUS_TONE: Record<
@@ -36,6 +41,7 @@ const STATUS_TONE: Record<
   Approved: 'success',
   MatchedExisting: 'info',
   Rejected: 'neutral',
+  Withdrawn: 'neutral',
 };
 
 /**
@@ -50,18 +56,25 @@ export function CargoItemSuggestionsPanel({
   onRefresh,
   onApproveCreate,
   onReviewAction,
+  onEditingChange,
 }: CargoItemSuggestionsPanelProps) {
   const { t, i18n } = useTranslation(['catalogs', 'common']);
   const isEn = i18n.language.startsWith('en');
   const categoryMap = new Map(categories.map((c) => [c.cargoCategoryId, c]));
   const [matchingId, setMatchingId] = useState<string | null>(null);
   const [selectedMatchItemId, setSelectedMatchItemId] = useState<string>('');
+  const [reassigningId, setReassigningId] = useState<string | null>(null);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const [pendingDecision, setPendingDecision] = useState<{
     suggestionId: string;
     action: 'NeedsClarification' | 'ReferToSafety' | 'Reject';
   } | null>(null);
   const [adminNote, setAdminNote] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const setEditing = (next: boolean) => {
+    onEditingChange?.(next);
+  };
 
   const accountLabel = (type: string) => {
     if (type === 'SHIPPER_BUSINESS') return t('catalogs:badges.audienceCommercial');
@@ -99,15 +112,22 @@ export function CargoItemSuggestionsPanel({
   const runAction = async (
     s: CargoItemSuggestionDto,
     action: Exclude<CargoSuggestionReviewAction, 'Approve'>,
-    options?: { matchedItemTypeId?: string; adminNote?: string },
+    options?: {
+      matchedItemTypeId?: string;
+      adminNote?: string;
+      newCargoCategoryId?: string;
+    },
   ) => {
     setBusyId(s.suggestionId);
     try {
       await onReviewAction(s, action, options);
       setMatchingId(null);
       setSelectedMatchItemId('');
+      setReassigningId(null);
+      setSelectedCategoryId('');
       setPendingDecision(null);
       setAdminNote('');
+      setEditing(false);
     } finally {
       setBusyId(null);
     }
@@ -120,8 +140,10 @@ export function CargoItemSuggestionsPanel({
         const isClosed =
           s.status === 'Approved' ||
           s.status === 'MatchedExisting' ||
-          s.status === 'Rejected';
+          s.status === 'Rejected' ||
+          s.status === 'Withdrawn';
         const isMatching = matchingId === s.suggestionId;
+        const isReassigning = reassigningId === s.suggestionId;
         const activeDecision =
           pendingDecision?.suggestionId === s.suggestionId ? pendingDecision : null;
         const categoryItems = itemTypes.filter(
@@ -174,6 +196,15 @@ export function CargoItemSuggestionsPanel({
                     {t('catalogs:suggestions.appealJustificationLabel')}:{' '}
                   </span>
                   {s.appealJustification}
+                </p>
+              )}
+
+              {s.lastClarificationReply && (
+                <p className="rounded-[10px] border border-primary/25 bg-primary-soft px-3 py-2 text-[12px] font-semibold text-ink">
+                  <span className="font-bold">
+                    {t('catalogs:suggestions.clarificationReplyLabel')}:{' '}
+                  </span>
+                  {s.lastClarificationReply}
                 </p>
               )}
 
@@ -250,7 +281,60 @@ export function CargoItemSuggestionsPanel({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setMatchingId(null)}
+                        onClick={() => {
+                          setMatchingId(null);
+                          setEditing(false);
+                        }}
+                        className="cursor-pointer rounded-[10px] border border-line px-2.5 py-1.5 text-[12px] font-bold text-ink-secondary"
+                      >
+                        {t('common:actions.cancel')}
+                      </button>
+                    </div>
+                  </div>
+                ) : isReassigning ? (
+                  <div className="space-y-2">
+                    <p className="text-[11.5px] font-medium text-ink-muted">
+                      {t('catalogs:suggestions.reassignHint')}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="min-w-[200px] flex-1">
+                        <SearchableSelect
+                          aria-label={t('catalogs:suggestions.selectCategoryPlaceholder')}
+                          emptyPrompt={t('catalogs:suggestions.selectCategoryPlaceholder')}
+                          value={selectedCategoryId}
+                          onValueChange={setSelectedCategoryId}
+                          items={categories
+                            .filter((c) => c.isActive)
+                            .map((c) => ({
+                              value: c.cargoCategoryId,
+                              label: isEn ? c.nameEn : c.nameAr,
+                            }))}
+                          className="admin-input w-full px-3 text-[12.5px]"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={
+                          !selectedCategoryId ||
+                          selectedCategoryId === s.cargoCategoryId ||
+                          busyId === s.suggestionId
+                        }
+                        onClick={() =>
+                          void runAction(s, 'ReassignCategory', {
+                            newCargoCategoryId: selectedCategoryId,
+                          })
+                        }
+                        className="cursor-pointer rounded-[10px] bg-primary px-3 py-1.5 text-[12px] font-bold text-white disabled:opacity-50"
+                      >
+                        {t('catalogs:suggestions.confirmReassign')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReassigningId(null);
+                          setSelectedCategoryId('');
+                          setEditing(false);
+                        }}
                         className="cursor-pointer rounded-[10px] border border-line px-2.5 py-1.5 text-[12px] font-bold text-ink-secondary"
                       >
                         {t('common:actions.cancel')}
@@ -295,6 +379,7 @@ export function CargoItemSuggestionsPanel({
                         onClick={() => {
                           setPendingDecision(null);
                           setAdminNote('');
+                          setEditing(false);
                         }}
                         className="cursor-pointer rounded-[10px] border border-line px-2.5 py-1.5 text-[12px] font-bold text-ink-secondary"
                       >
@@ -318,7 +403,9 @@ export function CargoItemSuggestionsPanel({
                       disabled={busyId === s.suggestionId}
                       onClick={() => {
                         setPendingDecision(null);
+                        setReassigningId(null);
                         setMatchingId(s.suggestionId);
+                        setEditing(true);
                       }}
                       className="cursor-pointer rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[12px] font-bold text-ink hover:bg-surface-subtle"
                     >
@@ -328,12 +415,28 @@ export function CargoItemSuggestionsPanel({
                       type="button"
                       disabled={busyId === s.suggestionId}
                       onClick={() => {
+                        setPendingDecision(null);
                         setMatchingId(null);
+                        setSelectedCategoryId(s.cargoCategoryId);
+                        setReassigningId(s.suggestionId);
+                        setEditing(true);
+                      }}
+                      className="cursor-pointer rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[12px] font-bold text-ink-secondary hover:bg-surface-subtle"
+                    >
+                      {t('catalogs:suggestions.actions.reassignCategory')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === s.suggestionId}
+                      onClick={() => {
+                        setMatchingId(null);
+                        setReassigningId(null);
                         setAdminNote('');
                         setPendingDecision({
                           suggestionId: s.suggestionId,
                           action: 'NeedsClarification',
                         });
+                        setEditing(true);
                       }}
                       className="cursor-pointer rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[12px] font-bold text-ink-secondary hover:bg-surface-subtle"
                     >
@@ -344,11 +447,13 @@ export function CargoItemSuggestionsPanel({
                       disabled={busyId === s.suggestionId}
                       onClick={() => {
                         setMatchingId(null);
+                        setReassigningId(null);
                         setAdminNote('');
                         setPendingDecision({
                           suggestionId: s.suggestionId,
                           action: 'ReferToSafety',
                         });
+                        setEditing(true);
                       }}
                       className="cursor-pointer rounded-[10px] border border-warning/40 bg-warning-soft px-2.5 py-1.5 text-[12px] font-bold text-warning"
                     >
@@ -359,11 +464,13 @@ export function CargoItemSuggestionsPanel({
                       disabled={busyId === s.suggestionId}
                       onClick={() => {
                         setMatchingId(null);
+                        setReassigningId(null);
                         setAdminNote('');
                         setPendingDecision({
                           suggestionId: s.suggestionId,
                           action: 'Reject',
                         });
+                        setEditing(true);
                       }}
                       className="cursor-pointer rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[12px] font-bold text-danger hover:bg-danger-soft"
                     >
