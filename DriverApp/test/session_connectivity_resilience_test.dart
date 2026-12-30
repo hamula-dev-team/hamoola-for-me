@@ -385,6 +385,7 @@ void main() {
       expect(find.text('أهلاً، أحمد'), findsOneWidget);
       expect(find.text('انتهت صلاحية الجلسة'), findsOneWidget);
       expect(find.text('+967 771234567'), findsOneWidget);
+      expect(find.text('رقم الموبايل المسجل'), findsNothing);
 
       // Submit empty password -> Rule 09 single validation error
       final verifyBtn = find.widgetWithText(ElevatedButton, 'تأكيد ومتابعة');

@@ -23,17 +23,11 @@ Future<void> showSessionExpiredReauthSheet({
   if (_isSessionReauthSheetActive || !context.mounted) return;
   _isSessionReauthSheetActive = true;
   try {
-    await showModalBottomSheet<void>(
+    await showDialog<void>(
       context: context,
-      backgroundColor: ShipperColors.surface,
-      isScrollControlled: true,
-      isDismissible: false,
-      enableDrag: false,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetContext) => SessionExpiredReauthSheet(
+      barrierDismissible: false,
+      barrierColor: Colors.black54,
+      builder: (dialogContext) => SessionExpiredReauthSheet(
         sessionController: sessionController,
         onSignedOutNavigate: onSignedOutNavigate,
       ),
@@ -347,22 +341,30 @@ class _SessionExpiredReauthSheetState extends State<SessionExpiredReauthSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final phoneDisplay = widget.sessionController.formattedRegisteredPhone;
+    final sem = Theme.of(context).extension<HamoulaSemanticTheme>();
+    final surfaceColor = sem?.surface ?? ShipperColors.surface;
 
     return PopScope(
       canPop: _canDismiss,
-      child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          20,
-          16,
-          20,
-          20 + MediaQuery.viewInsetsOf(context).bottom,
+      child: Dialog(
+        backgroundColor: surfaceColor,
+        elevation: 6,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ShipperRadii.modal),
         ),
-        child: SingleChildScrollView(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            child: _step == _ReauthStep.password
-                ? _buildPasswordStep(context, l10n, phoneDisplay)
-                : _buildDeviceOtpStep(context, l10n, phoneDisplay),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 24, 24, 20),
+            child: SingleChildScrollView(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: _step == _ReauthStep.password
+                    ? _buildPasswordStep(context, l10n, phoneDisplay)
+                    : _buildDeviceOtpStep(context, l10n, phoneDisplay),
+              ),
+            ),
           ),
         ),
       ),
@@ -372,57 +374,47 @@ class _SessionExpiredReauthSheetState extends State<SessionExpiredReauthSheet> {
   Widget _buildHeader(
     BuildContext context, {
     required String title,
-    required String subtitle,
     required String phoneDisplay,
-    required String phoneLabel,
   }) {
+    final sem = Theme.of(context).extension<HamoulaSemanticTheme>();
+    final fgColor = sem?.textPrimary ?? ShipperColors.textPrimary;
+    final primaryColor = sem?.primary ?? ShipperColors.primary;
+    final iconBg = sem?.infoBg ?? ShipperColors.softBlueBadgeBg;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Center(
           child: Container(
-            width: 40,
-            height: 4,
+            width: 52,
+            height: 52,
             decoration: BoxDecoration(
-              color: ShipperColors.borderDefault,
-              borderRadius: BorderRadius.circular(ShipperRadii.pill),
+              color: iconBg,
+              shape: BoxShape.circle,
+            ),
+            alignment: AlignmentDirectional.center,
+            child: AppIcon(
+              AppIconName.lockShield,
+              size: AppIconSize.lg,
+              color: primaryColor,
             ),
           ),
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: const BoxDecoration(
-                color: ShipperColors.softBlueBadgeBg,
-                shape: BoxShape.circle,
-              ),
-              alignment: AlignmentDirectional.center,
-              child: const AppIcon(
-                AppIconName.lockShield,
-                size: AppIconSize.lg,
-                color: ShipperColors.primary,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
         Text(
-          subtitle,
-          style: Theme.of(context).textTheme.bodyMedium,
+          title,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: ShipperTheme.fontFamily,
+            fontSize: 15.5,
+            fontWeight: FontWeight.w600,
+            color: fgColor,
+            height: 1.45,
+          ),
         ),
         if (phoneDisplay.isNotEmpty) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Container(
             padding: const EdgeInsetsDirectional.symmetric(
               horizontal: 14,
@@ -436,32 +428,18 @@ class _SessionExpiredReauthSheetState extends State<SessionExpiredReauthSheet> {
                 width: 1.0,
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  phoneLabel,
-                  style: const TextStyle(
-                    fontFamily: ShipperTheme.fontFamily,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: ShipperColors.textSecondary,
-                  ),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                phoneDisplay,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: ShipperTheme.fontFamily,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: ShipperColors.textPrimary,
                 ),
-                const SizedBox(height: 2),
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(
-                    phoneDisplay,
-                    style: const TextStyle(
-                      fontFamily: ShipperTheme.fontFamily,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: ShipperColors.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],
@@ -489,11 +467,9 @@ class _SessionExpiredReauthSheetState extends State<SessionExpiredReauthSheet> {
         _buildHeader(
           context,
           title: l10n.screenReauthSheetTitle,
-          subtitle: l10n.screenReauthSheetSubtitle,
           phoneDisplay: phoneDisplay,
-          phoneLabel: l10n.screenReauthSheetPhoneLabel,
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
         TextField(
           controller: _passwordController,
           focusNode: _passwordFocusNode,
@@ -578,11 +554,9 @@ class _SessionExpiredReauthSheetState extends State<SessionExpiredReauthSheet> {
         _buildHeader(
           context,
           title: l10n.screenReauthDeviceOtpTitle,
-          subtitle: l10n.screenReauthDeviceOtpSubtitle,
           phoneDisplay: phoneDisplay,
-          phoneLabel: l10n.screenReauthSheetPhoneLabel,
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
         Directionality(
           textDirection: TextDirection.ltr,
           child: TextField(

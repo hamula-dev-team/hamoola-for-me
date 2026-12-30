@@ -11,24 +11,19 @@ import 'package:driver_app/core/theme/driver_theme.dart';
 import 'package:driver_app/core/validation/form_validators.dart';
 import 'package:driver_app/features/auth/presentation/controllers/otp_controller.dart';
 
-/// Displays a non-dismissible in-context re-authentication modal over the active screen
-/// without wiping form inputs (Rule 19).
+/// Displays a non-dismissible centered in-context re-authentication dialog over the
+/// active screen without wiping form inputs (Rule 19).
 Future<void> showSessionExpiredReauthSheet({
   required BuildContext context,
   required DriverSessionController sessionController,
   required VoidCallback onSignedOutNavigate,
 }) {
-  return showModalBottomSheet<void>(
+  return showDialog<void>(
     context: context,
-    backgroundColor: DriverColors.surface,
-    isScrollControlled: true,
-    isDismissible: false,
-    enableDrag: false,
+    barrierDismissible: false,
+    barrierColor: Colors.black54,
     useSafeArea: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
-    builder: (sheetContext) => SessionExpiredReauthSheet(
+    builder: (dialogContext) => SessionExpiredReauthSheet(
       sessionController: sessionController,
       onSignedOutNavigate: onSignedOutNavigate,
     ),
@@ -270,68 +265,61 @@ class _SessionExpiredReauthSheetState extends State<SessionExpiredReauthSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final sem = Theme.of(context).extension<HamoulaDriverSemanticTheme>();
+    final surfaceColor = sem?.surface ?? DriverColors.surface;
     final phoneDisplay = widget.sessionController.formattedRegisteredPhone;
 
     return PopScope(
       canPop: _canDismiss,
-      child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          20,
-          16,
-          20,
-          20 + MediaQuery.viewInsetsOf(context).bottom,
+      child: Dialog(
+        backgroundColor: surfaceColor,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DriverRadii.modal),
         ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: DriverColors.borderDefault,
-                    borderRadius: BorderRadius.circular(DriverRadii.pill),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: SingleChildScrollView(
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 24, 24, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  child: _isDeviceOtpStep
+                      ? _buildDeviceOtpStep(context, l10n, phoneDisplay)
+                      : _buildPasswordStep(context, l10n, phoneDisplay),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _handleSignOut,
+                  child: Text(
+                    l10n.reauthSheetSignOutBtn,
+                    style: const TextStyle(
+                      fontFamily: DriverTheme.fontFamily,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: DriverColors.error,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                child: _isDeviceOtpStep
-                    ? _buildDeviceOtpStep(context, l10n, phoneDisplay)
-                    : _buildPasswordStep(context, l10n, phoneDisplay),
-              ),
-              const SizedBox(height: 10),
-              TextButton(
-                onPressed: _handleSignOut,
-                child: Text(
-                  l10n.reauthSheetSignOutBtn,
-                  style: const TextStyle(
-                    fontFamily: DriverTheme.fontFamily,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: DriverColors.error,
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildPhonePill(
-    dynamic l10n,
-    String phoneDisplay,
-  ) {
+  Widget _buildPhonePill(String phoneDisplay) {
     if (phoneDisplay.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsetsDirectional.only(top: 12),
+      padding: const EdgeInsetsDirectional.only(top: 14),
       child: Container(
         padding: const EdgeInsetsDirectional.symmetric(
           horizontal: 14,
@@ -345,34 +333,64 @@ class _SessionExpiredReauthSheetState extends State<SessionExpiredReauthSheet> {
             width: 1.0,
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.reauthSheetPhoneLabel,
-              style: const TextStyle(
-                fontFamily: DriverTheme.fontFamily,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: DriverColors.textSecondary,
-              ),
+        alignment: AlignmentDirectional.center,
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Text(
+            phoneDisplay,
+            style: const TextStyle(
+              fontFamily: DriverTheme.fontFamily,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: DriverColors.textPrimary,
             ),
-            const SizedBox(height: 2),
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(
-                phoneDisplay,
-                style: const TextStyle(
-                  fontFamily: DriverTheme.fontFamily,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: DriverColors.textPrimary,
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _buildHeader(
+    BuildContext context, {
+    required String title,
+  }) {
+    final sem = Theme.of(context).extension<HamoulaDriverSemanticTheme>();
+    final primaryColor = sem?.primary ?? DriverColors.primary;
+    final iconBg = sem?.warningBg ?? DriverColors.orangeBadgeBg;
+    final fgColor = sem?.textPrimary ?? DriverColors.textPrimary;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Center(
+          child: Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: iconBg,
+              shape: BoxShape.circle,
+            ),
+            alignment: AlignmentDirectional.center,
+            child: AppIcon(
+              AppIconName.lockShield,
+              size: AppIconSize.lg,
+              color: primaryColor,
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: DriverTheme.fontFamily,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: fgColor,
+            height: 1.4,
+          ),
+        ),
+      ],
     );
   }
 
@@ -393,37 +411,8 @@ class _SessionExpiredReauthSheetState extends State<SessionExpiredReauthSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: const BoxDecoration(
-                color: DriverColors.orangeBadgeBg,
-                shape: BoxShape.circle,
-              ),
-              alignment: AlignmentDirectional.center,
-              child: const AppIcon(
-                AppIconName.lockShield,
-                size: AppIconSize.lg,
-                color: DriverColors.primary,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                l10n.reauthSheetTitle,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text(
-          l10n.reauthSheetSubtitle,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        _buildPhonePill(l10n, phoneDisplay),
+        _buildHeader(context, title: l10n.reauthSheetTitle),
+        _buildPhonePill(phoneDisplay),
         const SizedBox(height: 14),
         TextField(
           controller: _passwordController,
@@ -495,76 +484,54 @@ class _SessionExpiredReauthSheetState extends State<SessionExpiredReauthSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: const BoxDecoration(
-                color: DriverColors.orangeBadgeBg,
-                shape: BoxShape.circle,
-              ),
-              alignment: AlignmentDirectional.center,
-              child: const AppIcon(
-                AppIconName.lockShield,
-                size: AppIconSize.lg,
-                color: DriverColors.primary,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                l10n.screenOtpDeviceVerificationHeading,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text(
-          l10n.screenOtpSubtitle,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        _buildPhonePill(l10n, phoneDisplay),
+        _buildHeader(context, title: l10n.screenOtpDeviceVerificationHeading),
+        _buildPhonePill(phoneDisplay),
         const SizedBox(height: 16),
         Directionality(
           textDirection: TextDirection.ltr,
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: List<Widget>.generate(OtpController.otpLength, (i) {
               final hasBoxError =
                   otp.hasError && otp.firstEmptyErrorIndex == i;
-              return SizedBox(
-                width: 44,
-                height: 52,
-                child: TextField(
-                  key: ValueKey('reauth-otp-box-$i'),
-                  controller: otp.digitControllers[i],
-                  focusNode: otp.focusNodes[i],
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  maxLength: 6,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                  ],
-                  onChanged: (val) => otp.handleDigitChanged(i, val),
-                  decoration: InputDecoration(
-                    counterText: '',
-                    contentPadding: EdgeInsets.zero,
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(DriverRadii.input),
-                      borderSide: BorderSide(
-                        color: hasBoxError
-                            ? DriverColors.error
-                            : DriverColors.borderDefault,
-                        width: hasBoxError ? 1.5 : 1.0,
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(DriverRadii.input),
-                      borderSide: const BorderSide(
-                        color: DriverColors.primary,
-                        width: 1.5,
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    end: i < OtpController.otpLength - 1 ? 6 : 0,
+                  ),
+                  child: SizedBox(
+                    height: 48,
+                    child: TextField(
+                      key: ValueKey('reauth-otp-box-$i'),
+                      controller: otp.digitControllers[i],
+                      focusNode: otp.focusNodes[i],
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      maxLength: 6,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                      ],
+                      onChanged: (val) => otp.handleDigitChanged(i, val),
+                      decoration: InputDecoration(
+                        counterText: '',
+                        contentPadding: EdgeInsets.zero,
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius:
+                              BorderRadius.circular(DriverRadii.input),
+                          borderSide: BorderSide(
+                            color: hasBoxError
+                                ? DriverColors.error
+                                : DriverColors.borderDefault,
+                            width: hasBoxError ? 1.5 : 1.0,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius:
+                              BorderRadius.circular(DriverRadii.input),
+                          borderSide: const BorderSide(
+                            color: DriverColors.primary,
+                            width: 1.5,
+                          ),
+                        ),
                       ),
                     ),
                   ),
