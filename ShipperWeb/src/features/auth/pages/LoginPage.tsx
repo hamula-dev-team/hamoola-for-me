@@ -124,10 +124,18 @@ export function LoginPage() {
       );
       if (!result.ok) {
         if (result.errorCode === 'Identity.Auth.Login.DeviceOtpRequired') {
+          const challenge =
+            result.meta && typeof result.meta === 'object'
+              ? (result.meta as {
+                  otpLength?: number;
+                  resendCooldownSeconds?: number;
+                  devPreviewCode?: string | null;
+                })
+              : null;
           showToast(result.errorMessage || t('screens.VerifyDeviceOtpScreen.subtitle'), 'info');
-          setOtpDigits(['', '', '', '', '', '']);
-          setDevPreviewCode(null);
-          setResendCooldown(0);
+          setOtpDigits(Array.from({ length: challenge?.otpLength || 6 }, () => ''));
+          setDevPreviewCode(challenge?.devPreviewCode ?? null);
+          setResendCooldown(challenge?.resendCooldownSeconds || 60);
           setDeviceOtpStep(true);
           return;
         }

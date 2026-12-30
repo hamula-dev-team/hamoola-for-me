@@ -110,10 +110,21 @@ export function LoginPage() {
     }
 
     if (res.code === 'Identity.Auth.Login.DeviceOtpRequired') {
+      const challenge =
+        res.meta && typeof res.meta === 'object'
+          ? (res.meta as {
+              otpLength?: number;
+              resendCooldownSeconds?: number;
+              devPreviewCode?: string | null;
+            })
+          : null;
       clearError();
       setOtpCode('');
-      setDevPreviewCode(null);
-      setCooldown(0);
+      if (challenge?.otpLength) {
+        setOtpLength(challenge.otpLength);
+      }
+      setDevPreviewCode(challenge?.devPreviewCode ?? null);
+      setCooldown(challenge?.resendCooldownSeconds || 60);
       setDeviceOtpMode(true);
       if (res.message) {
         showToast(res.message, 'info');

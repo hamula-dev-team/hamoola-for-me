@@ -5,6 +5,7 @@ import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { useAdminSession } from '../../../shared/auth/adminSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
+import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../../shared/components/ui/EmptyState.tsx';
 import {
@@ -92,7 +93,7 @@ function buildLifecycleSteps(
   return defs.map((step, idx) => ({
     ...step,
     status:
-      idx < currentIdx
+      load.loadStatus === 'Completed' || idx < currentIdx
         ? 'completed'
         : idx === currentIdx
           ? isException
@@ -129,6 +130,15 @@ export function LoadDetailControlTowerPage() {
   const [busy, setBusy] = useState(false);
 
   const [holdReason, setHoldReason] = useState('');
+  const [holdModalOpen, setHoldModalOpen] = useState(false);
+  const [holdModalCategory, setHoldModalCategory] = useState<
+    Extract<HoldCategory, 'Operational' | 'Financial'>
+  >('Operational');
+  const [liftModalHold, setLiftModalHold] = useState<{
+    holdId: string;
+    version: number;
+    category: HoldCategory;
+  } | null>(null);
   const [cycleReason, setCycleReason] = useState('');
   const [selectedBidId, setSelectedBidId] = useState<string | null>(null);
   const [bidReason, setBidReason] = useState('');
@@ -141,6 +151,80 @@ export function LoadDetailControlTowerPage() {
   const canManageOperational = role === 'SuperAdmin' || role === 'Admin';
   const canManageFinancial = role === 'SuperAdmin' || role === 'FinanceAdmin';
   const isFinanceOnly = role === 'FinanceAdmin';
+
+  const openPlaceHoldModal = (defaultCat?: Extract<HoldCategory, 'Operational' | 'Financial'>) => {
+    const resolved =
+      defaultCat ?? (canManageOperational ? 'Operational' : 'Financial');
+    setHoldModalCategory(resolved);
+    setHoldReason('');
+    setFieldError(null);
+    setHoldModalOpen(true);
+  };
+
+  const openLiftHoldModal = (holdId: string, version: number, category: HoldCategory) => {
+    setHoldReason('');
+    setFieldError(null);
+    setLiftModalHold({ holdId, version, category });
+  };
+
+  const submitPlaceHold = async () => {
+    if (!load) return;
+    const err = validateAdminReason('holdReason', holdReason, 5);
+    if (err) {
+      setFieldError(err);
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      const updated = await loadsMarketplaceApi.placeHold(load.loadId, {
+        concurrencyVersion: load.draftVersion,
+        holdCategory: holdModalCategory,
+        reasonCode: holdModalCategory === 'Financial' ? 'FINANCIAL_HOLD' : 'ADMIN_HOLD',
+        reasonNotes: holdReason.trim(),
+      });
+      setLoad(updated);
+      setHoldReason('');
+      setHoldModalOpen(false);
+      pushToast(
+        'info',
+        t(
+          holdModalCategory === 'Financial'
+            ? 'loadsMarketplace:toasts.financialHoldPlaced'
+            : 'loadsMarketplace:toasts.operationalHoldPlaced',
+        ),
+      );
+    } catch (e) {
+      handleMutationError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitLiftHold = async () => {
+    if (!load || !liftModalHold) return;
+    const err = validateAdminReason('holdReason', holdReason, 5);
+    if (err) {
+      setFieldError(err);
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      const updated = await loadsMarketplaceApi.liftHold(load.loadId, liftModalHold.holdId, {
+        concurrencyVersion: liftModalHold.version,
+        liftNotes: holdReason.trim(),
+      });
+      setLoad(updated);
+      setHoldReason('');
+      setLiftModalHold(null);
+      pushToast('success', t('loadsMarketplace:toasts.holdLifted'));
+    } catch (e) {
+      handleMutationError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -310,9 +394,9 @@ export function LoadDetailControlTowerPage() {
       allowedRoles={['SuperAdmin', 'Admin', 'FinanceAdmin']}
       syncVersionLabel={t('loadsMarketplace:syncLabel')}
     >
-      <div className="space-y-6">
+      <div className="space-y-4">
         {/* Top Action & Identity Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
@@ -378,12 +462,6 @@ export function LoadDetailControlTowerPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {role === 'SuperAdmin' && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-border bg-gold-soft px-3 py-1 text-[11.5px] font-bold text-gold-strong">
-                <AppIcon name="shieldCheck" size="xs" />
-                <span>{t('loadsMarketplace:badges.sovereignControl')}</span>
-              </span>
-            )}
             {role === 'FinanceAdmin' && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-border bg-primary-soft px-3 py-1 text-[11.5px] font-bold text-primary-text">
                 <AppIcon name="lock" size="xs" />
@@ -393,7 +471,7 @@ export function LoadDetailControlTowerPage() {
             <button
               type="button"
               onClick={() => void reloadLoad()}
-              className="btn-secondary inline-flex h-10 items-center gap-2 px-3.5 text-[13px]"
+              className="btn-secondary inline-flex h-9 items-center gap-1.5 px-3 text-[12.5px]"
             >
               <AppIcon name="refresh" size="xs" />
               <span>{t('common:actions.refresh')}</span>
@@ -430,17 +508,17 @@ export function LoadDetailControlTowerPage() {
             )}
 
             {/* Always-Visible Lifecycle Stepper + Key Summary */}
-            <section className="admin-surface-card space-y-5 p-5">
+            <section className="admin-surface-card space-y-3.5 p-4">
               <PhaseStepperTimeline
                 steps={buildLifecycleSteps(load, t)}
                 ariaLabel={t('loadsMarketplace:pageTitle')}
               />
-              <div className="grid grid-cols-2 gap-4 border-t border-line-subtle pt-4 lg:grid-cols-5">
+              <div className="grid grid-cols-2 gap-3 border-t border-line-subtle pt-3 lg:grid-cols-5">
                 <div>
                   <p className="text-[11.5px] font-semibold text-ink-muted">
                     {t('loadsMarketplace:columns.route')}
                   </p>
-                  <p className="mt-0.5 text-[14px] font-bold text-ink">
+                  <p className="mt-0.5 text-[13.5px] font-bold text-ink">
                     {load.originLabel} {i18n.language === 'en' ? '→' : '←'} {load.destinationLabel}
                   </p>
                 </div>
@@ -448,8 +526,8 @@ export function LoadDetailControlTowerPage() {
                   <p className="text-[11.5px] font-semibold text-ink-muted">
                     {t('loadsMarketplace:columns.cargoSpec')}
                   </p>
-                  <p className="mt-0.5 text-[14px] font-bold text-ink">{load.cargoCategoryName}</p>
-                  <p className="text-[12px] text-ink-muted tabular-nums">
+                  <p className="mt-0.5 text-[13.5px] font-bold text-ink">{load.cargoCategoryName}</p>
+                  <p className="text-[11.5px] text-ink-muted tabular-nums">
                     {t('loadsMarketplace:units.weightTon', { value: weightTon })}
                     {load.estimatedTotalVolumeCbm
                       ? ` • ${t('loadsMarketplace:units.volumeCbm', { value: load.estimatedTotalVolumeCbm })}`
@@ -460,7 +538,7 @@ export function LoadDetailControlTowerPage() {
                   <p className="text-[11.5px] font-semibold text-ink-muted">
                     {t('loadsMarketplace:detail.vehicleSpecsTitle')}
                   </p>
-                  <p className="mt-0.5 text-[13.5px] font-bold text-ink">
+                  <p className="mt-0.5 text-[13px] font-bold text-ink">
                     {load.truckSpecificationLabel || t('loadsMarketplace:detail.notSpecified')}
                   </p>
                 </div>
@@ -468,7 +546,7 @@ export function LoadDetailControlTowerPage() {
                   <p className="text-[11.5px] font-semibold text-ink-muted">
                     {t('loadsMarketplace:columns.price')}
                   </p>
-                  <p className="mt-0.5 text-[15px] font-bold text-primary-text">
+                  <p className="mt-0.5 text-[14px] font-bold text-primary-text">
                     {typeof load.freightPriceAmount === 'number' && load.freightPriceAmount > 0 ? (
                       <span dir="ltr" className="inline-block tabular-nums">
                         {formatMoney(load.freightPriceAmount, decimalsMap, currency)}
@@ -477,7 +555,7 @@ export function LoadDetailControlTowerPage() {
                       t('loadsMarketplace:pricingModes.OpenBidding')
                     )}
                   </p>
-                  <p className="text-[12px] text-ink-muted">
+                  <p className="text-[11.5px] text-ink-muted">
                     {load.isNegotiable
                       ? t('loadsMarketplace:pricingModes.OpenBidding')
                       : t('loadsMarketplace:pricingModes.FixedPriceInstantBook')}
@@ -487,13 +565,15 @@ export function LoadDetailControlTowerPage() {
                   <p className="text-[11.5px] font-semibold text-ink-muted">
                     {t('loadsMarketplace:detail.pickupWindow')}
                   </p>
-                  <p dir="ltr" className="mt-0.5 text-[13px] font-bold text-ink tabular-nums">
-                    {formatDateTimeShort(load.pickupWindowStartUtc, i18n.language)}
+                  <p className="mt-0.5 text-[12.5px] font-bold text-ink">
+                    <span dir="ltr" className="inline-block tabular-nums">
+                      {formatDateTimeShort(load.pickupWindowStartUtc, i18n.language)}
+                    </span>
                   </p>
                   {load.deliveryDeadlineUtc && (
                     <p className="text-[11.5px] text-ink-muted">
                       {t('loadsMarketplace:detail.deliveryDeadline')}:{' '}
-                      <span dir="ltr" className="tabular-nums">
+                      <span dir="ltr" className="inline-block tabular-nums">
                         {formatDateTimeShort(load.deliveryDeadlineUtc, i18n.language)}
                       </span>
                     </p>
@@ -502,11 +582,11 @@ export function LoadDetailControlTowerPage() {
               </div>
             </section>
 
-            {/* 6 Clean Horizontal Underline Tabs */}
+            {/* 7 Compact Horizontal Underline Tabs */}
             <div className="border-b border-line">
               <nav
                 aria-label={t('loadsMarketplace:pageTitle')}
-                className="flex flex-wrap gap-1 sm:gap-2"
+                className="flex flex-nowrap gap-1 overflow-x-auto"
               >
                 {DETAIL_TABS.map((key) => {
                   const isSelected = activeTab === key;
@@ -516,17 +596,17 @@ export function LoadDetailControlTowerPage() {
                       key={key}
                       type="button"
                       onClick={() => setActiveTab(key)}
-                      className={`relative inline-flex cursor-pointer items-center gap-2 px-4 py-3 text-[13px] font-bold transition ${
+                      className={`relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap px-3.5 py-2.5 text-[13px] font-bold transition ${
                         isSelected
                           ? 'text-primary-text after:absolute after:inset-x-2 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-primary'
                           : 'text-ink-muted hover:text-ink'
                       }`}
                     >
                       <span>{t(`loadsMarketplace:detail.tabs.${key}`)}</span>
-                      {count !== null && (
+                      {count !== null && count > 0 && (
                         <span
                           dir="ltr"
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                          className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
                             isSelected
                               ? 'bg-primary-soft text-primary-text'
                               : 'bg-canvas text-ink-muted'
@@ -541,9 +621,9 @@ export function LoadDetailControlTowerPage() {
               </nav>
             </div>
 
-            {/* 2-Column Layout with Persistent Side Column */}
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-              <div className="space-y-6 xl:col-span-8">
+            {/* 2-Column Layout with Compact Persistent Side Column */}
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <div className="min-w-0 space-y-4">
                 {/* TAB 1: Overview & Map */}
                 {activeTab === 'overview' && (
                   <>
@@ -599,12 +679,6 @@ export function LoadDetailControlTowerPage() {
                                   }
                                   tone={stop.locationType === 'Pickup' ? 'info' : 'warning'}
                                 />
-                                {stop.coordinatePrecision === 'ExactPin' && (
-                                  <StatusBadge
-                                    label={t('loadsMarketplace:detail.exactPinAdminOnly')}
-                                    tone="danger"
-                                  />
-                                )}
                               </div>
                             </li>
                           ))}
@@ -658,43 +732,71 @@ export function LoadDetailControlTowerPage() {
                   </>
                 )}
 
-                {/* TAB 2: Cargo, Vehicle & Handling Terms */}
+                {/* TAB 2: Cargo, Vehicle & Handling Terms (Consolidated Single Card) */}
                 {activeTab === 'cargo' && (
-                  <>
-                    <section className="admin-surface-card space-y-4 p-5">
-                      <div className="flex items-center gap-3">
-                        <span className="icon-chip icon-chip--bronze">
-                          <AppIcon name="truck" size="sm" />
-                        </span>
-                        <h2 className="text-[15px] font-bold text-ink">
-                          {t('loadsMarketplace:detail.vehicleSpecsTitle')}
-                        </h2>
-                      </div>
-                      <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-4 text-[14px] font-bold text-ink">
-                        {load.truckSpecificationLabel || t('loadsMarketplace:detail.notSpecified')}
-                      </div>
-                      {load.tempControlMode && (
-                        <div className="inline-flex items-center gap-2 rounded-[10px] border border-info-border bg-info-soft px-3.5 py-2 text-[12.5px] font-semibold text-info-strong">
-                          <span>{t('loadsMarketplace:detail.tempControl')}:</span>
-                          <span dir="ltr" className="tabular-nums">
-                            {load.requiredTempMinC ?? '—'}°C — {load.requiredTempMaxC ?? '—'}°C
+                  <section className="admin-surface-card space-y-5 p-5">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <span className="icon-chip icon-chip--bronze">
+                            <AppIcon name="truck" size="sm" />
                           </span>
+                          <h2 className="text-[14px] font-bold text-ink">
+                            {t('loadsMarketplace:detail.vehicleSpecsTitle')}
+                          </h2>
                         </div>
-                      )}
-                    </section>
+                        <p className="rounded-[10px] border border-line-subtle bg-surface-subtle px-3.5 py-2.5 text-[13.5px] font-bold text-ink">
+                          {load.truckSpecificationLabel || t('loadsMarketplace:detail.notSpecified')}
+                        </p>
+                        {load.tempControlMode && (
+                          <div className="inline-flex items-center gap-2 rounded-[10px] border border-info-border bg-info-soft px-3 py-1.5 text-[12px] font-semibold text-info-strong">
+                            <span>{t('loadsMarketplace:detail.tempControl')}:</span>
+                            <span dir="ltr" className="tabular-nums">
+                              {load.requiredTempMinC ?? '—'}°C — {load.requiredTempMaxC ?? '—'}°C
+                            </span>
+                          </div>
+                        )}
+                      </div>
 
-                    <section className="admin-surface-card space-y-4 p-5">
-                      <div className="flex items-center gap-3">
+                      <div className="space-y-2">
+                        <h2 className="text-[14px] font-bold text-ink">
+                          {t('loadsMarketplace:detail.handlingTitle')}
+                        </h2>
+                        {(load.handlingRequirements ?? []).length === 0 ? (
+                          <p className="text-[12.5px] text-ink-muted">
+                            {t('loadsMarketplace:detail.noHandlingReqs')}
+                          </p>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {(load.handlingRequirements ?? []).map((hr) => (
+                              <StatusBadge
+                                key={hr.requirementId}
+                                label={`${hr.requirementName} (${hr.isMandatory ? t('loadsMarketplace:detail.mandatory') : t('loadsMarketplace:detail.optional')})`}
+                                tone={hr.isMandatory ? 'warning' : 'neutral'}
+                              />
+                            ))}
+                          </div>
+                        )}
+                        {load.handlingInstructions && (
+                          <p className="rounded-[10px] border border-line-subtle bg-surface-subtle p-3 text-[12.5px] leading-relaxed text-ink-body">
+                            {load.handlingInstructions}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-3 border-t border-line-subtle pt-4">
+                      <div className="flex items-center gap-2">
                         <span className="icon-chip icon-chip--copper">
                           <AppIcon name="packageBox" size="sm" />
                         </span>
-                        <h2 className="text-[15px] font-bold text-ink">
+                        <h2 className="text-[14px] font-bold text-ink">
                           {t('loadsMarketplace:detail.cargoItemsTitle')}
                         </h2>
                       </div>
 
                       {(load.items ?? []).length === 0 ? (
-                        <p className="text-[13px] text-ink-muted">
+                        <p className="text-[12.5px] text-ink-muted">
                           {t('loadsMarketplace:detail.noItems')}
                         </p>
                       ) : (
@@ -775,34 +877,8 @@ export function LoadDetailControlTowerPage() {
                           </table>
                         </div>
                       )}
-                    </section>
-
-                    <section className="admin-surface-card space-y-3 p-5">
-                      <h2 className="text-[15px] font-bold text-ink">
-                        {t('loadsMarketplace:detail.handlingTitle')}
-                      </h2>
-                      {(load.handlingRequirements ?? []).length === 0 ? (
-                        <p className="text-[13px] text-ink-muted">
-                          {t('loadsMarketplace:detail.noHandlingReqs')}
-                        </p>
-                      ) : (
-                        <div className="flex flex-wrap gap-2">
-                          {(load.handlingRequirements ?? []).map((hr) => (
-                            <StatusBadge
-                              key={hr.requirementId}
-                              label={`${hr.requirementName} (${hr.isMandatory ? t('loadsMarketplace:detail.mandatory') : t('loadsMarketplace:detail.optional')})`}
-                              tone={hr.isMandatory ? 'warning' : 'neutral'}
-                            />
-                          ))}
-                        </div>
-                      )}
-                      {load.handlingInstructions && (
-                        <p className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 text-[13px] leading-relaxed text-ink-body">
-                          {load.handlingInstructions}
-                        </p>
-                      )}
-                    </section>
-                  </>
+                    </div>
+                  </section>
                 )}
 
                 {/* TAB 3: Cycles & Bids */}
@@ -1074,36 +1150,42 @@ export function LoadDetailControlTowerPage() {
                           <span className="text-[11.5px] font-semibold text-ink-muted">
                             {t('loadsMarketplace:detail.agreedFreight')}
                           </span>
-                          <p dir="ltr" className="mt-1 font-bold text-ink tabular-nums">
-                            {formatMoney(
-                              load.activeAward.agreedFreightAmount,
-                              decimalsMap,
-                              load.activeAward.currencyCode,
-                            )}
+                          <p className="mt-1 font-bold text-ink">
+                            <span dir="ltr" className="inline-block tabular-nums">
+                              {formatMoney(
+                                load.activeAward.agreedFreightAmount,
+                                decimalsMap,
+                                load.activeAward.currencyCode,
+                              )}
+                            </span>
                           </p>
                         </div>
                         <div className="rounded-[12px] border border-success-border bg-success-soft/45 p-3.5">
                           <span className="text-[11.5px] font-semibold text-success-strong">
                             {t('loadsMarketplace:detail.totalEscrowHeld')}
                           </span>
-                          <p dir="ltr" className="mt-1 font-bold text-success-strong tabular-nums">
-                            {formatMoney(
-                              load.activeAward.totalOwnerEscrowAmount,
-                              decimalsMap,
-                              load.activeAward.currencyCode,
-                            )}
+                          <p className="mt-1 font-bold text-success-strong">
+                            <span dir="ltr" className="inline-block tabular-nums">
+                              {formatMoney(
+                                load.activeAward.totalOwnerEscrowAmount,
+                                decimalsMap,
+                                load.activeAward.currencyCode,
+                              )}
+                            </span>
                           </p>
                         </div>
                         <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5">
                           <span className="text-[11.5px] font-semibold text-ink-muted">
                             {t('loadsMarketplace:detail.providerNetPayout')}
                           </span>
-                          <p dir="ltr" className="mt-1 font-bold text-ink tabular-nums">
-                            {formatMoney(
-                              load.activeAward.estimatedNetPayoutAmount,
-                              decimalsMap,
-                              load.activeAward.currencyCode,
-                            )}
+                          <p className="mt-1 font-bold text-ink">
+                            <span dir="ltr" className="inline-block tabular-nums">
+                              {formatMoney(
+                                load.activeAward.estimatedNetPayoutAmount,
+                                decimalsMap,
+                                load.activeAward.currencyCode,
+                              )}
+                            </span>
                           </p>
                         </div>
                       </div>
@@ -1226,32 +1308,46 @@ export function LoadDetailControlTowerPage() {
                         {t('loadsMarketplace:drawer.noStatusHistory')}
                       </p>
                     ) : (
-                      <ol className="space-y-2.5">
-                        {(load.statusHistory ?? []).map((sh) => (
-                          <li
-                            key={sh.historyId}
-                            className="rounded-[12px] border border-line-subtle bg-surface-subtle px-4 py-3 text-[13px]"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-ink">
-                              <span>
-                                {sh.fromStatus
-                                  ? `${t(`loadsMarketplace:loadStatuses.${sh.fromStatus}`)} ${i18n.language === 'en' ? '→' : '←'} `
-                                  : ''}
-                                {t(`loadsMarketplace:loadStatuses.${sh.toStatus}`)}
-                              </span>
+                      <ol className="relative space-y-0 border-s-2 border-line-subtle ps-5">
+                        {(load.statusHistory ?? []).map((sh) => {
+                          const dotClass =
+                            sh.toStatus === 'Completed' || sh.toStatus === 'EscrowFunded'
+                              ? 'bg-success'
+                              : sh.toStatus === 'Disputed' || sh.toStatus === 'Cancelled'
+                                ? 'bg-danger'
+                                : sh.toStatus === 'Suspended'
+                                  ? 'bg-warning'
+                                  : 'bg-primary';
+                          return (
+                            <li
+                              key={sh.historyId}
+                              className="relative border-b border-line-subtle/60 py-2.5 last:border-b-0"
+                            >
                               <span
-                                dir="ltr"
-                                className="text-[11.5px] font-medium text-ink-muted tabular-nums"
-                              >
-                                {formatDateTimeShort(sh.occurredAtUtc, i18n.language)}
-                              </span>
-                            </div>
-                            <p className="mt-0.5 text-[12px] text-ink-secondary">
-                              {roleLabel(sh.actorRole)}
-                              {sh.reasonNotes ? ` • ${sh.reasonNotes}` : ''}
-                            </p>
-                          </li>
-                        ))}
+                                aria-hidden="true"
+                                className={`absolute -start-[25px] top-3.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface ${dotClass}`}
+                              />
+                              <div className="flex flex-wrap items-baseline justify-between gap-2 text-[13px]">
+                                <span className="font-bold text-ink">
+                                  {sh.fromStatus
+                                    ? `${t(`loadsMarketplace:loadStatuses.${sh.fromStatus}`)} ${i18n.language === 'en' ? '→' : '←'} `
+                                    : ''}
+                                  {t(`loadsMarketplace:loadStatuses.${sh.toStatus}`)}
+                                </span>
+                                <span
+                                  dir="ltr"
+                                  className="text-[11.5px] font-medium text-ink-muted tabular-nums"
+                                >
+                                  {formatDateTimeShort(sh.occurredAtUtc, i18n.language)}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-[12px] text-ink-secondary">
+                                {roleLabel(sh.actorRole)}
+                                {sh.reasonNotes ? ` • ${sh.reasonNotes}` : ''}
+                              </p>
+                            </li>
+                          );
+                        })}
                       </ol>
                     )}
 
@@ -1282,9 +1378,9 @@ export function LoadDetailControlTowerPage() {
                 )}
               </div>
 
-              {/* Persistent Sticky Side Column (4/12) */}
-              <aside className="space-y-6 xl:col-span-4">
-                <section className="admin-surface-card space-y-3 p-5">
+              {/* Persistent Sticky Side Column (320px compact) */}
+              <aside className="space-y-4">
+                <section className="admin-surface-card space-y-3 p-4">
                   <div className="flex items-center gap-3">
                     <span className="icon-chip icon-chip--primary">
                       <AppIcon name="user" size="sm" />
@@ -1348,23 +1444,31 @@ export function LoadDetailControlTowerPage() {
                   </div>
                 </section>
 
-                {/* Active Holds & v2.1 Role-Isolated Action Card */}
-                <section className="admin-surface-card space-y-4 p-5">
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`icon-chip ${
-                        activeHolds.some((h) => h.holdCategory === 'Financial')
-                          ? 'icon-chip--danger'
-                          : activeHolds.length > 0
-                            ? 'icon-chip--warning'
-                            : 'icon-chip--obsidian'
-                      }`}
-                    >
-                      <AppIcon name="shieldWarning" size="sm" />
-                    </span>
-                    <h2 className="text-[15px] font-bold text-ink">
-                      {t('loadsMarketplace:drawer.activeHoldsTitle')}
-                    </h2>
+                {/* Active Holds & Progressive-Disclosure Modal Trigger */}
+                <section className="admin-surface-card space-y-3 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`icon-chip ${
+                          activeHolds.some((h) => h.holdCategory === 'Financial')
+                            ? 'icon-chip--danger'
+                            : activeHolds.length > 0
+                              ? 'icon-chip--warning'
+                              : 'icon-chip--obsidian'
+                        }`}
+                      >
+                        <AppIcon name="shieldWarning" size="sm" />
+                      </span>
+                      <h2 className="text-[14px] font-bold text-ink">
+                        {t('loadsMarketplace:drawer.activeHoldsTitle')}
+                      </h2>
+                    </div>
+                    {activeHolds.length > 0 && (
+                      <StatusBadge
+                        label={String(activeHolds.length)}
+                        tone={activeHolds.some((h) => h.holdCategory === 'Financial') ? 'danger' : 'warning'}
+                      />
+                    )}
                   </div>
 
                   {activeHolds.length === 0 ? (
@@ -1372,7 +1476,7 @@ export function LoadDetailControlTowerPage() {
                       {t('loadsMarketplace:drawer.noActiveHolds')}
                     </p>
                   ) : (
-                    <div className="space-y-2.5">
+                    <div className="space-y-2">
                       {activeHolds.map((h) => {
                         const canLift =
                           role === 'SuperAdmin' ||
@@ -1381,7 +1485,7 @@ export function LoadDetailControlTowerPage() {
                         return (
                           <div
                             key={h.holdId}
-                            className={`space-y-2 rounded-[12px] border p-3 ${
+                            className={`space-y-2 rounded-[10px] border p-3 ${
                               h.holdCategory === 'Financial'
                                 ? 'border-danger-border bg-danger-subtle'
                                 : 'border-warning-border bg-warning-soft/50'
@@ -1392,7 +1496,7 @@ export function LoadDetailControlTowerPage() {
                                 label={t(`loadsMarketplace:holdCategories.${h.holdCategory}`)}
                                 tone={h.holdCategory === 'Financial' ? 'danger' : 'warning'}
                               />
-                              <span className="text-[11.5px] text-ink-muted">
+                              <span className="text-[11px] text-ink-muted">
                                 {h.placedByActorName ?? roleLabel(h.placedByRole)}
                               </span>
                             </div>
@@ -1401,23 +1505,12 @@ export function LoadDetailControlTowerPage() {
                               <button
                                 type="button"
                                 disabled={busy}
-                                onClick={() => {
-                                  const err = validateAdminReason('holdReason', holdReason, 5);
-                                  if (err) {
-                                    setFieldError(err);
-                                    return;
-                                  }
-                                  setPendingAction({
-                                    kind: 'liftHold',
-                                    holdId: h.holdId,
-                                    version: h.concurrencyVersion,
-                                  });
-                                }}
-                                className="btn-secondary h-9 w-full text-[12px]"
+                                onClick={() =>
+                                  openLiftHoldModal(h.holdId, h.concurrencyVersion, h.holdCategory)
+                                }
+                                className="btn-secondary h-8 w-full text-[12px]"
                               >
-                                {h.holdCategory === 'Financial'
-                                  ? t('loadsMarketplace:actions.liftFinancialHold')
-                                  : t('loadsMarketplace:actions.liftOperationalHold')}
+                                {t('loadsMarketplace:detail.liftHoldShort')}
                               </button>
                             )}
                           </div>
@@ -1426,74 +1519,173 @@ export function LoadDetailControlTowerPage() {
                     </div>
                   )}
 
-                  {(canManageOperational || canManageFinancial) && (
-                    <div className="space-y-3 border-t border-line-subtle pt-3">
-                      <label
-                        htmlFor="detail-hold-reason"
-                        className="block text-[12.5px] font-semibold text-ink-secondary"
+                  {(canManageOperational || canManageFinancial) &&
+                    load.loadStatus !== 'Completed' &&
+                    load.loadStatus !== 'Cancelled' && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => openPlaceHoldModal()}
+                        className="btn-secondary flex h-9 w-full items-center justify-center gap-1.5 text-[12.5px]"
                       >
-                        {t('loadsMarketplace:drawer.holdReasonLabel')}
-                      </label>
-                      <textarea
-                        id="detail-hold-reason"
-                        rows={3}
-                        value={holdReason}
-                        onChange={(e) => {
-                          setFieldError(null);
-                          setHoldReason(e.target.value);
-                        }}
-                        placeholder={t('loadsMarketplace:drawer.holdReasonPlaceholder')}
-                        className="admin-input resize-y py-2 text-[13px]"
-                      />
-                      {fieldError?.field === 'holdReason' && (
-                        <p className="text-[12px] font-semibold text-danger">
-                          {t(fieldError.messageKey)}
-                        </p>
-                      )}
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {canManageOperational && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => {
-                              const err = validateAdminReason('holdReason', holdReason, 5);
-                              if (err) {
-                                setFieldError(err);
-                                return;
-                              }
-                              setPendingAction({ kind: 'placeHold', category: 'Operational' });
-                            }}
-                            className="btn-warning-soft h-10 text-[12.5px]"
-                          >
-                            {t('loadsMarketplace:actions.placeOperationalHold')}
-                          </button>
-                        )}
-                        {canManageFinancial && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => {
-                              const err = validateAdminReason('holdReason', holdReason, 5);
-                              if (err) {
-                                setFieldError(err);
-                                return;
-                              }
-                              setPendingAction({ kind: 'placeHold', category: 'Financial' });
-                            }}
-                            className="btn-danger-soft h-10 text-[12.5px]"
-                          >
-                            {t('loadsMarketplace:actions.placeFinancialHold')}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
+                        <AppIcon name="shieldWarning" size="xs" />
+                        <span>{t('loadsMarketplace:detail.addHold')}</span>
+                      </button>
+                    )}
                 </section>
               </aside>
             </div>
           </>
         )}
       </div>
+
+      <CenteredModal
+        open={holdModalOpen}
+        size="md"
+        title={t('loadsMarketplace:detail.holdModalTitle')}
+        subtitle={load?.publicLoadNumber}
+        closeAriaLabel={t('common:actions.close')}
+        onClose={() => setHoldModalOpen(false)}
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setHoldModalOpen(false)}
+              className="btn-secondary h-9 px-4 text-[12.5px]"
+            >
+              {t('loadsMarketplace:actions.cancel')}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void submitPlaceHold()}
+              className={`${holdModalCategory === 'Financial' ? 'btn-danger' : 'btn-warning-soft'} h-9 px-4 text-[12.5px]`}
+            >
+              {t('loadsMarketplace:actions.confirmExecute')}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-[13px] text-ink-secondary">
+            {t('loadsMarketplace:actions.confirmHoldDesc')}
+          </p>
+          {canManageOperational && canManageFinancial && (
+            <div className="space-y-1.5">
+              <span className="block text-[12.5px] font-bold text-ink">
+                {t('loadsMarketplace:detail.holdTypeLabel')}
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHoldModalCategory('Operational')}
+                  className={`h-10 cursor-pointer rounded-[10px] border text-[12.5px] font-bold transition ${
+                    holdModalCategory === 'Operational'
+                      ? 'border-warning-border bg-warning-soft text-warning-strong'
+                      : 'border-line bg-surface text-ink-secondary hover:border-line-subtle'
+                  }`}
+                >
+                  {t('loadsMarketplace:actions.placeOperationalHold')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHoldModalCategory('Financial')}
+                  className={`h-10 cursor-pointer rounded-[10px] border text-[12.5px] font-bold transition ${
+                    holdModalCategory === 'Financial'
+                      ? 'border-danger-border bg-danger-soft text-danger-strong'
+                      : 'border-line bg-surface text-ink-secondary hover:border-line-subtle'
+                  }`}
+                >
+                  {t('loadsMarketplace:actions.placeFinancialHold')}
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="modal-place-hold-reason"
+              className="block text-[12.5px] font-bold text-ink"
+            >
+              {t('loadsMarketplace:drawer.holdReasonLabel')}
+            </label>
+            <textarea
+              id="modal-place-hold-reason"
+              name="holdReason"
+              rows={3}
+              value={holdReason}
+              onChange={(e) => {
+                setFieldError(null);
+                setHoldReason(e.target.value);
+              }}
+              placeholder={t('loadsMarketplace:drawer.holdReasonPlaceholder')}
+              className="admin-input w-full resize-y py-2 text-[13px]"
+            />
+            {fieldError?.field === 'holdReason' && (
+              <p className="text-[12px] font-semibold text-danger">
+                {t(fieldError.messageKey)}
+              </p>
+            )}
+          </div>
+        </div>
+      </CenteredModal>
+
+      <CenteredModal
+        open={liftModalHold !== null}
+        size="md"
+        title={t('loadsMarketplace:detail.liftHoldModalTitle')}
+        subtitle={
+          liftModalHold
+            ? t(`loadsMarketplace:holdCategories.${liftModalHold.category}`)
+            : undefined
+        }
+        closeAriaLabel={t('common:actions.close')}
+        onClose={() => setLiftModalHold(null)}
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setLiftModalHold(null)}
+              className="btn-secondary h-9 px-4 text-[12.5px]"
+            >
+              {t('loadsMarketplace:actions.cancel')}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void submitLiftHold()}
+              className="inline-flex h-9 cursor-pointer items-center rounded-[10px] bg-primary px-4 text-[12.5px] font-bold text-on-accent disabled:opacity-50"
+            >
+              {t('loadsMarketplace:detail.liftHoldShort')}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-1.5">
+          <label
+            htmlFor="modal-lift-hold-reason"
+            className="block text-[12.5px] font-bold text-ink"
+          >
+            {t('loadsMarketplace:drawer.holdReasonLabel')}
+          </label>
+          <textarea
+            id="modal-lift-hold-reason"
+            name="liftHoldReason"
+            rows={3}
+            value={holdReason}
+            onChange={(e) => {
+              setFieldError(null);
+              setHoldReason(e.target.value);
+            }}
+            placeholder={t('loadsMarketplace:drawer.holdReasonPlaceholder')}
+            className="admin-input w-full resize-y py-2 text-[13px]"
+          />
+          {fieldError?.field === 'holdReason' && (
+            <p className="text-[12px] font-semibold text-danger">
+              {t(fieldError.messageKey)}
+            </p>
+          )}
+        </div>
+      </CenteredModal>
 
       <ConfirmDialog
         open={pendingAction !== null}

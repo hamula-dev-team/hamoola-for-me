@@ -59,7 +59,7 @@ export function PhaseStepperTimeline({
                 }`}
               />
               <div
-                className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-[12px] font-bold transition-colors ${nodeClass}`}
+                className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-[11.5px] font-bold transition-colors ${nodeClass}`}
               >
                 {step.status === 'completed' ? (
                   <AppIcon name="check" size="xs" />
@@ -79,15 +79,17 @@ export function PhaseStepperTimeline({
               />
             </div>
 
-            <span className="mt-2 text-[12.5px] font-bold text-ink">
+            <span className="mt-1.5 text-[12px] font-bold text-ink">
               {step.label}
             </span>
-            <span
-              dir="ltr"
-              className="mt-0.5 font-mono text-[11px] font-semibold text-ink-muted tabular-nums"
-            >
-              {step.code}
-            </span>
+            {step.code && !/^\d+$/.test(step.code.trim()) && (
+              <span
+                dir="ltr"
+                className="mt-0.5 font-mono text-[10.5px] font-semibold text-ink-muted tabular-nums"
+              >
+                {step.code}
+              </span>
+            )}
             {step.subtitle && (
               <span className="mt-0.5 text-[11px] text-ink-faint">
                 {step.subtitle}

@@ -34,12 +34,14 @@ export interface ApiResponseEnvelope<T> {
   code: string;
   message: string;
   data: T;
+  meta?: unknown;
 }
 
 export interface PartnerApiResult<T> {
   ok: boolean;
   status: number;
   data?: T;
+  meta?: unknown;
   code?: string;
   message?: string;
   fallbackKey?: string;
@@ -178,6 +180,7 @@ async function requestPartnerIdentityApi<T>(
       return {
         ok: false,
         status: response.status,
+        meta: envelope?.meta,
         code: envelope?.code ?? undefined,
         message: envelope?.message ?? undefined,
         fallbackKey: mapHttpFallbackKey(response.status),

@@ -310,8 +310,26 @@ export function CargoAttachmentGallery({
     );
   };
 
+  if (photos.length === 0 && documents.length === 0) {
+    return (
+      <div className="space-y-4">
+        {!canManageOperational && (
+          <div className="rounded-[12px] border border-info-border bg-info-soft px-4 py-3 text-[12.5px] font-semibold text-info-strong">
+            {t('loadsMarketplace:detail.previewHiddenFinance')}
+          </div>
+        )}
+        <section className="admin-surface-card flex items-center gap-3 p-5 text-[13px] text-ink-muted">
+          <span className="icon-chip icon-chip--obsidian shrink-0">
+            <AppIcon name="fileText" size="sm" />
+          </span>
+          <span>{t('loadsMarketplace:detail.noAttachmentsCompact')}</span>
+        </section>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {!canManageOperational && (
         <div className="rounded-[12px] border border-info-border bg-info-soft px-4 py-3 text-[12.5px] font-semibold text-info-strong">
           {t('loadsMarketplace:detail.previewHiddenFinance')}

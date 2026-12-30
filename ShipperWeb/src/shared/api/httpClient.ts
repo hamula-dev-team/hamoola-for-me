@@ -33,12 +33,14 @@ export interface ApiResponseEnvelope<T> {
   code: string;
   message: string;
   data: T;
+  meta?: unknown;
 }
 
 export interface ShipperApiResult<T> {
   ok: boolean;
   status: number;
   data?: T;
+  meta?: unknown;
   code?: string;
   message?: string;
   fallbackKey?: string;
@@ -157,6 +159,7 @@ async function requestShipperIdentityApi<T>(
       return {
         ok: false,
         status: response.status,
+        meta: parsed?.meta,
         code: parsed?.code,
         message: parsed?.message?.trim() || undefined,
         fallbackKey: mapHttpFallbackKey(response.status),

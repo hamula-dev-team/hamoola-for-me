@@ -106,6 +106,7 @@ export interface LoginActionResult {
   errorCode?: string;
   errorMessage?: string;
   errorKey?: string;
+  meta?: unknown;
 }
 
 export interface ShipperSessionContextValue {

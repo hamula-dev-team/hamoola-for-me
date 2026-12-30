@@ -409,6 +409,7 @@ export function ShipperSessionProvider({
         errorCode: result.code,
         errorMessage: result.message,
         errorKey: result.fallbackKey ?? 'errors.http.unauthorized',
+        meta: result.meta,
       };
     },
     [applyServerSession, i18n.language],

@@ -13,6 +13,17 @@ public sealed record LoginCommand(
     string Password,
     IdentityRefreshMetadata? ClientMetadata = null);
 
+public sealed record DeviceOtpChallengeResponse(
+    int OtpLength,
+    int OtpExpiresInSeconds,
+    int ResendCooldownSeconds,
+    string DeliveryProvider,
+    string? DevPreviewCode);
+
+public sealed record LoginAttemptOutcome(
+    Result<AuthSessionResponse> Result,
+    DeviceOtpChallengeResponse? DeviceOtpChallenge = null);
+
 public sealed class LoginHandler(
     IRegistrationRepository registrationRepository,
     IAuthRepository authRepository,
@@ -27,27 +38,36 @@ public sealed class LoginHandler(
     public async Task<Result<AuthSessionResponse>> HandleAsync(
         LoginCommand command,
         CancellationToken cancellationToken)
+        => (await HandleWithChallengeAsync(command, cancellationToken)).Result;
+
+    public async Task<LoginAttemptOutcome> HandleWithChallengeAsync(
+        LoginCommand command,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(command.PortalCode) || string.IsNullOrWhiteSpace(command.Password))
         {
-            return Result.Failure<AuthSessionResponse>(DomainError.Validation(IdentityErrors.AuthLoginInvalidInput));
+            return new LoginAttemptOutcome(
+                Result.Failure<AuthSessionResponse>(DomainError.Validation(IdentityErrors.AuthLoginInvalidInput)));
         }
 
         if (UserPortalAccount.ResolvePortalDefaults(command.PortalCode) is null)
         {
-            return Result.Failure<AuthSessionResponse>(DomainError.Validation(IdentityErrors.AuthLoginInvalidPortal));
+            return new LoginAttemptOutcome(
+                Result.Failure<AuthSessionResponse>(DomainError.Validation(IdentityErrors.AuthLoginInvalidPortal)));
         }
 
         var portalCode = command.PortalCode.Trim().ToUpperInvariant();
         var portal = await registrationRepository.GetActiveTransactionalPortalAsync(portalCode, cancellationToken);
         if (portal is null)
         {
-            return Result.Failure<AuthSessionResponse>(DomainError.Validation(IdentityErrors.AuthLoginInvalidPortal));
+            return new LoginAttemptOutcome(
+                Result.Failure<AuthSessionResponse>(DomainError.Validation(IdentityErrors.AuthLoginInvalidPortal)));
         }
 
         if (!phoneValidator.TryNormalize(command.CountryCode, command.PhoneNumber, out var phone))
         {
-            return Result.Failure<AuthSessionResponse>(DomainError.Validation(IdentityErrors.AuthLoginInvalidPhone));
+            return new LoginAttemptOutcome(
+                Result.Failure<AuthSessionResponse>(DomainError.Validation(IdentityErrors.AuthLoginInvalidPhone)));
         }
 
         var policy = await policyProvider.GetPolicyAsync(cancellationToken);
@@ -62,6 +82,7 @@ public sealed class LoginHandler(
 
         if (loginResult.IsFailure)
         {
+            DeviceOtpChallengeResponse? deviceOtpChallenge = null;
             if (string.Equals(loginResult.Error.Code, IdentityErrors.AuthLoginDeviceOtpRequired, StringComparison.Ordinal))
             {
                 var targetUser = await registrationRepository.FindUserByPhoneAsync(phone.CountryCode, phone.PhoneNumber, cancellationToken);
@@ -78,12 +99,20 @@ public sealed class LoginHandler(
                         cancellationToken);
                     if (otpResult.IsFailure)
                     {
-                        return Result.Failure<AuthSessionResponse>(otpResult.Error);
+                        return new LoginAttemptOutcome(Result.Failure<AuthSessionResponse>(otpResult.Error));
                     }
+
+                    var issued = otpResult.Value;
+                    deviceOtpChallenge = new DeviceOtpChallengeResponse(
+                        issued.Policy.CodeLength,
+                        issued.Policy.ExpirySeconds,
+                        issued.Policy.ResendCooldownSeconds,
+                        issued.Policy.DeliveryProvider,
+                        issued.DevPreviewCode);
                 }
             }
 
-            return loginResult;
+            return new LoginAttemptOutcome(loginResult, deviceOtpChallenge);
         }
 
         if (!string.IsNullOrWhiteSpace(meta.DeviceId))
@@ -106,11 +135,11 @@ public sealed class LoginHandler(
             latestUser?.PrimaryDeviceId ?? meta.DeviceId,
             cancellationToken);
 
-        return Result.Success(loginResult.Value with
+        return new LoginAttemptOutcome(Result.Success(loginResult.Value with
         {
             RefreshToken = refresh.RawToken,
             RefreshExpiresAt = refresh.ExpiresAt
-        });
+        }));
     }
 
     private LoginEvaluationOutcome<AuthSessionResponse> EvaluateLogin(

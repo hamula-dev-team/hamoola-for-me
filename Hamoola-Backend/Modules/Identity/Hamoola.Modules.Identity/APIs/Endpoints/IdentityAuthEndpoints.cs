@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Http;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Resources;
@@ -147,10 +148,26 @@ internal static class IdentityAuthEndpoints
                 request.Password,
                 ToIdentityMeta(clientMeta));
 
-            var result = await handler.HandleAsync(command, cancellationToken);
-            var clientResult = result.IsSuccess
-                ? Hamoola.BuildingBlocks.Results.Result.Success(ApplyTransportToken(result.Value, clientMeta.IsMobile, httpContext))
-                : result;
+            var outcome = await handler.HandleWithChallengeAsync(command, cancellationToken);
+            if (outcome.Result.IsFailure && outcome.DeviceOtpChallenge is not null)
+            {
+                var error = outcome.Result.Error;
+                var message = EndpointResultMapper.ResolveText(
+                    localizer,
+                    sharedLocalizer,
+                    error.Code,
+                    error.Args,
+                    "Common.Errors.Forbidden");
+                var envelope = ApiResponse.Fail(error.Code, message, null, httpContext.TraceIdentifier) with
+                {
+                    Meta = outcome.DeviceOtpChallenge
+                };
+                return Results.Json(envelope, statusCode: (int)error.Kind);
+            }
+
+            var clientResult = outcome.Result.IsSuccess
+                ? Hamoola.BuildingBlocks.Results.Result.Success(ApplyTransportToken(outcome.Result.Value, clientMeta.IsMobile, httpContext))
+                : outcome.Result;
 
             return clientResult.ToHttpResult(IdentityErrors.AuthLoginSuccess, localizer, sharedLocalizer, httpContext);
         })
