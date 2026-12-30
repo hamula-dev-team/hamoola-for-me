@@ -17,7 +17,7 @@ import type {
   BidDto,
   MarketplaceLoadSummaryDto,
 } from '../types/marketplace.types.ts';
-import type { UiLang } from '../utils/marketplaceFormatting.ts';
+import { formatMoneyAmount, type UiLang } from '../utils/marketplaceFormatting.ts';
 import {
   clearBidDraft,
   readBidDraft,
@@ -316,14 +316,20 @@ export function SubmitBidModal({
           {reviewStep ? (
             <section aria-live="polite" className="space-y-3 rounded-[14px] border border-line-subtle bg-surface-subtle p-4">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[12px] font-semibold text-ink-muted">{t('marketplace:search.card.originLabel')} → {t('marketplace:search.card.destinationLabel')}</span>
+                <span className="text-[12px] font-semibold text-ink-muted">
+                  {t('marketplace:search.card.originLabel')} {lang === 'en' ? '→' : '←'} {t('marketplace:search.card.destinationLabel')}
+                </span>
                 <span className="truncate text-[13px] font-bold text-ink">
-                  {lang === 'en' ? load.originDisplayEn : load.originDisplayAr} → {lang === 'en' ? load.destinationDisplayEn : load.destinationDisplayAr}
+                  {lang === 'en' ? load.originDisplayEn : load.originDisplayAr}{' '}
+                  {lang === 'en' ? '→' : '←'}{' '}
+                  {lang === 'en' ? load.destinationDisplayEn : load.destinationDisplayAr}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3 border-t border-line-subtle pt-3">
                 <span className="text-[12px] font-semibold text-ink-muted">{t('marketplace:bidding.offeredAmount')}</span>
-                <span dir="ltr" className="font-mono text-[16px] font-extrabold text-primary-text tabular-nums">{offeredAmount} {load.loadCurrency}</span>
+                <span dir="ltr" className="font-mono text-[16px] font-extrabold text-primary-text tabular-nums">
+                  {formatMoneyAmount(parsedAmount, load.loadCurrency, lang)}
+                </span>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[12px] font-semibold text-ink-muted">

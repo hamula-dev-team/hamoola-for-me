@@ -28,7 +28,8 @@ internal sealed class LoadDraftsService(
         string? sortBy,
         int? page,
         int? pageSize,
-        CancellationToken ct)
+        CancellationToken ct,
+        Guid? batchId = null)
     {
         if (!actor.IsAuthenticated || actor.ActorUserId is null)
         {
@@ -62,6 +63,11 @@ internal sealed class LoadDraftsService(
             {
                 query = query.Where(x => statuses.Contains(x.LoadStatus));
             }
+        }
+
+        if (batchId.HasValue)
+        {
+            query = query.Where(x => x.CreationBatchId == batchId.Value);
         }
 
         if (!string.IsNullOrWhiteSpace(search))

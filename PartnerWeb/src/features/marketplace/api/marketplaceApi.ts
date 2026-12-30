@@ -17,6 +17,7 @@ import type {
   OpenDisputeRequest,
   OperationalLocationRevealDto,
   PartnerMarketplaceDashboardSummaryDto,
+  RespondReversalRequest,
   ReviseBidRequest,
   SubmitBidRequest,
   SubmitReversalRequest,
@@ -279,6 +280,24 @@ export async function submitAwardReversal(
 ): Promise<LoadReversalRequestDto> {
   return await requestPartnerApi<LoadReversalRequestDto>(
     `/api/v1/marketplace/awards/${encodeURIComponent(awardId)}/reversals`,
+    {
+      method: 'POST',
+      body: JSON.stringify(request),
+      signal,
+    },
+    actor,
+  );
+}
+
+/** Responds (approve or reject) to a counterparty reversal request. */
+export async function respondToAwardReversal(
+  reversalRequestId: string,
+  request: RespondReversalRequest,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<LoadReversalRequestDto> {
+  return await requestPartnerApi<LoadReversalRequestDto>(
+    `/api/v1/marketplace/reversals/${encodeURIComponent(reversalRequestId)}/respond`,
     {
       method: 'POST',
       body: JSON.stringify(request),

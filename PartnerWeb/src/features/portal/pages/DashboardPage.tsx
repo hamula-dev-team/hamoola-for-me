@@ -154,7 +154,7 @@ export function DashboardPage() {
                   </p>
                 </Link>
                 <Link
-                  to="/marketplace/my-bids"
+                  to="/marketplace/my-bids?tab=awards"
                   className="surface-card-interactive rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5"
                 >
                   <p className="text-[12px] font-semibold text-ink-muted">
@@ -184,7 +184,11 @@ export function DashboardPage() {
                     {opsSummary.recentBids.map((bid) => (
                       <Link
                         key={bid.bidId}
-                        to={`/marketplace/loads/${encodeURIComponent(bid.publishingCycleId)}`}
+                        to={
+                          bid.bidStatus === 'Accepted'
+                            ? '/marketplace/my-bids?tab=awards'
+                            : `/marketplace/loads/${encodeURIComponent(bid.publishingCycleId)}`
+                        }
                         className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition hover:bg-surface-subtle"
                       >
                         <div className="flex items-center gap-2">

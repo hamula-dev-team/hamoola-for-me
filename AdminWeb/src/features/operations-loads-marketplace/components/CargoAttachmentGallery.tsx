@@ -234,6 +234,14 @@ export function CargoAttachmentGallery({
   const renderQuarantineControls = (att: LoadAttachmentModerationDto) => {
     if (!canManageOperational || att.scanStatus === 'Quarantined') return null;
 
+    if (att.legalHoldActive) {
+      return (
+        <div className="border-t border-line-subtle pt-2 text-[11.5px] font-semibold text-warning-strong">
+          {t('loadsMarketplace:badges.legalHoldQuarantineLocked')}
+        </div>
+      );
+    }
+
     if (selectedAttId === att.attachmentId) {
       return (
         <div className="space-y-2 border-t border-line-subtle pt-2.5">

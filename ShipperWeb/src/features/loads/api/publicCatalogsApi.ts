@@ -273,16 +273,49 @@ async function syncGovernanceCatalog(): Promise<PublicGovernanceSync | null> {
   }
 }
 
-export async function loadShipperCatalogBundle(): Promise<ShipperCatalogBundle> {
-  const [geography, cargo, vehicles, currencies, governance] = await Promise.all([
-    syncGeographyCatalog(),
-    syncCargoCatalog(),
-    syncVehiclesCatalog(),
-    syncCurrenciesCatalog(),
-    syncGovernanceCatalog(),
-  ]);
+const SHIPPER_CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
+let cachedShipperBundle: { data: ShipperCatalogBundle; fetchedAt: number } | null = null;
+let inFlightShipperBundle: Promise<ShipperCatalogBundle> | null = null;
 
-  return { geography, cargo, vehicles, currencies, governance };
+export function clearShipperCatalogCache(): void {
+  cachedShipperBundle = null;
+  inFlightShipperBundle = null;
+}
+
+export async function loadShipperCatalogBundle(
+  forceRefresh = false,
+): Promise<ShipperCatalogBundle> {
+  if (
+    !forceRefresh &&
+    cachedShipperBundle &&
+    Date.now() - cachedShipperBundle.fetchedAt < SHIPPER_CATALOG_CACHE_TTL_MS
+  ) {
+    return cachedShipperBundle.data;
+  }
+
+  if (!forceRefresh && inFlightShipperBundle) {
+    return await inFlightShipperBundle;
+  }
+
+  const req = (async () => {
+    const [geography, cargo, vehicles, currencies, governance] = await Promise.all([
+      syncGeographyCatalog(),
+      syncCargoCatalog(),
+      syncVehiclesCatalog(),
+      syncCurrenciesCatalog(),
+      syncGovernanceCatalog(),
+    ]);
+    const bundle: ShipperCatalogBundle = { geography, cargo, vehicles, currencies, governance };
+    cachedShipperBundle = { data: bundle, fetchedAt: Date.now() };
+    return bundle;
+  })().finally(() => {
+    if (inFlightShipperBundle === req) {
+      inFlightShipperBundle = null;
+    }
+  });
+
+  inFlightShipperBundle = req;
+  return await req;
 }
 
 export async function resolveGeographyPin(

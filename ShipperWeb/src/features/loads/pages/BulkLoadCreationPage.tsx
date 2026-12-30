@@ -292,9 +292,9 @@ export function BulkLoadCreationPage() {
           idempotencyKey: idempotencyKeyRef.current,
           batchLabel:
             batchLabel.trim() ||
-            `${lang === 'en' ? originCity.nameEn : originCity.nameAr} → ${
-              lang === 'en' ? destCity.nameEn : destCity.nameAr
-            } (${plannedTrips.length})`,
+            `${lang === 'en' ? originCity.nameEn : originCity.nameAr} ${
+              lang === 'en' ? '→' : '←'
+            } ${lang === 'en' ? destCity.nameEn : destCity.nameAr} (${plannedTrips.length})`,
           loadSource: 'ShipperLoad',
           bookingModel: 'Spot',
           primaryCargoCategoryId: cargoCategoryId,
@@ -931,13 +931,40 @@ export function BulkLoadCreationPage() {
                 )}
 
                 {/* STEP 4: Review & Create */}
-                {step === 4 && (
+                {step === 4 && (() => {
+                  const selectedTruck = trucks.find((tr) => tr.truckTypeId === truckTypeId) ?? null;
+                  const maxPayload = selectedTruck?.defaultMaxPayloadTons ?? 0;
+                  const overloadedTrips =
+                    maxPayload > 0
+                      ? plannedTrips.filter((tr) => Number(tr.weightTons) > maxPayload)
+                      : [];
+                  const totalBatchPreHold = !isNegotiable
+                    ? plannedTrips.reduce((sum, tr) => sum + (Number(tr.priceAmount) || 0), 0)
+                    : 0;
+                  const routeArrow = lang === 'en' ? '→' : '←';
+                  return (
                   <div className="space-y-4">
+                    {overloadedTrips.length > 0 && selectedTruck && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2.5 rounded-[12px] border border-warning-border bg-warning-soft/70 p-3 text-[13px] font-semibold text-warning-strong"
+                      >
+                        <AppIcon name="alertTriangle" size="sm" className="mt-0.5 shrink-0" />
+                        <span>
+                          {t('loads:bulk.payloadOverloadWarning', {
+                            count: overloadedTrips.length,
+                            truck: lang === 'en' ? selectedTruck.nameEn : selectedTruck.nameAr,
+                            maxTons: maxPayload,
+                          })}
+                        </span>
+                      </div>
+                    )}
                     <div className="grid grid-cols-2 gap-3 rounded-[14px] border border-line-subtle bg-surface-subtle p-4 sm:grid-cols-4">
                       <div>
                         <p className="text-[11.5px] font-semibold text-ink-muted">{t('loads:table.route')}</p>
                         <p className="mt-0.5 text-[13.5px] font-bold text-ink">
-                          {originCityObj ? (lang === 'en' ? originCityObj.nameEn : originCityObj.nameAr) : '—'} →{' '}
+                          {originCityObj ? (lang === 'en' ? originCityObj.nameEn : originCityObj.nameAr) : '—'}{' '}
+                          {routeArrow}{' '}
                           {destCityObj ? (lang === 'en' ? destCityObj.nameEn : destCityObj.nameAr) : '—'}
                         </p>
                       </div>
@@ -950,16 +977,26 @@ export function BulkLoadCreationPage() {
                       <div>
                         <p className="text-[11.5px] font-semibold text-ink-muted">{t('loads:bulk.summaryTotalWeight')}</p>
                         <p dir="ltr" className="mt-0.5 text-[15px] font-extrabold text-ink tabular-nums">
-                          {plannedTotalTons} t
+                          {plannedTotalTons} {t('loads:table.tonUnit')}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[11.5px] font-semibold text-ink-muted">{t('loads:table.pricing')}</p>
-                        <p className="mt-0.5 text-[13px] font-bold text-ink">
-                          {isNegotiable
-                            ? t('loads:bulk.pricingModes.openBidding')
-                            : t('loads:bulk.pricingModes.instantBook')}
+                        <p className="text-[11.5px] font-semibold text-ink-muted">
+                          {!isNegotiable && totalBatchPreHold > 0
+                            ? t('loads:bulk.summaryTotalPreHold')
+                            : t('loads:table.pricing')}
                         </p>
+                        {!isNegotiable && totalBatchPreHold > 0 ? (
+                          <p dir="ltr" className="mt-0.5 text-[14.5px] font-extrabold text-primary-text tabular-nums">
+                            {totalBatchPreHold.toLocaleString()} {currencyCode}
+                          </p>
+                        ) : (
+                          <p className="mt-0.5 text-[13px] font-bold text-ink">
+                            {isNegotiable
+                              ? t('loads:bulk.pricingModes.openBidding')
+                              : t('loads:bulk.pricingModes.instantBook')}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -980,7 +1017,7 @@ export function BulkLoadCreationPage() {
                                 #{tr.seq}
                               </td>
                               <td dir="ltr" className="px-3.5 py-2 font-bold text-ink tabular-nums">
-                                {tr.weightTons} t
+                                {tr.weightTons} {t('loads:table.tonUnit')}
                               </td>
                               <td dir="ltr" className="px-3.5 py-2 font-mono text-ink-secondary tabular-nums">
                                 {tr.pickupDate}
@@ -996,7 +1033,8 @@ export function BulkLoadCreationPage() {
                       </table>
                     </div>
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* Navigation Footer */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle pt-4">

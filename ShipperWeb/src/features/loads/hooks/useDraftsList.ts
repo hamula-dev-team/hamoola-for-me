@@ -10,6 +10,7 @@ import {
 import { loadShipperCatalogBundle } from '../api/publicCatalogsApi.ts';
 import { shipperLoadsApi } from '../api/shipperLoadsApi.ts';
 import type {
+  BulkBatchSummaryDto,
   LoadListItemDto,
   ShipperCatalogBundle,
 } from '../types/loads.types.ts';
@@ -31,6 +32,8 @@ export function useDraftsList() {
   const deferredSearch = useDeferredValue(search.trim());
   const [readinessFilter, setReadinessFilter] =
     useState<ReadinessFilter>('all');
+  const [batchFilter, setBatchFilter] = useState('');
+  const [batches, setBatches] = useState<BulkBatchSummaryDto[]>([]);
   const [sortBy, setSortBy] = useState<DraftSortOption>('updatedDesc');
   const [page, setPage] = useState(1);
 
@@ -60,14 +63,25 @@ export function useDraftsList() {
         if (!active) return;
         setLocalDrafts(locals);
 
-        const draftsRes = await shipperLoadsApi.list(
-          { status: 'Draft', search: deferredSearch, sortBy, page, pageSize: 12 },
-          { actorUserId, ownerAccountId },
-        );
-        const bundle = await loadShipperCatalogBundle().catch(() => null);
+        const [draftsRes, bundle, batchList] = await Promise.all([
+          shipperLoadsApi.list(
+            {
+              status: 'Draft',
+              search: deferredSearch,
+              sortBy,
+              page,
+              pageSize: 12,
+              batchId: batchFilter || undefined,
+            },
+            { actorUserId, ownerAccountId },
+          ),
+          loadShipperCatalogBundle().catch(() => null),
+          shipperLoadsApi.listBatches({ actorUserId, ownerAccountId }).catch(() => []),
+        ]);
 
         if (!active) return;
         setCatalogs(bundle);
+        setBatches(batchList);
         setOfficialItems(draftsRes.items);
         setTotalCount(draftsRes.meta.totalCount);
         setHasNextPage(draftsRes.meta.hasNextPage);
@@ -86,7 +100,7 @@ export function useDraftsList() {
     return () => {
       active = false;
     };
-  }, [actorUserId, deferredSearch, ownerAccountId, page, pushToast, reloadTick, sortBy, t]);
+  }, [actorUserId, batchFilter, deferredSearch, ownerAccountId, page, pushToast, reloadTick, sortBy, t]);
 
   const localByOfficialId = useMemo(() => {
     const map = new Map<string, LocalDraftRecord>();
@@ -187,6 +201,9 @@ export function useDraftsList() {
     setSearch,
     readinessFilter,
     setReadinessFilter,
+    batchFilter,
+    setBatchFilter,
+    batches,
     sortBy,
     setSortBy,
     page,

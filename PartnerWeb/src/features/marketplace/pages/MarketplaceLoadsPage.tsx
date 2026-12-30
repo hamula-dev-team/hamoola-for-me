@@ -962,12 +962,19 @@ export function MarketplaceLoadsPage() {
                   </button>
                 </div>
                 <p className="text-[13.5px] font-extrabold text-ink">
-                  {lang === 'en' ? load.originDisplayEn : load.originDisplayAr} ←{' '}
+                  {lang === 'en' ? load.originDisplayEn : load.originDisplayAr}{' '}
+                  {lang === 'en' ? '→' : '←'}{' '}
                   {lang === 'en' ? load.destinationDisplayEn : load.destinationDisplayAr}
                 </p>
                 <dl className="space-y-1.5 text-[12px]">
                   <div className="flex justify-between">
-                    <dt className="text-ink-muted">{t('marketplace:search.card.fixedPrice')}</dt>
+                    <dt className="text-ink-muted">
+                      {t(
+                        load.pricingMode === 'OpenBidding'
+                          ? 'marketplace:search.card.indicativeBudget'
+                          : 'marketplace:search.card.fixedPrice',
+                      )}
+                    </dt>
                     <dd dir="ltr" className="font-bold text-primary-text tabular-nums">
                       {hasAmount
                         ? formatMoneyAmount(load.freightPriceAmount, load.loadCurrency, lang)

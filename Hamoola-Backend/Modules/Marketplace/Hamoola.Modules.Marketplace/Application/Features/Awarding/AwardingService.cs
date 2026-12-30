@@ -32,7 +32,8 @@ internal sealed class AwardingService(
     ISecurityDepositEligibilityReader securityDepositReader,
     IGovernancePolicyReader? governanceReader = null,
     ILogger<AwardingService>? logger = null,
-    ICatalogDisplayReader? catalogDisplay = null)
+    ICatalogDisplayReader? catalogDisplay = null,
+    IAccountDisplayReader? accountDisplay = null)
 {
     public async Task<Result<LoadAwardDto>> AcceptBidAsync(
         Guid publishingCycleId,
@@ -678,7 +679,8 @@ internal sealed class AwardingService(
             return Result<LoadAwardDto>.Failure(new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
         }
 
-        return Result<LoadAwardDto>.Success(MapAward(award));
+        var enriched = await EnrichAwardsAsync([award], ct);
+        return Result<LoadAwardDto>.Success(enriched[0]);
     }
 
     public async Task<Result<OperationalLocationRevealDto>> GetOperationalLocationsByAwardAsync(
@@ -780,11 +782,213 @@ internal sealed class AwardingService(
             .Take(safeSize)
             .ToListAsync(ct);
 
+        var enriched = await EnrichAwardsAsync(items, ct);
         return Result<(IReadOnlyList<LoadAwardDto>, PaginationMeta)>.Success(
-            (items.Select(MapAward).ToList(), new PaginationMeta(safePage, safeSize, total, (safePage * safeSize) < total)));
+            (enriched, new PaginationMeta(safePage, safeSize, total, (safePage * safeSize) < total)));
     }
 
-    internal static LoadAwardDto MapAward(LoadAward x) => new(
+    private async Task<IReadOnlyList<LoadAwardDto>> EnrichAwardsAsync(
+        IReadOnlyList<LoadAward> awards,
+        CancellationToken ct)
+    {
+        if (awards.Count == 0)
+        {
+            return [];
+        }
+
+        var awardIds = awards.Select(a => a.AwardId).Distinct().ToArray();
+        var cycleIds = awards.Select(a => a.PublishingCycleId).Distinct().ToArray();
+        var loadIds = awards.Select(a => a.LoadId).Distinct().ToArray();
+
+        var snapshots = await db.LoadPublishingSnapshots
+            .AsNoTracking()
+            .Where(s => cycleIds.Contains(s.PublishingCycleId) || loadIds.Contains(s.LoadId))
+            .OrderByDescending(s => s.CreatedAtUtc)
+            .ToListAsync(ct);
+
+        var snapByCycle = new Dictionary<Guid, Domain.Publishing.LoadPublishingSnapshot>();
+        var snapByLoad = new Dictionary<Guid, Domain.Publishing.LoadPublishingSnapshot>();
+        foreach (var snap in snapshots)
+        {
+            snapByCycle.TryAdd(snap.PublishingCycleId, snap);
+            snapByLoad.TryAdd(snap.LoadId, snap);
+        }
+
+        var activeReversals = (await db.LoadReversalRequests
+                .AsNoTracking()
+                .Where(r => awardIds.Contains(r.AwardId) && LoadReversalRequest.ActiveStatuses.Contains(r.RequestStatus))
+                .OrderByDescending(r => r.CreatedAtUtc)
+                .ToListAsync(ct))
+            .GroupBy(r => r.AwardId)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var activeDisputeStatuses = new[] { "OpenPendingAdminReview", "UnderInvestigation", "RecommendedForSuperAdmin" };
+        var activeDisputes = (await db.LoadDisputes
+                .AsNoTracking()
+                .Where(d => awardIds.Contains(d.AwardId) && activeDisputeStatuses.Contains(d.DisputeStatus))
+                .OrderByDescending(d => d.CreatedAtUtc)
+                .ToListAsync(ct))
+            .GroupBy(d => d.AwardId)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var accountIds = awards
+            .SelectMany(a => new[] { a.OwnerAccountId, a.WinningProviderAccountId })
+            .Distinct()
+            .ToArray();
+        var accounts = accountDisplay is not null && accountIds.Length > 0
+            ? await accountDisplay.GetAccountSummariesAsync(accountIds, ct)
+            : new Dictionary<Guid, AccountDisplaySummary>();
+
+        PublicCatalogLabels? catalogLabels = null;
+        if (catalogDisplay is not null && snapshots.Count > 0)
+        {
+            var regionIds = snapshots
+                .SelectMany(s => new[] { s.OriginRegionId, s.DestinationRegionId })
+                .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
+            var cityIds = snapshots
+                .SelectMany(s => new[] { s.OriginCityId, s.DestinationCityId })
+                .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
+            var hubIds = snapshots
+                .SelectMany(s => new[] { s.OriginLogisticsHubId, s.DestinationLogisticsHubId })
+                .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
+            var categoryIds = snapshots
+                .Select(s => s.PrimaryCargoCategoryId)
+                .Where(id => id != Guid.Empty).Distinct().ToArray();
+
+            catalogLabels = await catalogDisplay.GetPublicLabelsAsync(
+                new CatalogDisplayLookupRequest(regionIds, cityIds, hubIds, categoryIds, [], [], [], []),
+                ct);
+        }
+
+        return awards.Select(a =>
+        {
+            if (!snapByCycle.TryGetValue(a.PublishingCycleId, out var snap))
+            {
+                snapByLoad.TryGetValue(a.LoadId, out snap);
+            }
+
+            activeReversals.TryGetValue(a.AwardId, out var reversal);
+            activeDisputes.TryGetValue(a.AwardId, out var dispute);
+            accounts.TryGetValue(a.WinningProviderAccountId, out var providerSummary);
+            accounts.TryGetValue(a.OwnerAccountId, out var ownerSummary);
+
+            string? originAr = null;
+            string? originEn = null;
+            string? destAr = null;
+            string? destEn = null;
+            string? cargoAr = null;
+            string? cargoEn = null;
+
+            if (snap is not null)
+            {
+                (originAr, originEn) = ResolveStopDisplay(snap.SnapshotPayload, "origin", snap.OriginLogisticsHubId, snap.OriginCityId, snap.OriginRegionId, catalogLabels);
+                (destAr, destEn) = ResolveStopDisplay(snap.SnapshotPayload, "destination", snap.DestinationLogisticsHubId, snap.DestinationCityId, snap.DestinationRegionId, catalogLabels);
+
+                if (catalogLabels is not null && catalogLabels.CargoCategories.TryGetValue(snap.PrimaryCargoCategoryId, out var cat))
+                {
+                    cargoAr = cat.Ar;
+                    cargoEn = cat.En;
+                }
+                else if (!string.IsNullOrWhiteSpace(snap.CustomCargoCategoryName))
+                {
+                    cargoAr = snap.CustomCargoCategoryName;
+                    cargoEn = snap.CustomCargoCategoryName;
+                }
+            }
+
+            return MapAward(
+                a,
+                publicLoadNumber: snap?.PublicLoadNumber,
+                originDisplayAr: originAr,
+                originDisplayEn: originEn,
+                destinationDisplayAr: destAr,
+                destinationDisplayEn: destEn,
+                cargoCategoryAr: cargoAr,
+                cargoCategoryEn: cargoEn,
+                estimatedTotalWeightKg: snap?.EstimatedTotalWeightKg,
+                pickupWindowStartUtc: snap?.PickupWindowStartUtc,
+                winningProviderDisplayName: providerSummary?.DisplayName,
+                ownerDisplayName: ownerSummary?.DisplayName,
+                activeReversal: reversal,
+                activeDispute: dispute);
+        }).ToList();
+    }
+
+    private static (string? Ar, string? En) ResolveStopDisplay(
+        string? snapshotPayload,
+        string stopKey,
+        Guid? hubId,
+        Guid? cityId,
+        Guid? regionId,
+        PublicCatalogLabels? labels)
+    {
+        if (labels is not null)
+        {
+            if (hubId.HasValue && labels.LogisticsHubs.TryGetValue(hubId.Value, out var hub))
+            {
+                return (hub.Ar, hub.En);
+            }
+            if (cityId.HasValue && labels.Cities.TryGetValue(cityId.Value, out var city))
+            {
+                return (city.Ar, city.En);
+            }
+            if (regionId.HasValue && labels.Regions.TryGetValue(regionId.Value, out var region))
+            {
+                return (region.Ar, region.En);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(snapshotPayload))
+        {
+            return (null, null);
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(snapshotPayload);
+            if (!doc.RootElement.TryGetProperty(stopKey, out var loc) || loc.ValueKind != JsonValueKind.Object)
+            {
+                return (null, null);
+            }
+
+            static string? ReadStr(JsonElement el, string name)
+                => el.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.String
+                    ? p.GetString()
+                    : null;
+
+            var ar = ReadStr(loc, "publicDisplayNameAr")
+                ?? ReadStr(loc, "hubNameAr")
+                ?? ReadStr(loc, "cityNameAr")
+                ?? ReadStr(loc, "customCityName")
+                ?? ReadStr(loc, "regionNameAr");
+            var en = ReadStr(loc, "publicDisplayNameEn")
+                ?? ReadStr(loc, "hubNameEn")
+                ?? ReadStr(loc, "cityNameEn")
+                ?? ReadStr(loc, "customCityName")
+                ?? ReadStr(loc, "regionNameEn");
+            return (ar, en ?? ar);
+        }
+        catch
+        {
+            return (null, null);
+        }
+    }
+
+    internal static LoadAwardDto MapAward(
+        LoadAward x,
+        string? publicLoadNumber = null,
+        string? originDisplayAr = null,
+        string? originDisplayEn = null,
+        string? destinationDisplayAr = null,
+        string? destinationDisplayEn = null,
+        string? cargoCategoryAr = null,
+        string? cargoCategoryEn = null,
+        decimal? estimatedTotalWeightKg = null,
+        DateTimeOffset? pickupWindowStartUtc = null,
+        string? winningProviderDisplayName = null,
+        string? ownerDisplayName = null,
+        LoadReversalRequest? activeReversal = null,
+        LoadDispute? activeDispute = null) => new(
         x.AwardId,
         x.LoadId,
         x.PublishingCycleId,
@@ -806,7 +1010,28 @@ internal sealed class AwardingService(
         x.AwardedAtUtc,
         x.ExpiredOrCancelledAtUtc,
         x.CancellationReason,
-        x.ReversalRequestId,
+        x.ReversalRequestId ?? activeReversal?.ReversalRequestId,
         x.CompletedAtUtc,
-        x.AwardVersion);
+        x.AwardVersion,
+        publicLoadNumber,
+        originDisplayAr,
+        originDisplayEn,
+        destinationDisplayAr,
+        destinationDisplayEn,
+        cargoCategoryAr,
+        cargoCategoryEn,
+        estimatedTotalWeightKg,
+        pickupWindowStartUtc,
+        winningProviderDisplayName,
+        ownerDisplayName,
+        activeReversal?.ReversalRequestId,
+        activeReversal?.RequestStatus,
+        activeReversal?.RequestedByRole,
+        activeReversal?.ReasonCode,
+        activeReversal?.ReasonDetails,
+        activeReversal?.RequestVersion,
+        activeReversal?.ResponseDeadlineUtc,
+        activeDispute?.DisputeId,
+        activeDispute?.DisputeCode,
+        activeDispute?.DisputeStatus);
 }

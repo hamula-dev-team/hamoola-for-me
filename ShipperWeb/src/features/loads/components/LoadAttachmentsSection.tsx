@@ -17,6 +17,7 @@ export interface LoadAttachmentsSectionProps {
   isEditing: boolean;
   uploading: boolean;
   cargoPhotoRequired: boolean;
+  isEscrowFunded?: boolean;
   limits: {
     maxPhotos: number;
     maxDocs: number;
@@ -67,6 +68,7 @@ export function LoadAttachmentsSection({
   isEditing,
   uploading,
   cargoPhotoRequired,
+  isEscrowFunded = false,
   limits,
   onUpload,
   onUpdateCustomDocName,
@@ -464,9 +466,21 @@ export function LoadAttachmentsSection({
           </div>
         </div>
 
-        <div className="mb-3 flex items-start gap-2 rounded-[12px] border border-info-border bg-info-soft p-3 text-[12.5px] font-semibold text-info-strong">
-          <AppIcon name="lock" size="sm" className="mt-0.5 shrink-0" />
-          <span>{t('loads:editor.attachments.docsPrivacyNotice')}</span>
+        <div
+          className={`mb-3 flex items-start gap-2 rounded-[12px] border p-3 text-[12.5px] font-semibold ${
+            isEscrowFunded
+              ? 'border-success-border bg-success-soft/50 text-success-strong'
+              : 'border-info-border bg-info-soft text-info-strong'
+          }`}
+        >
+          <AppIcon name={isEscrowFunded ? 'check' : 'lock'} size="sm" className="mt-0.5 shrink-0" />
+          <span>
+            {t(
+              isEscrowFunded
+                ? 'loads:editor.attachments.docsReleasedNotice'
+                : 'loads:editor.attachments.docsPrivacyNotice',
+            )}
+          </span>
         </div>
 
         {isEditing && onUpload && docs.length < limits.maxDocs && (
@@ -593,9 +607,17 @@ export function LoadAttachmentsSection({
                         <span dir="ltr" className="tabular-nums">
                           {formatFileSize(doc.fileSizeBytes)} · {isPdf ? 'PDF' : doc.mimeType}
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[10.5px] font-bold text-info-strong">
-                          <AppIcon name="lock" size="xs" />
-                          {t('loads:editor.attachments.hiddenUntilEscrowBadge')}
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[10.5px] font-bold ${
+                            isEscrowFunded ? 'text-success-strong' : 'text-info-strong'
+                          }`}
+                        >
+                          <AppIcon name={isEscrowFunded ? 'check' : 'lock'} size="xs" />
+                          {t(
+                            isEscrowFunded
+                              ? 'loads:editor.attachments.releasedToWinnerBadge'
+                              : 'loads:editor.attachments.hiddenUntilEscrowBadge',
+                          )}
                         </span>
                       </div>
                     </div>

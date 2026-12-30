@@ -216,10 +216,24 @@
     "volumeUnit": "m³",
     "coordinatesLabel": "Approx. Coordinates",
     "stopTypes": {
-      "Origin": "Origin",
-      "Pickup": "Pickup Stop",
-      "Dropoff": "Dropoff Stop",
+      "Origin": "Pickup",
+      "Pickup": "Additional Pickup",
+      "Dropoff": "Dropoff",
       "Destination": "Destination"
+    },
+    "packagingUnits": {
+      "PALLET": "Pallet",
+      "CARTON": "Carton",
+      "BAG": "Bag",
+      "DRUM": "Drum",
+      "CRATE": "Crate",
+      "BUNDLE": "Bundle",
+      "ROLL": "Roll",
+      "PIECE": "Piece",
+      "CONTAINER": "Container",
+      "BULK": "Bulk",
+      "TON": "Ton",
+      "BOX": "Box"
     },
     "submitBid": "Submit Bid",
     "attachments": {
@@ -442,6 +456,34 @@
     "reversalSuccess": "Reversal request submitted successfully.",
     "disputeSuccess": "Dispute opened successfully ({{code}}).",
     "emptyTitle": "No Awarded Loads Yet",
-    "emptyDesc": "Loads awarded via bid acceptance or instant booking will appear here."
+    "emptyDesc": "Loads awarded via bid acceptance or instant booking will appear here.",
+    "executionModalTitle": "Execution Locations, Docs & Details",
+    "openExecutionDetailsBtn": "Locations, Docs & Details",
+    "respondReversalAndDetailsBtn": "Respond to Reversal & Details",
+    "shipperLabel": "Shipper",
+    "activeDisputeBadge": "Active Dispute",
+    "reversalPendingYourResponse": "Shipper Reversal Request Awaiting Your Response",
+    "reversalActiveHeading": "Award Reversal Request Active",
+    "responseDeadline": "Response Deadline",
+    "reversalResponseNotes": "Response Notes (Optional)",
+    "reversalResponseNotesPlaceholder": "Add a brief note before approving or rejecting the reversal request...",
+    "approveReversalBtn": "Approve Reversal",
+    "rejectReversalBtn": "Reject Reversal",
+    "reversalApproveSuccess": "Your approval of the reversal request was recorded for admin review.",
+    "reversalRejectSuccess": "Your rejection of the reversal request was recorded for admin review.",
+    "reversalStatuses": {
+      "PendingCounterpartyResponse": "Pending Counterparty Response",
+      "MutuallyAgreedPendingAdmin": "Mutually Agreed — Pending Admin Decision",
+      "RejectedByCounterparty": "Rejected by Counterparty",
+      "EscalatedToAdminOnTimeout": "Escalated to Admin on Timeout",
+      "DisputedToAdmin": "Disputed — Under Admin Review",
+      "ApprovedCancelledBySuperAdmin": "Approved & Cancelled by SuperAdmin",
+      "RejectedBySuperAdmin": "Rejected by SuperAdmin",
+      "PendingAdminReview": "Pending Admin Review",
+      "TriagedByAdmin": "Triaged by Admin",
+      "ApprovedBySuperAdmin": "Approved by SuperAdmin"
+    },
+    "locationsUnavailable": "Exact operational locations and contacts are revealed for active escrow-funded awards only.",
+    "noAttachments": "No cargo photos or supporting documents are attached to this load."
   }
 }

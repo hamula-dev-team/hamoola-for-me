@@ -470,9 +470,14 @@ export function ReversalDetailPage() {
                       <SearchableSelect
                         id="reversal-page-fin-decision"
                         value={financialDecisionType}
-                        onValueChange={(value) =>
-                          setFinancialDecisionType(value as ReversalFinancialDecisionType)
-                        }
+                        onValueChange={(value) => {
+                          const next = value as ReversalFinancialDecisionType;
+                          setFinancialDecisionType(next);
+                          if (next === 'FullRefundToOwner') {
+                            setCompensationAmount('');
+                            setCancellationFeeAmount('');
+                          }
+                        }}
                         className="admin-input h-10 text-[13px]"
                       >
                         {FINANCIAL_DECISION_OPTIONS.map((opt) => (
@@ -520,13 +525,15 @@ export function ReversalDetailPage() {
                         id="reversal-page-comp-amount"
                         type="number"
                         min="0"
+                        max={request.escrowTotalAmount}
                         step="any"
+                        disabled={financialDecisionType === 'FullRefundToOwner'}
                         value={compensationAmount}
                         onChange={(e) => {
                           setFieldError(null);
                           setCompensationAmount(e.target.value);
                         }}
-                        className="admin-input h-10 text-[13px] tabular-nums"
+                        className="admin-input h-10 text-[13px] tabular-nums disabled:cursor-not-allowed disabled:opacity-50"
                       />
                     </div>
 
@@ -543,13 +550,15 @@ export function ReversalDetailPage() {
                         id="reversal-page-fee-amount"
                         type="number"
                         min="0"
+                        max={request.escrowTotalAmount}
                         step="any"
+                        disabled={financialDecisionType === 'FullRefundToOwner'}
                         value={cancellationFeeAmount}
                         onChange={(e) => {
                           setFieldError(null);
                           setCancellationFeeAmount(e.target.value);
                         }}
-                        className="admin-input h-10 text-[13px] tabular-nums"
+                        className="admin-input h-10 text-[13px] tabular-nums disabled:cursor-not-allowed disabled:opacity-50"
                       />
                     </div>
                   </div>

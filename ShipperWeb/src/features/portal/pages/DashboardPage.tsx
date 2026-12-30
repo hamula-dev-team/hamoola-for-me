@@ -258,7 +258,7 @@ export function DashboardPage() {
                   </p>
                 </Link>
                 <Link
-                  to="/loads/active"
+                  to="/loads/active?status=Published"
                   className="surface-card-interactive rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 card-stripe-primary"
                 >
                   <p className="text-[12px] font-semibold text-ink-muted">
@@ -269,7 +269,7 @@ export function DashboardPage() {
                   </p>
                 </Link>
                 <Link
-                  to="/loads/active"
+                  to="/loads/active?status=EscrowFunded,InTransit"
                   className="surface-card-interactive rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 card-stripe-success"
                 >
                   <p className="text-[12px] font-semibold text-ink-muted">
@@ -290,7 +290,16 @@ export function DashboardPage() {
                     {opsSummary.creationBatchesCount}
                   </p>
                 </Link>
-                <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5">
+                <Link
+                  to={
+                    opsSummary.disputedCount > 0
+                      ? '/loads/active?status=Disputed'
+                      : '/loads/active?status=Completed'
+                  }
+                  className={`surface-card-interactive rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 ${
+                    opsSummary.disputedCount > 0 ? 'card-stripe-danger' : ''
+                  }`}
+                >
                   <p className="text-[12px] font-semibold text-ink-muted">
                     {opsSummary.disputedCount > 0
                       ? t('verification:screens.DashboardScreen.opsHub.disputed')
@@ -304,7 +313,7 @@ export function DashboardPage() {
                   >
                     {opsSummary.disputedCount > 0 ? opsSummary.disputedCount : opsSummary.completedCount}
                   </p>
-                </div>
+                </Link>
               </div>
 
               {opsSummary.recentLoads.length === 0 ? (
@@ -333,17 +342,21 @@ export function DashboardPage() {
                               {item.publicLoadNumber || item.loadId.slice(0, 8)}
                             </span>
                             <StatusBadge
-                              label={t(`loads:table.${item.loadStatus === 'Draft' ? 'readyBadge' : item.loadStatus === 'Published' ? 'publishedBadge' : 'suspendedBadge'}`, {
+                              label={t(`loads:table.loadStatuses.${item.loadStatus}`, {
                                 defaultValue: item.loadStatus,
                               })}
                               tone={
-                                item.loadStatus === 'Disputed'
+                                item.loadStatus === 'Disputed' || item.loadStatus === 'Cancelled'
                                   ? 'danger'
-                                  : item.loadStatus === 'EscrowFunded' || item.loadStatus === 'Completed'
+                                  : item.loadStatus === 'EscrowFunded' ||
+                                      item.loadStatus === 'InTransit' ||
+                                      item.loadStatus === 'Completed'
                                     ? 'success'
-                                    : item.loadStatus === 'Published'
-                                      ? 'info'
-                                      : 'neutral'
+                                    : item.loadStatus === 'Suspended'
+                                      ? 'warning'
+                                      : item.loadStatus === 'Published'
+                                        ? 'info'
+                                        : 'neutral'
                               }
                             />
                             {item.creationBatchId && (
@@ -355,7 +368,10 @@ export function DashboardPage() {
                           </div>
                           <div className="flex items-center gap-3 text-[12.5px] font-semibold text-ink-muted tabular-nums">
                             {item.estimatedTotalWeightKg ? (
-                              <span dir="ltr">{(item.estimatedTotalWeightKg / 1000).toFixed(1)} t</span>
+                              <span dir="ltr">
+                                {(item.estimatedTotalWeightKg / 1000).toFixed(1)}{' '}
+                                {t('loads:table.tonUnit')}
+                              </span>
                             ) : null}
                             {item.freightPriceAmount ? (
                               <span dir="ltr" className="font-bold text-primary-text">

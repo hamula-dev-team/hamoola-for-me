@@ -70,6 +70,16 @@ export function ReviseBidModal({
   const [formError, setFormError] = useState<ReviseFormError>(null);
 
   const open = Boolean(bid);
+  const commissionRate = catalogs?.providerCommissionRate ?? 0;
+  const parsedAmount = Number(offeredAmount.trim());
+  const hasValidAmount = Number.isFinite(parsedAmount) && parsedAmount > 0;
+  const estimatedCommission = hasValidAmount
+    ? Math.round(parsedAmount * commissionRate * 100) / 100
+    : 0;
+  const estimatedNetPayout = hasValidAmount
+    ? Math.max(0, Math.round((parsedAmount - estimatedCommission) * 100) / 100)
+    : 0;
+  const ratePctLabel = `${Number((commissionRate * 100).toFixed(2))}%`;
   useEscapeLayer({
     active: open,
     canDismiss: !submitting,
@@ -264,6 +274,27 @@ export function ReviseBidModal({
                 {formError.message}
               </p>
             )}
+            <div className="mt-2 rounded-[10px] border border-line-subtle bg-surface-subtle px-3 py-2 text-[12px]">
+              {hasValidAmount ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-ink-muted">
+                    {t('marketplace:bidding.commissionPreviewInline', {
+                      rate: ratePctLabel,
+                      fee: `${estimatedCommission.toLocaleString()} ${bid.loadCurrency}`,
+                    })}
+                  </span>
+                  <span className="font-bold text-success-strong">
+                    {t('marketplace:bidding.netPayoutInline', {
+                      net: `${estimatedNetPayout.toLocaleString()} ${bid.loadCurrency}`,
+                    })}
+                  </span>
+                </div>
+              ) : (
+                <span className="text-ink-muted">
+                  {t('marketplace:bidding.commissionRateDisclosure', { rate: ratePctLabel })}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

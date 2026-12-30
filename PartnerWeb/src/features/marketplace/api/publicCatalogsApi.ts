@@ -79,38 +79,74 @@ export async function syncPublicCargo(
   }
 }
 
-/** Loads all public Administration reference catalogs needed by PartnerWeb filters & bid forms. */
+const PARTNER_CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
+let cachedCatalogBundle: { data: PartnerCatalogBundle; fetchedAt: number } | null = null;
+let inFlightCatalogBundle: Promise<PartnerCatalogBundle> | null = null;
+
+export function clearPartnerCatalogCache(): void {
+  cachedCatalogBundle = null;
+  inFlightCatalogBundle = null;
+}
+
+/** Loads all public Administration reference catalogs needed by PartnerWeb filters & bid forms (session-cached). */
 export async function fetchPartnerCatalogBundle(
   actor?: PartnerActorHeadersContext,
-  signal?: AbortSignal,
+  _signal?: AbortSignal,
+  forceRefresh = false,
 ): Promise<PartnerCatalogBundle> {
-  const [geo, cargoRes, vehicles, currenciesRes, governanceRes] = await Promise.all([
-    syncPublicGeography(actor, signal),
-    syncPublicCargo(actor, signal),
-    syncPublicVehicles(actor, signal),
-    syncPublicCurrencies(actor, signal),
-    syncPublicGovernance(actor, signal),
-  ]);
+  if (
+    !forceRefresh &&
+    cachedCatalogBundle &&
+    Date.now() - cachedCatalogBundle.fetchedAt < PARTNER_CATALOG_CACHE_TTL_MS
+  ) {
+    return cachedCatalogBundle.data;
+  }
 
-  const matchedRate = governanceRes?.commissionRates?.find(
-    (r) => r.actorRoleCode === 'TransportPartner',
-  );
+  if (!forceRefresh && inFlightCatalogBundle) {
+    return await inFlightCatalogBundle;
+  }
 
-  return {
-    countries: geo.countries ?? [],
-    regions: geo.regions ?? [],
-    cities: geo.cities ?? [],
-    districts: geo.districts ?? [],
-    logisticsHubs: geo.logisticsHubs ?? [],
-    cargoCategories: (cargoRes?.cargoCategories ?? []).filter(
-      (c) => c.isActive && c.visibleToTransportPartner !== false,
-    ),
-    trucks: vehicles.trucks ?? [],
-    bodies: vehicles.bodies ?? [],
-    trailers: vehicles.trailers ?? [],
-    currencies: (currenciesRes.currencies ?? []).filter(
-      (c) => c.isActive && c.isAllowedForFreight,
-    ),
-    providerCommissionRate: matchedRate?.providerCommissionRate ?? 0,
-  };
+  // Intentionally do not bind a single component's ephemeral AbortSignal to the shared
+  // singleton catalog request so React StrictMode unmount/remount never aborts the cache fill.
+  const req = (async () => {
+    const [geo, cargoRes, vehicles, currenciesRes, governanceRes] = await Promise.all([
+      syncPublicGeography(actor),
+      syncPublicCargo(actor),
+      syncPublicVehicles(actor),
+      syncPublicCurrencies(actor),
+      syncPublicGovernance(actor),
+    ]);
+
+    const matchedRate = governanceRes?.commissionRates?.find(
+      (r) => r.actorRoleCode === 'TransportPartner',
+    );
+
+    const bundle: PartnerCatalogBundle = {
+      countries: geo.countries ?? [],
+      regions: geo.regions ?? [],
+      cities: geo.cities ?? [],
+      districts: geo.districts ?? [],
+      logisticsHubs: geo.logisticsHubs ?? [],
+      cargoCategories: (cargoRes?.cargoCategories ?? []).filter(
+        (c) => c.isActive && c.visibleToTransportPartner !== false,
+      ),
+      trucks: vehicles.trucks ?? [],
+      bodies: vehicles.bodies ?? [],
+      trailers: vehicles.trailers ?? [],
+      currencies: (currenciesRes.currencies ?? []).filter(
+        (c) => c.isActive && c.isAllowedForFreight,
+      ),
+      providerCommissionRate: matchedRate?.providerCommissionRate ?? 0,
+    };
+
+    cachedCatalogBundle = { data: bundle, fetchedAt: Date.now() };
+    return bundle;
+  })().finally(() => {
+    if (inFlightCatalogBundle === req) {
+      inFlightCatalogBundle = null;
+    }
+  });
+
+  inFlightCatalogBundle = req;
+  return await req;
 }

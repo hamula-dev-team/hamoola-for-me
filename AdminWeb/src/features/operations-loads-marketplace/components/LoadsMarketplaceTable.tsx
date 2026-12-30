@@ -353,11 +353,12 @@ export function LoadsMarketplaceTable({
                 const weightTon = Math.round(
                   (row.estimatedTotalWeightKg / 1000) * 10,
                 ) / 10;
-                const priceLabel =
+                const hasFreightPrice =
                   typeof row.freightPriceAmount === 'number' &&
-                  row.freightPriceAmount > 0
-                    ? formatMoney(row.freightPriceAmount, decimalsMap, currency)
-                    : t('loadsMarketplace:pricingModes.OpenBidding');
+                  row.freightPriceAmount > 0;
+                const priceLabel = hasFreightPrice
+                  ? formatMoney(row.freightPriceAmount!, decimalsMap, currency)
+                  : '—';
                 const isExpanded = Boolean(expandedLoadIds[row.loadId]);
                 const visibleColCount =
                   3 +
@@ -405,7 +406,7 @@ export function LoadsMarketplaceTable({
                     <td className="col-start">
                       <div className="flex flex-col gap-0.5">
                         <span className="font-semibold text-ink">
-                          {row.originLabel} ← {row.destinationLabel}
+                          {row.originLabel} {isArabic ? '←' : '→'} {row.destinationLabel}
                         </span>
                         {row.hasCustomCatalogValues && (
                           <span className="text-[11.5px] font-semibold text-copper-text">
@@ -651,7 +652,7 @@ export function LoadsMarketplaceTable({
                           })}
                       </div>
                       <div className="text-[12px] text-ink-muted">
-                        ←{' '}
+                        {isArabic ? '←' : '→'}{' '}
                         {req.counterpartyDisplayName ||
                           t(
                             req.requestedByRole === 'LoadOwner'

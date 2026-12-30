@@ -14,7 +14,11 @@ import { useToastNotifications } from '../../../shared/hooks/useToastNotificatio
 import { currenciesApi } from '../../currencies-pricing/index.ts';
 import { loadsMarketplaceApi } from '../api/loadsMarketplaceApi.ts';
 import { LoadsMarketplaceTable } from '../components/LoadsMarketplaceTable.tsx';
-import { exportLoadsToCsv } from '../utils/exportLoadsCsv.ts';
+import {
+  exportDisputesToCsv,
+  exportLoadsToCsv,
+  exportReversalsToCsv,
+} from '../utils/exportLoadsCsv.ts';
 import type {
   LoadDisputeDto,
   LoadOperationRecordDto,
@@ -487,11 +491,15 @@ export function LoadsMarketplacePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {activeTab === 'loads' && pagedLoads.length > 0 && (
+            {((activeTab === 'loads' && pagedLoads.length > 0) ||
+              (activeTab === 'reversals' && filteredReversals.length > 0) ||
+              (activeTab === 'disputes' && filteredDisputes.length > 0)) && (
               <button
                 type="button"
                 onClick={() => {
-                  exportLoadsToCsv(pagedLoads);
+                  if (activeTab === 'loads') exportLoadsToCsv(pagedLoads);
+                  else if (activeTab === 'reversals') exportReversalsToCsv(filteredReversals);
+                  else exportDisputesToCsv(filteredDisputes);
                   pushToast('success', t('loadsMarketplace:toasts.csvExported'));
                 }}
                 className="btn-obsidian inline-flex h-10 items-center gap-2 px-3.5 text-[13px]"
@@ -631,6 +639,7 @@ export function LoadsMarketplacePage() {
                     setActiveTab(tabKey);
                     setSearchParams(tabKey === 'loads' ? {} : { tab: tabKey });
                     setFilterChip('all');
+                    setSearch('');
                     setPage(1);
                   }}
                   className={`relative inline-flex cursor-pointer items-center gap-2 px-4 py-3 text-[13.5px] font-bold transition ${

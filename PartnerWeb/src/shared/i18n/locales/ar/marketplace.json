@@ -145,7 +145,7 @@
       "tonUnit": "طن",
       "privateOriginBadge": "موقع خاص (بدون دبوس عام)",
       "bookOrInspect": "حجز / تفاصيل",
-      "viewOffer": "عرض حالتك",
+      "viewOffer": "متابعة عرضك",
       "sortLabel": "ترتيب النتائج",
       "sortNewest": "الأحدث نشراً",
       "sortPickupSoon": "الأقرب موعداً للتحميل",
@@ -230,6 +230,20 @@
       "Pickup": "تحميل إضافي",
       "Dropoff": "تفريغ",
       "Destination": "وجهة نهائية"
+    },
+    "packagingUnits": {
+      "PALLET": "طبلية",
+      "CARTON": "كرتون",
+      "BAG": "كيس",
+      "DRUM": "برميل",
+      "CRATE": "صندوق خشبي",
+      "BUNDLE": "حزمة",
+      "ROLL": "لفة",
+      "PIECE": "قطعة",
+      "CONTAINER": "حاوية",
+      "BULK": "سائب",
+      "TON": "طن",
+      "BOX": "صندوق"
     },
     "submitBid": "تقديم عرض سعر",
     "attachments": {
@@ -452,6 +466,35 @@
     "reversalSuccess": "تم إرسال طلب إلغاء الترسية بنجاح.",
     "disputeSuccess": "تم تسجيل النزاع بنجاح ({{code}}).",
     "emptyTitle": "لا توجد ترسيات حالياً",
-    "emptyDesc": "ستظهر هنا الحمولات التي تم قبول عروضك عليها أو حجزها فورياً."
+    "emptyDesc": "ستظهر هنا الحمولات التي تم قبول عروضك عليها أو حجزها فورياً.",
+    "executionModalTitle": "تفاصيل التنفيذ والمواقع والوثائق",
+    "openExecutionDetailsBtn": "المواقع والوثائق والتفاصيل",
+    "respondReversalAndDetailsBtn": "الرد على طلب الإلغاء والتفاصيل",
+    "shipperLabel": "الشاحن",
+    "activeDisputeBadge": "نزاع مفتوح",
+    "reversalPendingYourResponse": "طلب إلغاء من الشاحن بانتظار ردك",
+    "reversalActiveHeading": "طلب إلغاء الترسية قيد المتابعة",
+    "responseDeadline": "الموعد النهائي للرد",
+    "reversalResponseNotes": "ملاحظات ردّك (اختياري)",
+    "reversalResponseNotesPlaceholder": "أضف ملاحظة توضيحية قبل قبول أو رفض طلب الإلغاء...",
+    "approveReversalBtn": "قبول طلب الإلغاء",
+    "rejectReversalBtn": "رفض طلب الإلغاء",
+    "reversalApproveSuccess": "تم تسجيل موافقتك على طلب إلغاء الترسية وإحالته للمراجعة الإدارية.",
+    "reversalRejectSuccess": "تم تسجيل رفضك لطلب إلغاء الترسية وإحالته للمراجعة الإدارية.",
+    "reversalStatuses": {
+      "PendingCounterpartyResponse": "بانتظار رد الطرف الآخر",
+      "MutuallyAgreedPendingAdmin": "اتفاق متبادل — بانتظار اعتماد الإدارة",
+      "RejectedByCounterparty": "مرفوض من الطرف الآخر",
+      "EscalatedToAdminOnTimeout": "مُحال للإدارة بعد انتهاء مهلة الرد",
+      "DisputedToAdmin": "مُحال للإدارة للبتّ فيه",
+      "ApprovedCancelledBySuperAdmin": "معتمد إدارياً وتم إلغاء الترسية",
+      "RejectedBySuperAdmin": "مرفوض إدارياً — تستمر الترسية",
+      "PendingAdminReview": "قيد المراجعة الإدارية",
+      "TriagedByAdmin": "تم الفرز الإداري",
+      "ApprovedBySuperAdmin": "معتمد إدارياً",
+      "RejectedBySuperAdminLegacy": "مرفوض إدارياً"
+    },
+    "locationsUnavailable": "تُكشف المواقع التشغيلية الدقيقة وجهات الاتصال للترسيات النشطة الممولة بالضمان فقط.",
+    "noAttachments": "لا توجد صور بضاعة أو وثائق داعمة مرفقة لهذه الحمولة."
   }
 }

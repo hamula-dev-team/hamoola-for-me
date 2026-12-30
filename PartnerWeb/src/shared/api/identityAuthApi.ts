@@ -285,15 +285,48 @@ export function verifyDeviceOtpApi(
   });
 }
 
+let inFlightBootstrapRefresh: Promise<PartnerApiResult<AuthSessionPayload>> | null = null;
+let recentBootstrapRefresh: {
+  result: PartnerApiResult<AuthSessionPayload>;
+  settledAt: number;
+} | null = null;
+const BOOTSTRAP_REFRESH_REUSE_MS = 2_000;
+
+export function clearPartnerBootstrapRefreshCache(): void {
+  inFlightBootstrapRefresh = null;
+  recentBootstrapRefresh = null;
+}
+
 export function refreshPartnerTokenApi(
   language: string,
 ): Promise<PartnerApiResult<AuthSessionPayload>> {
-  return requestPartnerApi<AuthSessionPayload>('/api/v1/identity/auth/refresh', {
+  if (
+    recentBootstrapRefresh &&
+    recentBootstrapRefresh.result.ok &&
+    Date.now() - recentBootstrapRefresh.settledAt < BOOTSTRAP_REFRESH_REUSE_MS
+  ) {
+    return Promise.resolve(recentBootstrapRefresh.result);
+  }
+  if (inFlightBootstrapRefresh) {
+    return inFlightBootstrapRefresh;
+  }
+
+  const req = requestPartnerApi<AuthSessionPayload>('/api/v1/identity/auth/refresh', {
     method: 'POST',
     language,
     skipAuthRetry: true,
     body: {},
+  }).then((res) => {
+    recentBootstrapRefresh = res.ok ? { result: res, settledAt: Date.now() } : null;
+    return res;
+  }).finally(() => {
+    if (inFlightBootstrapRefresh === req) {
+      inFlightBootstrapRefresh = null;
+    }
   });
+
+  inFlightBootstrapRefresh = req;
+  return req;
 }
 
 export function fetchCurrentPartnerApi(
@@ -306,6 +339,7 @@ export function fetchCurrentPartnerApi(
 }
 
 export function logoutPartnerApi(language: string): Promise<PartnerApiResult<unknown>> {
+  clearPartnerBootstrapRefreshCache();
   return requestPartnerApi<unknown>('/api/v1/identity/auth/logout', {
     method: 'POST',
     language,

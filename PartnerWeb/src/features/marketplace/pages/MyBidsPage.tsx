@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PartnerApiError } from '../../../shared/api/httpClient.ts';
 import { usePartnerSession } from '../../../shared/auth/partnerSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -21,6 +21,7 @@ import {
   OpenDisputeModal,
   ReversalRequestModal,
 } from '../components/AwardActionModals.tsx';
+import { AwardExecutionModal } from '../components/AwardExecutionModal.tsx';
 import { ReviseBidModal } from '../components/ReviseBidModal.tsx';
 import { WithdrawBidModal } from '../components/WithdrawBidModal.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
@@ -28,6 +29,7 @@ import type { PartnerCatalogBundle } from '../types/catalogs.types.ts';
 import type { BidDto, LoadAwardDto } from '../types/marketplace.types.ts';
 import {
   formatMoneyAmount,
+  formatNumeric,
   formatUtcTimestamp,
   type UiLang,
 } from '../utils/marketplaceFormatting.ts';
@@ -46,13 +48,24 @@ export function MyBidsPage() {
   const { i18n, t } = useTranslation(['marketplace', 'common']);
   const lang: UiLang = i18n.language === 'en' ? 'en' : 'ar';
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { actorUserId, partnerAccountId, accountType, actorRole } =
     usePartnerSession();
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
 
   const [catalogs, setCatalogs] = useState<PartnerCatalogBundle | null>(null);
-  const [activeTab, setActiveTab] = useState<'bids' | 'awards'>('bids');
+  const activeTab: 'bids' | 'awards' =
+    searchParams.get('tab') === 'awards' ? 'awards' : 'bids';
+  const setActiveTab = useCallback(
+    (next: 'bids' | 'awards') => {
+      const params = new URLSearchParams(searchParams);
+      if (next === 'awards') params.set('tab', 'awards');
+      else params.delete('tab');
+      setSearchParams(params, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [bids, setBids] = useState<BidDto[]>([]);
   const [awards, setAwards] = useState<LoadAwardDto[]>([]);
@@ -64,6 +77,7 @@ export function MyBidsPage() {
   const [refreshTick, setRefreshTick] = useState(0);
   const [revisingBid, setRevisingBid] = useState<BidDto | null>(null);
   const [withdrawingBid, setWithdrawingBid] = useState<BidDto | null>(null);
+  const [executionAward, setExecutionAward] = useState<LoadAwardDto | null>(null);
   const [reversalAward, setReversalAward] = useState<LoadAwardDto | null>(null);
   const [disputeAward, setDisputeAward] = useState<LoadAwardDto | null>(null);
 
@@ -342,41 +356,119 @@ export function MyBidsPage() {
             />
           ) : (
             <div className="space-y-3">
-              {awards.map((award) => (
+              {awards.map((award) => {
+                const arrow = lang === 'en' ? '→' : '←';
+                const origin =
+                  (lang === 'en' ? award.originDisplayEn : award.originDisplayAr) || '—';
+                const destination =
+                  (lang === 'en' ? award.destinationDisplayEn : award.destinationDisplayAr) || '—';
+                const cargo =
+                  (lang === 'en' ? award.cargoCategoryEn : award.cargoCategoryAr) || null;
+                const needsPartnerReversalReply =
+                  Boolean(award.activeReversalRequestId) &&
+                  award.activeReversalStatus === 'PendingCounterpartyResponse' &&
+                  award.activeReversalRequestedByRole === 'LoadOwner';
+                const stripeClass = award.activeDisputeId
+                  ? 'card-stripe-danger'
+                  : needsPartnerReversalReply || award.activeReversalRequestId
+                    ? 'card-stripe-warning'
+                    : award.awardStatus === 'ActiveEscrowFunded'
+                      ? 'card-stripe-success'
+                      : '';
+                return (
                 <article
                   key={award.awardId}
-                  className="partner-surface-card space-y-4 rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5"
+                  className={`partner-surface-card space-y-4 rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5 ${stripeClass}`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusBadge
-                        label={t(
-                          `marketplace:awards.statuses.${award.awardStatus}`,
-                          { defaultValue: award.awardStatus },
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {award.publicLoadNumber && (
+                          <span dir="ltr" className="font-mono text-[14px] font-extrabold text-ink tabular-nums">
+                            {award.publicLoadNumber}
+                          </span>
                         )}
-                        tone={
-                          award.awardStatus === 'ActiveEscrowFunded'
-                            ? 'success'
-                            : award.awardStatus === 'Disputed'
-                              ? 'danger'
-                              : 'warning'
-                        }
-                        showDot
-                      />
-                      <StatusBadge
-                        label={t(
-                          `marketplace:awards.sources.${award.awardSource}`,
-                          { defaultValue: award.awardSource },
+                        <StatusBadge
+                          label={t(
+                            `marketplace:awards.statuses.${award.awardStatus}`,
+                            { defaultValue: award.awardStatus },
+                          )}
+                          tone={
+                            award.awardStatus === 'ActiveEscrowFunded'
+                              ? 'success'
+                              : award.awardStatus === 'Disputed'
+                                ? 'danger'
+                                : 'warning'
+                          }
+                          showDot
+                        />
+                        <StatusBadge
+                          label={t(
+                            `marketplace:awards.sources.${award.awardSource}`,
+                            { defaultValue: award.awardSource },
+                          )}
+                          tone="info"
+                        />
+                        {award.activeDisputeCode && (
+                          <StatusBadge
+                            label={`${t('marketplace:awards.activeDisputeBadge')}: ${award.activeDisputeCode}`}
+                            tone="danger"
+                            showDot
+                          />
                         )}
-                        tone="info"
-                      />
-                      <span className="text-[12.5px] text-ink-muted" dir="ltr">
-                        {formatUtcTimestamp(award.awardedAtUtc, lang)}
-                      </span>
+                        {award.activeReversalRequestId && (
+                          <StatusBadge
+                            label={
+                              needsPartnerReversalReply
+                                ? t('marketplace:awards.reversalPendingYourResponse')
+                                : t('marketplace:awards.statuses.ReversalRequested')
+                            }
+                            tone="warning"
+                            showDot
+                          />
+                        )}
+                      </div>
+                      <p className="text-[15px] font-extrabold text-ink">
+                        {origin} <span className="mx-1 text-primary-text">{arrow}</span> {destination}
+                      </p>
+                      <p className="flex flex-wrap items-center gap-2 text-[12.5px] font-semibold text-ink-muted">
+                        {cargo && <span>{cargo}</span>}
+                        {typeof award.estimatedTotalWeightKg === 'number' && (
+                          <>
+                            {cargo && <span aria-hidden="true">•</span>}
+                            <span dir="ltr" className="tabular-nums">
+                              {formatNumeric(award.estimatedTotalWeightKg / 1000, lang, 1)}{' '}
+                              {t('marketplace:search.mapFirst.tonUnit')}
+                            </span>
+                          </>
+                        )}
+                        {award.ownerDisplayName && (
+                          <>
+                            <span aria-hidden="true">•</span>
+                            <span>{award.ownerDisplayName}</span>
+                          </>
+                        )}
+                        <span aria-hidden="true">•</span>
+                        <span dir="ltr">
+                          {formatUtcTimestamp(award.awardedAtUtc, lang)}
+                        </span>
+                      </p>
                     </div>
 
-                    {award.awardStatus === 'ActiveEscrowFunded' && (
-                      <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setExecutionAward(award)}
+                        className="partner-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover"
+                      >
+                        <AppIcon name="pinUnlocked" size="xs" />
+                        <span>
+                          {needsPartnerReversalReply
+                            ? t('marketplace:awards.respondReversalAndDetailsBtn')
+                            : t('marketplace:awards.openExecutionDetailsBtn')}
+                        </span>
+                      </button>
+                      {award.awardStatus === 'ActiveEscrowFunded' && !award.activeReversalRequestId && (
                         <button
                           type="button"
                           onClick={() => setReversalAward(award)}
@@ -385,6 +477,8 @@ export function MyBidsPage() {
                         >
                           {t('marketplace:awards.requestReversal')}
                         </button>
+                      )}
+                      {award.awardStatus === 'ActiveEscrowFunded' && !award.activeDisputeId && (
                         <button
                           type="button"
                           onClick={() => setDisputeAward(award)}
@@ -393,8 +487,8 @@ export function MyBidsPage() {
                         >
                           {t('marketplace:awards.openDispute')}
                         </button>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-3">
@@ -402,7 +496,7 @@ export function MyBidsPage() {
                       <p className="text-[12px] font-semibold text-ink-muted">
                         {t('marketplace:awards.agreedFreight')}
                       </p>
-                      <p className="mt-1 text-[14px] font-bold tabular-nums text-ink">
+                      <p dir="ltr" className="mt-1 text-[14px] font-bold tabular-nums text-ink">
                         {formatMoneyAmount(award.agreedFreightAmount, award.loadCurrency, lang)}
                       </p>
                     </div>
@@ -410,7 +504,7 @@ export function MyBidsPage() {
                       <p className="text-[12px] font-semibold text-ink-muted">
                         {t('marketplace:awards.estimatedCommission')}
                       </p>
-                      <p className="mt-1 text-[14px] font-bold tabular-nums text-ink">
+                      <p dir="ltr" className="mt-1 text-[14px] font-bold tabular-nums text-ink">
                         {formatMoneyAmount(
                           award.estimatedProviderCommissionAmount,
                           award.loadCurrency,
@@ -422,7 +516,7 @@ export function MyBidsPage() {
                       <p className="text-[12px] font-semibold text-primary-text">
                         {t('marketplace:awards.estimatedNetPayout')}
                       </p>
-                      <p className="mt-1 text-[15px] font-extrabold tabular-nums text-primary-text">
+                      <p dir="ltr" className="mt-1 text-[15px] font-extrabold tabular-nums text-primary-text">
                         {formatMoneyAmount(
                           award.estimatedNetPayoutAmount,
                           award.loadCurrency,
@@ -432,7 +526,8 @@ export function MyBidsPage() {
                     </div>
                   </div>
                 </article>
-              ))}
+                );
+              })}
             </div>
           )
         ) : (
@@ -550,6 +645,20 @@ export function MyBidsPage() {
           triggerReload();
         }}
         onConflictRefresh={triggerReload}
+      />
+
+      <AwardExecutionModal
+        award={executionAward}
+        lang={lang}
+        actor={actor}
+        onClose={() => setExecutionAward(null)}
+        onActionSuccess={(msg) => {
+          pushToast('success', msg);
+          triggerReload();
+        }}
+        onActionError={(msg) => pushToast('error', msg)}
+        onRequestReversal={(aw) => setReversalAward(aw)}
+        onOpenDispute={(aw) => setDisputeAward(aw)}
       />
 
       <ReversalRequestModal

@@ -71,6 +71,7 @@ export const shipperLoadsApi = {
       sortBy?: string;
       page?: number;
       pageSize?: number;
+      batchId?: string;
     },
     actor: RequestActorContext,
     signal?: AbortSignal,
@@ -81,6 +82,7 @@ export const shipperLoadsApi = {
     if (params.sortBy) qs.set('sortBy', params.sortBy);
     if (params.page) qs.set('page', String(params.page));
     if (params.pageSize) qs.set('pageSize', String(params.pageSize));
+    if (params.batchId) qs.set('batchId', params.batchId);
     return requestShipperApi<PagedLoadsDto>(
       `/api/v1/transport-requests/loads?${qs.toString()}`,
       { method: 'GET', signal },

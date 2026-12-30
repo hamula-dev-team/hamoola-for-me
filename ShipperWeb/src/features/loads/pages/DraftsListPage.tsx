@@ -25,7 +25,9 @@ export function DraftsListPage() {
 
   const state = useDraftsList();
   const hasFilterQuery =
-    Boolean(state.deferredSearch) || state.readinessFilter !== 'all';
+    Boolean(state.deferredSearch) ||
+    state.readinessFilter !== 'all' ||
+    Boolean(state.batchFilter);
   const showOfficialSection = state.totalCount > 0 || hasFilterQuery;
 
   return (
@@ -158,6 +160,26 @@ export function DraftsListPage() {
                   },
                 ]}
               />
+
+              {state.batches.length > 0 && (
+                <SearchableSelect
+                  aria-label={t('loads:filters.batchLabel')}
+                  value={state.batchFilter}
+                  onValueChange={(value) => {
+                    state.setPage(1);
+                    state.setBatchFilter(value);
+                  }}
+                  containerClassName="w-52 max-w-full shrink-0"
+                  className="shipper-input px-3 text-[13px] font-semibold"
+                >
+                  <option value="">{t('loads:filters.allBatches')}</option>
+                  {state.batches.map((b) => (
+                    <option key={b.creationBatchId} value={b.creationBatchId}>
+                      {b.batchLabel} ({b.draftCount})
+                    </option>
+                  ))}
+                </SearchableSelect>
+              )}
 
               <SearchableSelect
                 aria-label={t('loads:filters.sortLabel')}

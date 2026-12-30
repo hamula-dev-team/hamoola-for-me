@@ -702,6 +702,27 @@ export interface LoadAwardDto {
   reversalRequestId: string | null;
   completedAtUtc: string | null;
   awardVersion: number;
+  publicLoadNumber?: string | null;
+  originDisplayAr?: string | null;
+  originDisplayEn?: string | null;
+  destinationDisplayAr?: string | null;
+  destinationDisplayEn?: string | null;
+  cargoCategoryAr?: string | null;
+  cargoCategoryEn?: string | null;
+  estimatedTotalWeightKg?: number | null;
+  pickupWindowStartUtc?: string | null;
+  winningProviderDisplayName?: string | null;
+  ownerDisplayName?: string | null;
+  activeReversalRequestId?: string | null;
+  activeReversalStatus?: string | null;
+  activeReversalRequestedByRole?: string | null;
+  activeReversalReasonCode?: string | null;
+  activeReversalReasonDetails?: string | null;
+  activeReversalVersion?: number | null;
+  activeReversalResponseDeadlineUtc?: string | null;
+  activeDisputeId?: string | null;
+  activeDisputeCode?: string | null;
+  activeDisputeStatus?: string | null;
 }
 
 export interface SubmitReversalRequest {

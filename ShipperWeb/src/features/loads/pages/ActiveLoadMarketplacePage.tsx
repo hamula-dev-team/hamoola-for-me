@@ -85,6 +85,7 @@ export function ActiveLoadMarketplacePage() {
   const [rejectingBid, setRejectingBid] = useState<OwnerMarketplaceBidDto | null>(null);
   const [reversalModalOpen, setReversalModalOpen] = useState(false);
   const [disputeModalOpen, setDisputeModalOpen] = useState(false);
+  const [reversalResponseNotes, setReversalResponseNotes] = useState('');
   const [mutating, setMutating] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -107,17 +108,26 @@ export function ActiveLoadMarketplacePage() {
       }
 
       try {
-        const [bundle, detail, marketOverview, awardDto, loadAttachments] = await Promise.all([
+        const [bundle, detail, marketOverview, loadAttachments] = await Promise.all([
           loadShipperCatalogBundle().catch(() => null),
           shipperLoadsApi.getById(loadId, { actorUserId, ownerAccountId }, false, controller.signal),
           shipperLoadsApi.getMarketplaceOverview(loadId, { actorUserId, ownerAccountId }, controller.signal),
           shipperLoadsApi
-            .getActiveAward(loadId, { actorUserId, ownerAccountId }, controller.signal)
-            .catch(() => null),
-          shipperLoadsApi
             .listAttachments(loadId, { actorUserId, ownerAccountId })
             .catch(() => []),
         ]);
+        const shouldFetchAward =
+          detail.loadStatus === 'EscrowFunded' ||
+          detail.loadStatus === 'InTransit' ||
+          detail.loadStatus === 'Disputed' ||
+          detail.loadStatus === 'Completed' ||
+          detail.loadStatus === 'Cancelled' ||
+          marketOverview.currentCycle?.cycleStatus === 'Awarded';
+        const awardDto = shouldFetchAward
+          ? await shipperLoadsApi
+              .getActiveAward(loadId, { actorUserId, ownerAccountId }, controller.signal)
+              .catch(() => null)
+          : null;
         if (controller.signal.aborted) return;
 
         setCatalogs(bundle);
@@ -162,17 +172,26 @@ export function ActiveLoadMarketplacePage() {
     abortRef.current = controller;
     void (async () => {
       try {
-        const [bundle, detail, marketOverview, awardDto, loadAttachments] = await Promise.all([
+        const [bundle, detail, marketOverview, loadAttachments] = await Promise.all([
           loadShipperCatalogBundle().catch(() => null),
           shipperLoadsApi.getById(loadId, { actorUserId, ownerAccountId }, false, controller.signal),
           shipperLoadsApi.getMarketplaceOverview(loadId, { actorUserId, ownerAccountId }, controller.signal),
           shipperLoadsApi
-            .getActiveAward(loadId, { actorUserId, ownerAccountId }, controller.signal)
-            .catch(() => null),
-          shipperLoadsApi
             .listAttachments(loadId, { actorUserId, ownerAccountId })
             .catch(() => []),
         ]);
+        const shouldFetchAward =
+          detail.loadStatus === 'EscrowFunded' ||
+          detail.loadStatus === 'InTransit' ||
+          detail.loadStatus === 'Disputed' ||
+          detail.loadStatus === 'Completed' ||
+          detail.loadStatus === 'Cancelled' ||
+          marketOverview.currentCycle?.cycleStatus === 'Awarded';
+        const awardDto = shouldFetchAward
+          ? await shipperLoadsApi
+              .getActiveAward(loadId, { actorUserId, ownerAccountId }, controller.signal)
+              .catch(() => null)
+          : null;
         if (controller.signal.aborted) return;
         setCatalogs(bundle);
         setLoad(detail);
@@ -426,7 +445,7 @@ export function ActiveLoadMarketplacePage() {
         },
         catalogs,
         lang,
-      )} ← ${resolveStopDisplayLabel(
+      )} ${lang === 'en' ? '→' : '←'} ${resolveStopDisplayLabel(
         {
           regionId: dropoffStop?.regionId ?? null,
           cityId: dropoffStop?.cityId ?? null,
@@ -471,14 +490,18 @@ export function ActiveLoadMarketplacePage() {
               </h1>
               {load && (
                 <StatusBadge
-                  label={
-                    load.loadStatus === 'Suspended'
-                      ? t('loads:table.suspendedBadge')
-                      : load.loadStatus === 'Published'
-                        ? t('loads:table.publishedBadge')
-                        : load.loadStatus
+                  label={t(`loads:table.loadStatuses.${load.loadStatus}`, {
+                    defaultValue: load.loadStatus,
+                  })}
+                  tone={
+                    load.loadStatus === 'Disputed' || load.loadStatus === 'Cancelled'
+                      ? 'danger'
+                      : load.loadStatus === 'Suspended'
+                        ? 'warning'
+                        : load.loadStatus === 'Published'
+                          ? 'info'
+                          : 'success'
                   }
-                  tone={load.loadStatus === 'Suspended' ? 'warning' : 'success'}
                   showDot
                 />
               )}
@@ -702,30 +725,169 @@ export function ActiveLoadMarketplacePage() {
                       }
                       showDot
                     />
+                    {activeAward.activeDisputeCode && (
+                      <StatusBadge
+                        label={`${t('loads:marketplace.activeDisputeBadge')}: ${activeAward.activeDisputeCode}`}
+                        tone="danger"
+                        showDot
+                      />
+                    )}
                   </div>
                   {activeAward.awardStatus === 'ActiveEscrowFunded' && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setReversalModalOpen(true)}
-                        disabled={mutating}
-                        className="shipper-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-warning-border bg-warning-soft px-3.5 text-[13px] font-bold text-warning-strong hover:bg-warning hover:text-on-accent"
-                      >
-                        <span>{t('loads:marketplace.requestReversalBtn')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDisputeModalOpen(true)}
-                        disabled={mutating}
-                        className="shipper-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-danger-border bg-danger-soft px-3.5 text-[13px] font-bold text-danger-strong hover:bg-danger hover:text-on-accent"
-                      >
-                        <span>{t('loads:marketplace.openDisputeBtn')}</span>
-                      </button>
+                      {!activeAward.activeReversalRequestId && (
+                        <button
+                          type="button"
+                          onClick={() => setReversalModalOpen(true)}
+                          disabled={mutating}
+                          className="shipper-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-warning-border bg-warning-soft px-3.5 text-[13px] font-bold text-warning-strong hover:bg-warning hover:text-on-accent"
+                        >
+                          <span>{t('loads:marketplace.requestReversalBtn')}</span>
+                        </button>
+                      )}
+                      {!activeAward.activeDisputeId && (
+                        <button
+                          type="button"
+                          onClick={() => setDisputeModalOpen(true)}
+                          disabled={mutating}
+                          className="shipper-btn-press inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-danger-border bg-danger-soft px-3.5 text-[13px] font-bold text-danger-strong hover:bg-danger hover:text-on-accent"
+                        >
+                          <span>{t('loads:marketplace.openDisputeBtn')}</span>
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {activeAward.activeReversalRequestId && (
+                  <div className="space-y-2.5 rounded-[12px] border border-warning-border bg-warning-soft/50 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-warning-strong">
+                        <AppIcon name="alertTriangle" size="sm" />
+                        <span className="text-[13.5px] font-bold">
+                          {activeAward.activeReversalStatus === 'PendingCounterpartyResponse' &&
+                          activeAward.activeReversalRequestedByRole === 'WinningProvider'
+                            ? t('loads:marketplace.reversalPendingYourResponse')
+                            : t('loads:marketplace.reversalActiveHeading')}
+                        </span>
+                      </div>
+                      <StatusBadge
+                        label={t(
+                          `loads:marketplace.reversalStatuses.${activeAward.activeReversalStatus ?? ''}`,
+                          { defaultValue: activeAward.activeReversalStatus ?? '' },
+                        )}
+                        tone="warning"
+                      />
+                    </div>
+                    {activeAward.activeReversalReasonDetails && (
+                      <p className="text-[13px] font-medium text-ink">
+                        {activeAward.activeReversalReasonDetails}
+                      </p>
+                    )}
+                    {activeAward.activeReversalStatus === 'PendingCounterpartyResponse' &&
+                      activeAward.activeReversalRequestedByRole === 'WinningProvider' && (
+                        <div className="space-y-2 border-t border-warning-border/60 pt-2.5">
+                          <input
+                            type="text"
+                            maxLength={300}
+                            disabled={mutating}
+                            value={reversalResponseNotes}
+                            onChange={(e) => setReversalResponseNotes(e.target.value)}
+                            placeholder={t('loads:marketplace.reversalResponseNotesPlaceholder')}
+                            className="shipper-input px-3 text-[13px]"
+                          />
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={mutating}
+                              onClick={() => {
+                                if (!activeAward.activeReversalRequestId) return;
+                                setMutating(true);
+                                void shipperLoadsApi
+                                  .respondToReversal(
+                                    activeAward.activeReversalRequestId,
+                                    {
+                                      expectedVersion: activeAward.activeReversalVersion ?? 1,
+                                      approve: true,
+                                      notes: reversalResponseNotes.trim() || null,
+                                    },
+                                    { actorUserId, ownerAccountId },
+                                  )
+                                  .then(() => {
+                                    setReversalResponseNotes('');
+                                    pushToast('success', t('loads:marketplace.toasts.reversalApproved'));
+                                    return fetchOverview(false);
+                                  })
+                                  .catch((err) => {
+                                    pushToast(
+                                      'error',
+                                      err instanceof ShipperApiError
+                                        ? err.message || t(`common:errors.${err.kind}`)
+                                        : t('common:errors.serverError'),
+                                    );
+                                  })
+                                  .finally(() => setMutating(false));
+                              }}
+                              className="shipper-btn-press inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
+                            >
+                              <AppIcon name="check" size="xs" />
+                              <span>{t('loads:marketplace.approveReversalBtn')}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={mutating}
+                              onClick={() => {
+                                if (!activeAward.activeReversalRequestId) return;
+                                setMutating(true);
+                                void shipperLoadsApi
+                                  .respondToReversal(
+                                    activeAward.activeReversalRequestId,
+                                    {
+                                      expectedVersion: activeAward.activeReversalVersion ?? 1,
+                                      approve: false,
+                                      notes: reversalResponseNotes.trim() || null,
+                                    },
+                                    { actorUserId, ownerAccountId },
+                                  )
+                                  .then(() => {
+                                    setReversalResponseNotes('');
+                                    pushToast('success', t('loads:marketplace.toasts.reversalRejected'));
+                                    return fetchOverview(false);
+                                  })
+                                  .catch((err) => {
+                                    pushToast(
+                                      'error',
+                                      err instanceof ShipperApiError
+                                        ? err.message || t(`common:errors.${err.kind}`)
+                                        : t('common:errors.serverError'),
+                                    );
+                                  })
+                                  .finally(() => setMutating(false));
+                              }}
+                              className="shipper-btn-press inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-danger-border bg-danger-soft px-3.5 text-[12.5px] font-bold text-danger-strong hover:bg-danger hover:text-on-accent disabled:opacity-50"
+                            >
+                              <AppIcon name="close" size="xs" />
+                              <span>{t('loads:marketplace.rejectReversalBtn')}</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                  </div>
+                )}
+
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                  <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5">
+                    <p className="text-[12px] font-semibold text-ink-muted">
+                      {t('loads:marketplace.winningCarrierLabel')}
+                    </p>
+                    <p className="mt-1 text-[14px] font-bold text-ink">
+                      {activeAward.winningProviderDisplayName ||
+                        t(
+                          `loads:marketplace.bidderTypes.${activeAward.winningProviderType}`,
+                          activeAward.winningProviderType,
+                        )}
+                    </p>
+                  </div>
                   <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5">
                     <p className="text-[12px] font-semibold text-ink-muted">
                       {t('loads:marketplace.awardSource')}
@@ -765,6 +927,7 @@ export function ActiveLoadMarketplacePage() {
               </section>
             )}
 
+            {!(activeAward?.awardSource === 'InstantBook' && overview.bids.length === 0) && (
             <section className="shipper-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
               <div className="border-b border-line-subtle px-5 py-4">
                 <h2 className="text-[16px] font-bold text-ink">
@@ -914,6 +1077,7 @@ export function ActiveLoadMarketplacePage() {
                 </div>
               )}
             </section>
+            )}
 
             {/* Published Load Attachments (Photos & Protected Documents) */}
             <section className="shipper-surface-card rounded-[16px] border border-line-subtle bg-surface p-5">
@@ -932,6 +1096,9 @@ export function ActiveLoadMarketplacePage() {
                 isEditing={false}
                 uploading={false}
                 cargoPhotoRequired={false}
+                isEscrowFunded={Boolean(
+                  activeAward && activeAward.awardStatus === 'ActiveEscrowFunded',
+                )}
                 limits={{
                   maxPhotos: catalogs?.governance?.limits?.maxCargoPhotosPerLoad ?? 6,
                   maxDocs: catalogs?.governance?.limits?.maxSupportingDocsPerLoad ?? 5,

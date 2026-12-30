@@ -56,6 +56,8 @@
     "liveSplitSummary": "سيتم إنشاء {{count}} مسودة مستقلة بإجمالي وزن {{tons}} طن.",
     "summaryTrips": "عدد الرحلات المستقلة",
     "summaryTotalWeight": "إجمالي الوزن",
+    "summaryTotalPreHold": "إجمالي الحجز الاحترازي للدفعة",
+    "payloadOverloadWarning": "تنبيه سعة: {{count}} رحلة تتجاوز الحمولة القصوى الافتراضية لـ {{truck}} ({{maxTons}} طن). راجع توزيع الأوزان أو اختر شاحنة أكبر.",
     "colWeight": "الوزن",
     "colPickupDate": "موعد التحميل",
     "submitBtn": "إنشاء {{count}} مسودة مستقلة",
@@ -85,6 +87,8 @@
   },
   "filters": {
     "sortLabel": "ترتيب المسودات",
+    "batchLabel": "تصفية حسب الدفعة",
+    "allBatches": "كل الدفعات",
     "all": "الكل",
     "ready": "جاهزة للنشر",
     "incomplete": "تحتاج استكمال",
@@ -121,6 +125,19 @@
     "incompleteBadge": "ناقصة",
     "publishedBadge": "منشورة",
     "suspendedBadge": "معلّقة",
+    "fixedPriceBadge": "حجز فوري",
+    "tonUnit": "طن",
+    "viewDetailsAction": "عرض التفاصيل",
+    "loadStatuses": {
+      "Draft": "مسودة",
+      "Published": "منشورة",
+      "Suspended": "معلّقة",
+      "EscrowFunded": "مموّلة بالضمان",
+      "InTransit": "قيد التنفيذ",
+      "Disputed": "متنازع عليها",
+      "Completed": "مكتملة",
+      "Cancelled": "ملغاة"
+    },
     "hasLocalBadge": "تعديل محلي",
     "monitorAction": "متابعة العروض",
     "stopsCount_one": "محطة واحدة",
@@ -309,6 +326,7 @@
       "photosEmptyOptional": "لا توجد صور مرفقة حالياً (اختياري لهذه الفئة).",
       "docsTitle": "الوثائق الداعمة العامة",
       "docsPrivacyNotice": "تنبيه خصوصية: جميع الوثائق الداعمة المرفقة هنا تبقى محجوبة عن السوق، وتُكشف للناقل الفائز بعد الترسية وحجز أجرة النقل، ولسائق الأسطول بعد تأكيد استلام المهمة.",
+      "docsReleasedNotice": "تم الإفراج عن الوثائق الداعمة للناقل الفائز تلقائياً بعد إتمام حجز أجرة النقل (100%). تبقى الوثائق محجوبة عن بقية الناقلين في السوق.",
       "docTypeLabel": "نوع الوثيقة",
       "customDocNameLabel": "اسم الوثيقة المخصصة",
       "customDocPlaceholder": "مثال: تصريح جمركي مؤقت",
@@ -322,6 +340,7 @@
       "previewFailed": "تعذر تحميل معاينة المرفق. حاول مرة أخرى.",
       "previewUnsupported": "لا يتوفر عرض مباشر لهذا النوع؛ يمكنك تحميل الملف.",
       "hiddenUntilEscrowBadge": "محجوبة حتى حجز أجرة النقل",
+      "releasedToWinnerBadge": "مفرج عنها للناقل الفائز",
       "legalHoldBadge": "قفل قانوني (محمي من الحذف)",
       "docFallbackLabel": "وثيقة داعمة",
       "prevItem": "المرفق السابق",
@@ -456,6 +475,25 @@
       "acceptBidConfirmDesc": "سيتم ترسية الشحنة للناقل {{bidder}} بمبلغ أجرة {{amount}} {{currency}} وحجز 100% من إجمالي أجرة النقل المحجوزة (الأجرة + رسوم المنصة) فوراً من محفظتك.",
       "acceptBidConfirmDescDetailed": "سيتم ترسية الشحنة للناقل {{bidder}}: أجرة النقل {{freight}} {{currency}} + عمولة حمولة ({{rate}}): {{fee}} {{currency}} = إجمالي أجرة النقل المحجوزة فوراً من محفظتك المتاحة: {{total}} {{currency}}.",
       "awardSectionTitle": "تفاصيل الترسية والضمان المالي",
+      "winningCarrierLabel": "الناقل الفائز",
+      "activeDisputeBadge": "نزاع مفتوح",
+      "reversalPendingYourResponse": "طلب إلغاء من الناقل بانتظار ردك",
+      "reversalActiveHeading": "طلب إلغاء الترسية قيد المتابعة",
+      "reversalResponseNotesPlaceholder": "أضف ملاحظة توضيحية قبل قبول أو رفض طلب الإلغاء (اختياري)...",
+      "approveReversalBtn": "قبول طلب الإلغاء",
+      "rejectReversalBtn": "رفض طلب الإلغاء",
+      "reversalStatuses": {
+        "PendingCounterpartyResponse": "بانتظار رد الطرف الآخر",
+        "MutuallyAgreedPendingAdmin": "اتفاق متبادل — بانتظار اعتماد الإدارة",
+        "RejectedByCounterparty": "مرفوض من الطرف الآخر",
+        "EscalatedToAdminOnTimeout": "مُحال للإدارة بعد انتهاء مهلة الرد",
+        "DisputedToAdmin": "مُحال للإدارة للبتّ فيه",
+        "ApprovedCancelledBySuperAdmin": "معتمد إدارياً وتم إلغاء الترسية",
+        "RejectedBySuperAdmin": "مرفوض إدارياً — تستمر الترسية",
+        "PendingAdminReview": "قيد المراجعة الإدارية",
+        "TriagedByAdmin": "تم الفرز الإداري",
+        "ApprovedBySuperAdmin": "معتمد إدارياً"
+      },
       "awardSource": "مصدر الترسية",
       "awardSources": {
         "BidAcceptance": "قبول عرض سعر",
@@ -520,11 +558,23 @@
       "bidAccepted": "تم قبول العرض وحجز أجرة النقل بنجاح.",
       "bidRejected": "تم رفض العرض بنجاح.",
       "reversalSubmitted": "تم إرسال طلب إلغاء الترسية بنجاح.",
+      "reversalApproved": "تم تسجيل موافقتك على طلب إلغاء الترسية وإحالته للمراجعة الإدارية.",
+      "reversalRejected": "تم تسجيل رفضك لطلب إلغاء الترسية وإحالته للمراجعة الإدارية.",
       "disputeOpened": "تم تسجيل النزاع بنجاح ({{code}})."
     },
     "errors": {
       "providerTemporarilyUnavailable": "تعذر إتمام قبول العرض حالياً. يرجى المحاولة لاحقاً أو اختيار عرض آخر.",
       "acceptOutcomePending": "تعذّر تأكيد نتيجة قبول العرض حالياً. يرجى تحديث الصفحة قبل المحاولة مجدداً."
     }
+  },
+  "activeFilters": {
+    "all": "الكل",
+    "published": "منشورة",
+    "fundedAndTransit": "مموّلة / قيد التنفيذ",
+    "disputed": "متنازع عليها",
+    "suspended": "معلّقة",
+    "closed": "مكتملة / ملغاة",
+    "resetBtn": "إعادة ضبط الفلاتر",
+    "pageSummary": "صفحة {{page}} — إجمالي {{total}} حمولة"
   }
 }

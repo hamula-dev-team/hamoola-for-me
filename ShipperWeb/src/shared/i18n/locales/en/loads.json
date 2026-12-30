@@ -56,6 +56,8 @@
     "liveSplitSummary": "{{count}} independent draft loads totaling {{tons}} tons will be created.",
     "summaryTrips": "Independent Trips",
     "summaryTotalWeight": "Total Planned Weight",
+    "summaryTotalPreHold": "Total Batch Pre-Hold",
+    "payloadOverloadWarning": "Payload warning: {{count}} trip(s) exceed the default max payload of {{truck}} ({{maxTons}} t). Adjust trip weights or pick a larger truck.",
     "colWeight": "Weight",
     "colPickupDate": "Pickup Date",
     "submitBtn": "Create {{count}} Independent Drafts",
@@ -85,6 +87,8 @@
   },
   "filters": {
     "sortLabel": "Sort drafts",
+    "batchLabel": "Filter by batch",
+    "allBatches": "All batches",
     "all": "All",
     "ready": "Ready",
     "incomplete": "Incomplete",
@@ -121,6 +125,19 @@
     "incompleteBadge": "Incomplete",
     "publishedBadge": "Published",
     "suspendedBadge": "Suspended",
+    "fixedPriceBadge": "Instant Book",
+    "tonUnit": "t",
+    "viewDetailsAction": "View Details",
+    "loadStatuses": {
+      "Draft": "Draft",
+      "Published": "Published",
+      "Suspended": "Suspended",
+      "EscrowFunded": "Escrow Funded",
+      "InTransit": "In Transit",
+      "Disputed": "Disputed",
+      "Completed": "Completed",
+      "Cancelled": "Cancelled"
+    },
     "hasLocalBadge": "Local Edits",
     "monitorAction": "Monitor Bids",
     "stopsCount_one": "1 stop",
@@ -306,6 +323,7 @@
       "photosEmptyOptional": "No cargo photos attached yet (optional for this category).",
       "docsTitle": "Supporting Documents",
       "docsPrivacyNotice": "Privacy Notice: Supporting documents remain hidden in the marketplace and are revealed to the winning carrier after award & freight escrow funding, and to an assigned fleet driver upon confirming job receipt.",
+      "docsReleasedNotice": "Supporting documents have been automatically released to the winning carrier after 100% freight escrow funding. They remain hidden from other marketplace carriers.",
       "docTypeLabel": "Document Type",
       "customDocNameLabel": "Custom Document Name",
       "customDocPlaceholder": "e.g., Temporary Customs Clearance",
@@ -319,6 +337,7 @@
       "previewFailed": "Could not load attachment preview. Please try again.",
       "previewUnsupported": "Inline preview is not available for this file type; download to inspect.",
       "hiddenUntilEscrowBadge": "Hidden until freight escrow",
+      "releasedToWinnerBadge": "Released to winning carrier",
       "legalHoldBadge": "Legal Hold (Protected)",
       "docFallbackLabel": "Supporting Document",
       "prevItem": "Previous attachment",
@@ -453,6 +472,25 @@
       "acceptBidConfirmDesc": "This load will be awarded to {{bidder}} for {{amount}} {{currency}} and 100% of total escrow (freight + platform fee) will be held immediately from your wallet.",
       "acceptBidConfirmDescDetailed": "This load will be awarded to {{bidder}}: Freight {{freight}} {{currency}} + Platform Fee ({{rate}}): {{fee}} {{currency}} = Total Escrow held immediately from your available wallet: {{total}} {{currency}}.",
       "awardSectionTitle": "Active Award & Escrow Summary",
+      "winningCarrierLabel": "Winning Carrier",
+      "activeDisputeBadge": "Active Dispute",
+      "reversalPendingYourResponse": "Carrier Reversal Request Awaiting Your Response",
+      "reversalActiveHeading": "Award Reversal Request Active",
+      "reversalResponseNotesPlaceholder": "Add a brief note before approving or rejecting the reversal (optional)...",
+      "approveReversalBtn": "Approve Reversal",
+      "rejectReversalBtn": "Reject Reversal",
+      "reversalStatuses": {
+        "PendingCounterpartyResponse": "Pending Counterparty Response",
+        "MutuallyAgreedPendingAdmin": "Mutually Agreed — Pending Admin Decision",
+        "RejectedByCounterparty": "Rejected by Counterparty",
+        "EscalatedToAdminOnTimeout": "Escalated to Admin on Timeout",
+        "DisputedToAdmin": "Disputed — Under Admin Review",
+        "ApprovedCancelledBySuperAdmin": "Approved & Cancelled by SuperAdmin",
+        "RejectedBySuperAdmin": "Rejected by SuperAdmin",
+        "PendingAdminReview": "Pending Admin Review",
+        "TriagedByAdmin": "Triaged by Admin",
+        "ApprovedBySuperAdmin": "Approved by SuperAdmin"
+      },
       "awardSource": "Award Source",
       "awardSources": {
         "BidAcceptance": "Bid Acceptance",
@@ -517,11 +555,23 @@
       "bidAccepted": "Bid accepted and 100% escrow hold secured.",
       "bidRejected": "Bid rejected successfully.",
       "reversalSubmitted": "Award reversal request submitted.",
+      "reversalApproved": "Your approval of the reversal request was recorded for admin review.",
+      "reversalRejected": "Your rejection of the reversal request was recorded for admin review.",
       "disputeOpened": "Dispute opened successfully ({{code}})."
     },
     "errors": {
       "providerTemporarilyUnavailable": "Unable to accept this bid right now. Please try again later or choose another bid.",
       "acceptOutcomePending": "Could not confirm the bid acceptance outcome right now. Please refresh before retrying."
     }
+  },
+  "activeFilters": {
+    "all": "All",
+    "published": "Published",
+    "fundedAndTransit": "Funded / In Transit",
+    "disputed": "Disputed",
+    "suspended": "Suspended",
+    "closed": "Completed / Cancelled",
+    "resetBtn": "Reset Filters",
+    "pageSummary": "Page {{page}} — {{total}} total loads"
   }
 }

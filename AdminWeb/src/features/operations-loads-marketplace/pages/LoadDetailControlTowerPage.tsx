@@ -438,7 +438,7 @@ export function LoadDetailControlTowerPage() {
                     {t('loadsMarketplace:columns.route')}
                   </p>
                   <p className="mt-0.5 text-[14px] font-bold text-ink">
-                    {load.originLabel} ← {load.destinationLabel}
+                    {load.originLabel} {i18n.language === 'en' ? '→' : '←'} {load.destinationLabel}
                   </p>
                 </div>
                 <div>
@@ -946,7 +946,7 @@ export function LoadDetailControlTowerPage() {
                                             b.currencyCode,
                                           )}
                                         </span>{' '}
-                                        ←{' '}
+                                        {i18n.language === 'en' ? '→' : '←'}{' '}
                                         <span
                                           dir="ltr"
                                           className="font-bold text-primary-text tabular-nums"
@@ -1217,7 +1217,7 @@ export function LoadDetailControlTowerPage() {
                             <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-ink">
                               <span>
                                 {sh.fromStatus
-                                  ? `${t(`loadsMarketplace:loadStatuses.${sh.fromStatus}`)} ← `
+                                  ? `${t(`loadsMarketplace:loadStatuses.${sh.fromStatus}`)} ${i18n.language === 'en' ? '→' : '←'} `
                                   : ''}
                                 {t(`loadsMarketplace:loadStatuses.${sh.toStatus}`)}
                               </span>

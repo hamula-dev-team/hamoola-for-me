@@ -474,6 +474,10 @@ export function MarketplaceLoadDetailsPage() {
                   <ol className="space-y-3">
                     {load.routeStops.map((stop, index) => {
                       const stopType = stop.locationType ?? (index === 0 ? 'Origin' : 'Destination');
+                      const displayStopType =
+                        stopType === 'Pickup' && (index === 0 || stop.sequenceOrder === 1)
+                          ? 'Origin'
+                          : stopType;
                       const isOriginStop = index === 0;
                       const isDestStop = index === load.routeStops.length - 1;
                       const gateName = isOriginStop
@@ -493,7 +497,7 @@ export function MarketplaceLoadDetailsPage() {
                           </span>
                           <div className="min-w-0 space-y-1">
                             <p className="text-[12px] font-bold text-ink-muted">
-                              {t(`marketplace:details.stopTypes.${stopType}`, { defaultValue: stopType })}
+                              {t(`marketplace:details.stopTypes.${displayStopType}`, { defaultValue: displayStopType })}
                             </p>
                             <p className="mt-0.5 text-[15px] font-bold text-ink">
                               {(lang === 'en' ? stop.displayEn : stop.displayAr) || t('marketplace:search.card.exactPinLabel')}
@@ -620,7 +624,11 @@ export function MarketplaceLoadDetailsPage() {
                               {typeof item.quantity === 'number' && (
                                 <span>
                                   {t('marketplace:details.itemQuantity')}: {formatNumeric(item.quantity, lang, 0)}
-                                  {item.packagingUnitCode ? ` (${item.packagingUnitCode})` : ''}
+                                  {item.packagingUnitCode
+                                    ? ` (${t(`marketplace:details.packagingUnits.${item.packagingUnitCode.toUpperCase()}`, {
+                                        defaultValue: item.packagingUnitCode,
+                                      })})`
+                                    : ''}
                                 </span>
                               )}
                               {typeof item.totalItemWeightKg === 'number' && (
@@ -744,9 +752,16 @@ export function MarketplaceLoadDetailsPage() {
                       >
                         <p className="font-bold text-ink">
                           #{stop.sequenceOrder} ·{' '}
-                          {t(`marketplace:details.stopTypes.${stop.locationType}`, {
-                            defaultValue: stop.locationType,
-                          })}
+                          {t(
+                            `marketplace:details.stopTypes.${
+                              stop.locationType === 'Pickup' && stop.sequenceOrder === 1
+                                ? 'Origin'
+                                : stop.locationType
+                            }`,
+                            {
+                              defaultValue: stop.locationType,
+                            },
+                          )}
                         </p>
                         {stop.facilityName && (
                           <p className="font-semibold text-ink-secondary">{stop.facilityName}</p>

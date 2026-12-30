@@ -348,66 +348,105 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    const isVerificationRoute = () =>
+      typeof window !== 'undefined' &&
+      window.location.pathname.startsWith('/verification-queue');
+    const isTabVisible = () => document.visibilityState !== 'hidden';
+
     let disposed = false;
     let activeController: AbortController | null = null;
     let reconnectTimer: number | null = null;
     let attempt = 0;
+    let streamRunning = false;
 
-    const connectSse = async () => {
-      while (!disposed) {
-        activeController = new AbortController();
-        try {
-          await consumeAdminSseStream('/api/v1/verification/admin/requests/stream', {
-            token: accessToken,
-            language: i18n.language,
-            signal: activeController.signal,
-            onConnected: () => {
-              attempt = 0;
-            },
-            onEvent: (msg) => {
-              if (msg.event === 'queue_changed') {
-                void refreshVerificationData();
-              }
-            },
-          });
-        } catch (err) {
-          if (err instanceof AdminSseUnauthorizedError) {
-            disposed = true;
+    const stopStream = () => {
+      activeController?.abort();
+      activeController = null;
+      if (reconnectTimer !== null) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      streamRunning = false;
+    };
+
+    const startStreamIfEligible = () => {
+      if (disposed || streamRunning) return;
+      if (!isVerificationRoute() || !isTabVisible()) return;
+      streamRunning = true;
+
+      const connectSse = async () => {
+        while (!disposed && isVerificationRoute() && isTabVisible()) {
+          activeController = new AbortController();
+          try {
+            await consumeAdminSseStream('/api/v1/verification/admin/requests/stream', {
+              token: accessToken,
+              language: i18n.language,
+              signal: activeController.signal,
+              onConnected: () => {
+                attempt = 0;
+              },
+              onEvent: (msg) => {
+                if (msg.event === 'queue_changed') {
+                  void refreshVerificationData();
+                }
+              },
+            });
+          } catch (err) {
+            if (err instanceof AdminSseUnauthorizedError) {
+              disposed = true;
+              break;
+            }
+          }
+
+          if (disposed || !isVerificationRoute() || !isTabVisible()) {
             break;
           }
-          // Retry with bounded backoff while online and mounted.
-        }
 
-        if (disposed) {
-          break;
+          const delayMs = Math.min(1000 * Math.pow(2, attempt), 10000);
+          attempt += 1;
+          await new Promise<void>((resolve) => {
+            reconnectTimer = window.setTimeout(() => {
+              reconnectTimer = null;
+              resolve();
+            }, delayMs);
+          });
         }
+        streamRunning = false;
+      };
 
-        const delayMs = Math.min(1000 * Math.pow(2, attempt), 10000);
-        attempt += 1;
-        await new Promise<void>((resolve) => {
-          reconnectTimer = window.setTimeout(() => {
-            reconnectTimer = null;
-            resolve();
-          }, delayMs);
-        });
+      void connectSse();
+    };
+
+    const syncStreamState = () => {
+      if (isVerificationRoute() && document.visibilityState !== 'hidden') {
+        startStreamIfEligible();
+      } else {
+        stopStream();
       }
     };
 
-    void connectSse();
+    syncStreamState();
+    const routeCheckTimer = window.setInterval(syncStreamState, 1000);
+    window.addEventListener('popstate', syncStreamState);
+    document.addEventListener('visibilitychange', syncStreamState);
 
     const fallbackTimer = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && getConnectivityOnline()) {
+      if (
+        isVerificationRoute() &&
+        document.visibilityState === 'visible' &&
+        getConnectivityOnline()
+      ) {
         void refreshVerificationData();
       }
     }, 30000);
 
     return () => {
       disposed = true;
-      activeController?.abort();
-      if (reconnectTimer !== null) {
-        window.clearTimeout(reconnectTimer);
-      }
+      stopStream();
+      window.clearInterval(routeCheckTimer);
       window.clearInterval(fallbackTimer);
+      window.removeEventListener('popstate', syncStreamState);
+      document.removeEventListener('visibilitychange', syncStreamState);
     };
   }, [accessToken, authProfile, hasPermission, i18n.language, isOnline, reauthRequired, refreshVerificationData]);
 
