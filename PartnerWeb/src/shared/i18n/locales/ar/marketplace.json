@@ -121,6 +121,37 @@
       "retry": "إعادة المحاولة",
       "ariaLabel": "خريطة نقاط التحميل والتفريغ التقريبية"
     },
+    "mapFirst": {
+      "quickSearchPlaceholder": "ابحث بمدينة أو ميناء أو رقم حمولة (HML-...)...",
+      "filtersBtn": "تصفية",
+      "totalChip": "حمولة",
+      "biddingChip": "مزايدة",
+      "fixedChip": "حجز فوري",
+      "searchThisArea": "ابحث في هذا النطاق",
+      "clearArea": "مسح النطاق",
+      "approxBadge": "نطاق تقريبي — الدبوس الدقيق بعد الترسية",
+      "showResults": "إظهار النتائج ({{count}})",
+      "hideResults": "إخفاء النتائج",
+      "returnLoadBtn": "حمولات العودة",
+      "returnLoadTooltip": "يعكس وجهة رحلتك للبحث عن حمولة عودة وتقليل المسافة الفارغة",
+      "returnLoadApplied": "تم عكس المسار لعرض حمولات العودة المتاحة.",
+      "readyBadge": "موثقة",
+      "readinessHint": "تتضمن صور بضاعة أو بنوداً ومواصفات مناولة مكتملة",
+      "compareShort": "مقارنة",
+      "compareSelected": "محدد للمقارنة: {{count}}",
+      "compareOpen": "قارن الآن",
+      "compareTitle": "مقارنة سريعة بين الحمولات",
+      "ratePerKm": "متوسط السعر / كم",
+      "tonUnit": "طن",
+      "privateOriginBadge": "موقع خاص (بدون دبوس عام)",
+      "bookOrInspect": "حجز / تفاصيل",
+      "viewOffer": "عرض حالتك",
+      "sortLabel": "ترتيب النتائج",
+      "sortNewest": "الأحدث نشراً",
+      "sortPickupSoon": "الأقرب موعداً للتحميل",
+      "sortPricePerKm": "الأعلى سعراً لكل كم",
+      "hasPhotosFilter": "بصور بضاعة موثقة فقط"
+    },
     "pricingModes": {
       "OpenBidding": "مزايدة مفتوحة",
       "FixedPriceInstantBook": "سعر ثابت (حجز فوري)"
@@ -194,7 +225,22 @@
       "Dropoff": "تفريغ",
       "Destination": "وجهة نهائية"
     },
-    "submitBid": "تقديم عرض سعر"
+    "submitBid": "تقديم عرض سعر",
+    "attachments": {
+      "sectionTitle": "صور البضاعة والوثائق",
+      "unlockedDocsHeading": "الوثائق الداعمة (تم كشفها بعد حجز أجرة النقل)",
+      "previewBtn": "معاينة",
+      "previewTitle": "معاينة المرفق",
+      "loading": "جارٍ تحميل المعاينة...",
+      "previewFailed": "تعذر تحميل المرفق.",
+      "prevItem": "السابق",
+      "nextItem": "التالي",
+      "openExternal": "فتح في تبويب جديد"
+    },
+    "reveal": {
+      "title": "المواقع الدقيقة وبيانات التواصل (نشطة — أجرة النقل محجوزة)",
+      "openNavigation": "فتح الملاحة"
+    }
   },
   "disclosure": {
     "bannerNotice": "تنبيه سلامة: تتضمن هذه الحمولة مواد مقيدة أو خطرة أو تتطلب تصريحاً خاصاً. يجب مراجعة الشروط والإقرار بالاطلاع قبل تقديم العرض أو الحجز.",

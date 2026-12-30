@@ -210,4 +210,13 @@
   <data name="Marketplace.Search.RawCoordinatesDisabled" xml:space="preserve">
     <value>Manual coordinates are not accepted in the public marketplace; please select a verified city with a radius in kilometers.</value>
   </data>
+  <data name="Marketplace.Search.InvalidBoundingBox" xml:space="preserve">
+    <value>The requested map viewport bounds are invalid or too narrow; please zoom out slightly and try again.</value>
+  </data>
+  <data name="Marketplace.Search.InvalidSortBy" xml:space="preserve">
+    <value>Invalid sort option. Allowed values: newest, pickupSoon, or pricePerKm.</value>
+  </data>
+  <data name="Marketplace.Awards.RevealNotAllowed" xml:space="preserve">
+    <value>Exact operational locations and contacts are revealed only to authorized parties of an ActiveEscrowFunded award.</value>
+  </data>
 </root>

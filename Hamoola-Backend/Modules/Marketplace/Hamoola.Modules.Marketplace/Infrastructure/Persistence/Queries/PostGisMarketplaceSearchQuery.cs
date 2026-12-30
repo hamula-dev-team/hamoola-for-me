@@ -194,6 +194,17 @@ internal sealed class PostGisMarketplaceSearchQuery(
             query = query.Where(x => pickupCyclesOnLocalDay.Contains(x.cycle.PublishingCycleId));
         }
 
+        if (filters.HasPhotos == true)
+        {
+            var cyclesWithPhotos = db.Database.SqlQuery<Guid>($"""
+                SELECT s.publishing_cycle_id AS "Value"
+                FROM marketplace.load_publishing_snapshots s
+                WHERE jsonb_typeof(s.snapshot_payload->'cargoPhotos') = 'array'
+                  AND jsonb_array_length(s.snapshot_payload->'cargoPhotos') > 0
+                """);
+            query = query.Where(x => cyclesWithPhotos.Contains(x.cycle.PublishingCycleId));
+        }
+
         // Live catalog validity gate (ADR-DB-001 read-only): verifies the indexed anchor (and parent Region/Country)
         // is still active and Verified. Never promotes AnchorNone rows and never reads private coordinates.
         var livePublicOriginCycleIds = QueryCyclesWithLivePublicOrigin();
@@ -205,31 +216,74 @@ internal sealed class PostGisMarketplaceSearchQuery(
 
         var locationVisibility = filters.LocationVisibility ?? "All";
         var hasRadiusPoint = filters.NearLatitude.HasValue && filters.NearLongitude.HasValue;
+        var hasBbox = filters.MinLat.HasValue && filters.MaxLat.HasValue && filters.MinLng.HasValue && filters.MaxLng.HasValue;
 
         if (string.Equals(locationVisibility, "PrivateOnly", StringComparison.OrdinalIgnoreCase))
         {
             query = query.Where(x => !livePublicOriginCycleIds.Contains(x.cycle.PublishingCycleId));
         }
-        else if (hasRadiusPoint)
+        else
         {
-            // Spatial radius search uses ONLY valid public centroids (never private snap.OriginSearchPoint).
-            // If a previously indexed public hub was revoked, safely falls back to its valid declared city centroid.
-            var radiusMeters = (double)(filters.RadiusKm ?? 50m) * 1000.0;
-            var nearLat = (double)filters.NearLatitude!.Value;
-            var nearLng = (double)filters.NearLongitude!.Value;
-            var radiusMatchedCycleIds = QueryCyclesWithinLivePublicRadius(nearLat, nearLng, radiusMeters);
-            query = query.Where(x => radiusMatchedCycleIds.Contains(x.cycle.PublishingCycleId));
-        }
-        else if (string.Equals(locationVisibility, "PublicOnly", StringComparison.OrdinalIgnoreCase))
-        {
-            query = query.Where(x => livePublicOriginCycleIds.Contains(x.cycle.PublishingCycleId));
+            if (hasBbox)
+            {
+                // Viewport bbox search uses ONLY live verified public centroids (never private coordinates).
+                var minLat = (double)filters.MinLat!.Value;
+                var maxLat = (double)filters.MaxLat!.Value;
+                var minLng = (double)filters.MinLng!.Value;
+                var maxLng = (double)filters.MaxLng!.Value;
+                var bboxMatchedCycleIds = QueryCyclesWithinLivePublicBbox(minLat, maxLat, minLng, maxLng);
+                query = query.Where(x => bboxMatchedCycleIds.Contains(x.cycle.PublishingCycleId));
+            }
+
+            if (hasRadiusPoint)
+            {
+                // Spatial radius search uses ONLY valid public centroids (never private snap.OriginSearchPoint).
+                // If a previously indexed public hub was revoked, safely falls back to its valid declared city centroid.
+                var radiusMeters = (double)(filters.RadiusKm ?? 50m) * 1000.0;
+                var nearLat = (double)filters.NearLatitude!.Value;
+                var nearLng = (double)filters.NearLongitude!.Value;
+                var radiusMatchedCycleIds = QueryCyclesWithinLivePublicRadius(nearLat, nearLng, radiusMeters);
+                query = query.Where(x => radiusMatchedCycleIds.Contains(x.cycle.PublishingCycleId));
+            }
+            else if (string.Equals(locationVisibility, "PublicOnly", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(x => livePublicOriginCycleIds.Contains(x.cycle.PublishingCycleId));
+            }
         }
 
         var totalCount = await query.CountAsync(ct);
 
-        var rows = await query
-            .OrderByDescending(x => x.cycle.PublishedAtUtc)
-            .ThenByDescending(x => x.cycle.PublishingCycleId)
+        var orderedQuery = (filters.SortBy ?? "newest") switch
+        {
+            "pickupSoon" => query
+                .OrderBy(x => x.snap.PickupWindowStartUtc)
+                .ThenByDescending(x => x.cycle.PublishedAtUtc)
+                .ThenByDescending(x => x.cycle.PublishingCycleId),
+            "pricePerKm" => query
+                .OrderByDescending(x =>
+                    x.snap.FreightPriceAmount.HasValue
+                    && x.idx != null
+                    && x.idx.PublicOriginAnchorSource != LoadPublicSearchIndex.AnchorNone
+                    && x.idx.PublicDestinationAnchorSource != LoadPublicSearchIndex.AnchorNone
+                    && x.idx.PublicEstimatedDistanceKm.HasValue
+                    && x.idx.PublicEstimatedDistanceKm.Value > 0m)
+                .ThenByDescending(x =>
+                    x.snap.FreightPriceAmount.HasValue
+                    && x.idx != null
+                    && x.idx.PublicOriginAnchorSource != LoadPublicSearchIndex.AnchorNone
+                    && x.idx.PublicDestinationAnchorSource != LoadPublicSearchIndex.AnchorNone
+                    && x.idx.PublicEstimatedDistanceKm.HasValue
+                    && x.idx.PublicEstimatedDistanceKm.Value > 0m
+                        ? x.snap.FreightPriceAmount.Value / x.idx.PublicEstimatedDistanceKm.Value
+                        : 0m)
+                .ThenByDescending(x => x.cycle.PublishedAtUtc)
+                .ThenByDescending(x => x.cycle.PublishingCycleId),
+            _ => query
+                .OrderByDescending(x => x.cycle.PublishedAtUtc)
+                .ThenByDescending(x => x.cycle.PublishingCycleId),
+        };
+
+        var rows = await orderedQuery
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(x => new
@@ -313,7 +367,9 @@ internal sealed class PostGisMarketplaceSearchQuery(
                 r.RequiredTempMinC, r.RequiredTempMaxC,
                 r.TempControlMode, r.RequiresSpecialPermit,
                 r.CycleVersion, effective.EffectiveEstimatedDistanceKm, null,
-                effective.EffectiveOriginAnchorSource, effective.EffectiveDestinationAnchorSource);
+                effective.EffectiveOriginAnchorSource, effective.EffectiveDestinationAnchorSource,
+                effective.EffectiveOriginLatitude, effective.EffectiveOriginLongitude,
+                effective.EffectiveDestinationLatitude, effective.EffectiveDestinationLongitude);
         }).ToArray();
         var items = await MarketplacePublicProjection.ProjectAsync(sources, catalog, ct);
         var unmappedOnCurrentPageCount = items.Count(item => item.OriginIsPrivateLocation);
@@ -469,7 +525,11 @@ internal sealed class PostGisMarketplaceSearchQuery(
             effective.EffectiveEstimatedDistanceKm,
             null,
             effective.EffectiveOriginAnchorSource,
-            effective.EffectiveDestinationAnchorSource);
+            effective.EffectiveDestinationAnchorSource,
+            effective.EffectiveOriginLatitude,
+            effective.EffectiveOriginLongitude,
+            effective.EffectiveDestinationLatitude,
+            effective.EffectiveDestinationLongitude);
 
         var projected = await MarketplacePublicProjection.ProjectAsync([source], catalog, ct);
         return projected[0];
@@ -479,10 +539,14 @@ internal sealed class PostGisMarketplaceSearchQuery(
         Guid PublishingCycleId,
         string EffectiveOriginAnchorSource,
         string EffectiveDestinationAnchorSource,
-        decimal? EffectiveEstimatedDistanceKm)
+        decimal? EffectiveEstimatedDistanceKm,
+        decimal? EffectiveOriginLatitude,
+        decimal? EffectiveOriginLongitude,
+        decimal? EffectiveDestinationLatitude,
+        decimal? EffectiveDestinationLongitude)
     {
         public static EffectivePublicAnchorRow None(Guid publishingCycleId) =>
-            new(publishingCycleId, LoadPublicSearchIndex.AnchorNone, LoadPublicSearchIndex.AnchorNone, null);
+            new(publishingCycleId, LoadPublicSearchIndex.AnchorNone, LoadPublicSearchIndex.AnchorNone, null, null, null, null, null);
     }
 
     private IQueryable<Guid> QueryCyclesWithValidOriginCity(Guid cityId) =>
@@ -606,6 +670,52 @@ internal sealed class PostGisMarketplaceSearchQuery(
               AND (oh.hub_id IS NOT NULL OR oc.city_id IS NOT NULL)
             """);
 
+    private IQueryable<Guid> QueryCyclesWithinLivePublicBbox(double minLat, double maxLat, double minLng, double maxLng) =>
+        db.Database.SqlQuery<Guid>($"""
+            SELECT idx.publishing_cycle_id AS "Value"
+            FROM marketplace.load_public_search_index idx
+            INNER JOIN marketplace.load_publishing_snapshots s
+                ON s.publishing_cycle_id = idx.publishing_cycle_id
+            LEFT JOIN administration.logistics_hubs oh
+                ON oh.hub_id = s.origin_logistics_hub_id
+               AND idx.public_origin_anchor_source = 'VerifiedLogisticsHub'
+               AND oh.is_active = true
+               AND oh.verification_status = 'Verified'
+               AND oh.hub_kind IN ('Port', 'BorderCrossing', 'IndustrialZone')
+               AND EXISTS (
+                   SELECT 1 FROM administration.regions r
+                   INNER JOIN administration.countries co ON co.country_id = r.country_id
+                   WHERE r.region_id = oh.region_id
+                     AND r.is_active = true AND r.verification_status = 'Verified'
+                     AND co.is_active = true AND co.verification_status = 'Verified'
+               )
+            LEFT JOIN administration.cities oc
+                ON oc.city_id = s.origin_city_id
+               AND idx.public_origin_anchor_source IN ('VerifiedLogisticsHub', 'VerifiedCity')
+               AND oc.is_active = true
+               AND oc.is_other_option = false
+               AND oc.verification_status = 'Verified'
+               AND EXISTS (
+                   SELECT 1 FROM administration.regions r
+                   INNER JOIN administration.countries co ON co.country_id = r.country_id
+                   WHERE r.region_id = oc.region_id
+                     AND r.is_active = true AND r.verification_status = 'Verified'
+                     AND co.is_active = true AND co.verification_status = 'Verified'
+               )
+            WHERE idx.public_origin_anchor_source <> 'None'
+              AND COALESCE(btrim(s.snapshot_payload->'origin'->>'customCityName'), '') = ''
+              AND (
+                  (oh.hub_id IS NOT NULL
+                   AND oh.center_latitude::double precision BETWEEN {minLat} AND {maxLat}
+                   AND oh.center_longitude::double precision BETWEEN {minLng} AND {maxLng})
+                  OR
+                  (oh.hub_id IS NULL
+                   AND oc.city_id IS NOT NULL
+                   AND oc.center_latitude::double precision BETWEEN {minLat} AND {maxLat}
+                   AND oc.center_longitude::double precision BETWEEN {minLng} AND {maxLng})
+              )
+            """);
+
     private IQueryable<Guid> QueryCyclesWithinLivePublicRadius(double nearLat, double nearLng, double radiusMeters) =>
         db.Database.SqlQuery<Guid>($"""
             SELECT idx.publishing_cycle_id AS "Value"
@@ -687,7 +797,11 @@ internal sealed class PostGisMarketplaceSearchQuery(
                         2
                     )
                     ELSE NULL
-                END AS effective_estimated_distance_km
+                END AS effective_estimated_distance_km,
+                eff_o.lat AS effective_origin_latitude,
+                eff_o.lng AS effective_origin_longitude,
+                eff_d.lat AS effective_destination_latitude,
+                eff_d.lng AS effective_destination_longitude
             FROM marketplace.load_publishing_snapshots s
             LEFT JOIN marketplace.load_public_search_index idx
                 ON idx.publishing_cycle_id = s.publishing_cycle_id

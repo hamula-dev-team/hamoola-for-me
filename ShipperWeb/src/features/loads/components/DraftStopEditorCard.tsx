@@ -1,7 +1,7 @@
-import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { type KeyboardEvent as ReactKeyboardEvent, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import {
   isEditableTarget,
   matchesShortcut,
@@ -14,7 +14,10 @@ import type { ShipperCatalogBundle } from '../types/loads.types.ts';
 import { formatHubKindLabel } from '../utils/draftFormatting.ts';
 import { FullscreenStopMapModal } from './FullscreenStopMapModal.tsx';
 import { StopLocationFields } from './StopLocationFields.tsx';
-import { StopPinMapCanvas } from './StopPinMapCanvas.tsx';
+import {
+  type PublicAnchorPreview,
+  StopPinMapCanvas,
+} from './StopPinMapCanvas.tsx';
 
 export interface DraftStopEditorCardProps {
   index: number;
@@ -42,8 +45,12 @@ export function DraftStopEditorCard({
   const [mapStyleMode, setMapStyleMode] =
     useState<ShipperMapStyleMode>('streets');
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [showCustomCity, setShowCustomCity] = useState(
     Boolean(stop.customCityName),
+  );
+  const [showAdminFields, setShowAdminFields] = useState(
+    Boolean(!stop.latitude && !stop.longitude && stop.regionId),
   );
   const [showExtraDetails, setShowExtraDetails] = useState(
     Boolean(stop.addressLine || stop.contactName || stop.contactPhone),
@@ -83,6 +90,24 @@ export function DraftStopEditorCard({
       event.preventDefault();
       setMapStyleMode((prev) => (prev === 'streets' ? 'satellite' : 'streets'));
     }
+  };
+
+  const handleLocateMe = () => {
+    if (readOnly || typeof navigator === 'undefined' || !navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        void resolver.handlePinPicked(
+          Number(pos.coords.latitude.toFixed(6)),
+          Number(pos.coords.longitude.toFixed(6)),
+        );
+      },
+      () => {
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
   };
 
   const l1Regions = useMemo(
@@ -136,6 +161,55 @@ export function DraftStopEditorCard({
     [catalogs, scopedRegionIds],
   );
 
+  // Dynamic quick-pick chips from active verified catalog (zero hardcoded IDs).
+  const quickPickItems = useMemo(() => {
+    if (!catalogs) return [] as Array<{ key: string; kind: 'hub' | 'city'; id: string; label: string }>;
+    const hubs = catalogs.geography.logisticsHubs.slice(0, 3).map((hub) => ({
+      key: `hub:${hub.hubId}`,
+      kind: 'hub' as const,
+      id: hub.hubId,
+      label: lang === 'en' ? hub.nameEn : hub.nameAr,
+    }));
+    const cities = catalogs.geography.cities
+      .filter((c) => !c.isOtherOption)
+      .slice(0, 4)
+      .map((city) => ({
+        key: `city:${city.cityId}`,
+        kind: 'city' as const,
+        id: city.cityId,
+        label: lang === 'en' ? city.nameEn : city.nameAr,
+      }));
+    return [...hubs, ...cities];
+  }, [catalogs, lang]);
+
+  // Dual Privacy Preview: solid ExactPin vs dashed public catalog ring.
+  const publicAnchor = useMemo<PublicAnchorPreview | null>(() => {
+    if (!catalogs || stop.customCityName) return null;
+    if (stop.logisticsHubId) {
+      const hub = catalogs.geography.logisticsHubs.find((h) => h.hubId === stop.logisticsHubId);
+      if (hub && Number.isFinite(hub.centerLatitude) && Number.isFinite(hub.centerLongitude)) {
+        return {
+          latitude: hub.centerLatitude,
+          longitude: hub.centerLongitude,
+          radiusKm: 4,
+          label: lang === 'en' ? hub.nameEn : hub.nameAr,
+        };
+      }
+    }
+    if (stop.cityId) {
+      const city = catalogs.geography.cities.find((c) => c.cityId === stop.cityId && !c.isOtherOption);
+      if (city && Number.isFinite(city.centerLatitude) && Number.isFinite(city.centerLongitude)) {
+        return {
+          latitude: city.centerLatitude,
+          longitude: city.centerLongitude,
+          radiusKm: 8,
+          label: lang === 'en' ? city.nameEn : city.nameAr,
+        };
+      }
+    }
+    return null;
+  }, [catalogs, lang, stop.cityId, stop.customCityName, stop.logisticsHubId]);
+
   const regionLabel = resolver.selectedCountry
     ? lang === 'en'
       ? resolver.selectedCountry.primaryRegionLabelEn
@@ -155,10 +229,160 @@ export function DraftStopEditorCard({
       : t('loads:editor.locations.dropoffLabel')
   } (${t('loads:editor.locations.stopOrder', { order: stop.sequenceOrder })})`;
 
+  const resolvedSummaryLabel = useMemo(() => {
+    const parts: string[] = [];
+    if (stop.logisticsHubId && catalogs) {
+      const hub = catalogs.geography.logisticsHubs.find((h) => h.hubId === stop.logisticsHubId);
+      if (hub) parts.push(lang === 'en' ? hub.nameEn : hub.nameAr);
+    }
+    if (stop.cityId && catalogs) {
+      const city = catalogs.geography.cities.find((c) => c.cityId === stop.cityId);
+      if (city) parts.push(lang === 'en' ? city.nameEn : city.nameAr);
+    } else if (stop.customCityName) {
+      parts.push(stop.customCityName);
+    }
+    if (resolver.selectedRegion) {
+      parts.push(lang === 'en' ? resolver.selectedRegion.nameEn : resolver.selectedRegion.nameAr);
+    }
+    return parts.join(' · ');
+  }, [catalogs, lang, resolver.selectedRegion, stop.cityId, stop.customCityName, stop.logisticsHubId]);
+
+  const floatingSearchOverlay = !readOnly ? (
+    <div className="space-y-2">
+      <div className="mx-auto max-w-2xl rounded-[14px] border border-line bg-surface/95 p-1.5 shadow-lg backdrop-blur-sm">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <AppIcon
+              name="search"
+              size="sm"
+              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted"
+            />
+            <input
+              type="search"
+              value={resolver.searchQuery}
+              onChange={(e) => resolver.setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  void resolver.handleSearchSubmit();
+                }
+              }}
+              placeholder={t('loads:editor.locations.searchPlaceholder')}
+              className="h-10 w-full rounded-[10px] bg-transparent pe-3 ps-9 text-[13px] font-medium text-ink outline-none placeholder:text-ink-muted"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => void resolver.handleSearchSubmit()}
+            disabled={resolver.searchingExternal || resolver.searchQuery.trim().length < 2}
+            className="shipper-btn-press inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-4 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
+          >
+            <AppIcon name="search" size="xs" />
+            <span>{t('loads:editor.locations.searchBtn')}</span>
+          </button>
+        </div>
+
+        {hasDropdownMatches && (
+          <div className="mt-1.5 max-h-52 space-y-1 overflow-y-auto border-t border-line-subtle pt-1.5">
+            {resolver.catalogMatches.hubs.map(({ hub, regionName }) => (
+              <button
+                key={hub.hubId}
+                type="button"
+                onClick={() => resolver.applyCatalogHub(hub.hubId)}
+                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-start text-[12.5px] font-semibold text-ink hover:bg-primary-soft"
+              >
+                <span className="truncate">
+                  {lang === 'en' ? hub.nameEn : hub.nameAr}
+                  {regionName ? (
+                    <span className="ms-1.5 text-[11.5px] font-normal text-ink-muted">
+                      · {regionName}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="shrink-0 rounded-full bg-copper-soft px-2 py-0.5 text-[11px] font-bold text-copper-accent">
+                  {formatHubKindLabel(hub.hubKind, t)}
+                </span>
+              </button>
+            ))}
+            {resolver.catalogMatches.cities.map(({ city, regionName }) => (
+              <button
+                key={city.cityId}
+                type="button"
+                onClick={() => resolver.applyCatalogCity(city.cityId)}
+                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-start text-[12.5px] font-semibold text-ink hover:bg-primary-soft"
+              >
+                <span className="truncate">
+                  {lang === 'en' ? city.nameEn : city.nameAr}
+                  {regionName ? (
+                    <span className="ms-1.5 text-[11.5px] font-normal text-ink-muted">
+                      · {regionName}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="shrink-0 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold text-primary-text">
+                  {t('loads:editor.locations.verifiedCityTag')}
+                </span>
+              </button>
+            ))}
+            {resolver.externalResults.map((ext) => (
+              <button
+                key={ext.id}
+                type="button"
+                onClick={() => {
+                  resolver.setExternalResults([]);
+                  void resolver.handlePinPicked(
+                    ext.latitude,
+                    ext.longitude,
+                    ext.label.split(',')[0]?.trim(),
+                  );
+                }}
+                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-start text-[12px] text-ink-secondary hover:bg-surface-subtle"
+              >
+                <span className="truncate">{ext.label}</span>
+                <AppIcon name="mapPin" size="xs" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Dynamic Catalog Quick-Pick Chips (single-row scrollable to avoid covering map) */}
+      {!hasDropdownMatches && quickPickItems.length > 0 && (
+        <div className="mx-auto flex max-w-3xl flex-nowrap items-center justify-center gap-1.5 overflow-x-auto pb-0.5">
+          {quickPickItems.map((chip) => {
+            const active =
+              (chip.kind === 'hub' && stop.logisticsHubId === chip.id) ||
+              (chip.kind === 'city' && stop.cityId === chip.id && !stop.logisticsHubId);
+            return (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() =>
+                  chip.kind === 'hub'
+                    ? resolver.applyCatalogHub(chip.id)
+                    : resolver.applyCatalogCity(chip.id)
+                }
+                className={`shipper-btn-press inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[11.5px] font-bold shadow-xs backdrop-blur-xs transition ${
+                  active
+                    ? 'border-primary bg-primary text-on-accent'
+                    : 'border-line bg-surface/92 text-ink hover:border-primary hover:text-primary-text'
+                }`}
+              >
+                <AppIcon name={chip.kind === 'hub' ? 'building' : 'mapPin'} size="xs" />
+                <span>{chip.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  ) : undefined;
+
   return (
-    <section className="shipper-surface-card rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle pb-3">
-        <div className="flex items-center gap-2.5">
+    <section className="shipper-surface-card space-y-4 rounded-[16px] border border-line-subtle bg-surface p-4 sm:p-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle pb-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span
             className={`inline-flex h-8 w-8 items-center justify-center rounded-[10px] text-[13px] font-bold ${
               stop.locationType === 'Pickup'
@@ -168,7 +392,12 @@ export function DraftStopEditorCard({
           >
             {index + 1}
           </span>
-          <h3 className="text-[15px] font-bold text-ink">{stopHeading}</h3>
+          <div>
+            <h3 className="text-[15px] font-bold text-ink">{stopHeading}</h3>
+            {resolvedSummaryLabel && (
+              <p className="text-[12px] font-medium text-ink-muted">{resolvedSummaryLabel}</p>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -201,164 +430,161 @@ export function DraftStopEditorCard({
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-12">
-        {/* Map & Smart Search Column */}
-        <div
-          data-shortcut-map="true"
-          tabIndex={0}
-          onKeyDown={handleInlineMapKeyDown}
-          className="space-y-2.5 rounded-[12px] outline-none focus-visible:ring-2 focus-visible:ring-primary/20 lg:col-span-5"
-        >
-          {!readOnly && (
-            <div className="space-y-2">
-              <p className="text-[12px] font-semibold text-ink-muted">
-                {t('loads:editor.locations.mapHint')}
-              </p>
-              <div className="flex gap-2">
-                <input
-                  type="search"
-                  value={resolver.searchQuery}
-                  onChange={(e) => resolver.setSearchQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.nativeEvent.isComposing) {
-                      e.preventDefault();
-                      void resolver.handleSearchSubmit();
-                    }
-                  }}
-                  placeholder={t('loads:editor.locations.searchPlaceholder')}
-                  className="shipper-input px-3 text-[13px]"
-                />
-                <button
-                  type="button"
-                  onClick={() => void resolver.handleSearchSubmit()}
-                  disabled={
-                    resolver.searchingExternal ||
-                    resolver.searchQuery.trim().length < 2
-                  }
-                  className="shipper-btn-press inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[12px] bg-primary px-3.5 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
-                >
-                  <AppIcon name="search" size="xs" />
-                  <span>{t('loads:editor.locations.searchBtn')}</span>
-                </button>
-              </div>
+      {/* Map-First Full-Width Hero Canvas */}
+      <div
+        data-shortcut-map="true"
+        tabIndex={0}
+        onKeyDown={handleInlineMapKeyDown}
+        className="space-y-2.5 outline-none focus-visible:ring-2 focus-visible:ring-primary/20 rounded-[14px]"
+      >
+        <StopPinMapCanvas
+          latitude={stop.latitude}
+          longitude={stop.longitude}
+          publicAnchor={publicAnchor}
+          readOnly={readOnly}
+          mapStyleMode={mapStyleMode}
+          onChangeStyleMode={setMapStyleMode}
+          onPickPin={(lat, lng) => void resolver.handlePinPicked(lat, lng)}
+          onOpenFullscreen={() => setFullscreenOpen(true)}
+          onLocateMe={handleLocateMe}
+          locating={locating}
+          heightClassName="h-[340px] sm:h-[400px]"
+          topOverlay={floatingSearchOverlay}
+        />
 
-              {(resolver.catalogMatches.hubs.length > 0 ||
-                resolver.catalogMatches.cities.length > 0 ||
-                resolver.externalResults.length > 0) && (
-                <div className="max-h-48 space-y-1 overflow-y-auto rounded-[12px] border border-line bg-surface p-1.5 shadow-md">
-                  {resolver.catalogMatches.hubs.map(({ hub, regionName }) => (
-                    <button
-                      key={hub.hubId}
-                      type="button"
-                      onClick={() => resolver.applyCatalogHub(hub.hubId)}
-                      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-start text-[12.5px] font-semibold text-ink hover:bg-primary-soft"
-                    >
-                      <span className="truncate">
-                        {lang === 'en' ? hub.nameEn : hub.nameAr}
-                        {regionName ? (
-                          <span className="ms-1.5 text-[11.5px] font-normal text-ink-muted">
-                            · {regionName}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="shrink-0 rounded-full bg-copper-soft px-2 py-0.5 text-[11px] font-bold text-copper-accent">
-                        {formatHubKindLabel(hub.hubKind, t)}
-                      </span>
-                    </button>
-                  ))}
-                  {resolver.catalogMatches.cities.map(({ city, regionName }) => (
-                    <button
-                      key={city.cityId}
-                      type="button"
-                      onClick={() => resolver.applyCatalogCity(city.cityId)}
-                      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-start text-[12.5px] font-semibold text-ink hover:bg-primary-soft"
-                    >
-                      <span className="truncate">
-                        {lang === 'en' ? city.nameEn : city.nameAr}
-                        {regionName ? (
-                          <span className="ms-1.5 text-[11.5px] font-normal text-ink-muted">
-                            · {regionName}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="shrink-0 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold text-primary-text">
-                        {t('loads:editor.locations.verifiedCityTag')}
-                      </span>
-                    </button>
-                  ))}
-                  {resolver.externalResults.map((ext) => (
-                    <button
-                      key={ext.id}
-                      type="button"
-                      onClick={() => {
-                        resolver.setExternalResults([]);
-                        void resolver.handlePinPicked(
-                          ext.latitude,
-                          ext.longitude,
-                          ext.label.split(',')[0]?.trim(),
-                        );
-                      }}
-                      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-start text-[12px] text-ink-secondary hover:bg-surface-subtle"
-                    >
-                      <span className="truncate">{ext.label}</span>
-                      <AppIcon name="mapPin" size="xs" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          <StopPinMapCanvas
-            latitude={stop.latitude}
-            longitude={stop.longitude}
-            readOnly={readOnly}
-            mapStyleMode={mapStyleMode}
-            onChangeStyleMode={setMapStyleMode}
-            onPickPin={(lat, lng) => void resolver.handlePinPicked(lat, lng)}
-            onOpenFullscreen={() => setFullscreenOpen(true)}
-          />
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {resolver.resolvingPin && (
-              <span className="text-[12px] font-semibold text-primary-text">
+        {/* Dual Privacy Legend & Pin Status */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-line-subtle bg-surface-subtle px-3.5 py-2.5 text-[12px]">
+          <div className="flex flex-wrap items-center gap-3">
+            {resolver.resolvingPin ? (
+              <span className="font-semibold text-primary-text">
                 {t('loads:editor.locations.resolvingPin')}
               </span>
-            )}
-            {!resolver.resolvingPin && resolver.resolvedInfo?.matchedInCatalog && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-[11.5px] font-bold text-success-strong">
-                <AppIcon name="check" size="xs" />
-                <span>{t('loads:editor.locations.resolvedBadge')}</span>
+            ) : stop.latitude !== null && stop.longitude !== null ? (
+              <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                <span className="inline-block h-2.5 w-2.5 rounded-full bg-primary" aria-hidden="true" />
+                <span>{t('loads:editor.locations.exactPinPrivateLegend')}</span>
+                <span dir="ltr" className="ms-1 font-mono text-[11px] text-ink-muted tabular-nums">
+                  ({stop.latitude.toFixed(4)}, {stop.longitude.toFixed(4)})
+                </span>
+              </span>
+            ) : (
+              <span className="font-medium text-ink-muted">
+                {t('loads:editor.locations.mapHint')}
               </span>
             )}
-            {stop.latitude !== null && stop.longitude !== null && (
-              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-ink-muted">
+
+            {publicAnchor && (
+              <span className="inline-flex items-center gap-1.5 font-semibold text-primary-text">
+                <span
+                  className="inline-block h-3 w-3 rounded-full border-2 border-dashed border-primary bg-primary/15"
+                  aria-hidden="true"
+                />
                 <span>
-                  {stop.coordinatePrecision === 'ExactPin'
-                    ? t('loads:editor.locations.pinConfirmed')
-                    : t('loads:editor.locations.verifiedCityTag')}
-                </span>
-                <span dir="ltr" className="tabular-nums">
-                  {stop.latitude.toFixed(5)}, {stop.longitude.toFixed(5)}
+                  {t('loads:editor.locations.publicRingLegend', { label: publicAnchor.label })}
                 </span>
               </span>
             )}
           </div>
 
-          {resolver.outsideWarning && (
-            <div
-              role="status"
-              className="rounded-[12px] border border-warning-border bg-notice-soft p-2.5 text-[12px] font-semibold text-notice-strong"
-            >
-              {stop.latitude !== null && stop.longitude !== null
-                ? t('loads:editor.locations.exactPinUnlinkedNotice')
-                : t('loads:editor.locations.outsideScopeWarning')}
-            </div>
+          {!resolver.resolvingPin && resolver.resolvedInfo?.matchedInCatalog && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-[11px] font-bold text-success-strong">
+              <AppIcon name="check" size="xs" />
+              <span>{t('loads:editor.locations.resolvedBadge')}</span>
+            </span>
           )}
         </div>
 
-        {/* Structured Geography & Operational Details */}
-        <div className="space-y-3.5 lg:col-span-7">
+        {resolver.outsideWarning && (
+          <div
+            role="status"
+            className="rounded-[12px] border border-warning-border bg-notice-soft p-2.5 text-[12px] font-semibold text-notice-strong"
+          >
+            {stop.latitude !== null && stop.longitude !== null
+              ? t('loads:editor.locations.exactPinUnlinkedNotice')
+              : t('loads:editor.locations.outsideScopeWarning')}
+          </div>
+        )}
+      </div>
+
+      {/* Core Site & Landmark Fields */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label
+            htmlFor={`${uid}-facility`}
+            className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
+          >
+            {t('loads:editor.locations.facilityName')}
+          </label>
+          <input
+            id={`${uid}-facility`}
+            name={`stop-${index}-facilityName`}
+            type="text"
+            disabled={readOnly}
+            value={stop.facilityName ?? ''}
+            onChange={(e) =>
+              onChange({ ...stop, facilityName: e.target.value || null })
+            }
+            placeholder={t('loads:editor.locations.facilityPlaceholder')}
+            className="shipper-input px-3 text-[13.5px]"
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${uid}-landmark`}
+            className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
+          >
+            {t('loads:editor.locations.landmarkNotes')}
+          </label>
+          <input
+            id={`${uid}-landmark`}
+            name={`stop-${index}-landmarkNotes`}
+            type="text"
+            disabled={readOnly}
+            value={stop.locationLandmarkNotes ?? ''}
+            onChange={(e) =>
+              onChange({
+                ...stop,
+                locationLandmarkNotes: e.target.value || null,
+              })
+            }
+            placeholder={t('loads:editor.locations.landmarkPlaceholder')}
+            className="shipper-input px-3 text-[13.5px]"
+          />
+        </div>
+      </div>
+
+      {/* Collapsible Auto-Filled Administrative Fields & Contacts */}
+      <div className="flex flex-wrap items-center gap-4 border-t border-line-subtle pt-3">
+        <button
+          type="button"
+          onClick={() => setShowAdminFields((v) => !v)}
+          className="inline-flex cursor-pointer items-center gap-1.5 text-[12.5px] font-bold text-ink-secondary hover:text-primary-text"
+        >
+          <AppIcon
+            name="chevronDown"
+            size="xs"
+            className={`transition-transform ${showAdminFields ? 'rotate-180' : ''}`}
+          />
+          <span>{t('loads:editor.locations.adminFieldsToggle')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowExtraDetails((v) => !v)}
+          className="inline-flex cursor-pointer items-center gap-1.5 text-[12.5px] font-bold text-ink-secondary hover:text-primary-text"
+        >
+          <AppIcon
+            name="chevronDown"
+            size="xs"
+            className={`transition-transform ${showExtraDetails ? 'rotate-180' : ''}`}
+          />
+          <span>{t('loads:editor.locations.detailsToggle')}</span>
+        </button>
+      </div>
+
+      {showAdminFields && (
+        <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5">
           <StopLocationFields
             uid={uid}
             stopIndex={index}
@@ -383,132 +609,68 @@ export function DraftStopEditorCard({
             onSelectHub={resolver.applyCatalogHub}
             onClearOutsideWarning={() => resolver.setOutsideWarning(false)}
           />
+        </div>
+      )}
 
-          {/* Core Site & Landmark Fields */}
-          <div className="grid gap-3 border-t border-line-subtle pt-3 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor={`${uid}-facility`}
-                className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
-              >
-                {t('loads:editor.locations.facilityName')}
-              </label>
-              <input
-                id={`${uid}-facility`}
-                name={`stop-${index}-facilityName`}
-                type="text"
-                disabled={readOnly}
-                value={stop.facilityName ?? ''}
-                onChange={(e) =>
-                  onChange({ ...stop, facilityName: e.target.value || null })
-                }
-                placeholder={t('loads:editor.locations.facilityPlaceholder')}
-                className="shipper-input px-3 text-[13.5px]"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${uid}-landmark`}
-                className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
-              >
-                {t('loads:editor.locations.landmarkNotes')}
-              </label>
-              <input
-                id={`${uid}-landmark`}
-                name={`stop-${index}-landmarkNotes`}
-                type="text"
-                disabled={readOnly}
-                value={stop.locationLandmarkNotes ?? ''}
-                onChange={(e) =>
-                  onChange({
-                    ...stop,
-                    locationLandmarkNotes: e.target.value || null,
-                  })
-                }
-                placeholder={t('loads:editor.locations.landmarkPlaceholder')}
-                className="shipper-input px-3 text-[13.5px]"
-              />
-            </div>
-          </div>
-
-          {/* Collapsible Access & Contact Details */}
+      {showExtraDetails && (
+        <div className="grid gap-3 rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5 sm:grid-cols-3">
           <div>
-            <button
-              type="button"
-              onClick={() => setShowExtraDetails((v) => !v)}
-              className="inline-flex cursor-pointer items-center gap-1.5 text-[12.5px] font-semibold text-ink-secondary hover:text-primary-text"
+            <label
+              htmlFor={`${uid}-address`}
+              className="mb-1 block text-[12px] font-bold text-ink-secondary"
             >
-              <AppIcon
-                name="chevronDown"
-                size="xs"
-                className={`transition-transform ${showExtraDetails ? 'rotate-180' : ''}`}
-              />
-              <span>{t('loads:editor.locations.detailsToggle')}</span>
-            </button>
-
-            {showExtraDetails && (
-              <div className="mt-2.5 grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label
-                    htmlFor={`${uid}-address`}
-                    className="mb-1 block text-[12px] font-bold text-ink-secondary"
-                  >
-                    {t('loads:editor.locations.addressLine')}
-                  </label>
-                  <input
-                    id={`${uid}-address`}
-                    type="text"
-                    disabled={readOnly}
-                    value={stop.addressLine ?? ''}
-                    onChange={(e) =>
-                      onChange({ ...stop, addressLine: e.target.value || null })
-                    }
-                    className="shipper-input px-3 text-[13px]"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor={`${uid}-contact-name`}
-                    className="mb-1 block text-[12px] font-bold text-ink-secondary"
-                  >
-                    {t('loads:editor.locations.contactName')}
-                  </label>
-                  <input
-                    id={`${uid}-contact-name`}
-                    type="text"
-                    disabled={readOnly}
-                    value={stop.contactName ?? ''}
-                    onChange={(e) =>
-                      onChange({ ...stop, contactName: e.target.value || null })
-                    }
-                    className="shipper-input px-3 text-[13px]"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor={`${uid}-contact-phone`}
-                    className="mb-1 block text-[12px] font-bold text-ink-secondary"
-                  >
-                    {t('loads:editor.locations.contactPhone')}
-                  </label>
-                  <input
-                    id={`${uid}-contact-phone`}
-                    type="tel"
-                    dir="ltr"
-                    disabled={readOnly}
-                    value={stop.contactPhone ?? ''}
-                    onChange={(e) =>
-                      onChange({ ...stop, contactPhone: e.target.value || null })
-                    }
-                    className="shipper-input px-3 text-[13px]"
-                  />
-                </div>
-              </div>
-            )}
+              {t('loads:editor.locations.addressLine')}
+            </label>
+            <input
+              id={`${uid}-address`}
+              type="text"
+              disabled={readOnly}
+              value={stop.addressLine ?? ''}
+              onChange={(e) =>
+                onChange({ ...stop, addressLine: e.target.value || null })
+              }
+              className="shipper-input px-3 text-[13px]"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor={`${uid}-contact-name`}
+              className="mb-1 block text-[12px] font-bold text-ink-secondary"
+            >
+              {t('loads:editor.locations.contactName')}
+            </label>
+            <input
+              id={`${uid}-contact-name`}
+              type="text"
+              disabled={readOnly}
+              value={stop.contactName ?? ''}
+              onChange={(e) =>
+                onChange({ ...stop, contactName: e.target.value || null })
+              }
+              className="shipper-input px-3 text-[13px]"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor={`${uid}-contact-phone`}
+              className="mb-1 block text-[12px] font-bold text-ink-secondary"
+            >
+              {t('loads:editor.locations.contactPhone')}
+            </label>
+            <input
+              id={`${uid}-contact-phone`}
+              type="tel"
+              dir="ltr"
+              disabled={readOnly}
+              value={stop.contactPhone ?? ''}
+              onChange={(e) =>
+                onChange({ ...stop, contactPhone: e.target.value || null })
+              }
+              className="shipper-input px-3 text-[13px]"
+            />
           </div>
         </div>
-      </div>
+      )}
 
       <FullscreenStopMapModal
         open={fullscreenOpen}

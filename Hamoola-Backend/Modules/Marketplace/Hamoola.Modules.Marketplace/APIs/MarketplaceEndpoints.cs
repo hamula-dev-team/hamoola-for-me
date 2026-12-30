@@ -41,6 +41,12 @@ internal static class MarketplaceEndpoints
             string? pricingMode,
             string? pickupDate,
             string? locationVisibility,
+            decimal? minLat,
+            decimal? maxLat,
+            decimal? minLng,
+            decimal? maxLng,
+            bool? hasPhotos,
+            string? sortBy,
             int? page,
             int? pageSize,
             MarketplaceSearchService svc,
@@ -95,7 +101,13 @@ internal static class MarketplaceEndpoints
                 LocationVisibility: locationVisibility,
                 CargoCategoryId: cargoCategoryId,
                 PublicLoadNumber: publicLoadNumber,
-                EitherEndCityId: eitherEndCityId);
+                EitherEndCityId: eitherEndCityId,
+                MinLat: minLat,
+                MaxLat: maxLat,
+                MinLng: minLng,
+                MaxLng: maxLng,
+                HasPhotos: hasPhotos,
+                SortBy: sortBy);
 
             var result = await svc.SearchAsync(filters, ct);
             if (!result.IsSuccess)

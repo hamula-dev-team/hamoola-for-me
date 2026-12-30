@@ -210,4 +210,13 @@
   <data name="Marketplace.Search.RawCoordinatesDisabled" xml:space="preserve">
     <value>لا يُقبل البحث بإحداثيات جغرافية يدوية في السوق العام؛ يُرجى اختيار مدينة معتمدة من القائمة مع نطاق البحث بالكيلومتر.</value>
   </data>
+  <data name="Marketplace.Search.InvalidBoundingBox" xml:space="preserve">
+    <value>نطاق الخريطة المحدد غير صالح أو ضيق جداً؛ يُرجى توسيع عرض الخريطة والمحاولة مرة أخرى.</value>
+  </data>
+  <data name="Marketplace.Search.InvalidSortBy" xml:space="preserve">
+    <value>خيار الترتيب غير صالح. القيم المسموحة: newest أو pickupSoon أو pricePerKm.</value>
+  </data>
+  <data name="Marketplace.Awards.RevealNotAllowed" xml:space="preserve">
+    <value>الموقع الدقيق وبيانات التواصل لا تُكشف إلا للأطراف المخولة عند حالة الترسية الممولة بأجرة النقل المحجوزة.</value>
+  </data>
 </root>

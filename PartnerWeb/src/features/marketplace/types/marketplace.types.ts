@@ -16,6 +16,14 @@ export type BidStatus =
   | 'Expired'
   | 'ExpiredOrClosed';
 
+export type MarketplaceSortBy = 'newest' | 'pickupSoon' | 'pricePerKm';
+
+export interface MarketplacePublicAnchorDto {
+  lat: number;
+  lng: number;
+  source: string;
+}
+
 export interface MarketplaceSearchFilters {
   originRegionId?: string;
   originCityId?: string;
@@ -28,6 +36,12 @@ export interface MarketplaceSearchFilters {
   eitherEndCityId?: string;
   radiusCityId?: string;
   radiusKm?: number;
+  minLat?: number;
+  maxLat?: number;
+  minLng?: number;
+  maxLng?: number;
+  hasPhotos?: boolean;
+  sortBy?: MarketplaceSortBy;
   currency?: string;
   cargoCategoryId?: string;
   publicLoadNumber?: string;
@@ -95,6 +109,51 @@ export interface MarketplaceLoadSummaryDto {
   instantBookBlockedForReview?: boolean;
   instantBookBlockReasonCode?: string | null;
   itemSummaries?: MarketplacePublicItemSummary[];
+  originIsPrivateLocation?: boolean;
+  destinationIsPrivateLocation?: boolean;
+  originAnchorSource?: string;
+  destinationAnchorSource?: string;
+  originPublicAnchor?: MarketplacePublicAnchorDto | null;
+  destinationPublicAnchor?: MarketplacePublicAnchorDto | null;
+}
+
+export interface LoadAttachmentDto {
+  attachmentId: string;
+  attachmentCategory: 'CargoPhoto' | 'SupportingDocument' | string;
+  documentTypeId?: string | null;
+  customDocumentTypeName?: string | null;
+  displayOrder: number;
+  originalFileName: string;
+  mimeType: string;
+  fileExtension: string;
+  fileSizeBytes: number;
+  uploadStatus: string;
+  scanStatus: string;
+  createdAtUtc: string;
+  contentUrl: string;
+}
+
+export interface OperationalStopLocationDto {
+  locationType: 'Pickup' | 'Dropoff' | string;
+  sequenceOrder: number;
+  facilityName?: string | null;
+  addressLine?: string | null;
+  locationLandmarkNotes?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  coordinatePrecision?: string | null;
+  contactName?: string | null;
+  contactPhone?: string | null;
+  windowStartUtc?: string | null;
+  windowEndUtc?: string | null;
+}
+
+export interface OperationalLocationRevealDto {
+  awardId: string;
+  loadId: string;
+  awardStatus: string;
+  revealedAtUtc: string;
+  stops: OperationalStopLocationDto[];
 }
 
 export interface MarketplacePublicCargoItemType {

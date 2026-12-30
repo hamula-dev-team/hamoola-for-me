@@ -15,7 +15,9 @@ internal sealed record MarketplacePublicSource(
     decimal? RequiredTempMinC = null, decimal? RequiredTempMaxC = null,
     string? TempControlMode = null, bool RequiresSpecialPermit = false,
     int CycleVersion = 1, decimal? EstimatedDistanceKm = null, int? EstimatedDurationMinutes = null,
-    string OriginAnchorSource = "None", string DestinationAnchorSource = "None");
+    string OriginAnchorSource = "None", string DestinationAnchorSource = "None",
+    decimal? OriginPublicLatitude = null, decimal? OriginPublicLongitude = null,
+    decimal? DestinationPublicLatitude = null, decimal? DestinationPublicLongitude = null);
 
 internal sealed record PublicStopReference(int SequenceOrder, string LocationType, Guid? RegionId, Guid? CityId, Guid? HubId);
 internal sealed record PublicHandlingReference(Guid RequirementId, bool IsMandatory);
@@ -187,7 +189,13 @@ internal static class MarketplacePublicProjection
                 OriginIsPrivateLocation: originIsPrivateLocation,
                 DestinationIsPrivateLocation: destIsPrivateLocation,
                 OriginAnchorSource: originIsPrivateLocation ? "None" : s.OriginAnchorSource,
-                DestinationAnchorSource: destIsPrivateLocation ? "None" : s.DestinationAnchorSource);
+                DestinationAnchorSource: destIsPrivateLocation ? "None" : s.DestinationAnchorSource,
+                OriginPublicAnchor: !originIsPrivateLocation && s.OriginPublicLatitude.HasValue && s.OriginPublicLongitude.HasValue
+                    ? new MarketplacePublicAnchorDto(s.OriginPublicLatitude.Value, s.OriginPublicLongitude.Value, s.OriginAnchorSource)
+                    : null,
+                DestinationPublicAnchor: !destIsPrivateLocation && s.DestinationPublicLatitude.HasValue && s.DestinationPublicLongitude.HasValue
+                    ? new MarketplacePublicAnchorDto(s.DestinationPublicLatitude.Value, s.DestinationPublicLongitude.Value, s.DestinationAnchorSource)
+                    : null);
         }).ToArray();
     }
 

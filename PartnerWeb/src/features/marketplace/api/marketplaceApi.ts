@@ -6,13 +6,16 @@ import {
 import type {
   BidDto,
   InstantBookRequest,
+  LoadAttachmentDto,
   LoadAwardDto,
   LoadDisputeDto,
   LoadReversalRequestDto,
   MarketplaceLoadSummaryDto,
   MarketplaceSearchFilters,
   MarketplaceSearchResult,
+  MarketplaceSortBy,
   OpenDisputeRequest,
+  OperationalLocationRevealDto,
   ReviseBidRequest,
   SubmitBidRequest,
   SubmitReversalRequest,
@@ -60,6 +63,20 @@ export function serializeMarketplaceSearchFilters(
   if (filters.trailerTypeId) params.set('trailerTypeId', filters.trailerTypeId);
   if (filters.pricingMode) params.set('pricingMode', filters.pricingMode);
   if (filters.pickupDate) params.set('pickupDate', filters.pickupDate);
+  if (typeof filters.minLat === 'number' && Number.isFinite(filters.minLat)) {
+    params.set('minLat', String(filters.minLat));
+  }
+  if (typeof filters.maxLat === 'number' && Number.isFinite(filters.maxLat)) {
+    params.set('maxLat', String(filters.maxLat));
+  }
+  if (typeof filters.minLng === 'number' && Number.isFinite(filters.minLng)) {
+    params.set('minLng', String(filters.minLng));
+  }
+  if (typeof filters.maxLng === 'number' && Number.isFinite(filters.maxLng)) {
+    params.set('maxLng', String(filters.maxLng));
+  }
+  if (filters.hasPhotos === true) params.set('hasPhotos', 'true');
+  if (filters.sortBy && filters.sortBy !== 'newest') params.set('sortBy', filters.sortBy);
   if (typeof filters.page === 'number' && filters.page > 1) {
     params.set('page', String(filters.page));
   }
@@ -100,6 +117,12 @@ export function parseMarketplaceSearchFilters(query: string): MarketplaceSearchF
     trailerTypeId: readText('trailerTypeId'),
     pricingMode: readText('pricingMode') as MarketplaceSearchFilters['pricingMode'],
     pickupDate: readText('pickupDate'),
+    minLat: readNumber('minLat'),
+    maxLat: readNumber('maxLat'),
+    minLng: readNumber('minLng'),
+    maxLng: readNumber('maxLng'),
+    hasPhotos: params.get('hasPhotos') === 'true' ? true : undefined,
+    sortBy: (readText('sortBy') as MarketplaceSortBy | undefined) ?? undefined,
     page: Math.max(1, Math.floor(readNumber('page') ?? 1)),
     pageSize: Math.min(100, Math.max(1, Math.floor(readNumber('pageSize') ?? 20))),
   };
@@ -277,6 +300,33 @@ export async function openAwardDispute(
       body: JSON.stringify(request),
       signal,
     },
+    actor,
+  );
+}
+
+/** Lists visible attachments for a load (Clean CargoPhoto pre-award; Clean SupportingDocument post-ActiveEscrowFunded). */
+export async function listLoadAttachments(
+  loadId: string,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<LoadAttachmentDto[]> {
+  const data = await requestPartnerApi<LoadAttachmentDto[]>(
+    `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}/attachments`,
+    { method: 'GET', signal },
+    actor,
+  );
+  return Array.isArray(data) ? data : [];
+}
+
+/** Reveals exact operational stop coordinates & contacts exclusively for ActiveEscrowFunded award parties. */
+export async function getAwardOperationalLocations(
+  awardId: string,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<OperationalLocationRevealDto> {
+  return await requestPartnerApi<OperationalLocationRevealDto>(
+    `/api/v1/marketplace/awards/${encodeURIComponent(awardId)}/operational-locations`,
+    { method: 'GET', signal },
     actor,
   );
 }

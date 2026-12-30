@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Hamoola.BuildingBlocks.Contracts;
 using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Identity;
@@ -43,7 +44,13 @@ public sealed record MarketplaceSearchFilters(
     string? LocationVisibility = null,
     Guid? CargoCategoryId = null,
     string? PublicLoadNumber = null,
-    Guid? EitherEndCityId = null);
+    Guid? EitherEndCityId = null,
+    decimal? MinLat = null,
+    decimal? MaxLat = null,
+    decimal? MinLng = null,
+    decimal? MaxLng = null,
+    bool? HasPhotos = null,
+    string? SortBy = null);
 
 public sealed record MarketplacePublicHandlingRequirementDto(
     Guid RequirementId,
@@ -70,6 +77,11 @@ public sealed record MarketplacePublicItemSummaryDto(
     bool IsStackable,
     bool RequiresSpecialHandlingNotice,
     bool IsRestrictedOrHazardous);
+
+public sealed record MarketplacePublicAnchorDto(
+    decimal Lat,
+    decimal Lng,
+    string Source);
 
 public sealed record MarketplaceLoadSummaryDto(
     Guid PublishingCycleId,
@@ -129,7 +141,11 @@ public sealed record MarketplaceLoadSummaryDto(
     bool OriginIsPrivateLocation = false,
     bool DestinationIsPrivateLocation = false,
     string OriginAnchorSource = "None",
-    string DestinationAnchorSource = "None");
+    string DestinationAnchorSource = "None",
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    MarketplacePublicAnchorDto? OriginPublicAnchor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    MarketplacePublicAnchorDto? DestinationPublicAnchor = null);
 
 /// <summary>Public route information resolved from verified catalog entries only.</summary>
 public sealed record MarketplacePublicStopDto(int SequenceOrder, string LocationType, string DisplayAr, string DisplayEn);
@@ -146,6 +162,7 @@ internal sealed class MarketplaceSearchService(
     private static readonly string[] IndependentDriverAudiences = ["AllProviders", "IndependentDriversOnly"];
     private static readonly string[] TransportPartnerAudiences = ["AllProviders", "TransportPartnersOnly"];
     private static readonly decimal[] SupportedRadiusKm = [25m, 50m, 100m, 250m, 500m];
+    private const decimal MinBboxSpanDegrees = 0.05m;
 
     public async Task<Result<(IReadOnlyList<MarketplaceLoadSummaryDto> Items, MarketplaceSearchPaginationMeta Meta)>> SearchAsync(
         MarketplaceSearchFilters filters,
@@ -182,6 +199,60 @@ internal sealed class MarketplaceSearchService(
         {
             return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
                 new DomainError("Marketplace.Search.InvalidLocationVisibility", ErrorKind.Validation));
+        }
+
+        var normalizedSortBy = NormalizeSortBy(filters.SortBy);
+        if (normalizedSortBy is null)
+        {
+            return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
+                new DomainError("Marketplace.Search.InvalidSortBy", ErrorKind.Validation));
+        }
+
+        filters = filters with { SortBy = normalizedSortBy };
+
+        var hasAnyBbox = filters.MinLat.HasValue || filters.MaxLat.HasValue || filters.MinLng.HasValue || filters.MaxLng.HasValue;
+        if (hasAnyBbox)
+        {
+            if (string.Equals(normalizedLocationVisibility, "PrivateOnly", StringComparison.Ordinal))
+            {
+                filters = filters with { MinLat = null, MaxLat = null, MinLng = null, MaxLng = null };
+            }
+            else
+            {
+                if (!(searchOptions?.Value.EnableRadiusSearch ?? true))
+                {
+                    return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
+                        new DomainError("Marketplace.Search.RadiusSearchDisabled", ErrorKind.ServiceUnavailable));
+                }
+
+                if (!filters.MinLat.HasValue || !filters.MaxLat.HasValue || !filters.MinLng.HasValue || !filters.MaxLng.HasValue)
+                {
+                    return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
+                        new DomainError("Marketplace.Search.InvalidBoundingBox", ErrorKind.Validation));
+                }
+
+                var minLat = filters.MinLat.Value;
+                var maxLat = filters.MaxLat.Value;
+                var minLng = filters.MinLng.Value;
+                var maxLng = filters.MaxLng.Value;
+                if (minLat < -90m || maxLat > 90m || minLng < -180m || maxLng > 180m
+                    || minLat >= maxLat || minLng >= maxLng
+                    || (maxLat - minLat) < MinBboxSpanDegrees
+                    || (maxLng - minLng) < MinBboxSpanDegrees)
+                {
+                    return Result<(IReadOnlyList<MarketplaceLoadSummaryDto>, MarketplaceSearchPaginationMeta)>.Failure(
+                        new DomainError("Marketplace.Search.InvalidBoundingBox", ErrorKind.Validation));
+                }
+
+                // Quantize outward to 2 decimal places (~1.1 km) to prevent fine-grained boundary probing.
+                filters = filters with
+                {
+                    MinLat = Math.Max(-90m, Math.Floor(minLat * 100m) / 100m),
+                    MaxLat = Math.Min(90m, Math.Ceiling(maxLat * 100m) / 100m),
+                    MinLng = Math.Max(-180m, Math.Floor(minLng * 100m) / 100m),
+                    MaxLng = Math.Min(180m, Math.Ceiling(maxLng * 100m) / 100m),
+                };
+            }
         }
 
         if (string.Equals(normalizedLocationVisibility, "PrivateOnly", StringComparison.Ordinal))
@@ -279,6 +350,16 @@ internal sealed class MarketplaceSearchService(
         if (string.Equals(trimmed, "All", StringComparison.OrdinalIgnoreCase)) return "All";
         if (string.Equals(trimmed, "PublicOnly", StringComparison.OrdinalIgnoreCase)) return "PublicOnly";
         if (string.Equals(trimmed, "PrivateOnly", StringComparison.OrdinalIgnoreCase)) return "PrivateOnly";
+        return null;
+    }
+
+    private static string? NormalizeSortBy(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "newest";
+        var trimmed = raw.Trim();
+        if (string.Equals(trimmed, "newest", StringComparison.OrdinalIgnoreCase)) return "newest";
+        if (string.Equals(trimmed, "pickupSoon", StringComparison.OrdinalIgnoreCase)) return "pickupSoon";
+        if (string.Equals(trimmed, "pricePerKm", StringComparison.OrdinalIgnoreCase)) return "pricePerKm";
         return null;
     }
 

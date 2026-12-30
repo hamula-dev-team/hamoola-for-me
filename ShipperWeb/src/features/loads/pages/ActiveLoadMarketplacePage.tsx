@@ -20,7 +20,9 @@ import {
   OpenDisputeModal,
   ReversalRequestModal,
 } from '../components/AwardActionModals.tsx';
+import { LoadAttachmentsSection } from '../components/LoadAttachmentsSection.tsx';
 import type {
+  LoadAttachmentDto,
   LoadAwardDto,
   LoadDetailDto,
   OwnerMarketplaceBidDto,
@@ -75,6 +77,7 @@ export function ActiveLoadMarketplacePage() {
   const [load, setLoad] = useState<LoadDetailDto | null>(null);
   const [overview, setOverview] = useState<OwnerMarketplaceOverviewDto | null>(null);
   const [activeAward, setActiveAward] = useState<LoadAwardDto | null>(null);
+  const [attachments, setAttachments] = useState<LoadAttachmentDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorState, setErrorState] = useState<'none' | 'notFound' | 'forbidden' | 'failed'>('none');
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
@@ -104,13 +107,16 @@ export function ActiveLoadMarketplacePage() {
       }
 
       try {
-        const [bundle, detail, marketOverview, awardDto] = await Promise.all([
+        const [bundle, detail, marketOverview, awardDto, loadAttachments] = await Promise.all([
           loadShipperCatalogBundle().catch(() => null),
           shipperLoadsApi.getById(loadId, { actorUserId, ownerAccountId }, false, controller.signal),
           shipperLoadsApi.getMarketplaceOverview(loadId, { actorUserId, ownerAccountId }, controller.signal),
           shipperLoadsApi
             .getActiveAward(loadId, { actorUserId, ownerAccountId }, controller.signal)
             .catch(() => null),
+          shipperLoadsApi
+            .listAttachments(loadId, { actorUserId, ownerAccountId })
+            .catch(() => []),
         ]);
         if (controller.signal.aborted) return;
 
@@ -118,6 +124,7 @@ export function ActiveLoadMarketplacePage() {
         setLoad(detail);
         setOverview(marketOverview);
         setActiveAward(awardDto);
+        setAttachments(Array.isArray(loadAttachments) ? loadAttachments : []);
         setErrorState('none');
       } catch (err) {
         if ((err as Error).name === 'AbortError' || controller.signal.aborted) {
@@ -155,19 +162,23 @@ export function ActiveLoadMarketplacePage() {
     abortRef.current = controller;
     void (async () => {
       try {
-        const [bundle, detail, marketOverview, awardDto] = await Promise.all([
+        const [bundle, detail, marketOverview, awardDto, loadAttachments] = await Promise.all([
           loadShipperCatalogBundle().catch(() => null),
           shipperLoadsApi.getById(loadId, { actorUserId, ownerAccountId }, false, controller.signal),
           shipperLoadsApi.getMarketplaceOverview(loadId, { actorUserId, ownerAccountId }, controller.signal),
           shipperLoadsApi
             .getActiveAward(loadId, { actorUserId, ownerAccountId }, controller.signal)
             .catch(() => null),
+          shipperLoadsApi
+            .listAttachments(loadId, { actorUserId, ownerAccountId })
+            .catch(() => []),
         ]);
         if (controller.signal.aborted) return;
         setCatalogs(bundle);
         setLoad(detail);
         setOverview(marketOverview);
         setActiveAward(awardDto);
+        setAttachments(Array.isArray(loadAttachments) ? loadAttachments : []);
         setErrorState('none');
       } catch (err) {
         if ((err as Error).name === 'AbortError' || controller.signal.aborted) {
@@ -902,6 +913,32 @@ export function ActiveLoadMarketplacePage() {
                   </table>
                 </div>
               )}
+            </section>
+
+            {/* Published Load Attachments (Photos & Protected Documents) */}
+            <section className="shipper-surface-card rounded-[16px] border border-line-subtle bg-surface p-5">
+              <div className="mb-4 border-b border-line-subtle pb-3">
+                <h2 className="text-[16px] font-bold text-ink">
+                  {t('loads:editor.attachments.stepTitle')}
+                </h2>
+                <p className="mt-0.5 text-[12.5px] text-ink-muted">
+                  {t('loads:editor.attachments.stepDescription')}
+                </p>
+              </div>
+              <LoadAttachmentsSection
+                attachments={attachments}
+                documentTypes={catalogs?.cargo.documentTypes ?? []}
+                lang={lang}
+                isEditing={false}
+                uploading={false}
+                cargoPhotoRequired={false}
+                limits={{
+                  maxPhotos: catalogs?.governance?.limits?.maxCargoPhotosPerLoad ?? 6,
+                  maxDocs: catalogs?.governance?.limits?.maxSupportingDocsPerLoad ?? 5,
+                  maxPhotoSizeMb: catalogs?.governance?.limits?.maxCargoPhotoSizeMb ?? 10,
+                  maxDocSizeMb: catalogs?.governance?.limits?.maxSupportingDocSizeMb ?? 25,
+                }}
+              />
             </section>
           </>
         )}

@@ -87,7 +87,10 @@ public sealed record AdminLoadStopSourceDto(
     decimal? Longitude,
     string? CoordinatePrecision,
     DateTimeOffset? WindowStartUtc,
-    DateTimeOffset? WindowEndUtc);
+    DateTimeOffset? WindowEndUtc,
+    string? LocationLandmarkNotes = null,
+    string? ContactName = null,
+    string? ContactPhone = null);
 
 public sealed record AdminLoadItemSourceDto(
     Guid LoadItemId,

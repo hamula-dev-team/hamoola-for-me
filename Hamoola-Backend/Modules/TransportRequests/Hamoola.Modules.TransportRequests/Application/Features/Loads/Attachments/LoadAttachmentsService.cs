@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
+using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.TransportRequests.Application.Abstractions;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
@@ -32,7 +33,8 @@ internal sealed class LoadAttachmentsService(
     IGeographyReferenceReader geoReader,
     IGovernancePolicyReader governanceReader,
     ILoadAttachmentStorage storage,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IActiveAwardAccessReader? activeAwardAccess = null)
 {
     private const long HardMaxPhotoBytes = 10_485_760;
     private const long HardMaxDocBytes = 26_214_400;
@@ -53,7 +55,12 @@ internal sealed class LoadAttachmentsService(
         }
 
         var isOwnerOrAdmin = IsOwnerOrAdmin(load);
-        if (!isOwnerOrAdmin && load.LoadStatus != "Published")
+        var actorAccount = actor.AccountId ?? actor.ActorUserId.Value;
+        var isFundedWinner = !isOwnerOrAdmin
+            && activeAwardAccess is not null
+            && await activeAwardAccess.HasFundedAwardAccessAsync(loadId, actorAccount, ct);
+
+        if (!isOwnerOrAdmin && !isFundedWinner && load.LoadStatus != "Published")
         {
             return Result<IReadOnlyList<LoadAttachmentDto>>.Failure(
                 new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
@@ -63,8 +70,14 @@ internal sealed class LoadAttachmentsService(
             .AsNoTracking()
             .Where(a => a.LoadId == loadId && !a.IsDeleted && a.UploadStatus == "Uploaded");
 
-        // Enforce strict pre-escrow SupportingDocument isolation (PH01-F06)
-        if (!isOwnerOrAdmin)
+        // Enforce strict pre-escrow SupportingDocument isolation (PH01-F06):
+        // - Un-awarded marketplace viewers see Clean CargoPhoto only.
+        // - Winning provider with an ActiveEscrowFunded award also sees Clean SupportingDocument files.
+        if (isFundedWinner)
+        {
+            query = query.Where(a => a.ScanStatus == "Clean");
+        }
+        else if (!isOwnerOrAdmin)
         {
             query = query.Where(a => a.AttachmentCategory == "CargoPhoto" && a.ScanStatus == "Clean");
         }
@@ -371,13 +384,24 @@ internal sealed class LoadAttachmentsService(
         }
 
         var isOwnerOrAdmin = IsOwnerOrAdmin(load);
-        if (attachment.AttachmentCategory == "SupportingDocument" && !isOwnerOrAdmin)
+        var actorAccount = actor.AccountId ?? actor.ActorUserId.Value;
+        var isFundedWinner = !isOwnerOrAdmin
+            && activeAwardAccess is not null
+            && await activeAwardAccess.HasFundedAwardAccessAsync(loadId, actorAccount, ct);
+
+        if (attachment.AttachmentCategory == "SupportingDocument" && !isOwnerOrAdmin && !isFundedWinner)
         {
             return Result<AttachmentContentStream>.Failure(
                 new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
         }
 
-        if (!isOwnerOrAdmin && (load.LoadStatus != "Published" || attachment.ScanStatus != "Clean"))
+        if (isFundedWinner && attachment.ScanStatus != "Clean")
+        {
+            return Result<AttachmentContentStream>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        if (!isOwnerOrAdmin && !isFundedWinner && (load.LoadStatus != "Published" || attachment.ScanStatus != "Clean"))
         {
             return Result<AttachmentContentStream>.Failure(
                 new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));

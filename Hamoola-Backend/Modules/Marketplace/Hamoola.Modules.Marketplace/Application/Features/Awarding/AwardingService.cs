@@ -637,6 +637,76 @@ internal sealed class AwardingService(
         return Result<LoadAwardDto>.Success(MapAward(award));
     }
 
+    public async Task<Result<OperationalLocationRevealDto>> GetOperationalLocationsByAwardAsync(
+        Guid awardId,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || !actor.ActorUserId.HasValue)
+        {
+            return Result<OperationalLocationRevealDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var award = await db.LoadAwards
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.AwardId == awardId, ct);
+
+        if (award is null)
+        {
+            return Result<OperationalLocationRevealDto>.Failure(
+                new DomainError("Marketplace.Awards.NotFound", ErrorKind.NotFound));
+        }
+
+        var isAdmin = actor.IsInAnyRole(HamoolaActorRoles.Admin, HamoolaActorRoles.SuperAdmin);
+        var callerAccountId = actor.AccountId;
+        var isAuthorizedParty = isAdmin
+            || (callerAccountId.HasValue && (award.OwnerAccountId == callerAccountId.Value || award.WinningProviderAccountId == callerAccountId.Value));
+
+        if (!isAuthorizedParty)
+        {
+            return Result<OperationalLocationRevealDto>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        if (award.AwardStatus != "ActiveEscrowFunded")
+        {
+            return Result<OperationalLocationRevealDto>.Failure(
+                new DomainError("Marketplace.Awards.RevealNotAllowed", ErrorKind.Forbidden));
+        }
+
+        var loadDetails = await transportGateway.GetOperationalLoadByIdAsync(award.LoadId, ct);
+        if (loadDetails is null)
+        {
+            return Result<OperationalLocationRevealDto>.Failure(
+                new DomainError("Marketplace.Operations.LoadNotFound", ErrorKind.NotFound));
+        }
+
+        var stops = (loadDetails.Stops ?? [])
+            .OrderBy(s => s.SequenceOrder)
+            .Select(s => new OperationalStopLocationDto(
+                s.LocationType,
+                s.SequenceOrder,
+                s.FacilityName,
+                s.AddressLine,
+                s.LocationLandmarkNotes,
+                s.Latitude,
+                s.Longitude,
+                s.CoordinatePrecision,
+                s.ContactName,
+                s.ContactPhone,
+                s.WindowStartUtc,
+                s.WindowEndUtc))
+            .ToList();
+
+        return Result<OperationalLocationRevealDto>.Success(
+            new OperationalLocationRevealDto(
+                award.AwardId,
+                award.LoadId,
+                award.AwardStatus,
+                timeProvider.GetUtcNow(),
+                stops));
+    }
+
     public async Task<Result<(IReadOnlyList<LoadAwardDto> Items, PaginationMeta Meta)>> ListMyAwardsAsync(
         string? status,
         int page,

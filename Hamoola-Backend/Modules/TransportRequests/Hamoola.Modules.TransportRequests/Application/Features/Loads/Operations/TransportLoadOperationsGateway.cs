@@ -500,7 +500,10 @@ internal sealed class TransportLoadOperationsGateway(
                         s.Longitude,
                         s.CoordinatePrecision,
                         s.WindowStartUtc,
-                        s.WindowEndUtc)).ToList()
+                        s.WindowEndUtc,
+                        s.LocationLandmarkNotes,
+                        s.ContactName,
+                        s.ContactPhone)).ToList()
                     : null,
                 Items: includeDetails
                     ? items.Select(i => new AdminLoadItemSourceDto(

@@ -352,6 +352,8 @@
     "clickToEnlarge": "اضغط للمعاينة بالحجم الكامل",
     "pdfDocumentLabel": "مستند PDF",
     "downloadOrOpen": "فتح / تنزيل الملف",
+    "prevAttachment": "المرفق السابق",
+    "nextAttachment": "المرفق التالي",
     "previewHiddenFinance": "معاينة المرفقات متاحة لفريق الإشراف التشغيلي فقط.",
     "openCasePage": "فتح صفحة القضية",
     "backToReversals": "العودة لطلبات إلغاء الترسية",

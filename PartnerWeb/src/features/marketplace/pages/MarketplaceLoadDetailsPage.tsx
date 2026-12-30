@@ -18,13 +18,19 @@ import {
   useFocusRestore,
 } from '../../../shared/keyboard/useEscapeLayer.ts';
 import {
+  getAwardOperationalLocations,
   getMarketplaceLoadDetails,
   instantBookMarketplaceCycle,
+  listMyMarketplaceAwards,
 } from '../api/marketplaceApi.ts';
 import { fetchPartnerCatalogBundle } from '../api/publicCatalogsApi.ts';
+import { MarketplaceAttachmentsPanel } from '../components/MarketplaceAttachmentsPanel.tsx';
 import { SubmitBidModal } from '../components/SubmitBidModal.tsx';
 import type { PartnerCatalogBundle } from '../types/catalogs.types.ts';
-import type { MarketplaceLoadSummaryDto } from '../types/marketplace.types.ts';
+import type {
+  MarketplaceLoadSummaryDto,
+  OperationalLocationRevealDto,
+} from '../types/marketplace.types.ts';
 import {
   formatMoneyAmount,
   formatNumeric,
@@ -69,6 +75,9 @@ export function MarketplaceLoadDetailsPage() {
   const [depositBlock, setDepositBlock] =
     useState<MarketplaceSecurityDepositBlockInfo | null>(null);
   const [loadClosedDraftNotice, setLoadClosedDraftNotice] = useState(false);
+  const [revealedLocations, setRevealedLocations] =
+    useState<OperationalLocationRevealDto | null>(null);
+  const [livePhotoCount, setLivePhotoCount] = useState<number | null>(null);
   const instantBookKeyRef = useRef<string | null>(null);
   const draftCheckedRef = useRef<string | null>(null);
 
@@ -140,6 +149,29 @@ export function MarketplaceLoadDetailsPage() {
       });
     return () => controller.abort();
   }, [actor, publishingCycleId, refreshTick]);
+
+  // Auto-check whether the authenticated partner holds an ActiveEscrowFunded award for exact reveal.
+  useEffect(() => {
+    const targetLoadId = load?.loadId;
+    if (!targetLoadId) return;
+    const controller = new AbortController();
+    listMyMarketplaceAwards('ActiveEscrowFunded', actor, controller.signal)
+      .then((awards) => {
+        const match = awards.find((a) => a.loadId === targetLoadId);
+        if (!match || controller.signal.aborted) {
+          setRevealedLocations(null);
+          return null;
+        }
+        return getAwardOperationalLocations(match.awardId, actor, controller.signal);
+      })
+      .then((reveal) => {
+        if (!controller.signal.aborted && reveal) setRevealedLocations(reveal);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRevealedLocations(null);
+      });
+    return () => controller.abort();
+  }, [actor, load?.loadId]);
 
   const triggerReload = useCallback(() => {
     setState('loading');
@@ -645,9 +677,13 @@ export function MarketplaceLoadDetailsPage() {
                       <span dir="ltr" className="tabular-nums">{formatNumeric(load.estimatedDistanceKm, lang, 0)} {t('marketplace:search.card.distanceUnit')}</span>
                     </SummaryValue>
                   )}
-                  {(load.cargoPhotoCount ?? 0) > 0 && (
+                  {((livePhotoCount ?? load.cargoPhotoCount) ?? 0) > 0 && (
                     <SummaryValue label={t('marketplace:details.photosLabel')}>
-                      <span className="tabular-nums">{t('marketplace:details.photosCount', { count: load.cargoPhotoCount })}</span>
+                      <span className="tabular-nums">
+                        {t('marketplace:details.photosCount', {
+                          count: livePhotoCount ?? load.cargoPhotoCount ?? 0,
+                        })}
+                      </span>
                     </SummaryValue>
                   )}
                   <SummaryValue label={t('marketplace:details.itemVolume')}>
@@ -673,6 +709,78 @@ export function MarketplaceLoadDetailsPage() {
                 </div>
               </section>
             </div>
+
+            {/* Real Cargo Photos (Clean) + Supporting Documents (Unlocked post-ActiveEscrowFunded) */}
+            <MarketplaceAttachmentsPanel
+              loadId={load.loadId}
+              actor={actor}
+              hasFundedAward={Boolean(revealedLocations)}
+              onPhotoCountLoaded={setLivePhotoCount}
+            />
+
+            {/* Exact Operational Location Reveal (exclusively after ActiveEscrowFunded) */}
+            {revealedLocations && revealedLocations.stops.length > 0 && (
+              <section className="partner-surface-card space-y-3 rounded-[16px] border border-success-border bg-success-soft/30 p-4 sm:p-5">
+                <div className="flex items-center gap-2 text-success-strong">
+                  <AppIcon name="pinUnlocked" size="sm" />
+                  <h2 className="text-[15px] font-bold">
+                    {t('marketplace:details.reveal.title')}
+                  </h2>
+                </div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {revealedLocations.stops.map((stop) => {
+                    const hasCoords =
+                      typeof stop.latitude === 'number' && typeof stop.longitude === 'number';
+                    return (
+                      <div
+                        key={`${stop.sequenceOrder}-${stop.locationType}`}
+                        className="space-y-1.5 rounded-[12px] border border-line-subtle bg-surface p-3.5 text-[13px]"
+                      >
+                        <p className="font-bold text-ink">
+                          #{stop.sequenceOrder} ·{' '}
+                          {t(`marketplace:details.stopTypes.${stop.locationType}`, {
+                            defaultValue: stop.locationType,
+                          })}
+                        </p>
+                        {stop.facilityName && (
+                          <p className="font-semibold text-ink-secondary">{stop.facilityName}</p>
+                        )}
+                        {stop.addressLine && <p className="text-ink-muted">{stop.addressLine}</p>}
+                        {stop.locationLandmarkNotes && (
+                          <p className="text-ink-muted">{stop.locationLandmarkNotes}</p>
+                        )}
+                        {(stop.contactName || stop.contactPhone) && (
+                          <p className="text-[12.5px] font-semibold text-ink">
+                            {stop.contactName}{' '}
+                            {stop.contactPhone && (
+                              <span dir="ltr" className="ms-1 font-mono text-primary-text">
+                                {stop.contactPhone}
+                              </span>
+                            )}
+                          </p>
+                        )}
+                        {hasCoords && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-2">
+                            <span dir="ltr" className="font-mono text-[11.5px] text-ink-muted tabular-nums">
+                              {stop.latitude!.toFixed(6)}, {stop.longitude!.toFixed(6)}
+                            </span>
+                            <a
+                              href={`https://www.google.com/maps/search/?api=1&query=${stop.latitude},${stop.longitude}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-[8px] bg-primary px-2.5 py-1 text-[11.5px] font-bold text-on-accent"
+                            >
+                              <AppIcon name="mapPin" size="xs" />
+                              {t('marketplace:details.reveal.openNavigation')}
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
           </>
         )}
       </div>

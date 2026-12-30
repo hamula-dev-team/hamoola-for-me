@@ -1,6 +1,7 @@
 import type {
   MarketplacePricingMode,
   MarketplaceSearchFilters,
+  MarketplaceSortBy,
 } from '../types/marketplace.types.ts';
 
 export type UiLang = 'ar' | 'en';
@@ -25,6 +26,8 @@ export interface MarketplaceFilterDraft {
   currency: string;
   radiusCityId: string;
   radiusKm: string;
+  hasPhotos: boolean;
+  sortBy: MarketplaceSortBy;
 }
 
 export const EMPTY_FILTER_DRAFT: MarketplaceFilterDraft = {
@@ -47,6 +50,8 @@ export const EMPTY_FILTER_DRAFT: MarketplaceFilterDraft = {
   currency: '',
   radiusCityId: '',
   radiusKm: '',
+  hasPhotos: false,
+  sortBy: 'newest',
 };
 
 export function marketplaceFilterDraftFromFilters(
@@ -72,6 +77,8 @@ export function marketplaceFilterDraftFromFilters(
     currency: filters.currency ?? '',
     radiusCityId: filters.radiusCityId ?? '',
     radiusKm: filters.radiusKm === undefined ? '' : String(filters.radiusKm),
+    hasPhotos: filters.hasPhotos === true,
+    sortBy: filters.sortBy ?? 'newest',
   };
 }
 

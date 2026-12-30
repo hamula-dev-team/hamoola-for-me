@@ -487,3 +487,45 @@ export function requestPartnerApi<T>(
   }
   return requestPartnerMarketplaceApi<T>(urlOrPath, initOrOptions as RequestInit | undefined, actor);
 }
+
+/**
+ * Fetches an authenticated binary attachment (CargoPhoto / SupportingDocument) as a Blob.
+ * Sends credentials, prefers Bearer token, and retries once after 401 refresh.
+ */
+export async function fetchPartnerBlob(
+  url: string,
+  actor?: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const targetUrl = resolveApiUrl(url);
+  const performFetch = async (accessToken: string | null): Promise<Response> => {
+    try {
+      return await fetch(targetUrl, {
+        method: 'GET',
+        credentials: 'include',
+        signal,
+        headers: buildRequestHeaders(undefined, false, accessToken, actor),
+      });
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') throw err;
+      throw new PartnerApiError('apiUnavailable');
+    }
+  };
+
+  let response = await performFetch(normalizeToken(authBridge?.getAccessToken()));
+  if (response.status === 401 && authBridge?.refreshSession) {
+    const refreshedToken = normalizeToken(await authBridge.refreshSession());
+    if (refreshedToken) {
+      response = await performFetch(refreshedToken);
+    }
+  }
+
+  if (!response.ok) {
+    if (response.status === 401) throw new PartnerApiError('unauthorized', undefined, undefined, 401);
+    if (response.status === 403) throw new PartnerApiError('forbidden', undefined, undefined, 403);
+    if (response.status === 404) throw new PartnerApiError('notFound', undefined, undefined, 404);
+    throw new PartnerApiError('serverError', undefined, undefined, response.status);
+  }
+
+  return await response.blob();
+}

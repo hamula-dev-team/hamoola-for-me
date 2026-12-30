@@ -111,6 +111,37 @@
       "retry": "Retry",
       "ariaLabel": "Map of approximate pickup and delivery points"
     },
+    "mapFirst": {
+      "quickSearchPlaceholder": "Search city, port, or load # (HML-...)...",
+      "filtersBtn": "Filters",
+      "totalChip": "Loads",
+      "biddingChip": "Bidding",
+      "fixedChip": "Instant",
+      "searchThisArea": "Search this area",
+      "clearArea": "Clear area",
+      "approxBadge": "Approx. area — exact pin revealed after award",
+      "showResults": "Show Results ({{count}})",
+      "hideResults": "Hide Results",
+      "returnLoadBtn": "Return Loads",
+      "returnLoadTooltip": "Flip your destination to discover return loads and reduce deadhead",
+      "returnLoadApplied": "Corridor flipped to show available return loads.",
+      "readyBadge": "Verified",
+      "readinessHint": "Includes cargo photos or complete item/handling specs",
+      "compareShort": "Compare",
+      "compareSelected": "Selected to compare: {{count}}",
+      "compareOpen": "Compare Now",
+      "compareTitle": "Quick Load Comparison",
+      "ratePerKm": "Est. Rate / km",
+      "tonUnit": "t",
+      "privateOriginBadge": "Private origin (no public pin)",
+      "bookOrInspect": "Book / Details",
+      "viewOffer": "View Status",
+      "sortLabel": "Sort By",
+      "sortNewest": "Newest published",
+      "sortPickupSoon": "Pickup soonest",
+      "sortPricePerKm": "Highest rate / km",
+      "hasPhotosFilter": "With verified cargo photos only"
+    },
     "pricingModes": {
       "OpenBidding": "Open Bidding",
       "FixedPriceInstantBook": "Fixed Price (Instant Book)"
@@ -184,7 +215,22 @@
       "Dropoff": "Dropoff Stop",
       "Destination": "Destination"
     },
-    "submitBid": "Submit Bid"
+    "submitBid": "Submit Bid",
+    "attachments": {
+      "sectionTitle": "Cargo Photos & Documents",
+      "unlockedDocsHeading": "Supporting Documents (Unlocked after freight escrow)",
+      "previewBtn": "Preview",
+      "previewTitle": "Attachment Preview",
+      "loading": "Loading preview...",
+      "previewFailed": "Failed to load attachment.",
+      "prevItem": "Previous",
+      "nextItem": "Next",
+      "openExternal": "Open in new tab"
+    },
+    "reveal": {
+      "title": "Exact Operational Locations & Contacts (Active — Freight Escrow Funded)",
+      "openNavigation": "Open Navigation"
+    }
   },
   "disclosure": {
     "bannerNotice": "Safety Notice: This load includes restricted/hazardous cargo or requires a special permit. Review and acknowledge before bidding or booking.",

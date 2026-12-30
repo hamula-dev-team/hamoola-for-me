@@ -187,6 +187,8 @@ export function MarketplaceFilterBar({
       currency: draft.currency || undefined,
       radiusCityId,
       radiusKm,
+      hasPhotos: draft.hasPhotos ? true : undefined,
+      sortBy: draft.sortBy,
       page: 1,
       pageSize: 20,
     });
@@ -629,6 +631,40 @@ export function MarketplaceFilterBar({
             ))}
           </SearchableSelect>
         </div>
+
+        <div>
+          <label
+            htmlFor="filter-sort-by"
+            className="mb-1 block text-[12px] font-semibold text-ink-secondary"
+          >
+            {t('search.mapFirst.sortLabel')}
+          </label>
+          <SearchableSelect
+            id="filter-sort-by"
+            value={draft.sortBy}
+            onValueChange={(value) =>
+              onChangeDraft({
+                ...draft,
+                sortBy: (value || 'newest') as 'newest' | 'pickupSoon' | 'pricePerKm',
+              })
+            }
+            className="partner-input px-3 text-[13.5px]"
+          >
+            <option value="newest">{t('search.mapFirst.sortNewest')}</option>
+            <option value="pickupSoon">{t('search.mapFirst.sortPickupSoon')}</option>
+            <option value="pricePerKm">{t('search.mapFirst.sortPricePerKm')}</option>
+          </SearchableSelect>
+        </div>
+
+        <label className="flex cursor-pointer items-center gap-2.5 self-end rounded-[12px] border border-line-subtle bg-surface px-3 py-2.5 text-[13px] font-semibold text-ink hover:border-primary">
+          <input
+            type="checkbox"
+            checked={draft.hasPhotos}
+            onChange={(e) => onChangeDraft({ ...draft, hasPhotos: e.target.checked })}
+            className="h-4 w-4 accent-primary"
+          />
+          <span>{t('search.mapFirst.hasPhotosFilter')}</span>
+        </label>
         </div>
       </details>
 

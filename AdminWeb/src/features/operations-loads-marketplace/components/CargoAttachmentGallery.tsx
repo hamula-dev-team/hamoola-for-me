@@ -60,9 +60,21 @@ export function CargoAttachmentGallery({
     error: boolean;
     isTransientUrl: boolean;
   } | null>(null);
+  const [zoom, setZoom] = useState<1 | 1.5 | 2>(1);
 
   const photos = attachments.filter((a) => isImageAttachment(a));
   const documents = attachments.filter((a) => !isImageAttachment(a));
+
+  const activeList = previewState
+    ? isImageAttachment(previewState.att)
+      ? photos
+      : documents
+    : [];
+  const activePreviewIdx = previewState
+    ? activeList.findIndex((item) => item.attachmentId === previewState.att.attachmentId)
+    : -1;
+  const canPrevPreview = activePreviewIdx > 0;
+  const canNextPreview = activePreviewIdx >= 0 && activePreviewIdx < activeList.length - 1;
 
   const photoIdsKey = photos.map((p) => p.attachmentId).join('|');
 
@@ -199,8 +211,25 @@ export function CargoAttachmentGallery({
     if (previewState?.isTransientUrl && previewState.url) {
       URL.revokeObjectURL(previewState.url);
     }
+    setZoom(1);
     setPreviewState(null);
   };
+
+  useEffect(() => {
+    if (!previewState || activePreviewIdx < 0) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'ArrowRight' && canNextPreview) {
+        setZoom(1);
+        void handleOpenPreview(activeList[activePreviewIdx + 1]);
+      } else if (ev.key === 'ArrowLeft' && canPrevPreview) {
+        setZoom(1);
+        void handleOpenPreview(activeList[activePreviewIdx - 1]);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePreviewIdx, canNextPreview, canPrevPreview, previewState?.att.attachmentId]);
 
   const renderQuarantineControls = (att: LoadAttachmentModerationDto) => {
     if (!canManageOperational || att.scanStatus === 'Quarantined') return null;
@@ -486,36 +515,98 @@ export function CargoAttachmentGallery({
         )}
         {previewState?.url && !previewState.loading && (
           <div className="space-y-4">
-            {previewState.mime.startsWith('image/') || isImageAttachment(previewState.att) ? (
-              <div className="overflow-hidden rounded-[14px] border border-line-subtle bg-canvas p-2">
-                <img
+            <div className="relative">
+              {previewState.mime.startsWith('image/') || isImageAttachment(previewState.att) ? (
+                <div className="overflow-auto rounded-[14px] border border-line-subtle bg-canvas p-2">
+                  <img
+                    src={previewState.url}
+                    alt={previewState.att.originalFileName}
+                    style={{
+                      transform: zoom === 1 ? undefined : `scale(${zoom})`,
+                      transformOrigin: 'center center',
+                    }}
+                    className="mx-auto max-h-[70vh] w-full rounded-[10px] object-contain transition-transform duration-200"
+                  />
+                </div>
+              ) : isPdfAttachment(previewState.att) || previewState.mime === 'application/pdf' ? (
+                <iframe
+                  title={previewState.att.originalFileName}
                   src={previewState.url}
-                  alt={previewState.att.originalFileName}
-                  className="mx-auto max-h-[70vh] w-full rounded-[10px] object-contain"
+                  className="h-[68vh] w-full rounded-[14px] border border-line-subtle bg-surface"
                 />
-              </div>
-            ) : isPdfAttachment(previewState.att) || previewState.mime === 'application/pdf' ? (
-              <iframe
-                title={previewState.att.originalFileName}
-                src={previewState.url}
-                className="h-[68vh] w-full rounded-[14px] border border-line-subtle bg-surface"
-              />
-            ) : null}
+              ) : null}
+
+              {activeList.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    disabled={!canPrevPreview}
+                    aria-label={t('loadsMarketplace:detail.prevAttachment')}
+                    onClick={() => {
+                      if (!canPrevPreview) return;
+                      setZoom(1);
+                      void handleOpenPreview(activeList[activePreviewIdx - 1]);
+                    }}
+                    className="absolute start-3 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-line bg-surface/95 text-ink shadow-md hover:border-primary disabled:opacity-35"
+                  >
+                    <AppIcon name="chevronRight" size="sm" className="rotate-180 rtl:rotate-0" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canNextPreview}
+                    aria-label={t('loadsMarketplace:detail.nextAttachment')}
+                    onClick={() => {
+                      if (!canNextPreview) return;
+                      setZoom(1);
+                      void handleOpenPreview(activeList[activePreviewIdx + 1]);
+                    }}
+                    className="absolute end-3 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-line bg-surface/95 text-ink shadow-md hover:border-primary disabled:opacity-35"
+                  >
+                    <AppIcon name="chevronRight" size="sm" className="rtl:rotate-180" />
+                  </button>
+                </>
+              )}
+            </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle pt-3">
-              <span className="text-[12px] text-ink-muted tabular-nums">
-                {previewState.att.documentTypeName ? `${previewState.att.documentTypeName} • ` : ''}
-                {Math.max(1, Math.round(previewState.att.fileSizeBytes / 1024))} KB
-              </span>
-              <a
-                href={previewState.url}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-primary inline-flex h-10 items-center gap-2 px-5 text-[13px]"
-              >
-                <AppIcon name="maximize" size="xs" />
-                <span>{t('loadsMarketplace:detail.downloadOrOpen')}</span>
-              </a>
+              <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-muted tabular-nums">
+                {activeList.length > 1 && activePreviewIdx >= 0 && (
+                  <span dir="ltr" className="font-mono font-bold text-ink">
+                    {activePreviewIdx + 1} / {activeList.length} •
+                  </span>
+                )}
+                <span>
+                  {previewState.att.documentTypeName ? `${previewState.att.documentTypeName} • ` : ''}
+                  {Math.max(1, Math.round(previewState.att.fileSizeBytes / 1024))} KB
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {(previewState.mime.startsWith('image/') || isImageAttachment(previewState.att)) && (
+                  <div className="inline-flex items-center rounded-[10px] border border-line-subtle bg-surface-subtle p-0.5">
+                    {([1, 1.5, 2] as const).map((lvl) => (
+                      <button
+                        key={lvl}
+                        type="button"
+                        onClick={() => setZoom(lvl)}
+                        className={`cursor-pointer rounded-[8px] px-2.5 py-1 text-[11.5px] font-bold tabular-nums ${
+                          zoom === lvl ? 'bg-primary text-on-accent' : 'text-ink-muted hover:text-ink'
+                        }`}
+                      >
+                        {lvl}x
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <a
+                  href={previewState.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-primary inline-flex h-10 items-center gap-2 px-5 text-[13px]"
+                >
+                  <AppIcon name="maximize" size="xs" />
+                  <span>{t('loadsMarketplace:detail.downloadOrOpen')}</span>
+                </a>
+              </div>
             </div>
           </div>
         )}

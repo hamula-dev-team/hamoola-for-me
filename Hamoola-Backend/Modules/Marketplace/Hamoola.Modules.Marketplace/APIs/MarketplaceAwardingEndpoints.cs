@@ -73,6 +73,23 @@ internal static class MarketplaceAwardingEndpoints
                 await service.GetActiveAwardByLoadAsync(loadId, ct),
                 http, loc, shared));
 
+        awards.MapGet("/awards/{awardId:guid}/operational-locations", async (
+            Guid awardId,
+            AwardingService service,
+            HttpContext http,
+            IStringLocalizer<MarketplaceResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await service.GetOperationalLocationsByAwardAsync(awardId, ct),
+                http, loc, shared))
+            .WithName("GetAwardOperationalLocations")
+            .WithSummary("Reveals exact operational stop coordinates, address, landmark notes, and contacts exclusively to authorized parties of an ActiveEscrowFunded award.")
+            .Produces<ApiResponse<OperationalLocationRevealDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<OperationalLocationRevealDto>>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiResponse<OperationalLocationRevealDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<OperationalLocationRevealDto>>(StatusCodes.Status404NotFound);
+
         awards.MapGet("/awards", async (
             string? status,
             int? page,

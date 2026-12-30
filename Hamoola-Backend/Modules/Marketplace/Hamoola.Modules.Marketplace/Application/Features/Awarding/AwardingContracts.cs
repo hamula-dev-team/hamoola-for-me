@@ -154,3 +154,24 @@ public sealed record LoadDisputeDto(
     string? RaisedByDisplayName = null,
     string? AgainstDisplayName = null,
     bool IsSelfOwnedDispute = false);
+
+public sealed record OperationalStopLocationDto(
+    string LocationType,
+    int SequenceOrder,
+    string? FacilityName,
+    string? AddressLine,
+    string? LocationLandmarkNotes,
+    decimal? Latitude,
+    decimal? Longitude,
+    string? CoordinatePrecision,
+    string? ContactName,
+    string? ContactPhone,
+    DateTimeOffset? WindowStartUtc,
+    DateTimeOffset? WindowEndUtc);
+
+public sealed record OperationalLocationRevealDto(
+    Guid AwardId,
+    Guid LoadId,
+    string AwardStatus,
+    DateTimeOffset RevealedAtUtc,
+    IReadOnlyList<OperationalStopLocationDto> Stops);
