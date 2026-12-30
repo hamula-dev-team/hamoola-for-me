@@ -217,6 +217,15 @@ public sealed class ShipperSavedLocation
         UpdatedAtUtc = nowUtc;
     }
 
+    public void Restore(DateTimeOffset nowUtc)
+    {
+        IsArchived = false;
+        IsDefaultPickup = false;
+        IsDefaultDropoff = false;
+        ConcurrencyVersion++;
+        UpdatedAtUtc = nowUtc;
+    }
+
     private Result ApplyFields(
         string label,
         string? facilityName,

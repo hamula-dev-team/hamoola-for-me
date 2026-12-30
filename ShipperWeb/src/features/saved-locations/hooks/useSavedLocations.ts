@@ -8,6 +8,7 @@ export function useSavedLocations(options?: {
   role?: string;
   search?: string;
   favoritesOnly?: boolean;
+  archivedOnly?: boolean;
 }) {
   const { actorUserId, ownerAccountId, profileType } = useShipperSession();
   const actor = useMemo(
@@ -18,6 +19,7 @@ export function useSavedLocations(options?: {
   const role = options?.role ?? 'All';
   const search = options?.search ?? '';
   const favoritesOnly = options?.favoritesOnly ?? false;
+  const archivedOnly = options?.archivedOnly ?? false;
 
   const [items, setItems] = useState<SavedLocationDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,7 +31,7 @@ export function useSavedLocations(options?: {
       setError(null);
       try {
         const rows = await savedLocationsApi.list(
-          { role, search, favoritesOnly },
+          { role, search, favoritesOnly, archivedOnly },
           actor,
           signal,
         );
@@ -41,7 +43,7 @@ export function useSavedLocations(options?: {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [actor, favoritesOnly, role, search],
+    [actor, archivedOnly, favoritesOnly, role, search],
   );
 
   useEffect(() => {

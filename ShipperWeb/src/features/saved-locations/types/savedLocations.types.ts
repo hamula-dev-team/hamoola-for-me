@@ -44,6 +44,7 @@ export interface SavedLocationDto {
   gateTags: SavedLocationGateTag[];
   usageCount: number;
   lastUsedAtUtc: string | null;
+  isArchived?: boolean;
   concurrencyVersion: number;
   createdAtUtc: string;
   updatedAtUtc: string;

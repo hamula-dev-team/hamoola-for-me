@@ -10,14 +10,18 @@ import type {
 
 export const savedLocationsApi = {
   list(
-    params: { role?: string; search?: string; favoritesOnly?: boolean },
+    params: { role?: string; search?: string; favoritesOnly?: boolean; archivedOnly?: boolean },
     actor: RequestActorContext,
     signal?: AbortSignal,
   ): Promise<SavedLocationDto[]> {
     const qs = new URLSearchParams();
-    if (params.role && params.role !== 'All') qs.set('role', params.role);
+    if (params.archivedOnly) {
+      qs.set('archivedOnly', 'true');
+    } else {
+      if (params.role && params.role !== 'All') qs.set('role', params.role);
+      if (params.favoritesOnly) qs.set('favoritesOnly', 'true');
+    }
     if (params.search?.trim()) qs.set('search', params.search.trim());
-    if (params.favoritesOnly) qs.set('favoritesOnly', 'true');
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return requestShipperApi<SavedLocationDto[]>(
       `/api/v1/transport-requests/saved-locations${suffix}`,
@@ -79,6 +83,17 @@ export const savedLocationsApi = {
     return requestShipperApi<boolean>(
       `/api/v1/transport-requests/saved-locations/${savedLocationId}`,
       { method: 'DELETE' },
+      actor,
+    );
+  },
+
+  restore(
+    savedLocationId: string,
+    actor: RequestActorContext,
+  ): Promise<SavedLocationDto> {
+    return requestShipperApi<SavedLocationDto>(
+      `/api/v1/transport-requests/saved-locations/${savedLocationId}/restore`,
+      { method: 'POST', body: JSON.stringify({}) },
       actor,
     );
   },

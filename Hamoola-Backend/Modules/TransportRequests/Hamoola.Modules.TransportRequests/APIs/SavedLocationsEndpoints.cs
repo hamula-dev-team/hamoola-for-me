@@ -22,15 +22,16 @@ internal static class SavedLocationsEndpoints
             string? role,
             string? search,
             bool? favoritesOnly,
+            bool? archivedOnly,
             ShipperSavedLocationsService svc,
             HttpContext http,
             IStringLocalizer<TransportRequestsResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
             EndpointResultMapper.ToOk(
-                await svc.ListAsync(role, search, favoritesOnly ?? false, ct), http, loc, shared))
+                await svc.ListAsync(role, search, favoritesOnly ?? false, ct, archivedOnly ?? false), http, loc, shared))
             .WithName("ListShipperSavedLocations")
-            .WithSummary("Lists the authenticated shipper's saved facilities ordered by favorites and usage.")
+            .WithSummary("Lists the authenticated shipper's saved facilities ordered by favorites and usage, or archived facilities when archivedOnly=true.")
             .Produces<ApiResponse<IReadOnlyList<SavedLocationDto>>>(StatusCodes.Status200OK);
 
         group.MapPost("/", async (
@@ -106,6 +107,23 @@ internal static class SavedLocationsEndpoints
             .WithName("ArchiveShipperSavedLocation")
             .WithSummary("Soft-archives a saved facility without impacting any historical or active loads.")
             .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
+
+        group.MapPost("/{savedLocationId:guid}/restore", async (
+            Guid savedLocationId,
+            ShipperSavedLocationsService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(
+                await svc.RestoreAsync(savedLocationId, ct), http, loc, shared))
+            .WithName("RestoreShipperSavedLocation")
+            .WithSummary("Restores a previously archived saved facility back to the active list without overwriting current default stops.")
+            .Produces<ApiResponse<SavedLocationDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<SavedLocationDto>>(StatusCodes.Status403Forbidden)
+            .Produces<ApiResponse<SavedLocationDto>>(StatusCodes.Status404NotFound)
+            .Produces<ApiResponse<SavedLocationDto>>(StatusCodes.Status409Conflict)
+            .Produces<ApiResponse<SavedLocationDto>>(StatusCodes.Status422UnprocessableEntity);
 
         return endpoints;
     }

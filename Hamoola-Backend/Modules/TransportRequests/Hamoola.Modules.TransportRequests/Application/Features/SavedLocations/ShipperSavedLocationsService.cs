@@ -71,7 +71,8 @@ public sealed record SavedLocationDto(
     DateTimeOffset? LastUsedAtUtc,
     int ConcurrencyVersion,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    bool IsArchived = false);
 
 /// <summary>
 /// Manages owner-isolated Shipper Saved Locations / Facility Address Book entries
@@ -89,7 +90,8 @@ internal sealed class ShipperSavedLocationsService(
         string? role,
         string? search,
         bool favoritesOnly,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool archivedOnly = false)
     {
         if (!actor.IsAuthenticated || !actor.AccountId.HasValue)
         {
@@ -100,9 +102,9 @@ internal sealed class ShipperSavedLocationsService(
         var ownerId = actor.AccountId.Value;
         var query = db.ShipperSavedLocations
             .AsNoTracking()
-            .Where(x => x.OwnerAccountId == ownerId && !x.IsArchived);
+            .Where(x => x.OwnerAccountId == ownerId && x.IsArchived == archivedOnly);
 
-        if (!string.IsNullOrWhiteSpace(role) && !string.Equals(role, "All", StringComparison.OrdinalIgnoreCase))
+        if (!archivedOnly && !string.IsNullOrWhiteSpace(role) && !string.Equals(role, "All", StringComparison.OrdinalIgnoreCase))
         {
             var trimmedRole = role.Trim();
             if (trimmedRole is "Pickup" or "Dropoff")
@@ -115,7 +117,7 @@ internal sealed class ShipperSavedLocationsService(
             }
         }
 
-        if (favoritesOnly)
+        if (!archivedOnly && favoritesOnly)
         {
             query = query.Where(x => x.IsFavorite);
         }
@@ -130,10 +132,14 @@ internal sealed class ShipperSavedLocationsService(
                 || (x.ContactName != null && EF.Functions.ILike(x.ContactName, $"%{q}%")));
         }
 
-        var rows = await query
-            .OrderByDescending(x => x.IsFavorite)
-            .ThenByDescending(x => x.UsageCount)
-            .ThenByDescending(x => x.UpdatedAtUtc)
+        var ordered = archivedOnly
+            ? query.OrderByDescending(x => x.UpdatedAtUtc)
+            : query
+                .OrderByDescending(x => x.IsFavorite)
+                .ThenByDescending(x => x.UsageCount)
+                .ThenByDescending(x => x.UpdatedAtUtc);
+
+        var rows = await ordered
             .Take(MaxActiveLocationsPerAccount)
             .ToListAsync(ct);
 
@@ -425,6 +431,56 @@ internal sealed class ShipperSavedLocationsService(
         return Result<bool>.Success(true);
     }
 
+    public async Task<Result<SavedLocationDto>> RestoreAsync(
+        Guid savedLocationId,
+        CancellationToken ct = default)
+    {
+        if (!actor.IsAuthenticated || !actor.AccountId.HasValue)
+        {
+            return Result<SavedLocationDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var entity = await db.ShipperSavedLocations
+            .FirstOrDefaultAsync(x => x.SavedLocationId == savedLocationId && x.IsArchived, ct);
+        if (entity is null)
+        {
+            return Result<SavedLocationDto>.Failure(
+                new DomainError("TransportRequests.SavedLocations.NotFound", ErrorKind.NotFound));
+        }
+
+        if (entity.OwnerAccountId != actor.AccountId.Value)
+        {
+            return Result<SavedLocationDto>.Failure(
+                new DomainError("TransportRequests.SavedLocations.Forbidden", ErrorKind.Forbidden));
+        }
+
+        var activeCount = await db.ShipperSavedLocations
+            .AsNoTracking()
+            .CountAsync(x => x.OwnerAccountId == entity.OwnerAccountId && !x.IsArchived, ct);
+        if (activeCount >= MaxActiveLocationsPerAccount)
+        {
+            return Result<SavedLocationDto>.Failure(
+                new DomainError("TransportRequests.SavedLocations.LimitReached", ErrorKind.Unprocessable));
+        }
+
+        var normalizedLabel = entity.Label.Trim().ToLowerInvariant();
+        var duplicateLabel = await db.ShipperSavedLocations
+            .AsNoTracking()
+            .AnyAsync(x => x.OwnerAccountId == entity.OwnerAccountId
+                        && !x.IsArchived
+                        && x.Label.ToLower() == normalizedLabel, ct);
+        if (duplicateLabel)
+        {
+            return Result<SavedLocationDto>.Failure(
+                new DomainError("TransportRequests.SavedLocations.DuplicateLabel", ErrorKind.Conflict));
+        }
+
+        entity.Restore(timeProvider.GetUtcNow());
+        await db.SaveChangesAsync(ct);
+        return Result<SavedLocationDto>.Success(ToDto(entity));
+    }
+
     private async Task ClearConflictingDefaultsAsync(
         Guid ownerId,
         Guid? excludeId,
@@ -520,5 +576,6 @@ internal sealed class ShipperSavedLocationsService(
         x.LastUsedAtUtc,
         x.ConcurrencyVersion,
         x.CreatedAtUtc,
-        x.UpdatedAtUtc);
+        x.UpdatedAtUtc,
+        x.IsArchived);
 }

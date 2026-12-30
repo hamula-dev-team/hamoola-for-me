@@ -164,6 +164,37 @@ public sealed class Wave3ASavedLocationsAndReliabilityTests
 
             var archived = await svcA.ArchiveAsync(c1.Value!.SavedLocationId);
             Assert.True(archived.IsSuccess);
+
+            // Archived list returns only the archived item
+            var archivedList = await svcA.ListAsync(null, null, false, archivedOnly: true);
+            Assert.True(archivedList.IsSuccess);
+            Assert.Single(archivedList.Value!);
+            Assert.True(archivedList.Value![0].IsArchived);
+            Assert.False(archivedList.Value![0].IsDefaultPickup);
+
+            // Wrong owner cannot restore (403 Forbidden)
+            var forbiddenRestore = await svcB.RestoreAsync(c1.Value!.SavedLocationId);
+            Assert.False(forbiddenRestore.IsSuccess);
+            Assert.Equal("TransportRequests.SavedLocations.Forbidden", forbiddenRestore.Error!.Code);
+
+            // Creating a new active location with the same label blocks restore with 409 Conflict
+            var blocker = await svcA.CreateAsync(new UpsertSavedLocationRequest(
+                Label: "Wave3A Test Warehouse 1",
+                RegionId: regionId,
+                CityId: cityId));
+            Assert.True(blocker.IsSuccess);
+
+            var conflictRestore = await svcA.RestoreAsync(c1.Value!.SavedLocationId);
+            Assert.False(conflictRestore.IsSuccess);
+            Assert.Equal("TransportRequests.SavedLocations.DuplicateLabel", conflictRestore.Error!.Code);
+
+            // Removing the conflicting label allows clean restore (defaults remain false)
+            Assert.True((await svcA.ArchiveAsync(blocker.Value!.SavedLocationId)).IsSuccess);
+            var restored = await svcA.RestoreAsync(c1.Value!.SavedLocationId);
+            Assert.True(restored.IsSuccess);
+            Assert.False(restored.Value!.IsArchived);
+            Assert.False(restored.Value!.IsDefaultPickup);
+            Assert.False(restored.Value!.IsDefaultDropoff);
         }
         finally
         {
