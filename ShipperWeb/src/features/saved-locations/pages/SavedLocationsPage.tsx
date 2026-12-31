@@ -11,6 +11,7 @@ import { useToastNotifications } from '../../../shared/hooks/useToastNotificatio
 import { loadShipperCatalogBundle } from '../../loads/api/publicCatalogsApi.ts';
 import type { ShipperCatalogBundle } from '../../loads/types/loads.types.ts';
 import { savedLocationsApi } from '../api/savedLocationsApi.ts';
+import { SavedLocationDetailsModal } from '../components/SavedLocationDetailsModal.tsx';
 import {
   createEmptySavedLocationEditor,
   SavedLocationEditorModal,
@@ -19,6 +20,11 @@ import {
 } from '../components/SavedLocationEditorModal.tsx';
 import { useSavedLocations } from '../hooks/useSavedLocations.ts';
 import type { SavedLocationDto } from '../types/savedLocations.types.ts';
+import {
+  resolveSavedLocationAreaLabel,
+  resolveSavedLocationContactParts,
+  type SavedLocationGeoLookups,
+} from '../utils/savedLocationDisplay.ts';
 
 type ViewFilter = 'All' | 'Pickup' | 'Dropoff' | 'Archived';
 
@@ -42,6 +48,7 @@ export function SavedLocationsPage() {
   const [archiveTarget, setArchiveTarget] = useState<SavedLocationDto | null>(
     null,
   );
+  const [viewingItemId, setViewingItemId] = useState<string | null>(null);
 
   const isArchivedView = viewFilter === 'Archived';
 
@@ -78,45 +85,33 @@ export function SavedLocationsPage() {
     () => catalogs?.geography.logisticsHubs ?? [],
     [catalogs],
   );
-
-  const regionById = useMemo(
-    () => new Map(regions.map((r) => [r.regionId, r])),
-    [regions],
+  const districts = useMemo(
+    () => (catalogs?.geography.districts ?? []).filter((d) => !d.isOtherOption),
+    [catalogs],
   );
-  const cityById = useMemo(
-    () => new Map(cities.map((c) => [c.cityId, c])),
-    [cities],
-  );
-  const hubById = useMemo(
-    () => new Map(hubs.map((h) => [h.hubId, h])),
-    [hubs],
+  const accessPoints = useMemo(
+    () => catalogs?.geography.logisticsHubAccessPoints ?? [],
+    [catalogs],
   );
 
-  const resolvePublicAreaLabel = (item: SavedLocationDto): string => {
-    const parts: string[] = [];
-    if (item.regionId) {
-      const r = regionById.get(item.regionId);
-      if (r) {
-        const parent = r.parentRegionId ? regionById.get(r.parentRegionId) : null;
-        if (parent) parts.push(lang === 'en' ? parent.nameEn : parent.nameAr);
-        parts.push(lang === 'en' ? r.nameEn : r.nameAr);
-      }
-    }
-    if (item.cityId) {
-      const c = cityById.get(item.cityId);
-      if (c) {
-        const cityName = lang === 'en' ? c.nameEn : c.nameAr;
-        if (!parts.includes(cityName)) parts.push(cityName);
-      }
-    } else if (item.customCityName) {
-      parts.push(item.customCityName);
-    }
-    if (item.logisticsHubId) {
-      const h = hubById.get(item.logisticsHubId);
-      if (h) parts.push(lang === 'en' ? h.nameEn : h.nameAr);
-    }
-    return parts.join(' · ') || '—';
-  };
+  const geoLookups = useMemo<SavedLocationGeoLookups>(
+    () => ({
+      regionById: new Map(regions.map((r) => [r.regionId, r])),
+      cityById: new Map(cities.map((c) => [c.cityId, c])),
+      districtById: new Map(districts.map((d) => [d.districtId, d])),
+      hubById: new Map(hubs.map((h) => [h.hubId, h])),
+      accessPointById: new Map(accessPoints.map((a) => [a.accessPointId, a])),
+    }),
+    [regions, cities, districts, hubs, accessPoints],
+  );
+
+  const viewingItem = useMemo(
+    () =>
+      viewingItemId
+        ? (items.find((it) => it.savedLocationId === viewingItemId) ?? null)
+        : null,
+    [items, viewingItemId],
+  );
 
   const openCreate = () => {
     setFormError(null);
@@ -219,6 +214,7 @@ export function SavedLocationsPage() {
     try {
       await savedLocationsApi.archive(archiveTarget.savedLocationId, actor);
       setArchiveTarget(null);
+      setViewingItemId(null);
       setEditorOpen(false);
       pushToast('success', t('savedLocations:toasts.archived'));
       await reload();
@@ -238,6 +234,7 @@ export function SavedLocationsPage() {
     setSaving(true);
     try {
       await savedLocationsApi.restore(item.savedLocationId, actor);
+      setViewingItemId(null);
       pushToast('success', t('savedLocations:toasts.restored'));
       await reload();
     } catch (err) {
@@ -375,7 +372,7 @@ export function SavedLocationsPage() {
             {[1, 2, 3, 4].map((n) => (
               <div
                 key={n}
-                className="shipper-surface-card h-[190px] animate-pulse rounded-[16px]"
+                className="shipper-surface-card h-[168px] animate-pulse rounded-[16px]"
               />
             ))}
           </div>
@@ -397,20 +394,36 @@ export function SavedLocationsPage() {
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {items.map((item) => (
-              <article
-                key={item.savedLocationId}
-                className={`shipper-surface-card flex flex-col justify-between gap-3.5 rounded-[16px] p-4 sm:p-5 ${
-                  isArchivedView ? 'opacity-90' : 'surface-card-interactive'
-                }`}
-              >
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="truncate text-[15.5px] leading-snug font-extrabold text-ink">
-                          {item.label}
-                        </h2>
+            {items.map((item) => {
+              const areaPath = resolveSavedLocationAreaLabel(
+                item,
+                geoLookups,
+                lang,
+              );
+              const contact = resolveSavedLocationContactParts(item);
+              const hasExactPin =
+                item.latitude !== null && item.longitude !== null;
+              const hoursText = item.is24Hours
+                ? t('savedLocations:badges.hours24')
+                : item.operatingHoursSummary?.trim() || null;
+              const fallbackLine =
+                item.addressLine?.trim() || item.facilityName?.trim() || null;
+              const hasOperationalMeta = Boolean(hoursText || contact.hasAny);
+
+              return (
+                <article
+                  key={item.savedLocationId}
+                  className={`shipper-surface-card flex h-full flex-col gap-3 rounded-[16px] p-4 sm:p-5 ${
+                    isArchivedView ? 'opacity-90' : 'surface-card-interactive'
+                  }`}
+                >
+                  {/* Row 1: Title + Essential Badges + Favorite Toggle */}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <h2 className="truncate text-[15.5px] leading-snug font-extrabold text-ink">
+                        {item.label}
+                      </h2>
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <StatusBadge
                           tone="info"
                           label={t(`savedLocations:roles.${item.locationRole}`)}
@@ -434,11 +447,6 @@ export function SavedLocationsPage() {
                           />
                         )}
                       </div>
-                      {item.facilityName && (
-                        <p className="mt-0.5 text-[13px] font-semibold text-ink-secondary">
-                          {item.facilityName}
-                        </p>
-                      )}
                     </div>
 
                     {!isArchivedView && (
@@ -460,7 +468,7 @@ export function SavedLocationsPage() {
                             isFavorite: !item.isFavorite,
                           })
                         }
-                        className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] border text-[16px] transition ${
+                        className={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] border text-[16px] transition ${
                           item.isFavorite
                             ? 'border-warning-border bg-warning-soft text-warning-strong'
                             : 'border-line bg-surface-subtle text-ink-muted hover:text-warning-strong'
@@ -471,97 +479,94 @@ export function SavedLocationsPage() {
                     )}
                   </div>
 
-                  {/* Public Anchor + ExactPin Privacy Indicator */}
-                  <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-secondary">
-                    <span className="inline-flex items-center gap-1 font-semibold text-ink">
-                      <AppIcon name="mapPin" size="xs" />
-                      <span>{resolvePublicAreaLabel(item)}</span>
+                  {/* Row 2: Primary Area Anchor + Subtle Pin Icon + Compact Usage */}
+                  <div className="flex items-center gap-2 text-[12.5px] text-ink-secondary">
+                    <AppIcon
+                      name="mapPin"
+                      size="xs"
+                      className="shrink-0 text-danger"
+                    />
+                    <span className="min-w-0 truncate font-semibold text-ink">
+                      {areaPath}
                     </span>
-                    {item.latitude !== null && item.longitude !== null && (
-                      <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold text-primary-text">
-                        {t('savedLocations:badges.exactPinPrivate')}
+                    {hasExactPin && (
+                      <span
+                        title={t('savedLocations:badges.exactPinTooltip')}
+                        aria-label={t('savedLocations:badges.exactPinTooltip')}
+                        className="inline-flex shrink-0 items-center text-danger"
+                      >
+                        <AppIcon name="pinLocked" size="xs" />
                       </span>
                     )}
-                    <span className="ms-auto text-[11.5px] font-semibold text-ink-muted tabular-nums">
-                      {t('savedLocations:badges.usageCount', {
+                    <span
+                      title={t('savedLocations:badges.usageCount', {
+                        count: item.usageCount,
+                      })}
+                      aria-label={t('savedLocations:badges.usageCount', {
+                        count: item.usageCount,
+                      })}
+                      className="ms-auto shrink-0 rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-bold text-ink-muted tabular-nums"
+                    >
+                      {t('savedLocations:badges.usageCompact', {
                         count: item.usageCount,
                       })}
                     </span>
                   </div>
 
-                  {item.addressLine && (
-                    <p className="line-clamp-1 text-[12.5px] text-ink-secondary">
-                      {item.addressLine}
-                    </p>
-                  )}
-
-                  {item.locationLandmarkNotes && (
-                    <p className="line-clamp-1 text-[12px] text-ink-muted">
-                      {item.locationLandmarkNotes}
-                    </p>
-                  )}
-
-                  {/* Operating Hours, Appointment & Contact */}
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[12px] border border-line-subtle bg-surface-subtle px-3 py-2 text-[12px] text-ink-secondary">
-                    {(item.is24Hours || item.operatingHoursSummary) && (
-                      <span className="inline-flex items-center gap-1 font-semibold text-ink">
-                        <AppIcon name="clock" size="xs" />
-                        <span dir="ltr" className="tabular-nums">
-                          {item.is24Hours
-                            ? t('savedLocations:badges.hours24')
-                            : item.operatingHoursSummary}
-                        </span>
-                      </span>
-                    )}
-                    <span>
-                      {t(`savedLocations:appointmentModes.${item.appointmentMode}`)}
-                    </span>
-                    {item.contactName && (
-                      <span className="inline-flex flex-wrap items-center gap-1.5">
-                        <span>{item.contactName}</span>
-                        {item.contactPhone ? (
-                          <>
-                            <span aria-hidden="true" className="text-ink-muted">
-                              •
-                            </span>
-                            <span dir="ltr" className="font-mono tabular-nums">
-                              {item.contactPhone}
-                            </span>
-                          </>
+                  {/* Row 3: Single Concise Operational Summary Line */}
+                  <p className="flex min-h-[20px] items-center gap-2 truncate text-[12.5px] text-ink-secondary">
+                    {hasOperationalMeta ? (
+                      <>
+                        {hoursText && (
+                          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-ink-secondary">
+                            <AppIcon name="clock" size="xs" />
+                            <bdi
+                              dir={item.is24Hours ? undefined : 'ltr'}
+                              className="tabular-nums"
+                            >
+                              {hoursText}
+                            </bdi>
+                          </span>
+                        )}
+                        {hoursText && contact.hasAny && (
+                          <span aria-hidden="true" className="text-ink-muted">
+                            ·
+                          </span>
+                        )}
+                        {contact.name ? (
+                          <span className="truncate">{contact.name}</span>
+                        ) : contact.phone ? (
+                          <bdi
+                            dir="ltr"
+                            className="truncate font-mono tabular-nums"
+                          >
+                            {contact.phone}
+                          </bdi>
                         ) : null}
+                      </>
+                    ) : fallbackLine ? (
+                      <span className="truncate text-ink-muted">
+                        {fallbackLine}
+                      </span>
+                    ) : (
+                      <span className="text-ink-muted">
+                        {t('savedLocations:details.notSpecified')}
                       </span>
                     )}
-                  </div>
+                  </p>
 
-                  {item.gateTags.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {item.gateTags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px] font-bold text-ink-secondary"
-                        >
-                          {t(`savedLocations:gateTags.${tag}`, {
-                            defaultValue: tag,
-                          })}
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                  {/* Row 4: Fixed Compact Footer Actions (max 3 controls) */}
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
+                    <button
+                      type="button"
+                      onClick={() => setViewingItemId(item.savedLocationId)}
+                      className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[9px] border border-line bg-surface-subtle px-3 text-[12.5px] font-bold text-ink transition hover:border-primary hover:text-primary-text"
+                    >
+                      <AppIcon name="eye" size="xs" />
+                      <span>{t('savedLocations:actions.viewDetails')}</span>
+                    </button>
 
-                  {item.gateInstructions && (
-                    <p className="line-clamp-2 text-[12px] text-ink-muted">
-                      {item.gateInstructions}
-                    </p>
-                  )}
-                </div>
-
-                {/* Card Footer Actions */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
-                  {isArchivedView ? (
-                    <>
-                      <span className="text-[12px] text-ink-muted">
-                        {t('savedLocations:badges.archived')}
-                      </span>
+                    {isArchivedView ? (
                       <button
                         type="button"
                         disabled={saving}
@@ -570,45 +575,12 @@ export function SavedLocationsPage() {
                       >
                         <span>{t('savedLocations:actions.restore')}</span>
                       </button>
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {!item.isDefaultPickup &&
-                          item.locationRole !== 'Dropoff' && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleQuickPin(item, {
-                                  isDefaultPickup: true,
-                                })
-                              }
-                              className="min-h-[34px] cursor-pointer rounded-[9px] border border-line bg-surface-subtle px-2.5 text-[11.5px] font-bold text-ink-secondary hover:border-primary hover:text-primary-text"
-                            >
-                              {t('savedLocations:actions.setDefaultPickup')}
-                            </button>
-                          )}
-                        {!item.isDefaultDropoff &&
-                          item.locationRole !== 'Pickup' && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleQuickPin(item, {
-                                  isDefaultDropoff: true,
-                                })
-                              }
-                              className="min-h-[34px] cursor-pointer rounded-[9px] border border-line bg-surface-subtle px-2.5 text-[11.5px] font-bold text-ink-secondary hover:border-primary hover:text-primary-text"
-                            >
-                              {t('savedLocations:actions.setDefaultDropoff')}
-                            </button>
-                          )}
-                      </div>
-
+                    ) : (
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => openEdit(item)}
-                          className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-[9px] border border-primary-border bg-primary-soft px-3 text-[12px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
+                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-[9px] border border-primary-border bg-primary-soft px-3 text-[12px] font-bold text-primary-text transition hover:bg-primary hover:text-on-accent"
                         >
                           <AppIcon name="edit" size="xs" />
                           <span>{t('savedLocations:actions.edit')}</span>
@@ -616,19 +588,32 @@ export function SavedLocationsPage() {
                         <button
                           type="button"
                           onClick={() => setArchiveTarget(item)}
-                          className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-[9px] border border-danger-border bg-danger-subtle px-3 text-[12px] font-bold text-danger-strong hover:bg-danger-soft"
+                          className="inline-flex min-h-[36px] cursor-pointer items-center rounded-[9px] border border-danger-border bg-danger-subtle px-3 text-[12px] font-bold text-danger-strong transition hover:bg-danger-soft"
                         >
                           <span>{t('savedLocations:actions.archive')}</span>
                         </button>
                       </div>
-                    </>
-                  )}
-                </div>
-              </article>
-            ))}
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </div>
+
+      <SavedLocationDetailsModal
+        item={viewingItem}
+        lang={lang}
+        lookups={geoLookups}
+        isArchived={isArchivedView}
+        saving={saving}
+        onClose={() => setViewingItemId(null)}
+        onEdit={openEdit}
+        onArchive={(item) => setArchiveTarget(item)}
+        onRestore={(item) => void handleRestore(item)}
+        onQuickPin={(item, patch) => void handleQuickPin(item, patch)}
+      />
 
       <SavedLocationEditorModal
         open={editorOpen}

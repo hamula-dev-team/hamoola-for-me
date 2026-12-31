@@ -22,7 +22,7 @@
     "Both": "Pickup & Dropoff"
   },
   "appointmentModes": {
-    "FirstComeFirstServed": "First Come, First Served",
+    "FirstComeFirstServed": "Walk-in (no appointment)",
     "AppointmentRequired": "Appointment Required"
   },
   "gateTags": {
@@ -37,6 +37,8 @@
     "defaultPickup": "Default Pickup",
     "defaultDropoff": "Default Dropoff",
     "exactPinPrivate": "Private Exact Pin",
+    "exactPinTooltip": "Private exact pin — shared only after funded award.",
+    "usageCompact": "{{count}}×",
     "usageCount_zero": "Not used yet",
     "usageCount_one": "Used once",
     "usageCount_other": "Used {{count}} times",
@@ -47,8 +49,11 @@
     "addFavorite": "Add to favorites",
     "removeFavorite": "Remove from favorites",
     "toggleFavorite": "Toggle favorite",
-    "setDefaultPickup": "Default Pickup",
-    "setDefaultDropoff": "Default Dropoff",
+    "viewDetails": "View Details",
+    "setDefaultPickup": "Set as default pickup",
+    "setDefaultDropoff": "Set as default dropoff",
+    "clearDefaultPickup": "Unset default pickup",
+    "clearDefaultDropoff": "Unset default dropoff",
     "edit": "Edit",
     "archive": "Archive",
     "restore": "Restore",
@@ -128,5 +133,22 @@
   "archiveConfirm": {
     "title": "Archive Saved Location",
     "message": "\"{{label}}\" will move to Archived and be hidden from quick-pick lists. You can restore it anytime without affecting past loads."
+  },
+  "details": {
+    "locationSection": "Location & Address",
+    "operationsSection": "Hours & Contact",
+    "gateSection": "Gate Capabilities & Instructions",
+    "areaPath": "Region · City · Hub",
+    "district": "District / Sub-area",
+    "accessPoint": "Facility Access Point",
+    "addressLine": "Detailed Address",
+    "landmark": "Nearest Landmark",
+    "exactPinLabel": "Exact Pin & Privacy",
+    "noPin": "No exact map pin saved yet.",
+    "hours": "Operating Hours",
+    "appointmentMode": "Access Mode",
+    "contactName": "Contact Name",
+    "contactPhone": "Contact Phone",
+    "notSpecified": "Not specified"
   }
 }

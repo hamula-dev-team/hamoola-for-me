@@ -7,6 +7,13 @@ import {
   savedLocationEditorFromDto,
 } from '../components/SavedLocationEditorModal.tsx';
 import type { SavedLocationDto } from '../types/savedLocations.types.ts';
+import {
+  resolveSavedLocationAccessPointLabel,
+  resolveSavedLocationAreaLabel,
+  resolveSavedLocationContactParts,
+  resolveSavedLocationDistrictLabel,
+  type SavedLocationGeoLookups,
+} from '../utils/savedLocationDisplay.ts';
 
 describe('savedLocations UX, archive API & copy parity', () => {
   const actor = {
@@ -29,7 +36,10 @@ describe('savedLocations UX, archive API & copy parity', () => {
 
   it('uses clean Arabic copy with proper plural keys and no raw English enums', () => {
     expect(arSavedLocations.privacyNotice).not.toContain('ExactPin');
-    expect(arSavedLocations.appointmentModes.FirstComeFirstServed).not.toContain('FCFS');
+    expect(arSavedLocations.appointmentModes.FirstComeFirstServed).toBe('حسب الوصول (بدون موعد)');
+    expect(arSavedLocations.actions.viewDetails).toBe('عرض التفاصيل');
+    expect(arSavedLocations.actions.setDefaultPickup).toBe('تعيين كافتراضي للتحميل');
+    expect(arSavedLocations.actions.setDefaultDropoff).toBe('تعيين كافتراضي للتفريغ');
     expect(arSavedLocations.badges.usageCount_zero).toBe('لم يُستخدم بعد');
     expect(arSavedLocations.badges.usageCount_two).toBe('استُخدم مرتين');
     expect(arSavedLocations.badges.usageCount_few).toBe('استُخدم {{count}} مرات');
@@ -114,5 +124,159 @@ describe('savedLocations UX, archive API & copy parity', () => {
     expect(mapped.districtId).toBe('dist-3');
     expect(mapped.customCityName).toBe('قرية مخصصة');
     expect(mapped.customDistrictName).toBe('حي مخصص');
+  });
+
+  it('resolves full area path, district, access point, and phone-only contacts cleanly', () => {
+    const lookups: SavedLocationGeoLookups = {
+      regionById: new Map([
+        [
+          'r-adm1',
+          {
+            regionId: 'r-adm1',
+            countryId: 'ye',
+            parentRegionId: null,
+            adminLevel: 1,
+            nameAr: 'حضرموت',
+            nameEn: 'Hadhramaut',
+            normalizedSearchText: 'حضرموت',
+            centerLatitude: 15,
+            centerLongitude: 49,
+            sortOrder: 1,
+          },
+        ],
+        [
+          'r-adm2',
+          {
+            regionId: 'r-adm2',
+            countryId: 'ye',
+            parentRegionId: 'r-adm1',
+            adminLevel: 2,
+            nameAr: 'المكلا',
+            nameEn: 'Al Mukalla',
+            normalizedSearchText: 'المكلا',
+            centerLatitude: 14.5,
+            centerLongitude: 49.1,
+            sortOrder: 1,
+          },
+        ],
+      ]),
+      cityById: new Map([
+        [
+          'c-1',
+          {
+            cityId: 'c-1',
+            regionId: 'r-adm2',
+            nameAr: 'المكلا',
+            nameEn: 'Al Mukalla',
+            normalizedSearchText: 'المكلا',
+            centerLatitude: 14.5,
+            centerLongitude: 49.1,
+            geofenceRadiusKm: 10,
+            isOtherOption: false,
+            sortOrder: 1,
+            settlementKind: 'City',
+          },
+        ],
+      ]),
+      districtById: new Map([
+        [
+          'd-1',
+          {
+            districtId: 'd-1',
+            cityId: 'c-1',
+            nameAr: 'فوة',
+            nameEn: 'Fuwwah',
+            normalizedSearchText: 'فوة',
+            centerLatitude: null,
+            centerLongitude: null,
+            geofenceRadiusKm: null,
+            isOtherOption: false,
+            sortOrder: 1,
+            localUnitKind: 'District',
+          },
+        ],
+      ]),
+      hubById: new Map([
+        [
+          'h-1',
+          {
+            hubId: 'h-1',
+            regionId: 'r-adm2',
+            cityId: 'c-1',
+            hubKind: 'SeaPort',
+            nameAr: 'ميناء المكلا',
+            nameEn: 'Mukalla Port',
+            normalizedSearchText: 'ميناء المكلا',
+            centerLatitude: 14.53,
+            centerLongitude: 49.14,
+            geofenceRadiusKm: 3,
+            sortOrder: 1,
+          },
+        ],
+      ]),
+      accessPointById: new Map([
+        [
+          'ap-1',
+          {
+            accessPointId: 'ap-1',
+            hubId: 'h-1',
+            accessPointKind: 'TruckGate',
+            nameAr: 'بوابة الشاحنات الشرقية',
+            nameEn: 'East Truck Gate',
+            latitude: 14.53,
+            longitude: 49.15,
+            isPrimary: true,
+            sortOrder: 1,
+          },
+        ],
+      ]),
+    };
+
+    const baseDto: SavedLocationDto = {
+      savedLocationId: 'loc-2',
+      label: 'بوابة المكلا',
+      facilityName: null,
+      locationRole: 'Dropoff',
+      isFavorite: false,
+      isDefaultPickup: false,
+      isDefaultDropoff: false,
+      regionId: 'r-adm2',
+      cityId: 'c-1',
+      logisticsHubId: 'h-1',
+      logisticsHubAccessPointId: 'ap-1',
+      districtId: 'd-1',
+      customCityName: null,
+      customDistrictName: null,
+      latitude: 14.53,
+      longitude: 49.15,
+      coordinatePrecision: 'ExactPin',
+      addressLine: null,
+      locationLandmarkNotes: null,
+      contactName: null,
+      contactPhone: '+967770099111',
+      operatingHoursSummary: null,
+      is24Hours: true,
+      appointmentMode: 'FirstComeFirstServed',
+      gateInstructions: null,
+      gateTags: [],
+      usageCount: 0,
+      lastUsedAtUtc: null,
+      concurrencyVersion: 1,
+      createdAtUtc: '2026-12-01T00:00:00Z',
+      updatedAtUtc: '2026-12-01T00:00:00Z',
+    };
+
+    expect(resolveSavedLocationAreaLabel(baseDto, lookups, 'ar')).toBe(
+      'حضرموت · المكلا · ميناء المكلا',
+    );
+    expect(resolveSavedLocationDistrictLabel(baseDto, lookups, 'ar')).toBe('فوة');
+    expect(resolveSavedLocationAccessPointLabel(baseDto, lookups, 'ar')).toBe(
+      'بوابة الشاحنات الشرقية',
+    );
+
+    const contact = resolveSavedLocationContactParts(baseDto);
+    expect(contact.hasAny).toBe(true);
+    expect(contact.name).toBeNull();
+    expect(contact.phone).toBe('+967770099111');
   });
 });

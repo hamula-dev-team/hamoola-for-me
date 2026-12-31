@@ -200,8 +200,8 @@ export function NotificationBellMenu() {
           <span
             aria-live="polite"
             data-testid="notification-unread-badge"
-            className={`absolute -top-1 -end-1 inline-flex h-[19px] min-w-[19px] items-center justify-center rounded-full px-1 text-[10.5px] font-extrabold tabular-nums text-on-accent shadow-xs ${
-              hasCritical ? 'bg-danger ring-2 ring-danger/30' : 'bg-primary'
+            className={`absolute -top-1 -end-1 inline-flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-danger px-1 text-[10.5px] font-extrabold tabular-nums text-on-accent shadow-xs ${
+              hasCritical ? 'ring-2 ring-danger/30' : ''
             }`}
           >
             {badgeText}
@@ -220,7 +220,7 @@ export function NotificationBellMenu() {
             <div className="flex items-center gap-2">
               <span className="text-[14.5px] font-bold text-ink">{t('title')}</span>
               {summary.totalUnread > 0 && (
-                <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold tabular-nums text-primary-text">
+                <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-bold tabular-nums text-danger-strong">
                   {badgeText}
                 </span>
               )}

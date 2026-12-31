@@ -22,7 +22,7 @@
     "Both": "تحميل وتفريغ"
   },
   "appointmentModes": {
-    "FirstComeFirstServed": "أولوية الوصول",
+    "FirstComeFirstServed": "حسب الوصول (بدون موعد)",
     "AppointmentRequired": "بموعد مسبق"
   },
   "gateTags": {
@@ -37,6 +37,8 @@
     "defaultPickup": "افتراضي للتحميل",
     "defaultDropoff": "افتراضي للتفريغ",
     "exactPinPrivate": "دبوس دقيق خاص",
+    "exactPinTooltip": "دبوس دقيق خاص — لا يظهر للناقل إلا بعد الترسية الممولة.",
+    "usageCompact": "{{count}}×",
     "usageCount_zero": "لم يُستخدم بعد",
     "usageCount_one": "استُخدم مرة واحدة",
     "usageCount_two": "استُخدم مرتين",
@@ -50,8 +52,11 @@
     "addFavorite": "إضافة إلى المفضلة",
     "removeFavorite": "إزالة من المفضلة",
     "toggleFavorite": "تبديل المفضلة",
-    "setDefaultPickup": "افتراضي للتحميل",
-    "setDefaultDropoff": "افتراضي للتفريغ",
+    "viewDetails": "عرض التفاصيل",
+    "setDefaultPickup": "تعيين كافتراضي للتحميل",
+    "setDefaultDropoff": "تعيين كافتراضي للتفريغ",
+    "clearDefaultPickup": "إزالة كافتراضي للتحميل",
+    "clearDefaultDropoff": "إزالة كافتراضي للتفريغ",
     "edit": "تعديل",
     "archive": "أرشفة",
     "restore": "استعادة",
@@ -131,5 +136,22 @@
   "archiveConfirm": {
     "title": "أرشفة الموقع المحفوظ",
     "message": "سيُنقل «{{label}}» إلى تبويب «المؤرشفة» ويُزال من الاختيار السريع، ويمكنك استعادته في أي وقت دون التأثير على الحمولات السابقة."
+  },
+  "details": {
+    "locationSection": "الموقع والعنوان",
+    "operationsSection": "ساعات العمل والتواصل",
+    "gateSection": "تجهيزات وتعليمات البوابة",
+    "areaPath": "المحافظة · المدينة · المرفق",
+    "district": "الحي / المنطقة الفرعية",
+    "accessPoint": "بوابة المرفق",
+    "addressLine": "العنوان التفصيلي",
+    "landmark": "أقرب معلم",
+    "exactPinLabel": "الدبوس الدقيق والخصوصية",
+    "noPin": "لم يُحدد دبوس دقيق على الخريطة بعد.",
+    "hours": "ساعات العمل",
+    "appointmentMode": "نظام الدخول",
+    "contactName": "اسم المسؤول",
+    "contactPhone": "جوال المسؤول",
+    "notSpecified": "غير محدد"
   }
 }
