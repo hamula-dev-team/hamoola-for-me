@@ -29,7 +29,8 @@ Every Git operation across **`hamoola-for-me/`** and **`Hamoula-Load-Lifecycle/`
 | `DriverApp/` | `driver-app` | `driver-app/<feature-or-fix>` | `driver-app` |
 | `ShipperApp/` | `shipper-app` | `shipper-app/<feature-or-fix>` | `shipper-app` |
 
-### Repository B: `Hamoula-Load-Lifecycle/`
+### Repository B: `Hamoula-Load-Lifecycle/` (Analysis, Docs, Plans & Decisions ONLY)
+- **Zero-Confusion Rule:** Always qualify identical branch names with their repository (`hamoola-for-me:track/mustafa` = **implementation code, DB migrations, UI, tests** ≠ `Hamoula-Load-Lifecycle:track/mustafa` = **analysis, docs, specs, plans & `DEC-PROD-*` decisions only**). Never mix code commits or assumptions between the two repositories.
 - **`main`**: Protected canonical documentation baseline (guarded by `00-main-branch-gate.md`). Never delete or push directly.
 - **`track/mustafa`**: Mostafa's documentation track (Read/Write for Mostafa; renamed from `docs/marketplace-architecture-alignment`).
 - **`track/mohammed`**: Mohammed's documentation track (**Read-Only** for Mostafa and agents; never commit, push, merge, rebase, or delete — governed by `15-session-hygiene-rtl-and-team-sync.md` §4).
