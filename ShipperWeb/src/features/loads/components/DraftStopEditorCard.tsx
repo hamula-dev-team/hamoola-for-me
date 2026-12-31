@@ -205,8 +205,9 @@ export function DraftStopEditorCard({
       latitude: picked.latitude,
       longitude: picked.longitude,
       coordinatePrecision:
-        picked.coordinatePrecision === 'CityCenterApprox'
-          ? 'CityCenterApprox'
+        picked.coordinatePrecision === 'CityCenterApprox' ||
+        picked.coordinatePrecision === 'HubCenter'
+          ? picked.coordinatePrecision
           : picked.latitude !== null
             ? 'ExactPin'
             : null,

@@ -356,8 +356,12 @@ internal sealed class ShipperSavedLocationsService(
         }
 
         var nowUtc = timeProvider.GetUtcNow();
+        Result? pinResult = null;
         await db.ExecuteInTransactionAsync(async innerCt =>
         {
+            pinResult = entity.UpdatePins(request.IsFavorite, request.IsDefaultPickup, request.IsDefaultDropoff, nowUtc);
+            if (!pinResult.IsSuccess) return;
+
             await ClearConflictingDefaultsAsync(
                 entity.OwnerAccountId,
                 entity.SavedLocationId,
@@ -366,9 +370,13 @@ internal sealed class ShipperSavedLocationsService(
                 nowUtc,
                 innerCt);
 
-            entity.UpdatePins(request.IsFavorite, request.IsDefaultPickup, request.IsDefaultDropoff, nowUtc);
             await db.SaveChangesAsync(innerCt);
         }, ct);
+
+        if (pinResult is not null && !pinResult.IsSuccess)
+        {
+            return Result<SavedLocationDto>.Failure(pinResult.Error!);
+        }
 
         return Result<SavedLocationDto>.Success(ToDto(entity));
     }
@@ -512,9 +520,10 @@ internal sealed class ShipperSavedLocationsService(
 
     private async Task<Result> ValidateGeographyAsync(UpsertSavedLocationRequest request, CancellationToken ct)
     {
+        GeoRegionSummary? region = null;
         if (request.RegionId.HasValue && request.RegionId.Value != Guid.Empty)
         {
-            var region = await geoReader.GetVerifiedRegionAsync(request.RegionId.Value, ct);
+            region = await geoReader.GetVerifiedRegionAsync(request.RegionId.Value, ct);
             if (region is null)
             {
                 return Result.Failure(
@@ -522,23 +531,69 @@ internal sealed class ShipperSavedLocationsService(
             }
         }
 
+        GeoLogisticsHubSummary? hub = null;
+        if (request.LogisticsHubId.HasValue && request.LogisticsHubId.Value != Guid.Empty)
+        {
+            hub = await geoReader.GetVerifiedLogisticsHubAsync(request.LogisticsHubId.Value, ct);
+            if (hub is null)
+            {
+                return Result.Failure(
+                    new DomainError("TransportRequests.Locations.HubNotVerified", ErrorKind.Unprocessable));
+            }
+            if (region is not null && hub.RegionId != region.RegionId)
+            {
+                return Result.Failure(
+                    new DomainError("TransportRequests.Locations.HubNotVerifiedOrMismatch", ErrorKind.Unprocessable));
+            }
+        }
+
+        if (request.LogisticsHubAccessPointId.HasValue && request.LogisticsHubAccessPointId.Value != Guid.Empty)
+        {
+            if (hub is null)
+            {
+                return Result.Failure(
+                    new DomainError("TransportRequests.Locations.AccessPointRequiresHub", ErrorKind.Unprocessable));
+            }
+
+            var accessPoint = await geoReader.GetVerifiedLogisticsHubAccessPointAsync(
+                request.LogisticsHubAccessPointId.Value,
+                ct);
+            if (accessPoint is null || accessPoint.HubId != hub.HubId)
+            {
+                return Result.Failure(
+                    new DomainError("TransportRequests.Locations.AccessPointNotVerifiedOrMismatch", ErrorKind.Unprocessable));
+            }
+        }
+
+        GeoCitySummary? city = null;
         if (request.CityId.HasValue && request.CityId.Value != Guid.Empty)
         {
-            var city = await geoReader.GetVerifiedCityAsync(request.CityId.Value, ct);
+            city = await geoReader.GetVerifiedCityAsync(request.CityId.Value, ct);
             if (city is null)
             {
                 return Result.Failure(
                     new DomainError("TransportRequests.Locations.CityNotVerified", ErrorKind.Unprocessable));
             }
-        }
-
-        if (request.LogisticsHubId.HasValue && request.LogisticsHubId.Value != Guid.Empty)
-        {
-            var hub = await geoReader.GetVerifiedLogisticsHubAsync(request.LogisticsHubId.Value, ct);
-            if (hub is null)
+            if (region is not null && city.RegionId != region.RegionId)
             {
                 return Result.Failure(
-                    new DomainError("TransportRequests.Locations.HubNotVerified", ErrorKind.Unprocessable));
+                    new DomainError("TransportRequests.Locations.CityNotVerifiedOrMismatch", ErrorKind.Unprocessable));
+            }
+        }
+
+        if (request.DistrictId.HasValue && request.DistrictId.Value != Guid.Empty)
+        {
+            if (city is null)
+            {
+                return Result.Failure(
+                    new DomainError("TransportRequests.Locations.DistrictRequiresCity", ErrorKind.Unprocessable));
+            }
+
+            var district = await geoReader.GetVerifiedDistrictAsync(request.DistrictId.Value, ct);
+            if (district is null || district.CityId != city.CityId)
+            {
+                return Result.Failure(
+                    new DomainError("TransportRequests.Locations.DistrictNotVerifiedOrMismatch", ErrorKind.Unprocessable));
             }
         }
 

@@ -150,7 +150,10 @@ export function SavedLocationsPage() {
         customDistrictName: editor.districtId ? null : editor.customDistrictName,
         latitude: editor.latitude,
         longitude: editor.longitude,
-        coordinatePrecision: editor.latitude !== null ? 'ExactPin' : null,
+        coordinatePrecision:
+          editor.latitude !== null
+            ? (editor.coordinatePrecision ?? 'ExactPin')
+            : null,
         addressLine: editor.addressLine.trim() || null,
         locationLandmarkNotes: editor.locationLandmarkNotes.trim() || null,
         contactName: editor.contactName.trim() || null,

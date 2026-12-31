@@ -50,18 +50,11 @@ export function LoadDraftWorkspacePage() {
   const programmaticFocusRef = useRef(false);
 
   const defaultPair = useMemo(() => {
-    const pickup =
-      savedLocations.find((l) => l.isDefaultPickup) ??
-      savedLocations.find((l) => l.locationRole === 'Pickup' || l.locationRole === 'Both') ??
-      null;
+    const pickup = savedLocations.find((l) => l.isDefaultPickup) ?? null;
     const dropoff =
-      savedLocations.find((l) => l.isDefaultDropoff && l.savedLocationId !== pickup?.savedLocationId) ??
       savedLocations.find(
-        (l) =>
-          l.savedLocationId !== pickup?.savedLocationId &&
-          (l.locationRole === 'Dropoff' || l.locationRole === 'Both'),
-      ) ??
-      null;
+        (l) => l.isDefaultDropoff && l.savedLocationId !== pickup?.savedLocationId,
+      ) ?? null;
     return pickup && dropoff ? { pickup, dropoff } : null;
   }, [savedLocations]);
 
@@ -82,11 +75,12 @@ export function LoadDraftWorkspacePage() {
       customDistrictName: saved.customDistrictName,
       latitude: saved.latitude,
       longitude: saved.longitude,
-      coordinatePrecision: (saved.coordinatePrecision === 'CityCenterApprox'
-        ? 'CityCenterApprox'
+      coordinatePrecision: (saved.coordinatePrecision === 'CityCenterApprox' ||
+      saved.coordinatePrecision === 'HubCenter'
+        ? saved.coordinatePrecision
         : saved.latitude !== null
           ? 'ExactPin'
-          : null) as 'CityCenterApprox' | 'ExactPin' | null,
+          : null) as 'CityCenterApprox' | 'HubCenter' | 'ExactPin' | null,
       facilityName: saved.facilityName ?? saved.label,
       addressLine: saved.addressLine,
       locationLandmarkNotes:

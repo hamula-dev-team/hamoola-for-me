@@ -37,6 +37,11 @@
     "defaultPickup": "Default Pickup",
     "defaultDropoff": "Default Dropoff",
     "exactPinPrivate": "Private Exact Pin",
+    "precision": {
+      "ExactPin": "Confirmed exact pin",
+      "HubCenter": "Logistics hub center",
+      "CityCenterApprox": "Approximate city center"
+    },
     "exactPinTooltip": "Private exact pin — shared only after funded award.",
     "usageCompact": "{{count}}×",
     "usageCount_zero": "Not used yet",

@@ -95,7 +95,11 @@ public sealed record UpsertLoadLocationItem(
     DateTimeOffset? WindowEndUtc = null,
     string? ContactName = null,
     string? ContactPhone = null,
-    Guid? LogisticsHubAccessPointId = null);
+    Guid? LogisticsHubAccessPointId = null,
+    bool SuggestPublicLocation = false,
+    string? PublicSuggestionLandmark = null,
+    decimal? PublicSuggestionLatitude = null,
+    decimal? PublicSuggestionLongitude = null);
 
 /// <summary>Request payload replacing locations for an existing Draft load.</summary>
 public sealed record ReplaceLoadLocationsRequest(
@@ -141,7 +145,11 @@ public sealed record LoadLocationDto(
     DateTimeOffset? WindowEndUtc,
     string? ContactName,
     string? ContactPhone,
-    Guid? LogisticsHubAccessPointId = null);
+    Guid? LogisticsHubAccessPointId = null,
+    bool SuggestPublicLocation = false,
+    string? PublicSuggestionLandmark = null,
+    decimal? PublicSuggestionLatitude = null,
+    decimal? PublicSuggestionLongitude = null);
 
 public sealed record LoadDetailDto(
     Guid LoadId,

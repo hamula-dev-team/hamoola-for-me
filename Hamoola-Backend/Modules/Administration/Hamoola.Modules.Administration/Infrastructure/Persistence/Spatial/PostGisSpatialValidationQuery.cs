@@ -256,7 +256,8 @@ internal sealed class PostGisSpatialValidationQuery(AdministrationDbContext db) 
         decimal latitude,
         decimal longitude,
         double radiusMeters,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? normalizedPendingParentCityName = null)
     {
         var conn = await EnsureOpenConnectionAsync(ct);
 
@@ -270,7 +271,9 @@ internal sealed class PostGisSpatialValidationQuery(AdministrationDbContext db) 
               AND status = 'Pending'
               AND coord_bucket = 'GEO'
               AND (
-                  (@targetLevel = 'District' AND parent_city_id = @parentCityId)
+                  (@targetLevel = 'District'
+                      AND parent_city_id IS NOT DISTINCT FROM @parentCityId
+                      AND normalized_pending_parent_city_name IS NOT DISTINCT FROM @pendingParentCityNorm)
                   OR (@targetLevel <> 'District' AND parent_city_id IS NOT DISTINCT FROM @parentCityId)
               )
               AND sample_point IS NOT NULL
@@ -287,6 +290,7 @@ internal sealed class PostGisSpatialValidationQuery(AdministrationDbContext db) 
         cmd.Parameters.AddWithValue("countryId", countryId);
         cmd.Parameters.AddWithValue("parentRegionId", parentRegionId);
         cmd.Parameters.AddWithValue("parentCityId", (object?)parentCityId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("pendingParentCityNorm", (object?)normalizedPendingParentCityName ?? DBNull.Value);
         cmd.Parameters.AddWithValue("targetLevel", targetLevel);
         cmd.Parameters.AddWithValue("normalizedName", normalizedEnteredName);
         cmd.Parameters.AddWithValue("lon", (double)longitude);

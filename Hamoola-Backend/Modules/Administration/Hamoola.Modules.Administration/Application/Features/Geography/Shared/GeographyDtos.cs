@@ -170,7 +170,9 @@ public sealed record CustomLocationSuggestionDto(
     bool HasMixedCoordAvailability,
     DateTimeOffset LastSeenAtUtc,
     DateTimeOffset CreatedAtUtc,
-    string RowVersion);
+    string RowVersion,
+    string? PendingParentCityName = null,
+    string? SampleLandmark = null);
 
 /// <summary>Catalog and spatial readiness breakdown per country (Administration domain only).</summary>
 public sealed record CountryCoverageSummaryDto(

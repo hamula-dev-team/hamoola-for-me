@@ -37,19 +37,24 @@ public sealed class Wave3ASavedLocationsAndReliabilityTests
             => role is not null && roles.Any(r => string.Equals(r, role, StringComparison.OrdinalIgnoreCase));
     }
 
-    private sealed class PermissiveGeoReader : IGeographyReferenceReader
+    private sealed class PermissiveGeoReader(Guid? fixedRegionId = null) : IGeographyReferenceReader
     {
+        private Guid _regionId = fixedRegionId ?? Guid.Parse("20000000-0000-0000-0000-000000000001");
+
         public Task<GeoRegionSummary?> GetVerifiedRegionAsync(Guid regionId, CancellationToken ct = default)
-            => Task.FromResult<GeoRegionSummary?>(new GeoRegionSummary(regionId, Guid.CreateVersion7(), "YE", "اليمن", "Yemen", null, 1, "صنعاء", "Sanaa", null, null));
+        {
+            if (fixedRegionId is null) _regionId = regionId;
+            return Task.FromResult<GeoRegionSummary?>(new GeoRegionSummary(regionId, Guid.CreateVersion7(), "YE", "اليمن", "Yemen", null, 1, "صنعاء", "Sanaa", null, null));
+        }
 
         public Task<GeoCitySummary?> GetVerifiedCityAsync(Guid cityId, CancellationToken ct = default)
-            => Task.FromResult<GeoCitySummary?>(new GeoCitySummary(cityId, Guid.CreateVersion7(), "City", "صنعاء", "Sanaa", 15.3694m, 44.1910m, false));
+            => Task.FromResult<GeoCitySummary?>(new GeoCitySummary(cityId, _regionId, "City", "صنعاء", "Sanaa", 15.3694m, 44.1910m, false));
 
         public Task<GeoDistrictSummary?> GetVerifiedDistrictAsync(Guid districtId, CancellationToken ct = default)
             => Task.FromResult<GeoDistrictSummary?>(null);
 
         public Task<GeoLogisticsHubSummary?> GetVerifiedLogisticsHubAsync(Guid hubId, CancellationToken ct = default)
-            => Task.FromResult<GeoLogisticsHubSummary?>(new GeoLogisticsHubSummary(hubId, Guid.CreateVersion7(), null, "IndustrialZone", "المنطقة الصناعية", "Industrial Hub", 15.4152m, 44.2345m));
+            => Task.FromResult<GeoLogisticsHubSummary?>(new GeoLogisticsHubSummary(hubId, _regionId, null, "IndustrialZone", "المنطقة الصناعية", "Industrial Hub", 15.4152m, 44.2345m));
 
         public Task<GeoLogisticsHubAccessPointSummary?> GetVerifiedLogisticsHubAccessPointAsync(Guid accessPointId, CancellationToken ct = default)
             => Task.FromResult<GeoLogisticsHubAccessPointSummary?>(null);
@@ -103,12 +108,12 @@ public sealed class Wave3ASavedLocationsAndReliabilityTests
         var svcA = new ShipperSavedLocationsService(
             db,
             new StubActorContext(true, ownerA, ownerA, "ShipperBusiness"),
-            new PermissiveGeoReader(),
+            new PermissiveGeoReader(regionId),
             TimeProvider.System);
         var svcB = new ShipperSavedLocationsService(
             db,
             new StubActorContext(true, ownerB, ownerB, "ShipperBusiness"),
-            new PermissiveGeoReader(),
+            new PermissiveGeoReader(regionId),
             TimeProvider.System);
 
         try
@@ -304,5 +309,71 @@ public sealed class Wave3ASavedLocationsAndReliabilityTests
                     $"DELETE FROM execution.load_assignments WHERE assignment_id = {assignmentId};");
             }
         }
+    }
+
+    [Fact]
+    public async Task Task1A_SavedLocation_RejectsImplicitExactPin_DefaultRoleMismatch_AndHierarchyMismatch()
+    {
+        var owner = Guid.CreateVersion7();
+        var regionA = Guid.Parse("20000000-0000-0000-0000-000000000001");
+        var cityId = Guid.Parse("30000000-0000-0000-0000-000000000001");
+        var mismatchRegion = Guid.Parse("20000000-0000-0000-0000-000000000099");
+
+        var opts = new DbContextOptionsBuilder<TransportRequestsDbContext>()
+            .UseNpgsql(ResolveConn(), npgsql => npgsql.UseNetTopologySuite())
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        await using var db = new TransportRequestsDbContext(opts);
+        var svc = new ShipperSavedLocationsService(
+            db,
+            new StubActorContext(true, owner, owner, "ShipperBusiness"),
+            new PermissiveGeoReader(regionA),
+            TimeProvider.System);
+
+        var missingPrecision = await svc.CreateAsync(new UpsertSavedLocationRequest(
+            Label: "Task1A Precision Test",
+            LocationRole: "Both",
+            RegionId: regionA,
+            CityId: cityId,
+            Latitude: 15.3694m,
+            Longitude: 44.1910m,
+            CoordinatePrecision: null));
+        Assert.False(missingPrecision.IsSuccess);
+        Assert.Equal("TransportRequests.SavedLocations.CoordinatePrecisionRequired", missingPrecision.Error!.Code);
+
+        var roleMismatch = await svc.CreateAsync(new UpsertSavedLocationRequest(
+            Label: "Task1A Role Mismatch",
+            LocationRole: "Dropoff",
+            IsDefaultPickup: true,
+            RegionId: regionA,
+            CityId: cityId,
+            Latitude: 15.3694m,
+            Longitude: 44.1910m,
+            CoordinatePrecision: "CityCenterApprox"));
+        Assert.False(roleMismatch.IsSuccess);
+        Assert.Equal("TransportRequests.SavedLocations.DefaultRoleMismatch", roleMismatch.Error!.Code);
+
+        var hierarchyMismatch = await svc.CreateAsync(new UpsertSavedLocationRequest(
+            Label: "Task1A Hierarchy Mismatch",
+            LocationRole: "Both",
+            RegionId: mismatchRegion,
+            CityId: cityId,
+            Latitude: 15.3694m,
+            Longitude: 44.1910m,
+            CoordinatePrecision: "CityCenterApprox"));
+        Assert.False(hierarchyMismatch.IsSuccess);
+        Assert.Equal("TransportRequests.Locations.CityNotVerifiedOrMismatch", hierarchyMismatch.Error!.Code);
+
+        var loadLoc = Hamoola.Modules.TransportRequests.Domain.Loads.LoadLocation.Create(
+            Guid.CreateVersion7(), "Pickup", 1, regionA, cityId, null, null, null, "حي النور",
+            15.400000m, 44.220000m, "HubCenter", "مستودع خاص", null, null, null, null, null, null,
+            suggestPublicLocation: true, publicSuggestionLandmark: "قرب جولة النور",
+            publicSuggestionLatitude: null, publicSuggestionLongitude: null);
+        Assert.Equal("HubCenter", loadLoc.CoordinatePrecision);
+        Assert.True(loadLoc.SuggestPublicLocation);
+        Assert.Null(loadLoc.PublicSuggestionLatitude);
+        Assert.Null(loadLoc.PublicSuggestionLongitude);
+        Assert.Equal("قرب جولة النور", loadLoc.PublicSuggestionLandmark);
     }
 }

@@ -138,7 +138,9 @@ export function CustomLocationSuggestionsTable({
               );
               const cityName = item.parentCityId
                 ? pickName(citiesById.get(item.parentCityId), '—')
-                : null;
+                : item.pendingParentCityName?.trim()
+                  ? `${item.pendingParentCityName.trim()} (${t('geography:badges.pendingParentCity')})`
+                  : null;
 
               const parentPath = cityName
                 ? `${countryName} / ${regionName} / ${cityName}`
@@ -165,6 +167,11 @@ export function CustomLocationSuggestionsTable({
                   <td className="col-start">
                     <div className="space-y-1">
                       <p className="font-bold text-ink">{item.enteredName}</p>
+                      {item.sampleLandmark && (
+                        <p className="text-[12px] text-ink-secondary">
+                          {t('geography:fields.suggestionLandmark')}: {item.sampleLandmark}
+                        </p>
+                      )}
                       {item.status !== 'Pending' && item.resolutionReason && (
                         <p className="text-[12px] text-ink-muted">
                           {item.resolutionReason}
@@ -199,8 +206,8 @@ export function CustomLocationSuggestionsTable({
                         </span>
                       ) : (
                         <StatusBadge
-                          label={t('geography:badges.noCoords')}
-                          tone="neutral"
+                          label={t('geography:badges.noCoordsPinRequired')}
+                          tone="warning"
                         />
                       )}
 

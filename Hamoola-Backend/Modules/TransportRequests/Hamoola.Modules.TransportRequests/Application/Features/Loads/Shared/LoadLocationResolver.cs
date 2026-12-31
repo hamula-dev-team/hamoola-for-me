@@ -8,7 +8,8 @@ namespace Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
 internal sealed record ResolvedStopBundle(
     LoadLocation Entity,
     PublishedStopSnapshot Snapshot,
-    Guid? CountryId);
+    Guid? CountryId,
+    bool IsOtherCity = false);
 
 /// <summary>
 /// Validates and enriches load pickup/dropoff stops against active, verified Administration catalogs
@@ -201,6 +202,20 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
                     new DomainError("TransportRequests.Locations.CoordinatesMissing", ErrorKind.Unprocessable));
             }
 
+            if (item.PublicSuggestionLatitude.HasValue ^ item.PublicSuggestionLongitude.HasValue)
+            {
+                return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
+                    new DomainError("TransportRequests.Locations.CoordinatePairRequired", ErrorKind.Unprocessable));
+            }
+
+            if (item.PublicSuggestionLatitude.HasValue
+                && (item.PublicSuggestionLatitude.Value is < -90m or > 90m
+                    || item.PublicSuggestionLongitude!.Value is < -180m or > 180m))
+            {
+                return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
+                    new DomainError("TransportRequests.Locations.InvalidCoordinates", ErrorKind.Unprocessable));
+            }
+
             var entity = LoadLocation.Create(
                 loadId,
                 type,
@@ -221,7 +236,11 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
                 item.WindowEndUtc,
                 item.ContactName,
                 item.ContactPhone,
-                accessPoint?.AccessPointId);
+                accessPoint?.AccessPointId,
+                item.SuggestPublicLocation,
+                item.PublicSuggestionLandmark,
+                item.PublicSuggestionLatitude,
+                item.PublicSuggestionLongitude);
 
             var snapshot = new PublishedStopSnapshot(
                 LocationType: entity.LocationType,
@@ -257,7 +276,7 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
                 AccessPointNameEn: accessPoint?.NameEn,
                 CoordinatePrecision: entity.CoordinatePrecision);
 
-            bundles.Add(new ResolvedStopBundle(entity, snapshot, region?.CountryId));
+            bundles.Add(new ResolvedStopBundle(entity, snapshot, region?.CountryId, city?.IsOtherOption == true));
         }
 
         return Result<IReadOnlyList<ResolvedStopBundle>>.Success(bundles);

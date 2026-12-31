@@ -17,7 +17,11 @@ export interface LocalDraftStopPayload {
   customDistrictName: string | null;
   latitude: number | null;
   longitude: number | null;
-  coordinatePrecision: 'ExactPin' | 'CityCenterApprox' | null;
+  coordinatePrecision: 'ExactPin' | 'HubCenter' | 'CityCenterApprox' | null;
+  suggestPublicLocation?: boolean;
+  publicSuggestionLandmark?: string | null;
+  publicSuggestionLatitude?: number | null;
+  publicSuggestionLongitude?: number | null;
   facilityName: string | null;
   addressLine: string | null;
   locationLandmarkNotes: string | null;

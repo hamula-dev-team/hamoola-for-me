@@ -37,6 +37,11 @@ internal sealed class LoadLocationConfiguration : IEntityTypeConfiguration<LoadL
         builder.Property(x => x.ContactName).HasColumnName("contact_name");
         builder.Property(x => x.ContactPhone).HasColumnName("contact_phone");
 
+        builder.Property(x => x.SuggestPublicLocation).HasColumnName("suggest_public_location").IsRequired();
+        builder.Property(x => x.PublicSuggestionLandmark).HasColumnName("public_suggestion_landmark");
+        builder.Property(x => x.PublicSuggestionLatitude).HasColumnName("public_suggestion_latitude").HasPrecision(9, 6);
+        builder.Property(x => x.PublicSuggestionLongitude).HasColumnName("public_suggestion_longitude").HasPrecision(9, 6);
+
         builder.HasOne<Load>()
             .WithMany()
             .HasForeignKey(x => x.LoadId)

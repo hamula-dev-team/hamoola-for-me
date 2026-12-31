@@ -199,6 +199,8 @@ export interface CustomLocationSuggestionDto {
   lastSeenAtUtc: string;
   createdAtUtc: string;
   rowVersion?: string;
+  pendingParentCityName?: string | null;
+  sampleLandmark?: string | null;
 }
 
 export interface CountryCoverageSummaryDto {

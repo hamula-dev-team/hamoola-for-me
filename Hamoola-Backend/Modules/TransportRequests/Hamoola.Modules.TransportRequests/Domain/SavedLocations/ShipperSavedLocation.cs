@@ -172,17 +172,26 @@ public sealed class ShipperSavedLocation
             operatingHoursSummary, is24Hours, appointmentMode, gateInstructions, gateTags,
             nowUtc, bumpVersion: true);
 
-    public void UpdatePins(
+    public Result UpdatePins(
         bool? isFavorite,
         bool? isDefaultPickup,
         bool? isDefaultDropoff,
         DateTimeOffset nowUtc)
     {
+        var nextPickup = isDefaultPickup ?? IsDefaultPickup;
+        var nextDropoff = isDefaultDropoff ?? IsDefaultDropoff;
+        if ((nextPickup && LocationRole == "Dropoff") || (nextDropoff && LocationRole == "Pickup"))
+        {
+            return Result.Failure(
+                new DomainError("TransportRequests.SavedLocations.DefaultRoleMismatch", ErrorKind.Unprocessable));
+        }
+
         if (isFavorite.HasValue) IsFavorite = isFavorite.Value;
         if (isDefaultPickup.HasValue) IsDefaultPickup = isDefaultPickup.Value;
         if (isDefaultDropoff.HasValue) IsDefaultDropoff = isDefaultDropoff.Value;
         ConcurrencyVersion++;
         UpdatedAtUtc = nowUtc;
+        return Result.Success();
     }
 
     public void ClearDefaultPickup(DateTimeOffset nowUtc)
@@ -284,6 +293,13 @@ public sealed class ShipperSavedLocation
                 new DomainError("TransportRequests.SavedLocations.InvalidCoordinates", ErrorKind.Validation));
         }
 
+        if ((isDefaultPickup && normalizedRole == "Dropoff")
+            || (isDefaultDropoff && normalizedRole == "Pickup"))
+        {
+            return Result.Failure(
+                new DomainError("TransportRequests.SavedLocations.DefaultRoleMismatch", ErrorKind.Unprocessable));
+        }
+
         if (latitude.HasValue && (latitude.Value < -90m || latitude.Value > 90m || longitude!.Value < -180m || longitude.Value > 180m))
         {
             return Result.Failure(
@@ -293,9 +309,12 @@ public sealed class ShipperSavedLocation
         string? normalizedPrecision = null;
         if (latitude.HasValue)
         {
-            normalizedPrecision = string.IsNullOrWhiteSpace(coordinatePrecision)
-                ? "ExactPin"
-                : coordinatePrecision.Trim();
+            if (string.IsNullOrWhiteSpace(coordinatePrecision))
+            {
+                return Result.Failure(
+                    new DomainError("TransportRequests.SavedLocations.CoordinatePrecisionRequired", ErrorKind.Validation));
+            }
+            normalizedPrecision = coordinatePrecision.Trim();
             if (!AllowedPrecisions.Contains(normalizedPrecision))
             {
                 return Result.Failure(

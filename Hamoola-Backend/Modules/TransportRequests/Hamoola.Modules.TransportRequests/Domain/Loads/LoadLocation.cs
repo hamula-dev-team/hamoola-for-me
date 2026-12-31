@@ -31,6 +31,11 @@ public sealed class LoadLocation
     public string? ContactName { get; private set; }
     public string? ContactPhone { get; private set; }
 
+    public bool SuggestPublicLocation { get; private set; }
+    public string? PublicSuggestionLandmark { get; private set; }
+    public decimal? PublicSuggestionLatitude { get; private set; }
+    public decimal? PublicSuggestionLongitude { get; private set; }
+
     public static LoadLocation Create(
         Guid loadId,
         string locationType,
@@ -51,8 +56,16 @@ public sealed class LoadLocation
         DateTimeOffset? windowEndUtc,
         string? contactName,
         string? contactPhone,
-        Guid? logisticsHubAccessPointId = null)
+        Guid? logisticsHubAccessPointId = null,
+        bool suggestPublicLocation = false,
+        string? publicSuggestionLandmark = null,
+        decimal? publicSuggestionLatitude = null,
+        decimal? publicSuggestionLongitude = null)
     {
+        var hasPublicCoords = suggestPublicLocation
+            && publicSuggestionLatitude.HasValue
+            && publicSuggestionLongitude.HasValue;
+
         return new LoadLocation
         {
             LoadLocationId = Guid.CreateVersion7(),
@@ -78,6 +91,14 @@ public sealed class LoadLocation
             WindowEndUtc = windowEndUtc,
             ContactName = TrimOrNull(contactName),
             ContactPhone = TrimOrNull(contactPhone),
+            SuggestPublicLocation = suggestPublicLocation,
+            PublicSuggestionLandmark = suggestPublicLocation ? TrimOrNull(publicSuggestionLandmark) : null,
+            PublicSuggestionLatitude = hasPublicCoords
+                ? decimal.Round(publicSuggestionLatitude!.Value, 6, MidpointRounding.AwayFromZero)
+                : null,
+            PublicSuggestionLongitude = hasPublicCoords
+                ? decimal.Round(publicSuggestionLongitude!.Value, 6, MidpointRounding.AwayFromZero)
+                : null,
         };
     }
 

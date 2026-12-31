@@ -37,6 +37,11 @@
     "defaultPickup": "افتراضي للتحميل",
     "defaultDropoff": "افتراضي للتفريغ",
     "exactPinPrivate": "دبوس دقيق خاص",
+    "precision": {
+      "ExactPin": "موقع دقيق مؤكد",
+      "HubCenter": "مركز المرفق اللوجستي",
+      "CityCenterApprox": "موقع تقريبي لمركز المدينة"
+    },
     "exactPinTooltip": "دبوس دقيق خاص — لا يظهر للناقل إلا بعد الترسية الممولة.",
     "usageCompact": "{{count}}×",
     "usageCount_zero": "لم يُستخدم بعد",

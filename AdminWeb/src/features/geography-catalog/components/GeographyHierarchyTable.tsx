@@ -623,6 +623,30 @@ export function GeographyHierarchyTable({
                             tone="warning"
                           />
                         )}
+
+                      {!isProtectedOther && level === 'districts' && (() => {
+                        const dRow = row as DistrictDto;
+                        const hasCoords =
+                          dRow.centerLatitude !== null &&
+                          dRow.centerLongitude !== null;
+                        if (dRow.verificationStatus === 'Verified' && hasCoords) {
+                          return (
+                            <StatusBadge
+                              label={t('geography:badges.verifiedPointOnly')}
+                              tone="info"
+                            />
+                          );
+                        }
+                        if (dRow.verificationStatus !== 'NeedsReview') {
+                          return (
+                            <StatusBadge
+                              label={t('geography:badges.pendingGeoVerification')}
+                              tone="warning"
+                            />
+                          );
+                        }
+                        return null;
+                      })()}
                     </div>
                   </td>
 

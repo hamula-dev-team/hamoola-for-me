@@ -36,7 +36,8 @@ internal interface ISpatialValidationQuery
         decimal latitude,
         decimal longitude,
         double radiusMeters,
-        CancellationToken ct);
+        CancellationToken ct,
+        string? normalizedPendingParentCityName = null);
 
     Task ExecuteInTransactionAsync(
         string advisoryLockKey,

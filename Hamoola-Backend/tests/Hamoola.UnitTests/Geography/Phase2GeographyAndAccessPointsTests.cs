@@ -47,7 +47,8 @@ public sealed class Phase2GeographyAndAccessPointsTests
 
         public Task<Guid?> FindMatchingGeoSuggestionAsync(
             Guid countryId, Guid parentRegionId, Guid? parentCityId, string targetLevel, string normalizedText,
-            decimal latitude, decimal longitude, double maxDistanceMeters, CancellationToken ct = default)
+            decimal latitude, decimal longitude, double maxDistanceMeters, CancellationToken ct = default,
+            string? normalizedPendingParentCityName = null)
             => Task.FromResult<Guid?>(null);
 
         public Task ExecuteInTransactionAsync(string boundaryLockKey, Func<CancellationToken, Task> action, CancellationToken ct = default)

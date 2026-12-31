@@ -1,6 +1,7 @@
 import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import type { LocalDraftStopPayload } from '../../../shared/storage/shipperIndexedDb.ts';
 import type {
   ShipperCatalogBundle,
@@ -8,6 +9,7 @@ import type {
   SyncLogisticsHubItem,
   SyncRegionItem,
 } from '../types/loads.types.ts';
+import { SuggestCustomLocationModal } from './SuggestCustomLocationModal.tsx';
 
 export interface StopLocationFieldsProps {
   uid: string;
@@ -61,9 +63,27 @@ export function StopLocationFields({
   onCountryExplicitChange,
 }: StopLocationFieldsProps) {
   const { t } = useTranslation(['loads']);
-  const [showCustomDistrict, setShowCustomDistrict] = useState(
-    Boolean(stop.customDistrictName),
+  const [suggestModalTarget, setSuggestModalTarget] = useState<'City' | 'District' | null>(null);
+
+  const selectedCountry = (catalogs?.geography.countries ?? []).find(
+    (c) => c.countryId === effectiveCountryId,
   );
+  const selectedRegion = (catalogs?.geography.regions ?? []).find(
+    (r) => r.regionId === (selectedRegionId || currentL1RegionId),
+  );
+  const selectedCity = stop.cityId
+    ? availableCities.find((c) => c.cityId === stop.cityId)
+    : undefined;
+  const activeCountryLabel = selectedCountry
+    ? (lang === 'en' ? selectedCountry.nameEn : selectedCountry.nameAr)
+    : '';
+  const activeRegionLabel = selectedRegion
+    ? (lang === 'en' ? selectedRegion.nameEn : selectedRegion.nameAr)
+    : '';
+  const activeCityLabel = selectedCity
+    ? (lang === 'en' ? selectedCity.nameEn : selectedCity.nameAr)
+    : (stop.customCityName ?? '');
+  const canSuggestDistrict = Boolean(stop.cityId || stop.customCityName?.trim());
 
   const showCountrySelect = (catalogs?.geography.countries ?? []).length > 1;
 
@@ -297,103 +317,177 @@ export function StopLocationFields({
       </div>
 
       {(!readOnly || Boolean(stop.customCityName)) && (
-        <div>
+        <div className="space-y-1.5">
           {!readOnly && (
             <button
               type="button"
               onClick={() => {
-                if (stop.cityId) {
-                  onChange({
-                    ...stop,
-                    cityId: null,
-                    districtId: null,
-                    customDistrictName: null,
-                  });
-                  if (!showCustomCity) onToggleCustomCity();
-                  return;
+                if (stop.cityId && !showCustomCity) {
+                  onToggleCustomCity();
                 }
-                onToggleCustomCity();
+                setSuggestModalTarget('City');
               }}
-              className="mb-1.5 cursor-pointer text-[12px] font-semibold text-primary-text hover:underline"
+              className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-primary-text hover:underline"
             >
-              {!stop.cityId && showCustomCity
-                ? t('loads:editor.locations.customCityHide')
-                : t('loads:editor.locations.customCityToggle')}
+              <AppIcon name="plus" size="xs" />
+              <span>
+                {stop.customCityName
+                  ? t('loads:editor.locations.customCityEditBtn')
+                  : t('loads:editor.locations.customCityToggle')}
+              </span>
             </button>
           )}
-          {!stop.cityId && (showCustomCity || Boolean(stop.customCityName)) && (
-            <div className="space-y-1">
-              <label
-                htmlFor={`${uid}-custom-city`}
-                className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
-              >
-                {t('loads:editor.locations.customCityField')}
-              </label>
-              <input
-                id={`${uid}-custom-city`}
-                name={`stop-${stopIndex}-customCityName`}
-                type="text"
-                disabled={readOnly}
-                value={stop.customCityName ?? ''}
-                onChange={(e) =>
-                  onChange({
-                    ...stop,
-                    customCityName: e.target.value || null,
-                  })
-                }
-                placeholder={t('loads:editor.locations.customCityPlaceholder')}
-                className="shipper-input px-3 text-[13.5px]"
-              />
-              <p className="text-[11.5px] text-ink-muted">
-                {t('loads:editor.locations.customCityReviewHint')}
-              </p>
+          {!stop.cityId && Boolean(stop.customCityName) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-info-border bg-info-soft px-3 py-2 text-[12.5px]">
+              <div className="space-y-0.5">
+                <p className="font-bold text-info-strong">
+                  {t('loads:editor.locations.customCityField')}: {stop.customCityName}
+                </p>
+                {stop.publicSuggestionLandmark && (
+                  <p className="text-[11.5px] text-ink-secondary">
+                    {t('loads:editor.locations.suggestModalLandmarkLabel')}: {stop.publicSuggestionLandmark}
+                  </p>
+                )}
+                <p className="text-[11.5px] text-ink-muted">
+                  {stop.publicSuggestionLatitude !== null &&
+                  stop.publicSuggestionLatitude !== undefined &&
+                  stop.publicSuggestionLongitude !== null &&
+                  stop.publicSuggestionLongitude !== undefined
+                    ? t('loads:editor.locations.suggestModalPublicPinAttached')
+                    : t('loads:editor.locations.suggestModalNoPinPrivacy')}
+                </p>
+              </div>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => setSuggestModalTarget('City')}
+                  className="cursor-pointer rounded-[8px] border border-line bg-surface px-2.5 py-1 text-[11.5px] font-bold text-ink hover:bg-surface-subtle"
+                >
+                  {t('common:actions.edit')}
+                </button>
+              )}
             </div>
           )}
         </div>
       )}
 
-      {stop.cityId && !stop.districtId && (!readOnly || Boolean(stop.customDistrictName)) && (
-        <div>
+      {canSuggestDistrict && !stop.districtId && (!readOnly || Boolean(stop.customDistrictName)) && (
+        <div className="space-y-1.5">
           {!readOnly && (
             <button
               type="button"
-              onClick={() => setShowCustomDistrict((prev) => !prev)}
-              className="mb-1.5 cursor-pointer text-[12px] font-semibold text-primary-text hover:underline"
+              onClick={() => setSuggestModalTarget('District')}
+              className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-primary-text hover:underline"
             >
-              {showCustomDistrict
-                ? t('loads:editor.locations.customDistrictHide')
-                : t('loads:editor.locations.customDistrictToggle')}
+              <AppIcon name="plus" size="xs" />
+              <span>
+                {stop.customDistrictName
+                  ? t('loads:editor.locations.customDistrictEditBtn')
+                  : t('loads:editor.locations.customDistrictToggle')}
+              </span>
             </button>
           )}
-          {(showCustomDistrict || Boolean(stop.customDistrictName)) && (
-            <div className="space-y-1">
-              <label
-                htmlFor={`${uid}-custom-district`}
-                className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
-              >
-                {t('loads:editor.locations.customDistrictField')}
-              </label>
-              <input
-                id={`${uid}-custom-district`}
-                name={`stop-${stopIndex}-customDistrictName`}
-                type="text"
-                disabled={readOnly}
-                value={stop.customDistrictName ?? ''}
-                onChange={(e) =>
-                  onChange({
-                    ...stop,
-                    customDistrictName: e.target.value || null,
-                  })
-                }
-                placeholder={t('loads:editor.locations.customDistrictPlaceholder')}
-                className="shipper-input px-3 text-[13.5px]"
-              />
-              <p className="text-[11.5px] text-ink-muted">
-                {t('loads:editor.locations.customDistrictReviewHint')}
-              </p>
+          {Boolean(stop.customDistrictName) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-info-border bg-info-soft px-3 py-2 text-[12.5px]">
+              <div className="space-y-0.5">
+                <p className="font-bold text-info-strong">
+                  {t('loads:editor.locations.customDistrictField')}: {stop.customDistrictName}
+                </p>
+                {stop.publicSuggestionLandmark && (
+                  <p className="text-[11.5px] text-ink-secondary">
+                    {t('loads:editor.locations.suggestModalLandmarkLabel')}: {stop.publicSuggestionLandmark}
+                  </p>
+                )}
+                <p className="text-[11.5px] text-ink-muted">
+                  {stop.publicSuggestionLatitude !== null &&
+                  stop.publicSuggestionLatitude !== undefined &&
+                  stop.publicSuggestionLongitude !== null &&
+                  stop.publicSuggestionLongitude !== undefined
+                    ? t('loads:editor.locations.suggestModalPublicPinAttached')
+                    : t('loads:editor.locations.suggestModalNoPinPrivacy')}
+                </p>
+              </div>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => setSuggestModalTarget('District')}
+                  className="cursor-pointer rounded-[8px] border border-line bg-surface px-2.5 py-1 text-[11.5px] font-bold text-ink hover:bg-surface-subtle"
+                >
+                  {t('common:actions.edit')}
+                </button>
+              )}
             </div>
           )}
         </div>
+      )}
+
+      {suggestModalTarget && (
+        <SuggestCustomLocationModal
+          open={true}
+          targetLevel={suggestModalTarget}
+          countryLabel={activeCountryLabel}
+          regionLabel={activeRegionLabel}
+          cityLabel={suggestModalTarget === 'District' ? activeCityLabel : null}
+          initialName={
+            suggestModalTarget === 'City'
+              ? (stop.customCityName ?? '')
+              : (stop.customDistrictName ?? '')
+          }
+          initialLandmark={stop.publicSuggestionLandmark ?? ''}
+          initialLatitude={stop.publicSuggestionLatitude ?? null}
+          initialLongitude={stop.publicSuggestionLongitude ?? null}
+          onClose={() => setSuggestModalTarget(null)}
+          onSave={(val) => {
+            if (suggestModalTarget === 'City') {
+              onChange({
+                ...stop,
+                cityId: null,
+                districtId: null,
+                customCityName: val.name,
+                suggestPublicLocation: true,
+                publicSuggestionLandmark: val.landmark || null,
+                publicSuggestionLatitude: val.latitude,
+                publicSuggestionLongitude: val.longitude,
+              });
+            } else {
+              onChange({
+                ...stop,
+                districtId: null,
+                customDistrictName: val.name,
+                suggestPublicLocation: true,
+                publicSuggestionLandmark: val.landmark || null,
+                publicSuggestionLatitude: val.latitude,
+                publicSuggestionLongitude: val.longitude,
+              });
+            }
+          }}
+          onClear={() => {
+            if (suggestModalTarget === 'City') {
+              onChange({
+                ...stop,
+                customCityName: null,
+                customDistrictName: null,
+                suggestPublicLocation: false,
+                publicSuggestionLandmark: null,
+                publicSuggestionLatitude: null,
+                publicSuggestionLongitude: null,
+              });
+            } else {
+              onChange({
+                ...stop,
+                customDistrictName: null,
+                suggestPublicLocation: Boolean(stop.customCityName),
+                ...(stop.customCityName
+                  ? {}
+                  : {
+                      publicSuggestionLandmark: null,
+                      publicSuggestionLatitude: null,
+                      publicSuggestionLongitude: null,
+                    }),
+              });
+            }
+          }}
+        />
       )}
     </>
   );

@@ -14,6 +14,9 @@ public sealed class CustomLocationSuggestion
     public Guid CountryId { get; private set; }
     public Guid ParentRegionId { get; private set; }
     public Guid? ParentCityId { get; private set; }
+    public string? PendingParentCityName { get; private set; }
+    public string? NormalizedPendingParentCityName { get; private set; }
+    public string? SampleLandmark { get; private set; }
     public string TargetLevel { get; private set; } = string.Empty;
     public string EnteredName { get; private set; } = string.Empty;
     public string NormalizedEnteredName { get; private set; } = string.Empty;
@@ -42,9 +45,13 @@ public sealed class CustomLocationSuggestion
         string enteredName,
         decimal? sampleLatitude,
         decimal? sampleLongitude,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        string? pendingParentCityName = null,
+        string? sampleLandmark = null)
     {
         var cleanName = enteredName.Trim();
+        var cleanPendingParent = string.IsNullOrWhiteSpace(pendingParentCityName) ? null : pendingParentCityName.Trim();
+        var cleanLandmark = string.IsNullOrWhiteSpace(sampleLandmark) ? null : sampleLandmark.Trim();
         var hasCoords = sampleLatitude.HasValue && sampleLongitude.HasValue;
 
         return new CustomLocationSuggestion
@@ -53,6 +60,11 @@ public sealed class CustomLocationSuggestion
             CountryId = countryId,
             ParentRegionId = parentRegionId,
             ParentCityId = parentCityId,
+            PendingParentCityName = cleanPendingParent,
+            NormalizedPendingParentCityName = cleanPendingParent is null
+                ? null
+                : SearchTextNormalizer.Normalize(cleanPendingParent, string.Empty),
+            SampleLandmark = cleanLandmark,
             TargetLevel = targetLevel.Trim(),
             EnteredName = cleanName,
             NormalizedEnteredName = SearchTextNormalizer.Normalize(cleanName, string.Empty),
@@ -71,11 +83,17 @@ public sealed class CustomLocationSuggestion
     public void RecordOccurrence(
         decimal? incomingLat,
         decimal? incomingLon,
-        DateTimeOffset seenAtUtc)
+        DateTimeOffset seenAtUtc,
+        string? sampleLandmark = null)
     {
         OccurrenceCount += 1;
         LastSeenAtUtc = seenAtUtc;
         UpdatedAtUtc = seenAtUtc;
+
+        if (SampleLandmark is null && !string.IsNullOrWhiteSpace(sampleLandmark))
+        {
+            SampleLandmark = sampleLandmark.Trim();
+        }
 
         var incomingHasCoords = incomingLat.HasValue && incomingLon.HasValue;
         var currentHasCoords = SampleLatitude.HasValue && SampleLongitude.HasValue;

@@ -479,6 +479,29 @@ export function GeographyCatalogPage() {
         prefillName={geo.promotingSuggestion?.enteredName ?? null}
         prefillLat={geo.promotingSuggestion?.sampleLatitude ?? null}
         prefillLng={geo.promotingSuggestion?.sampleLongitude ?? null}
+        suggestionLandmark={geo.promotingSuggestion?.sampleLandmark ?? null}
+        suggestionPendingParentCityName={
+          geo.promotingSuggestion?.pendingParentCityName ?? null
+        }
+        neighborOverviewItems={
+          geo.effectiveDrawerLevel === 'districts'
+            ? geo.districts
+                .filter(
+                  (d) =>
+                    !d.isOtherOption &&
+                    d.centerLatitude !== null &&
+                    d.centerLongitude !== null,
+                )
+                .map((d) => ({
+                  id: d.districtId,
+                  nameAr: d.nameAr,
+                  nameEn: d.nameEn,
+                  lat: d.centerLatitude,
+                  lng: d.centerLongitude,
+                  radiusKm: d.geofenceRadiusKm ?? 3,
+                }))
+            : undefined
+        }
         nextSortOrder={geo.nextSortOrder}
         submitting={geo.submitting}
         serverError={geo.drawerServerError}

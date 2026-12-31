@@ -369,8 +369,7 @@ internal sealed class CustomLocationSuggestionsService(
             actorId,
             nowUtc);
 
-        await mutationSupport.BumpVersionAndAuditAsync(
-            ResolveCatalogKey(request.TargetLevel),
+        mutationSupport.AuditOnly(
             "CustomLocationSuggestion",
             suggestion.SuggestionId,
             "CUSTOM_LOCATION_MERGED",
@@ -378,7 +377,6 @@ internal sealed class CustomLocationSuggestionsService(
             new { Status = "Pending" },
             new { suggestion.Status, resolvedCityId, resolvedDistrictId, resolvedHubId },
             nowUtc,
-            ct,
             request.ResolutionReason);
 
         try
@@ -433,8 +431,7 @@ internal sealed class CustomLocationSuggestionsService(
         var actorId = actorContext.ActorUserId ?? Guid.Empty;
         suggestion.MarkArchived(request.ResolutionReason, actorId, nowUtc);
 
-        await mutationSupport.BumpVersionAndAuditAsync(
-            ResolveCatalogKey(suggestion.TargetLevel),
+        mutationSupport.AuditOnly(
             "CustomLocationSuggestion",
             suggestion.SuggestionId,
             "CUSTOM_LOCATION_ARCHIVED",
@@ -442,7 +439,6 @@ internal sealed class CustomLocationSuggestionsService(
             new { Status = "Pending" },
             new { suggestion.Status },
             nowUtc,
-            ct,
             request.ResolutionReason);
 
         try
@@ -490,16 +486,14 @@ internal sealed class CustomLocationSuggestionsService(
         var nowUtc = timeProvider.GetUtcNow();
         suggestion.Reopen(nowUtc);
 
-        await mutationSupport.BumpVersionAndAuditAsync(
-            ResolveCatalogKey(suggestion.TargetLevel),
+        mutationSupport.AuditOnly(
             "CustomLocationSuggestion",
             suggestion.SuggestionId,
             "CUSTOM_LOCATION_REOPENED",
             $"Reopened archived custom location '{suggestion.EnteredName}'",
             new { Status = "Archived" },
             new { suggestion.Status },
-            nowUtc,
-            ct);
+            nowUtc);
 
         try
         {
@@ -513,14 +507,6 @@ internal sealed class CustomLocationSuggestionsService(
 
         return Result<CustomLocationSuggestionDto>.Success(ToDto(suggestion));
     }
-
-    private static string ResolveCatalogKey(string? targetLevel) =>
-        targetLevel?.Trim() switch
-        {
-            "District" => DistrictsService.CatalogKey,
-            "LogisticsHub" => LogisticsHubsService.CatalogKey,
-            _ => CitiesService.CatalogKey,
-        };
 
     private static CustomLocationSuggestionDto ToDto(CustomLocationSuggestion s) => new(
         s.SuggestionId,
@@ -541,5 +527,7 @@ internal sealed class CustomLocationSuggestionsService(
         s.HasMixedCoordAvailability,
         s.LastSeenAtUtc,
         s.CreatedAtUtc,
-        s.RowVersion.ToString());
+        s.RowVersion.ToString(),
+        s.PendingParentCityName,
+        s.SampleLandmark);
 }

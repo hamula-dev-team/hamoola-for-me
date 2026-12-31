@@ -15,6 +15,9 @@ internal sealed class CustomLocationSuggestionConfiguration : IEntityTypeConfigu
         builder.Property(x => x.CountryId).HasColumnName("country_id").IsRequired();
         builder.Property(x => x.ParentRegionId).HasColumnName("parent_region_id").IsRequired();
         builder.Property(x => x.ParentCityId).HasColumnName("parent_city_id");
+        builder.Property(x => x.PendingParentCityName).HasColumnName("pending_parent_city_name");
+        builder.Property(x => x.NormalizedPendingParentCityName).HasColumnName("normalized_pending_parent_city_name");
+        builder.Property(x => x.SampleLandmark).HasColumnName("sample_landmark");
         builder.Property(x => x.TargetLevel).HasColumnName("target_level").IsRequired();
         builder.Property(x => x.EnteredName).HasColumnName("entered_name").IsRequired();
         builder.Property(x => x.NormalizedEnteredName).HasColumnName("normalized_entered_name").IsRequired();

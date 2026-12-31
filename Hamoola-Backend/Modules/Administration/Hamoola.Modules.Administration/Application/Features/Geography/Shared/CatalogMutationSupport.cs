@@ -59,6 +59,19 @@ internal sealed class CatalogMutationSupport(
     {
         await BumpCatalogVersionOnlyAsync(catalogKey, nowUtc, ct);
 
+        AuditOnly(entityType, entityId, actionCode, summary, previousState, newState, nowUtc, reason);
+    }
+
+    public void AuditOnly(
+        string entityType,
+        Guid entityId,
+        string actionCode,
+        string summary,
+        object? previousState,
+        object? newState,
+        DateTimeOffset nowUtc,
+        string? reason = null)
+    {
         db.AdminAuditLogs.Add(AdminAuditLog.Create(
             moduleArea: "Administration",
             targetEntityType: entityType,

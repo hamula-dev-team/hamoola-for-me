@@ -35,7 +35,8 @@ public sealed class CustomLocationSuggestionsGovernanceTests
 
         public Task<Guid?> FindMatchingGeoSuggestionAsync(
             Guid countryId, Guid parentRegionId, Guid? parentCityId, string targetLevel, string normalizedText,
-            decimal latitude, decimal longitude, double maxDistanceMeters, CancellationToken ct = default)
+            decimal latitude, decimal longitude, double maxDistanceMeters, CancellationToken ct = default,
+            string? normalizedPendingParentCityName = null)
             => Task.FromResult<Guid?>(null);
 
         public Task ExecuteInTransactionAsync(string boundaryLockKey, Func<CancellationToken, Task> action, CancellationToken ct = default)
@@ -206,6 +207,118 @@ public sealed class CustomLocationSuggestionsGovernanceTests
             Assert.True(upgraded.HasMixedCoordAvailability);
             Assert.Equal("GEO", upgraded.CoordBucket);
             Assert.NotNull(upgraded.SampleLatitude);
+        }
+        finally
+        {
+            if (createdId.HasValue)
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM administration.custom_location_suggestion_sources WHERE suggestion_id = {0}", createdId.Value);
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM administration.custom_location_suggestions WHERE suggestion_id = {0}", createdId.Value);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Task1A_DistrictWithPendingParentCity_Landmark_IsOtherGuard_AndNoVersionBumpOnArchiveReopen()
+    {
+        await using var db = CreateDb();
+        var sampleRegion = await (
+            from r in db.Regions.AsNoTracking()
+            join c in db.Countries.AsNoTracking() on r.CountryId equals c.CountryId
+            where r.IsActive && r.AdminLevel == 1 && c.IsoAlpha2 == "YE"
+            select new { r.RegionId, r.CountryId }).FirstAsync();
+
+        var otherCity = await db.Cities.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.RegionId == sampleRegion.RegionId && c.IsOtherOption);
+
+        var uniqueDistrict = $"حي النور_{Guid.NewGuid():N}"[..18];
+        var pendingParent = $"مدينة مقترحة_{Guid.NewGuid():N}"[..20];
+        Guid? createdId = null;
+
+        try
+        {
+            var spatial = new FakeSpatialQuery();
+            var ingestion = new CustomLocationSuggestionIngestionService(db, spatial);
+
+            // 1. IsOtherOption parentCityId MUST be rejected cleanly instead of hitting DB trigger / dead-letter.
+            if (otherCity is not null)
+            {
+                var badRes = await ingestion.IngestAsync(new CustomLocationSuggestedEvent(
+                    SourceLoadLocationId: Guid.NewGuid(),
+                    CountryId: sampleRegion.CountryId,
+                    ParentRegionId: sampleRegion.RegionId,
+                    ParentCityId: otherCity.CityId,
+                    TargetLevel: "District",
+                    EnteredName: uniqueDistrict,
+                    SampleLatitude: null,
+                    SampleLongitude: null,
+                    OccurredAtUtc: DateTimeOffset.UtcNow));
+                Assert.False(badRes.IsSuccess);
+                Assert.Equal("Administration.Geography.InvalidGovernanceValue", badRes.Error!.Code);
+            }
+
+            // 2. Positive test: District with CityId == null + PendingParentCityName + explicit independent public coords + landmark.
+            var res = await ingestion.IngestAsync(new CustomLocationSuggestedEvent(
+                SourceLoadLocationId: Guid.NewGuid(),
+                CountryId: sampleRegion.CountryId,
+                ParentRegionId: sampleRegion.RegionId,
+                ParentCityId: null,
+                TargetLevel: "District",
+                EnteredName: uniqueDistrict,
+                SampleLatitude: 15.3812m,
+                SampleLongitude: 44.2055m,
+                OccurredAtUtc: DateTimeOffset.UtcNow,
+                PendingParentCityName: pendingParent,
+                SampleLandmark: "قرب جولة النور"));
+
+            Assert.True(res.IsSuccess);
+            createdId = res.Value!.SuggestionId;
+
+            var saved = await db.CustomLocationSuggestions.AsNoTracking()
+                .FirstAsync(s => s.SuggestionId == createdId.Value);
+            Assert.Equal("GEO", saved.CoordBucket);
+            Assert.Equal(pendingParent, saved.PendingParentCityName);
+            Assert.Equal("قرب جولة النور", saved.SampleLandmark);
+            Assert.Equal(15.381200m, saved.SampleLatitude);
+
+            // 3. Archive & Reopen MUST NOT bump catalog_versions for DISTRICTS.
+            var beforeVer = await db.CatalogVersions.AsNoTracking()
+                .Where(v => v.CatalogKey == "DISTRICTS")
+                .Select(v => v.CurrentVersion)
+                .FirstAsync();
+
+            var actor = new FakeActor(Guid.NewGuid(), "SuperAdmin");
+            var adminSvc = new CustomLocationSuggestionsService(
+                db, new GeographyAccessGuard(actor), new CatalogMutationSupport(db, actor),
+                spatial, actor, TimeProvider.System);
+
+            var arch = await adminSvc.ArchiveAsync(
+                createdId.Value,
+                new ArchiveCustomSuggestionRequest("تحقق عدم رفع الإصدار", saved.RowVersion.ToString()),
+                CancellationToken.None);
+            Assert.True(arch.IsSuccess);
+
+            var afterArchVer = await db.CatalogVersions.AsNoTracking()
+                .Where(v => v.CatalogKey == "DISTRICTS")
+                .Select(v => v.CurrentVersion)
+                .FirstAsync();
+            Assert.Equal(beforeVer, afterArchVer);
+
+            var archEntity = await db.CustomLocationSuggestions.AsNoTracking()
+                .FirstAsync(s => s.SuggestionId == createdId.Value);
+            var reopen = await adminSvc.ReopenAsync(
+                createdId.Value,
+                new ReopenCustomSuggestionRequest(archEntity.RowVersion.ToString()),
+                CancellationToken.None);
+            Assert.True(reopen.IsSuccess);
+
+            var afterReopenVer = await db.CatalogVersions.AsNoTracking()
+                .Where(v => v.CatalogKey == "DISTRICTS")
+                .Select(v => v.CurrentVersion)
+                .FirstAsync();
+            Assert.Equal(beforeVer, afterReopenVer);
         }
         finally
         {

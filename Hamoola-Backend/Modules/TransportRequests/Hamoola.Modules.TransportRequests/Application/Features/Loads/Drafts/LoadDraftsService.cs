@@ -577,7 +577,11 @@ internal sealed class LoadDraftsService(
                 loc.WindowEndUtc,
                 loc.ContactName,
                 loc.ContactPhone,
-                loc.LogisticsHubAccessPointId);
+                loc.LogisticsHubAccessPointId,
+                loc.SuggestPublicLocation,
+                loc.PublicSuggestionLandmark,
+                loc.PublicSuggestionLatitude,
+                loc.PublicSuggestionLongitude);
             locIdMap[loc.LoadLocationId] = copy.LoadLocationId;
             clonedLocations.Add(copy);
         }
@@ -1583,7 +1587,11 @@ internal sealed class LoadDraftsService(
             s.WindowEndUtc,
             s.ContactName,
             s.ContactPhone,
-            s.LogisticsHubAccessPointId)).ToList(),
+            s.LogisticsHubAccessPointId,
+            s.SuggestPublicLocation,
+            s.PublicSuggestionLandmark,
+            s.PublicSuggestionLatitude,
+            s.PublicSuggestionLongitude)).ToList(),
         ShipperReferenceNumber: load.ShipperReferenceNumber,
         ExternalClientName: load.ExternalClientName,
         ExternalClientReference: load.ExternalClientReference,

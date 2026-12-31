@@ -41,6 +41,7 @@ export interface SavedLocationEditorState {
   customDistrictName: string | null;
   latitude: number | null;
   longitude: number | null;
+  coordinatePrecision: 'ExactPin' | 'HubCenter' | 'CityCenterApprox' | null;
   addressLine: string;
   locationLandmarkNotes: string;
   contactName: string;
@@ -71,6 +72,7 @@ export function createEmptySavedLocationEditor(): SavedLocationEditorState {
     customDistrictName: null,
     latitude: null,
     longitude: null,
+    coordinatePrecision: null,
     addressLine: '',
     locationLandmarkNotes: '',
     contactName: '',
@@ -104,6 +106,13 @@ export function savedLocationEditorFromDto(
     customDistrictName: item.customDistrictName ?? null,
     latitude: item.latitude,
     longitude: item.longitude,
+    coordinatePrecision:
+      item.coordinatePrecision === 'CityCenterApprox' ||
+      item.coordinatePrecision === 'HubCenter'
+        ? item.coordinatePrecision
+        : item.latitude !== null
+          ? 'ExactPin'
+          : null,
     addressLine: item.addressLine ?? '',
     locationLandmarkNotes: item.locationLandmarkNotes ?? '',
     contactName: item.contactName ?? '',
@@ -226,33 +235,45 @@ export function SavedLocationEditorModal({
 
   const handleCitySelect = (cityId: string, jumpToCenter = false) => {
     const city = cityById.get(cityId);
-    onChangeEditor((prev) => ({
-      ...prev,
-      cityId,
-      regionId: city?.regionId ?? prev.regionId,
-      latitude: jumpToCenter
-        ? (city?.centerLatitude ?? prev.latitude)
-        : (prev.latitude ?? city?.centerLatitude ?? null),
-      longitude: jumpToCenter
-        ? (city?.centerLongitude ?? prev.longitude)
-        : (prev.longitude ?? city?.centerLongitude ?? null),
-    }));
+    onChangeEditor((prev) => {
+      const shouldUseCenter = jumpToCenter || prev.latitude === null;
+      return {
+        ...prev,
+        cityId,
+        regionId: city?.regionId ?? prev.regionId,
+        latitude: shouldUseCenter
+          ? (city?.centerLatitude ?? prev.latitude)
+          : prev.latitude,
+        longitude: shouldUseCenter
+          ? (city?.centerLongitude ?? prev.longitude)
+          : prev.longitude,
+        coordinatePrecision: shouldUseCenter
+          ? (city ? 'CityCenterApprox' : prev.coordinatePrecision)
+          : prev.coordinatePrecision,
+      };
+    });
   };
 
   const handleHubSelect = (hubId: string, jumpToCenter = false) => {
     const hub = hubById.get(hubId);
-    onChangeEditor((prev) => ({
-      ...prev,
-      logisticsHubId: hubId,
-      regionId: hub?.regionId ?? prev.regionId,
-      cityId: hub?.cityId ?? prev.cityId,
-      latitude: jumpToCenter
-        ? (hub?.centerLatitude ?? prev.latitude)
-        : (prev.latitude ?? hub?.centerLatitude ?? null),
-      longitude: jumpToCenter
-        ? (hub?.centerLongitude ?? prev.longitude)
-        : (prev.longitude ?? hub?.centerLongitude ?? null),
-    }));
+    onChangeEditor((prev) => {
+      const shouldUseCenter = jumpToCenter || prev.latitude === null;
+      return {
+        ...prev,
+        logisticsHubId: hubId,
+        regionId: hub?.regionId ?? prev.regionId,
+        cityId: hub?.cityId ?? prev.cityId,
+        latitude: shouldUseCenter
+          ? (hub?.centerLatitude ?? prev.latitude)
+          : prev.latitude,
+        longitude: shouldUseCenter
+          ? (hub?.centerLongitude ?? prev.longitude)
+          : prev.longitude,
+        coordinatePrecision: shouldUseCenter
+          ? (hub ? 'HubCenter' : prev.coordinatePrecision)
+          : prev.coordinatePrecision,
+      };
+    });
   };
 
   const toggleGateTag = (tag: SavedLocationGateTag) => {
@@ -269,6 +290,7 @@ export function SavedLocationEditorModal({
       ...prev,
       latitude: Number(lat.toFixed(6)),
       longitude: Number(lng.toFixed(6)),
+      coordinatePrecision: 'ExactPin',
     }));
   };
 
@@ -475,6 +497,11 @@ export function SavedLocationEditorModal({
                   >
                     {editor.latitude.toFixed(5)}, {editor.longitude.toFixed(5)}
                   </span>
+                  {editor.coordinatePrecision && (
+                    <span className="rounded-full border border-line-subtle bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-ink-secondary">
+                      {t(`savedLocations:badges.precision.${editor.coordinatePrecision}`)}
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() =>
@@ -482,6 +509,7 @@ export function SavedLocationEditorModal({
                         ...p,
                         latitude: null,
                         longitude: null,
+                        coordinatePrecision: null,
                       }))
                     }
                     className="cursor-pointer rounded-full border border-line px-2.5 py-1 text-[11.5px] font-bold text-ink-secondary hover:border-danger-border hover:text-danger-strong"

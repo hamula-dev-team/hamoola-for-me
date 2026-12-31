@@ -457,7 +457,11 @@ internal sealed class PublishLoadService(
             s.WindowEndUtc,
             s.ContactName,
             s.ContactPhone,
-            s.LogisticsHubAccessPointId)).ToList();
+            s.LogisticsHubAccessPointId,
+            s.SuggestPublicLocation,
+            s.PublicSuggestionLandmark,
+            s.PublicSuggestionLatitude,
+            s.PublicSuggestionLongitude)).ToList();
 
         var resolvedResult = await locationResolver.ResolveStopsAsync(load.LoadId, stopItems, ct);
         if (!resolvedResult.IsSuccess)
@@ -615,6 +619,10 @@ internal sealed class PublishLoadService(
             var sourceStop = storedStops[i];
             var resolved = bundles[i];
 
+            var publicLat = sourceStop.SuggestPublicLocation ? sourceStop.PublicSuggestionLatitude : null;
+            var publicLng = sourceStop.SuggestPublicLocation ? sourceStop.PublicSuggestionLongitude : null;
+            var publicLandmark = sourceStop.SuggestPublicLocation ? sourceStop.PublicSuggestionLandmark : null;
+
             if (!string.IsNullOrWhiteSpace(sourceStop.CustomCityName)
                 && resolved.CountryId.HasValue
                 && resolved.Snapshot.RegionId.HasValue)
@@ -630,9 +638,11 @@ internal sealed class PublishLoadService(
                         ParentCityId: null,
                         TargetLevel: "City",
                         EnteredName: trimmedCity,
-                        SampleLatitude: sourceStop.Latitude,
-                        SampleLongitude: sourceStop.Longitude,
-                        OccurredAtUtc: nowUtc);
+                        SampleLatitude: publicLat,
+                        SampleLongitude: publicLng,
+                        OccurredAtUtc: nowUtc,
+                        PendingParentCityName: null,
+                        SampleLandmark: publicLandmark);
 
                     db.OutboxMessages.Add(OutboxMessage.CreatePending(
                         CustomLocationSuggestedEventType,
@@ -646,33 +656,46 @@ internal sealed class PublishLoadService(
             }
 
             if (!string.IsNullOrWhiteSpace(sourceStop.CustomDistrictName)
-                && sourceStop.CityId.HasValue
                 && resolved.CountryId.HasValue
                 && resolved.Snapshot.RegionId.HasValue)
             {
-                var trimmedDistrict = sourceStop.CustomDistrictName.Trim();
-                var districtKey = $"District|{sourceStop.LoadLocationId:N}|{trimmedDistrict}";
-                if (existingKeys is null || existingKeys.Add(districtKey))
-                {
-                    var evt = new CustomLocationSuggestedEvent(
-                        SourceLoadLocationId: sourceStop.LoadLocationId,
-                        CountryId: resolved.CountryId.Value,
-                        ParentRegionId: resolved.Snapshot.RegionId.Value,
-                        ParentCityId: sourceStop.CityId.Value,
-                        TargetLevel: "District",
-                        EnteredName: trimmedDistrict,
-                        SampleLatitude: sourceStop.Latitude,
-                        SampleLongitude: sourceStop.Longitude,
-                        OccurredAtUtc: nowUtc);
+                var realParentCityId = sourceStop.CityId.HasValue && !resolved.IsOtherCity
+                    ? sourceStop.CityId
+                    : null;
+                var pendingParentCityName = realParentCityId.HasValue
+                    ? null
+                    : string.IsNullOrWhiteSpace(sourceStop.CustomCityName)
+                        ? null
+                        : sourceStop.CustomCityName.Trim();
 
-                    db.OutboxMessages.Add(OutboxMessage.CreatePending(
-                        CustomLocationSuggestedEventType,
-                        "Administration",
-                        "LOAD_PUBLISH",
-                        loadId,
-                        JsonSerializer.Serialize(evt),
-                        nowUtc));
-                    count++;
+                if (realParentCityId.HasValue || pendingParentCityName is not null)
+                {
+                    var trimmedDistrict = sourceStop.CustomDistrictName.Trim();
+                    var districtKey = $"District|{sourceStop.LoadLocationId:N}|{trimmedDistrict}";
+                    if (existingKeys is null || existingKeys.Add(districtKey))
+                    {
+                        var evt = new CustomLocationSuggestedEvent(
+                            SourceLoadLocationId: sourceStop.LoadLocationId,
+                            CountryId: resolved.CountryId.Value,
+                            ParentRegionId: resolved.Snapshot.RegionId.Value,
+                            ParentCityId: realParentCityId,
+                            TargetLevel: "District",
+                            EnteredName: trimmedDistrict,
+                            SampleLatitude: publicLat,
+                            SampleLongitude: publicLng,
+                            OccurredAtUtc: nowUtc,
+                            PendingParentCityName: pendingParentCityName,
+                            SampleLandmark: publicLandmark);
+
+                        db.OutboxMessages.Add(OutboxMessage.CreatePending(
+                            CustomLocationSuggestedEventType,
+                            "Administration",
+                            "LOAD_PUBLISH",
+                            loadId,
+                            JsonSerializer.Serialize(evt),
+                            nowUtc));
+                        count++;
+                    }
                 }
             }
         }

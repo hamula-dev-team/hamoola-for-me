@@ -26,6 +26,7 @@ import {
 import { GeographyLocationMetaSection } from './GeographyLocationMetaSection.tsx';
 import { GeographyMapPickerSection } from './GeographyMapPickerSection.tsx';
 import { GeographyRegionMapPanel } from './GeographyRegionMapPanel.tsx';
+import type { GeofenceOverviewItem } from './InteractiveGeofenceMap.tsx';
 
 export type { GeographySubmitPayload } from '../services/geographyMutationService.ts';
 
@@ -46,6 +47,9 @@ export interface GeographyFormDrawerProps {
   prefillName: string | null;
   prefillLat?: number | null;
   prefillLng?: number | null;
+  suggestionLandmark?: string | null;
+  suggestionPendingParentCityName?: string | null;
+  neighborOverviewItems?: GeofenceOverviewItem[];
   nextSortOrder: number;
   submitting: boolean;
   workspace?: boolean;
@@ -320,6 +324,22 @@ export function GeographyFormBody(props: GeographyFormDrawerProps) {
                 {t('drawer.mapFirstGuide')}
               </p>
             )}
+            {(props.suggestionPendingParentCityName || props.suggestionLandmark) && (
+              <div className="space-y-1 rounded-[10px] border border-info-border bg-info-soft px-3 py-2 text-[12px] font-semibold text-info-strong">
+                {props.suggestionPendingParentCityName && (
+                  <p>
+                    {t('drawer.pendingParentCityNotice', {
+                      name: props.suggestionPendingParentCityName,
+                    })}
+                  </p>
+                )}
+                {props.suggestionLandmark && (
+                  <p>
+                    {t('fields.suggestionLandmark')}: {props.suggestionLandmark}
+                  </p>
+                )}
+              </div>
+            )}
             <GeographyLocationMetaSection
               level={level} isProtectedOther={isProtectedOther} form={form}
               countryRegions={countryRegions} selectedRegionId={effectiveRegionId}
@@ -338,6 +358,7 @@ export function GeographyFormBody(props: GeographyFormDrawerProps) {
             level={level as 'cities' | 'districts' | 'logistics-hubs'} isCreate={isCreate} prefillLat={prefillLat}
             form={form} parentCountry={parentCountry} parentCity={parentCity}
             activeBoundaryGeoJson={candidatePreviewPolygon ?? activeBoundaryGeoJson}
+            overviewItems={props.neighborOverviewItems}
             localCatalogCandidates={localCatalogCandidates}
             updateField={updateField} clearErrorFor={clearErrorFor} errorFor={errorFor}
             onChangeMapCoords={(lat, lng) => {

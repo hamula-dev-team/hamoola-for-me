@@ -35,7 +35,16 @@ internal sealed class CustomLocationSuggestionIngestionService(
                 new DomainError("Administration.Geography.InvalidGovernanceValue", ErrorKind.Validation));
         }
 
-        if (payload.TargetLevel == "District" && !payload.ParentCityId.HasValue)
+        var cleanPendingParentCity = string.IsNullOrWhiteSpace(payload.PendingParentCityName)
+            ? null
+            : payload.PendingParentCityName.Trim();
+        var normalizedPendingParentCity = cleanPendingParentCity is null
+            ? null
+            : SearchTextNormalizer.Normalize(cleanPendingParentCity, string.Empty);
+
+        if (payload.TargetLevel == "District"
+            && !payload.ParentCityId.HasValue
+            && cleanPendingParentCity is null)
         {
             return Result<CustomLocationSuggestionIngestionResult>.Failure(
                 new DomainError("Administration.Geography.Districts.CityRequired", ErrorKind.Validation));
@@ -47,8 +56,23 @@ internal sealed class CustomLocationSuggestionIngestionService(
                 new DomainError("Administration.Geography.InvalidGovernanceValue", ErrorKind.Validation));
         }
 
+        if (payload.ParentCityId.HasValue)
+        {
+            var parentCity = await db.Cities
+                .AsNoTracking()
+                .Where(c => c.CityId == payload.ParentCityId.Value)
+                .Select(c => new { c.CityId, c.IsOtherOption, c.RegionId })
+                .FirstOrDefaultAsync(ct);
+
+            if (parentCity is null || parentCity.RegionId != payload.ParentRegionId || parentCity.IsOtherOption)
+            {
+                return Result<CustomLocationSuggestionIngestionResult>.Failure(
+                    new DomainError("Administration.Geography.InvalidGovernanceValue", ErrorKind.Validation));
+            }
+        }
+
         var normalizedName = SearchTextNormalizer.Normalize(payload.EnteredName, string.Empty);
-        var lockKey = $"{payload.CountryId:N}|{payload.ParentRegionId:N}|{payload.ParentCityId?.ToString("N") ?? "none"}|{payload.TargetLevel}|{normalizedName}";
+        var lockKey = $"{payload.CountryId:N}|{payload.ParentRegionId:N}|{payload.ParentCityId?.ToString("N") ?? "none"}|{normalizedPendingParentCity ?? "none"}|{payload.TargetLevel}|{normalizedName}";
 
         CustomLocationSuggestionIngestionResult? outcome = null;
         CustomLocationSuggestion? newlyCreatedSuggestion = null;
@@ -85,6 +109,7 @@ internal sealed class CustomLocationSuggestionIngestionService(
                 .Where(s => s.CountryId == payload.CountryId
                          && s.ParentRegionId == payload.ParentRegionId
                          && s.ParentCityId == payload.ParentCityId
+                         && s.NormalizedPendingParentCityName == normalizedPendingParentCity
                          && s.TargetLevel == payload.TargetLevel
                          && s.NormalizedEnteredName == normalizedName
                          && (s.Status == "Promoted" || s.Status == "Merged" || s.Status == "Archived"))
@@ -113,7 +138,8 @@ internal sealed class CustomLocationSuggestionIngestionService(
                     payload.SampleLatitude!.Value,
                     payload.SampleLongitude!.Value,
                     GeoDedupRadiusMeters,
-                    innerCt);
+                    innerCt,
+                    normalizedPendingParentCity);
 
                 if (matchId.HasValue)
                 {
@@ -128,6 +154,7 @@ internal sealed class CustomLocationSuggestionIngestionService(
                             s.CountryId == payload.CountryId
                             && s.ParentRegionId == payload.ParentRegionId
                             && s.ParentCityId == payload.ParentCityId
+                            && s.NormalizedPendingParentCityName == normalizedPendingParentCity
                             && s.TargetLevel == payload.TargetLevel
                             && s.NormalizedEnteredName == normalizedName
                             && s.Status == "Pending",
@@ -141,6 +168,7 @@ internal sealed class CustomLocationSuggestionIngestionService(
                         s.CountryId == payload.CountryId
                         && s.ParentRegionId == payload.ParentRegionId
                         && s.ParentCityId == payload.ParentCityId
+                        && s.NormalizedPendingParentCityName == normalizedPendingParentCity
                         && s.TargetLevel == payload.TargetLevel
                         && s.NormalizedEnteredName == normalizedName
                         && s.Status == "Pending",
@@ -149,7 +177,11 @@ internal sealed class CustomLocationSuggestionIngestionService(
 
             if (targetSuggestion is not null)
             {
-                targetSuggestion.RecordOccurrence(payload.SampleLatitude, payload.SampleLongitude, payload.OccurredAtUtc);
+                targetSuggestion.RecordOccurrence(
+                    payload.SampleLatitude,
+                    payload.SampleLongitude,
+                    payload.OccurredAtUtc,
+                    payload.SampleLandmark);
             }
             else
             {
@@ -161,7 +193,9 @@ internal sealed class CustomLocationSuggestionIngestionService(
                     payload.EnteredName,
                     payload.SampleLatitude,
                     payload.SampleLongitude,
-                    payload.OccurredAtUtc);
+                    payload.OccurredAtUtc,
+                    cleanPendingParentCity,
+                    payload.SampleLandmark);
                 db.CustomLocationSuggestions.Add(targetSuggestion);
                 newlyCreatedSuggestion = targetSuggestion;
             }

@@ -13,7 +13,7 @@ import type {
   FieldUpdater,
   UnifiedGeoFieldsState,
 } from '../utils/geographyFormModel.ts';
-import { InteractiveGeofenceMap } from './InteractiveGeofenceMap.tsx';
+import { type GeofenceOverviewItem, InteractiveGeofenceMap } from './InteractiveGeofenceMap.tsx';
 
 export interface GeographyMapPickerSectionProps {
   workspace?: boolean;
@@ -24,6 +24,7 @@ export interface GeographyMapPickerSectionProps {
   parentCountry: CountryDto | null;
   parentCity: CityDto | null;
   activeBoundaryGeoJson: string | null;
+  overviewItems?: GeofenceOverviewItem[];
   localCatalogCandidates?: GeocodingCandidate[];
   updateField: FieldUpdater;
   clearErrorFor: (field: GeographyFormField) => void;
@@ -49,6 +50,7 @@ export function GeographyMapPickerSection({
   parentCountry,
   parentCity,
   activeBoundaryGeoJson,
+  overviewItems,
   localCatalogCandidates = [],
   updateField,
   clearErrorFor,
@@ -90,6 +92,7 @@ export function GeographyMapPickerSection({
         }
         countryIso2={parentCountry?.isoAlpha2}
         boundaryGeoJson={activeBoundaryGeoJson}
+        overviewItems={overviewItems}
         localCatalogCandidates={localCatalogCandidates}
         latitude={hasValidPoint ? parsedLat : null}
         longitude={hasValidPoint ? parsedLng : null}

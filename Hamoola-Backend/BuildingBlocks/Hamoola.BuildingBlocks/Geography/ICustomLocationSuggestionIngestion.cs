@@ -22,7 +22,9 @@ public sealed record CustomLocationSuggestedEvent(
     string EnteredName,
     decimal? SampleLatitude,
     decimal? SampleLongitude,
-    DateTimeOffset OccurredAtUtc);
+    DateTimeOffset OccurredAtUtc,
+    string? PendingParentCityName = null,
+    string? SampleLandmark = null);
 
 public sealed record CustomLocationSuggestionIngestionResult(
     Guid SuggestionId,
