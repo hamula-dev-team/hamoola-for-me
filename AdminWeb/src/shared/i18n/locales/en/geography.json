@@ -240,7 +240,7 @@
     "presetsLabel": "Quick fill official source metadata:",
     "presetOchaYemen": "OCHA Yemen",
     "presetGeoBoundaries": "GeoBoundaries GCC",
-    "sourcePlaceholder": "e.g. OCHA_HDX or GeoBoundaries",
+    "sourcePlaceholder": "e.g. OCHA_HDX, GeoBoundaries, GeoNames, Saudi_MOMRAH, Yemen_OpenSource",
     "versionPlaceholder": "e.g. 2026-12 (cod-ab-yem)",
     "licensePlaceholder": "e.g. CC-BY-IGO or ODbL-1.0",
     "attributionPlaceholder": "Official source attribution and license notice...",

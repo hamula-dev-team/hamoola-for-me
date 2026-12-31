@@ -9,8 +9,23 @@ public static class GeographyGovernanceConstants
         "OCHA_HDX",
         "GeoBoundaries",
         "OSM_Nominatim",
+        "GeoNames",
+        "Saudi_MOMRAH",
+        "Yemen_OpenSource",
         "ShipperSuggestion",
     };
+
+    /// <summary>Explicit mapping from entity `data_source` values to `administration.geo_sources.source_code`.</summary>
+    public static readonly IReadOnlyDictionary<string, string> DataSourceToRegistryCode =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["OCHA_HDX"] = "OCHA_HDX_COD",
+            ["GeoBoundaries"] = "GEOBOUNDARIES_V6",
+            ["OSM_Nominatim"] = "OSM_READONLY",
+            ["GeoNames"] = "GEONAMES",
+            ["Saudi_MOMRAH"] = "SAUDI_MOMRAH",
+            ["Yemen_OpenSource"] = "YEMEN_INFO",
+        };
 
     public static readonly IReadOnlySet<string> VerificationStatuses = new HashSet<string>(StringComparer.Ordinal)
     {
