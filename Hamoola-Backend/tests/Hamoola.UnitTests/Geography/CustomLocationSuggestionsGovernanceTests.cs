@@ -167,6 +167,45 @@ public sealed class CustomLocationSuggestionsGovernanceTests
             Assert.Equal(createdId.Value, secondRes.Value.SuggestionId);
             Assert.Empty(spyRealtime.Events);
             Assert.Empty(spyBell.Sent);
+
+            // Reopen archived suggestion restores Pending status cleanly
+            var archivedEntity = await db.CustomLocationSuggestions.AsNoTracking()
+                .FirstAsync(s => s.SuggestionId == createdId.Value);
+            Assert.Null(archivedEntity.ResolvedAtUtc);
+            Assert.Equal("Archived", archivedEntity.Status);
+
+            var reopenRes = await adminSvc.ReopenAsync(
+                createdId.Value,
+                new ReopenCustomSuggestionRequest(archivedEntity.RowVersion.ToString()),
+                CancellationToken.None);
+            Assert.True(reopenRes.IsSuccess);
+            Assert.Equal("Pending", reopenRes.Value!.Status);
+            Assert.Contains(spyRealtime.Events, e =>
+                e.Topic == AdminOperationsTopics.LocationSuggestions
+                && e.Reason == "LOCATION_SUGGESTION_REOPENED");
+
+            // GEO occurrence merges cleanly into existing Pending NONE City suggestion and upgrades coords
+            var geoSourceId = Guid.NewGuid();
+            var mergedGeoRes = await ingestion.IngestAsync(new CustomLocationSuggestedEvent(
+                SourceLoadLocationId: geoSourceId,
+                CountryId: sampleRegion.CountryId,
+                ParentRegionId: sampleRegion.RegionId,
+                ParentCityId: null,
+                TargetLevel: "City",
+                EnteredName: uniqueName,
+                SampleLatitude: 15.3694m,
+                SampleLongitude: 44.1910m,
+                OccurredAtUtc: DateTimeOffset.UtcNow));
+
+            Assert.True(mergedGeoRes.IsSuccess);
+            Assert.Equal(createdId.Value, mergedGeoRes.Value!.SuggestionId);
+            Assert.True(mergedGeoRes.Value.DeduplicatedExisting);
+
+            var upgraded = await db.CustomLocationSuggestions.AsNoTracking()
+                .FirstAsync(s => s.SuggestionId == createdId.Value);
+            Assert.True(upgraded.HasMixedCoordAvailability);
+            Assert.Equal("GEO", upgraded.CoordBucket);
+            Assert.NotNull(upgraded.SampleLatitude);
         }
         finally
         {

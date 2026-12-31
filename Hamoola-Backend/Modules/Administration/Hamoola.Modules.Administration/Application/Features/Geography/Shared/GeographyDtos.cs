@@ -338,6 +338,9 @@ public sealed record ArchiveCustomSuggestionRequest(
     string ResolutionReason,
     string? RowVersion = null);
 
+public sealed record ReopenCustomSuggestionRequest(
+    string? RowVersion = null);
+
 public sealed record ToggleGeographyActiveRequest(
     bool IsActive,
     string? RowVersion = null);

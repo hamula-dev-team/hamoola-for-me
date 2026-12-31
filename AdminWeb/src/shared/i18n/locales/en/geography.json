@@ -152,6 +152,7 @@
     "promote": "Promote to Official",
     "merge": "Merge with Existing",
     "archive": "Archive",
+    "reopen": "Reopen",
     "confirmMerge": "Confirm Merge",
     "confirmArchive": "Confirm Archive",
     "setCenterPoint": "Set Center Point",
@@ -443,7 +444,8 @@
     "reordered": "Updated display order and sync version.",
     "promoted": "Promoted \"{{name}}\" to the official geography catalog.",
     "merged": "Merged suggestion into the selected official location.",
-    "archived": "Archived suggestion with recorded reason."
+    "archived": "Archived suggestion with recorded reason.",
+    "reopened": "Suggestion reopened to the pending review queue."
   },
   "mapsCenter": {
     "pageTitle": "Advanced Geographic Tools",

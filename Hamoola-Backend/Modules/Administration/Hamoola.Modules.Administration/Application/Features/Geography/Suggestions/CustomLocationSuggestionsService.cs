@@ -159,7 +159,10 @@ internal sealed class CustomLocationSuggestionsService(
                         new DomainError("Administration.Geography.Cities.NotFound", ErrorKind.NotFound));
                 }
 
-                if (city.RegionId != region.RegionId)
+                var cityMatchesScope =
+                    city.RegionId == region.RegionId
+                    || (region.ParentRegionId.HasValue && city.RegionId == region.ParentRegionId.Value);
+                if (!cityMatchesScope)
                 {
                     return Result<CustomLocationSuggestionDto>.Failure(
                         new DomainError("Administration.Geography.Suggestions.ParentMismatch", ErrorKind.Unprocessable));
@@ -367,7 +370,7 @@ internal sealed class CustomLocationSuggestionsService(
             nowUtc);
 
         await mutationSupport.BumpVersionAndAuditAsync(
-            CitiesService.CatalogKey,
+            ResolveCatalogKey(request.TargetLevel),
             "CustomLocationSuggestion",
             suggestion.SuggestionId,
             "CUSTOM_LOCATION_MERGED",
@@ -431,7 +434,7 @@ internal sealed class CustomLocationSuggestionsService(
         suggestion.MarkArchived(request.ResolutionReason, actorId, nowUtc);
 
         await mutationSupport.BumpVersionAndAuditAsync(
-            CitiesService.CatalogKey,
+            ResolveCatalogKey(suggestion.TargetLevel),
             "CustomLocationSuggestion",
             suggestion.SuggestionId,
             "CUSTOM_LOCATION_ARCHIVED",
@@ -454,6 +457,70 @@ internal sealed class CustomLocationSuggestionsService(
 
         return Result<CustomLocationSuggestionDto>.Success(ToDto(suggestion));
     }
+
+    public async Task<Result<CustomLocationSuggestionDto>> ReopenAsync(
+        Guid suggestionId,
+        ReopenCustomSuggestionRequest request,
+        CancellationToken ct)
+    {
+        if (accessGuard.EnsureAuthorized() is { } accessErr)
+        {
+            return Result<CustomLocationSuggestionDto>.Failure(accessErr);
+        }
+
+        var suggestion = await db.CustomLocationSuggestions
+            .FirstOrDefaultAsync(s => s.SuggestionId == suggestionId, ct);
+        if (suggestion is null)
+        {
+            return Result<CustomLocationSuggestionDto>.Failure(
+                new DomainError("Administration.Geography.Suggestions.NotFound", ErrorKind.NotFound));
+        }
+
+        if (suggestion.Status != "Archived")
+        {
+            return Result<CustomLocationSuggestionDto>.Failure(
+                new DomainError("Administration.Geography.Suggestions.AlreadyResolved", ErrorKind.Conflict));
+        }
+
+        if (mutationSupport.ApplyExpectedRowVersion(suggestion, request.RowVersion) is { } versionErr)
+        {
+            return Result<CustomLocationSuggestionDto>.Failure(versionErr);
+        }
+
+        var nowUtc = timeProvider.GetUtcNow();
+        suggestion.Reopen(nowUtc);
+
+        await mutationSupport.BumpVersionAndAuditAsync(
+            ResolveCatalogKey(suggestion.TargetLevel),
+            "CustomLocationSuggestion",
+            suggestion.SuggestionId,
+            "CUSTOM_LOCATION_REOPENED",
+            $"Reopened archived custom location '{suggestion.EnteredName}'",
+            new { Status = "Archived" },
+            new { suggestion.Status },
+            nowUtc,
+            ct);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            realtime?.Notify(AdminOperationsTopics.LocationSuggestions, "LOCATION_SUGGESTION_REOPENED");
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result<CustomLocationSuggestionDto>.Failure(CatalogMutationSupport.ConcurrencyConflict());
+        }
+
+        return Result<CustomLocationSuggestionDto>.Success(ToDto(suggestion));
+    }
+
+    private static string ResolveCatalogKey(string? targetLevel) =>
+        targetLevel?.Trim() switch
+        {
+            "District" => DistrictsService.CatalogKey,
+            "LogisticsHub" => LogisticsHubsService.CatalogKey,
+            _ => CitiesService.CatalogKey,
+        };
 
     private static CustomLocationSuggestionDto ToDto(CustomLocationSuggestion s) => new(
         s.SuggestionId,

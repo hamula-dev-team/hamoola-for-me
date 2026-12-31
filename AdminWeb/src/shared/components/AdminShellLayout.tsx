@@ -11,6 +11,7 @@ import { usePortalShortcuts } from '../keyboard/usePortalShortcuts.ts';
 import { formatShortPersonName } from '../utils/personName.ts';
 import { LanguageSwitcherPill } from './LanguageSwitcherPill.tsx';
 import { ThemeSwitcherPill } from './ThemeSwitcherPill.tsx';
+import { NotificationBellMenu } from '../../features/notifications/index.ts';
 import { AppIcon } from './icons/AppIcon.tsx';
 import { AdminSidebar } from './layout/AdminSidebar.tsx';
 import { KeyboardShortcutsModal } from './layout/KeyboardShortcutsModal.tsx';
@@ -243,6 +244,7 @@ export function AdminShellLayout({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <NotificationBellMenu />
               <ThemeSwitcherPill />
               <LanguageSwitcherPill />
             </div>

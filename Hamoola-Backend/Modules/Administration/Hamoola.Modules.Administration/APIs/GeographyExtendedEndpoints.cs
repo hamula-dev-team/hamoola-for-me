@@ -266,6 +266,19 @@ internal static class GeographyExtendedEndpoints
             .WithSummary("Archives a pending custom location suggestion with an explicit rejection/archive reason.")
             .Produces<ApiResponse<CustomLocationSuggestionDto>>(StatusCodes.Status200OK);
 
+        geo.MapPatch("/custom-suggestions/{id:guid}/reopen", async (
+            Guid id,
+            ReopenCustomSuggestionRequest request,
+            CustomLocationSuggestionsService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ReopenAsync(id, request, ct), http, loc, shared))
+            .WithName("ReopenGeographyCustomSuggestion")
+            .WithSummary("Reopens an archived custom location suggestion back to Pending for re-evaluation.")
+            .Produces<ApiResponse<CustomLocationSuggestionDto>>(StatusCodes.Status200OK);
+
         return geo;
     }
 }

@@ -121,14 +121,14 @@ internal sealed class CustomLocationSuggestionIngestionService(
                         .FirstOrDefaultAsync(s => s.SuggestionId == matchId.Value, innerCt);
                 }
 
-                if (targetSuggestion is null && payload.TargetLevel == "District")
+                if (targetSuggestion is null)
                 {
                     targetSuggestion = await db.CustomLocationSuggestions
                         .FirstOrDefaultAsync(s =>
                             s.CountryId == payload.CountryId
                             && s.ParentRegionId == payload.ParentRegionId
                             && s.ParentCityId == payload.ParentCityId
-                            && s.TargetLevel == "District"
+                            && s.TargetLevel == payload.TargetLevel
                             && s.NormalizedEnteredName == normalizedName
                             && s.Status == "Pending",
                             innerCt);
@@ -143,8 +143,7 @@ internal sealed class CustomLocationSuggestionIngestionService(
                         && s.ParentCityId == payload.ParentCityId
                         && s.TargetLevel == payload.TargetLevel
                         && s.NormalizedEnteredName == normalizedName
-                        && s.Status == "Pending"
-                        && (s.CoordBucket == "NONE" || s.TargetLevel == "District"),
+                        && s.Status == "Pending",
                         innerCt);
             }
 

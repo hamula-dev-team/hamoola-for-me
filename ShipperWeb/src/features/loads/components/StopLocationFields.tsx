@@ -1,4 +1,5 @@
 import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalDraftStopPayload } from '../../../shared/storage/shipperIndexedDb.ts';
 import type {
@@ -60,6 +61,9 @@ export function StopLocationFields({
   onCountryExplicitChange,
 }: StopLocationFieldsProps) {
   const { t } = useTranslation(['loads']);
+  const [showCustomDistrict, setShowCustomDistrict] = useState(
+    Boolean(stop.customDistrictName),
+  );
 
   const showCountrySelect = (catalogs?.geography.countries ?? []).length > 1;
 
@@ -292,21 +296,33 @@ export function StopLocationFields({
           )}
       </div>
 
-      {!stop.cityId && (!readOnly || Boolean(stop.customCityName)) && (
+      {(!readOnly || Boolean(stop.customCityName)) && (
         <div>
           {!readOnly && (
             <button
               type="button"
-              onClick={onToggleCustomCity}
+              onClick={() => {
+                if (stop.cityId) {
+                  onChange({
+                    ...stop,
+                    cityId: null,
+                    districtId: null,
+                    customDistrictName: null,
+                  });
+                  if (!showCustomCity) onToggleCustomCity();
+                  return;
+                }
+                onToggleCustomCity();
+              }}
               className="mb-1.5 cursor-pointer text-[12px] font-semibold text-primary-text hover:underline"
             >
-              {showCustomCity
+              {!stop.cityId && showCustomCity
                 ? t('loads:editor.locations.customCityHide')
                 : t('loads:editor.locations.customCityToggle')}
             </button>
           )}
-          {(showCustomCity || Boolean(stop.customCityName)) && (
-            <div>
+          {!stop.cityId && (showCustomCity || Boolean(stop.customCityName)) && (
+            <div className="space-y-1">
               <label
                 htmlFor={`${uid}-custom-city`}
                 className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
@@ -328,6 +344,53 @@ export function StopLocationFields({
                 placeholder={t('loads:editor.locations.customCityPlaceholder')}
                 className="shipper-input px-3 text-[13.5px]"
               />
+              <p className="text-[11.5px] text-ink-muted">
+                {t('loads:editor.locations.customCityReviewHint')}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {stop.cityId && !stop.districtId && (!readOnly || Boolean(stop.customDistrictName)) && (
+        <div>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => setShowCustomDistrict((prev) => !prev)}
+              className="mb-1.5 cursor-pointer text-[12px] font-semibold text-primary-text hover:underline"
+            >
+              {showCustomDistrict
+                ? t('loads:editor.locations.customDistrictHide')
+                : t('loads:editor.locations.customDistrictToggle')}
+            </button>
+          )}
+          {(showCustomDistrict || Boolean(stop.customDistrictName)) && (
+            <div className="space-y-1">
+              <label
+                htmlFor={`${uid}-custom-district`}
+                className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
+              >
+                {t('loads:editor.locations.customDistrictField')}
+              </label>
+              <input
+                id={`${uid}-custom-district`}
+                name={`stop-${stopIndex}-customDistrictName`}
+                type="text"
+                disabled={readOnly}
+                value={stop.customDistrictName ?? ''}
+                onChange={(e) =>
+                  onChange({
+                    ...stop,
+                    customDistrictName: e.target.value || null,
+                  })
+                }
+                placeholder={t('loads:editor.locations.customDistrictPlaceholder')}
+                className="shipper-input px-3 text-[13.5px]"
+              />
+              <p className="text-[11.5px] text-ink-muted">
+                {t('loads:editor.locations.customDistrictReviewHint')}
+              </p>
             </div>
           )}
         </div>

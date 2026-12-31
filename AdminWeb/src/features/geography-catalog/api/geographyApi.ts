@@ -416,6 +416,19 @@ export const geographyApi = {
     );
   },
 
+  reopenSuggestion(
+    id: string,
+    rowVersion?: string | null,
+  ): Promise<CustomLocationSuggestionDto> {
+    return requestGeoJson<CustomLocationSuggestionDto>(
+      `/custom-suggestions/${id}/reopen`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ rowVersion: rowVersion ?? null }),
+      },
+    );
+  },
+
   getSourcesOverview(): Promise<GeoSourcesOverviewDto> {
     return requestGeoJson<GeoSourcesOverviewDto>('/sources');
   },

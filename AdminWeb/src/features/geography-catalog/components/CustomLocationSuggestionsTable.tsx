@@ -21,6 +21,7 @@ export interface CustomLocationSuggestionsTableProps {
   onPromote: (item: CustomLocationSuggestionDto) => void;
   onMerge: (item: CustomLocationSuggestionDto) => void;
   onArchive: (item: CustomLocationSuggestionDto) => void;
+  onReopen?: (item: CustomLocationSuggestionDto) => void;
   onResetFilters: () => void;
 }
 
@@ -35,6 +36,7 @@ export function CustomLocationSuggestionsTable({
   onPromote,
   onMerge,
   onArchive,
+  onReopen,
   onResetFilters,
 }: CustomLocationSuggestionsTableProps) {
   const { t, i18n } = useTranslation(['geography', 'common']);
@@ -251,10 +253,22 @@ export function CustomLocationSuggestionsTable({
                         </button>
                       </div>
                     ) : (
-                      <StatusBadge
-                        label={t(`geography:badges.suggestion${item.status}`)}
-                        tone={statusTone}
-                      />
+                      <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                        <StatusBadge
+                          label={t(`geography:badges.suggestion${item.status}`)}
+                          tone={statusTone}
+                        />
+                        {item.status === 'Archived' && onReopen && (
+                          <button
+                            type="button"
+                            onClick={() => onReopen(item)}
+                            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-[10px] border border-primary-border bg-primary-soft/60 px-3 text-[12px] font-bold text-primary-text hover:bg-primary-soft"
+                          >
+                            <AppIcon name="refresh" size="xs" />
+                            <span>{t('geography:actions.reopen')}</span>
+                          </button>
+                        )}
+                      </div>
                     )}
                   </td>
                 </tr>

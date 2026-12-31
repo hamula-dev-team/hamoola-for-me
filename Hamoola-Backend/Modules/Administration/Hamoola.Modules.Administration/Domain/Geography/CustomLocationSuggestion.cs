@@ -82,6 +82,12 @@ public sealed class CustomLocationSuggestion
         if (incomingHasCoords != currentHasCoords)
         {
             HasMixedCoordAvailability = true;
+            if (incomingHasCoords)
+            {
+                SampleLatitude = decimal.Round(incomingLat!.Value, 6, MidpointRounding.AwayFromZero);
+                SampleLongitude = decimal.Round(incomingLon!.Value, 6, MidpointRounding.AwayFromZero);
+                CoordBucket = "GEO";
+            }
         }
     }
 
@@ -112,6 +118,18 @@ public sealed class CustomLocationSuggestion
         ResolvedHubId = null;
         ResolutionReason = reason.Trim();
         ResolvedByActorId = actorUserId;
+        ResolvedAtUtc = null;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    public void Reopen(DateTimeOffset nowUtc)
+    {
+        Status = "Pending";
+        ResolvedCityId = null;
+        ResolvedDistrictId = null;
+        ResolvedHubId = null;
+        ResolutionReason = null;
+        ResolvedByActorId = null;
         ResolvedAtUtc = null;
         UpdatedAtUtc = nowUtc;
     }

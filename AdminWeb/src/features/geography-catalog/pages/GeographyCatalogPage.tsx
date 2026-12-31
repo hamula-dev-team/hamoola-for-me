@@ -18,6 +18,7 @@ import {
   RegionMapOverviewModal,
 } from '../components/RegionMapOverviewModal.tsx';
 import { SuggestionResolutionModal } from '../components/SuggestionResolutionModal.tsx';
+import { geographyApi } from '../api/geographyApi.ts';
 import { useGeographyCatalog } from '../hooks/useGeographyCatalog.ts';
 import type {
   AnyGeographyRow,
@@ -366,6 +367,17 @@ export function GeographyCatalogPage() {
             onArchive={(item) =>
               geo.setResolutionModal({ mode: 'archive', suggestion: item })
             }
+            onReopen={(item) => {
+              void geographyApi
+                .reopenSuggestion(item.suggestionId, item.rowVersion ?? null)
+                .then(() => {
+                  geo.pushToast('success', t('geography:toasts.reopened'));
+                  return geo.reloadCurrentScope();
+                })
+                .catch((err) => {
+                  geo.pushToast('error', geo.translateError(err));
+                });
+            }}
             onResetFilters={() => {
               geo.setFilter('all');
               geo.setSearchQuery('');
