@@ -33,8 +33,12 @@ All file-creation, code-modification, deletion, and repository gates live in [`.
 * `.agent/rules/17-mobile-modal-messages.md` (`glob`: `DriverApp`, `ShipperApp`) — Centered modal dialogs for offline, data-fetch failure & system messages (Rule 17).
 * `.agent/rules/18-database-migration-sync-and-schema-parity.md` (`glob`: Backend, SQL, DB docs) — Timestamped `migrations/` sync, `hamoola_sql_migrations` ledger & pre-merge/deploy Schema Parity Gate (Rule 18).
 * `.agent/rules/19-live-queue-sse-updates.md` (`glob`: Backend, Web) — Unified SSE invalidation stream, Web Locks leader election, HMR dispose, `429 Retry-After` backoff & `StrictMode` auth bootstrap (Rule 19).
+* `.agent/rules/20-planning-and-resume-continuity.md` (`always_on`) — Lean planning & resume protocol across sessions using `ROADMAP.md`, `PROGRESS.md` & `DEC-PROD-*` (Rule 20).
 
 ### B. `.agent/skills/` & Canonical Design Sources of Truth
+
+* `ROADMAP.md` — Single central roadmap (Phases `0–4`, Task IDs, statuses & `R1`/`R2` risk gates).
+* `PROGRESS.md` — Live resume pointer (active branch, last approved task, active/next step).
 
 * `.agent/skills/hamoola-db-spec/SKILL.md` — Database-First 8-section table blueprint & 5-platform visibility matrix.
 * `.agent/skills/hamoola-ui-design-system/SKILL.md` — 6-portal UI/UX implementation playbook (`@theme inline`, Flutter themes, MapLibre, roles).
