@@ -1,10 +1,27 @@
 # Hamoola Session Progress & Handoff (`PROGRESS.md`)
 
-**Last Updated:** 2026-12-30
+**Last Updated:** 2027-01-01
 **Historical Archive:** [docs/PROGRESS_ARCHIVE.md](./docs/PROGRESS_ARCHIVE.md)
 **Integration Blueprint:** [docs/INTEGRATION_MERGE_BLUEPRINT.md](./docs/INTEGRATION_MERGE_BLUEPRINT.md)
-**Upstream Decision Register:** `Hamoula-Load-Lifecycle/01-كتاب-دورة-حياة-الحمولة/سجل-القرارات-الوظيفية-والمعمارية.md` (`docs/marketplace-architecture-alignment`)
+**Upstream Decision Register:** `Hamoula-Load-Lifecycle/01-كتاب-دورة-حياة-الحمولة/سجل-القرارات-الوظيفية-والمعمارية.md` (`docs/marketplace-architecture-alignment` — `DEC-PROD-001..023`)
 **Product Terminology Glossary:** `Hamoula-Load-Lifecycle/03-تحليل-المنصة/قاموس-المصطلحات-الوظيفية-وتجربة-المستخدم.md`
+
+---
+
+## 0. Current Baseline (`2027-01-01`) & Approved Phased Roadmap (`DEC-PROD-017..023`)
+* **Verified Git HEAD:** `hamoola-for-me` `track/mustafa @ cb08311` (SSE/429/`StrictMode`/Hadramaut ADM1 fix) on top of `8eb3174` (`YE/SA/AE` cities & districts Rule 18 seed: `3` countries, `377` regions, `171` cities, `235` districts, `18` hubs, `0` null timezones).
+* **Phase 0 (Docs & Decision Lock — DONE):** Added `DEC-PROD-017..023` + synced `DEC-PROD-010/011` in `Hamoula-Load-Lifecycle`, banned `الترسية` / `الكفالة التشغيلية` / `الضمان المالي` in favor of `إسناد الحمولة` / `الحمولات الفائزة` / `تكليف السائق بالرحلة` / `وديعة الالتزام` / `أجرة الرحلة المحجوزة` / `رسوم الخدمة`, synced `GEMINI.md` (`Rule 19`), `ux-writing-glossary.md`, and stale `PH06/PH07/PH01-bulk` README statuses.
+* **Next Sequential Tasks (1 task per commit/push):**
+  * **Phase `1A`:** Terminology unification across `AdminWeb`/`ShipperWeb`/`PartnerWeb` (`i18n` + 6 hardcoded `ShipperWeb` strings) + fix `PartnerWeb/OutboundLoadEditorPage.tsx` non-atomic `truckCount` loop to use `BulkLoadCreationService` (`DEC-PROD-004`/`023`).
+  * **Phase `1B`:** Fix `PostGisMarketplaceSearchQuery` `GIST`-bypassing `bbox`/`city-fallback` queries & `pricePerKm` sorting + add `radiusHubId` + wire `system_settings` radius limits + clear 2 legacy non-null `public_estimated_duration_minutes` rows (`DEC-PROD-019`).
+  * **Phase `1C`:** Enforce `UTC + IANA site.timeZoneId` display/input parity across all 3 web portals (rename misleading `formatUtcTimestamp`, zero new npm deps) (`DEC-PROD-021`).
+  * **Phase `2A`:** `C-Lite` overlapping-trip conflict guard (`AwardingService` + `TripExecutionService` -> `409`), weight-vs-default-payload warning & temperature filter.
+  * **Phase `2B`:** Server-side `pg_trgm` geography search (`LIMIT 25`) + `ETag` on `/geography/sync` + Rule 18 data-quality migration (`SAUDI_MOMRAH` literal English district fixes, `chk_*_data_source` parity, `geo_import_batches` & district `geo_source_entity_mappings`).
+  * **Phase `2C`:** Flip `require_pre_hold_on_instant_book_publish` from `false` -> `true` and verify `PublishPreHold` end-to-end (`DEC-PROD-002`/`020`).
+  * **Phase `3A`:** Isolated `Valhalla` (`MIT` + `SRTM`) Yemen truck-routing spike (10–15 corridors; **`Rule 07` approval before any download**).
+  * **Phase `3B`:** Integrate `transport_resources.*` after Shehab alignment (`IFleetResourceReader`, `ProviderEligibilityGate`, per-truck search, `N` compatible trucks badge, active-trip drop-off anchor).
+  * **Phase `3C` (Deferred `R2/R3`):** Oman (`OM`) seed with reproducible script, production `Valhalla` + `exclude_polygons`, `Traccar` live tracking/geofencing, `cities.boundary_geom`.
+* **Note:** `CHANGELOG.md` lags at `2026-12-19` (use `PROGRESS.md` + `git log` as current truth).
 
 ---
 

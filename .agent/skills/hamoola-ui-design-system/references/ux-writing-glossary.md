@@ -22,14 +22,18 @@ Complements [`00-workspace-boundaries.md`](../../../rules/00-workspace-boundarie
 * `المرافق اللوجستية الكبرى` (Major Logistics Hubs)
 * `خريطة الموقع والنطاق` (Location & Coverage Map)
 
-## 4. Canonical Financial & Operational Terms
-* **`الضمان المالي`** *(Security Deposit)* — **NEVER** «الكفالة» / «كفالة» / «كفالتك» / «الكفالة التشغيلية»!
-* **`ضمان غير محجوز`** *(Unreserved / Refundable Deposit)* — clearer than «المتاح من الضمان» (avoids confusion with Wallet Available Balance).
-* **`مهلة الاستكمال`** *(Replenishment Grace Period)* — clearer than «ضمن المهلة».
-* **`الرصيد المتاح`** *(Available Balance)* vs **`الرصيد المحجوز`** *(Held Balance — freight escrow + pending payouts)*.
-* **`أجرة النقل المحجوزة`** *(Freight Escrow Hold)* — use only when referring strictly to load escrow, not combined `HeldBalance`.
+## 4. Canonical Financial & Operational Terms (`DEC-PROD-023` — `2027-01-01`)
+* **`وديعة الالتزام`** *(Security Deposit — refundable)* — **NEVER** «الكفالة» / «كفالة» / «الكفالة التشغيلية» / «الضمان المالي» / «الدفع» / «تأمين»! Helper copy when needed: `وديعة مستردة لضمان جدية الالتزام`.
+* **`استكمال الوديعة`** *(Replenish Deposit)* | **`الوديعة المتاحة للسحب`** *(Unreserved / Refundable Deposit)* | **`وديعة محجوزة لمطالبة`** *(Deposit Held for Claim)* | **`مهلة استكمال الوديعة`** *(Replenishment Grace Period)*.
+* **`الرصيد المتاح`** *(Available Balance)* vs **`الرصيد المحجوز`** *(Held Balance — reserved trip freight + pending payouts)*.
+* **`أجرة الرحلة المحجوزة`** *(Freight Escrow Hold)* — Shipper action: **`تأكيد الدفع وحجز الأجرة`**; Release action: **`تأكيد التسليم وصرف الأجرة`**.
+* **`رسوم الخدمة`** *(Commission / Platform Service Fee)*.
+* **`إسناد الحمولة`** / **`إسناد الحمولة إلى الناقل`** *(Load Award)* — **NEVER** «الترسية» / «تمت الترسية» / «ترسياتي» in user-facing UI! Use **`الحمولات الفائزة`** for carriers and **`تكليف السائق بالرحلة`** for fleet driver assignment.
+* **`استقبال عروض الأسعار`** *(OpenBidding)* | **`الحجز الفوري بسعر ثابت`** *(FixedPriceInstantBook)* | **`أجرة النقل المقترحة`** *(optional suggested rate on OpenBidding)*.
+* **Search, Distance, ETA & Geofence Terms:** **`موقع البحث`** (search center), **`البحث ضمن نطاق محدد`** (radius search), **`المسافة المباشرة`** (straight-line distance), **`المسافة إلى موقع التحميل`** (approach/deadhead distance), **`مسافة نقل الحمولة`** (loaded trip distance), **`مدة القيادة المتوقعة`** (estimated driving duration), **`موعد الوصول المتوقع`** (ETA), **`نطاق اكتشاف الوصول والمغادرة`** (geofencing).
 * **`مطالبات غير مغطاة`** *(Uncovered Claims)* vs **`التعويضات المستلمة`** *(Received Compensations)*.
 * **`لم نتأكد من نتيجة العملية`** *(Unconfirmed Operation Outcome)* — clearer than «توجد عملية مالية غير محسومة النتيجة».
 * **`متابعة العملية`** *(Continue / Resume Operation)* — clearer than «متابعة بنفس المفتاح».
 * **`لا تملك صلاحية الوصول للمحفظة`** *(No Wallet Access)* — for full `403`, clearer than «غير مصرح بالوصول المالي».
 * Neutral counterparty unavailable message: **`تعذر إتمام قبول العرض حالياً. يرجى المحاولة لاحقاً أو اختيار عرض آخر.`**
+* *Note:* Keep internal code/DB identifiers unchanged (`LoadAward`, `AwardingService`, `SecurityDeposit`, `geofence_radius_km`).
