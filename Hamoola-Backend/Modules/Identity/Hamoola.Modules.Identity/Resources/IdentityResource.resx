@@ -532,7 +532,7 @@
     <value>Device trust revoked and its active sessions terminated.</value>
   </data>
   <data name="Identity.Admin.Devices.CannotRevokePrimary" xml:space="preserve">
-    <value>Cannot revoke the primary device directly; reset the primary device or revoke all devices instead.</value>
+    <value>Cannot revoke the primary device directly; revoke all devices instead.</value>
   </data>
   <data name="Identity.Admin.Devices.NotFound" xml:space="preserve">
     <value>The requested trusted device was not found.</value>
