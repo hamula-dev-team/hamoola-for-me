@@ -6,7 +6,7 @@ Distilled from **T4 (`PartnerWeb`)** and **T5 (`ShipperWeb`)** production review
 * Keep every financial bucket semantically and visually distinct:
   * **الرصيد المتاح (`AvailableBalance`):** Spendable/withdrawable funds.
   * **الرصيد المحجوز (`HeldBalance`):** Never claim all `HeldBalance` is freight escrow if payout holds also reside there — state clearly that it includes reserved freight escrow and pending payouts (until the backend provides an explicit split).
-  * **الضمان المالي (`SecurityDepositBalance`):** Separate from available & freight escrow.
+  * **وديعة الالتزام (`SecurityDepositBalance`):** Separate from available & freight escrow. *(Per `DEC-PROD-023`, never use «الضمان المالي» or «الكفالة التشغيلية» in user-facing UI.)*
   * **ضمان غير محجوز (`SecurityDepositFreeBalance`):** `balance - locked`.
   * **التزامات غير مغطاة على الحساب (طرف مخالف):** `pendingUncoveredClaimsCount`/`Total` in `MySecurityDepositSummaryDto` are **violator-side** obligations — **NEVER** display them as compensations owed to a harmed shipper!
   * **التعويضات المستلمة:** Never deduce approved/uncovered/penalty amounts from a single credit ledger line. Display **only** what the server contract actually proves, and document missing self-service fields honestly.

@@ -5,7 +5,7 @@
 **Resume Rule:** [Rule 20](./.agent/rules/20-planning-and-resume-continuity.md) (`always_on`)
 **Historical Archive:** [docs/PROGRESS_ARCHIVE.md](./docs/PROGRESS_ARCHIVE.md)
 **Integration Blueprint:** [docs/INTEGRATION_MERGE_BLUEPRINT.md](./docs/INTEGRATION_MERGE_BLUEPRINT.md)
-**Upstream Decision Register:** `Hamoula-Load-Lifecycle/01-كتاب-دورة-حياة-الحمولة/سجل-القرارات-الوظيفية-والمعمارية.md` (`docs/marketplace-architecture-alignment` — `DEC-PROD-001..027`)
+**Upstream Decision Register:** `Hamoula-Load-Lifecycle/01-كتاب-دورة-حياة-الحمولة/سجل-القرارات-الوظيفية-والمعمارية.md` (`docs/marketplace-architecture-alignment` — `DEC-PROD-001..028`)
 **Product Terminology Glossary:** `Hamoula-Load-Lifecycle/03-تحليل-المنصة/قاموس-المصطلحات-الوظيفية-وتجربة-المستخدم.md`
 
 ---
@@ -13,10 +13,10 @@
 ## 0. Live Resume Pointer (`2027-01-01`)
 * **Last Approved Code Baseline:** `hamoola-for-me` `track/mustafa @ cb08311` (SSE/429/`StrictMode`/Hadramaut ADM1 fix) on top of `8eb3174` (`YE/SA/AE` seed: `3` countries, `377` regions, `171` cities, `235` districts, `18` hubs, `0` null timezones).
 * **Prior Docs Checkpoint:** `hamoola-for-me @ be3239d` | `Hamoula-Load-Lifecycle @ 2e8ef2e` (`DEC-PROD-017..023`).
-* **Current Active Task:** **`0A`** (`بانتظار المراجعة` once pushed — docs/roadmap/`Rule 20`/`DEC-PROD-024..027` alignment; zero code or DB changes).
-* **Next Exact Task:** **`1A`** (`مخطط لها` — منع تسريب إحداثيات العناوين الخاصة والمؤقتة إلى مقترحات المواقع العامة + `IsOtherOption` + إيقاف رفع `CatalogVersions` غير الضروري).
-* **Open Blockers / Deferred:** `transport_resources.*` awaits Shehab alignment (`4B`); `Valhalla` spike (`4A`) & `AV/CDR` (`4E`) require `Rule 07` approval before any download; `CHEMICALS` stays disabled (`f/f/f`) per `DEC-PROD-025`.
-* **ID Mapping From Prior §0 List (Zero Dropped Items):** Old `1A` → `2A` (terms) + `1D` (Outbound bulk/audience); Old `1B` → `2D`; Old `1C` → `2B`; Old `2A` → `1E` (`C-Lite`) + `3A` (payload/temp); Old `2B` → `3C`; Old `2C` → `2C`; Old `3A` → `4A`; Old `3B` → `4B`; Old `3C` → `4C`/`4D`/`4E`. Full details & acceptance criteria live exclusively in [`ROADMAP.md`](./ROADMAP.md).
+* **Current Active Task:** **`0A`** (`بانتظار المراجعة` — استكمال المراجعة التكميلية لـ `0A`: تصحيح الإشارات المتقاطعة، توثيق `DEC-PROD-028`، تحديث `ROADMAP.md` بمهام `3E`/`3F`/`3G` وتغطية المحاور، وتحديث قاموس المصطلحات و`financial-and-privacy-ux.md`؛ صفر تغييرات في الكود أو قاعدة البيانات).
+* **Next Exact Task:** **`1A`** (`مخطط لها` — منع تسريب إحداثيات العناوين الخاصة والمؤقتة إلى مقترحات المواقع العامة + `IsOtherOption` + عدم إسقاط مقترح الحي + إيقاف رفع `CatalogVersions` غير الضروري + منع حفظ إحداثيات مركز المدينة/المرفق تلقائياً كـ`ExactPin` وفرض التبعية الجغرافية وتوافق الموقع الافتراضي مع غرضه خادمياً).
+* **Open Blockers / Deferred:** `transport_resources.*` awaits Shehab alignment (`4B`); `Valhalla` spike (`4A`) & `AV/CDR` (`4E`) require `Rule 07` approval before any download; `CHEMICALS` stays disabled (`f/f/f`) per `DEC-PROD-025`; 3 pending product decisions flagged in `DEC-PROD-028` (`Visual Grouping` / `Multi-Select Publish`, `عدد الشاحنات المطلوبة` wording in `PH01`, and `PartnerWeb /saved-locations` CRUD page).
+* **ID Mapping From Prior §0 List (Zero Dropped Items):** Old `1A` → `2A` (terms) + `1D` (Outbound bulk/audience); Old `1B` → `2D`; Old `1C` → `2B`; Old `2A` → `1E` (`C-Lite`) + `3A` (payload/temp); Old `2B` → `3C`; Old `2C` → `2C`; Old `3A` → `4A`; Old `3B` → `4B`; Old `3C` → `4C`/`4D`/`4E`. New tasks added in `0A` refinement: `3E` (Suggestions & Safety UX), `3F` (Unified Shipper/Partner Load Management), `3G` (Unified Multi-Truck 5-Step Creation). Full details & acceptance criteria live exclusively in [`ROADMAP.md`](./ROADMAP.md).
 * **Note:** `CHANGELOG.md` lags at `2026-12-19` (use `PROGRESS.md` + `ROADMAP.md` + `git log` as current truth).
 
 ---
