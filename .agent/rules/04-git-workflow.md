@@ -30,8 +30,10 @@ Every Git operation across **`hamoola-for-me/`** and **`Hamoula-Load-Lifecycle/`
 | `ShipperApp/` | `shipper-app` | `shipper-app/<feature-or-fix>` | `shipper-app` |
 
 ### Repository B: `Hamoula-Load-Lifecycle/`
-- **`main`**: Protected canonical documentation baseline (guarded by `00-main-branch-gate.md`).
-- **`docs/<topic>`**: Scoped documentation branches for lifecycle specs and `database-design/` updates.
+- **`main`**: Protected canonical documentation baseline (guarded by `00-main-branch-gate.md`). Never delete or push directly.
+- **`track/mustafa`**: Mostafa's documentation track (Read/Write for Mostafa; renamed from `docs/marketplace-architecture-alignment`).
+- **`track/mohammed`**: Mohammed's documentation track (**Read-Only** for Mostafa and agents; never commit, push, merge, rebase, or delete — governed by `15-session-hygiene-rtl-and-team-sync.md` §4).
+- **`docs/<topic>`**: Optional short-lived scoped documentation branches for PR integration into `main`.
 
 ---
 
