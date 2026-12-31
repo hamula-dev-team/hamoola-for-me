@@ -72,6 +72,16 @@
     "TerminatedByAdmin": "Terminated"
   },
   "timelineTitle": "Immutable Trip Timeline",
+  "timelineEvents": {
+    "ExceptionReported": "Operational Exception Reported",
+    "PostClosureClaimUpdated": "Post-Closure Claim Update",
+    "AssignmentUpdated": "Assignment Updated",
+    "DriverAssigned": "Driver Assigned",
+    "EpodSubmitted": "ePOD Submitted",
+    "EpodUploaded": "ePOD Evidence Uploaded",
+    "DeliveryConfirmed": "Delivery Confirmed",
+    "GenericEvent": "Operational Update"
+  },
   "rating": {
     "title": "Rate Carrier Performance for This Trip",
     "subtitle": "Your verified feedback helps shippers select reliable carriers while keeping your private details masked.",

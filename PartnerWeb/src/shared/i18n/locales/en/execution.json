@@ -5,6 +5,13 @@
   "breadcrumbList": ["Operations", "Trips & Execution"],
   "breadcrumbDetail": ["Operations", "Trips & Execution", "Execution Room"],
   "openRoom": "Open Execution Room",
+  "unassignedCrew": "Driver and vehicle not assigned yet",
+  "labels": {
+    "shipper": "Shipper",
+    "driver": "Driver",
+    "plate": "Plate"
+  },
+  "estimatedNetLabel": "Estimated net payout",
   "backToTrips": "Back to Trips",
   "searchPlaceholder": "Search by load number, driver name, or vehicle plate...",
   "refresh": "Refresh",
@@ -124,7 +131,17 @@
   },
   "timeline": {
     "title": "Immutable Trip Execution Timeline",
-    "empty": "No execution events recorded yet."
+    "empty": "No execution events recorded yet.",
+    "events": {
+      "ExceptionReported": "Operational Exception Reported",
+      "PostClosureClaimUpdated": "Post-Closure Claim Update",
+      "AssignmentUpdated": "Assignment Updated",
+      "DriverAssigned": "Driver Assigned",
+      "EpodSubmitted": "ePOD Submitted",
+      "EpodUploaded": "ePOD Evidence Uploaded",
+      "DeliveryConfirmed": "Delivery Confirmed",
+      "GenericEvent": "Operational Update"
+    }
   },
   "empty": {
     "title": "No matching execution trips",

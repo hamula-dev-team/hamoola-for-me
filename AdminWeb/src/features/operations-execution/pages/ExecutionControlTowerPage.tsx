@@ -9,6 +9,7 @@ import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
+import { AdminTripQuickViewModal } from '../components/AdminTripQuickViewModal.tsx';
 import { adminExecutionApi } from '../api/adminExecutionApi.ts';
 import {
   exportExecutionTripsCsv,
@@ -65,6 +66,8 @@ export function ExecutionControlTowerPage() {
 
   // Claim Adjudication Modal
   const [activeClaim, setActiveClaim] = useState<PostClosureClaimDto | null>(null);
+  const [claimStep, setClaimStep] = useState<'investigate' | 'decide'>('investigate');
+  const [quickViewTrip, setQuickViewTrip] = useState<TripAssignmentSummaryDto | null>(null);
   const [invNotes, setInvNotes] = useState('');
   const [liableParty, setLiableParty] = useState('Provider');
   const [outcomeStatus, setOutcomeStatus] = useState('SettledViaSecurityDeposit');
@@ -109,6 +112,12 @@ export function ExecutionControlTowerPage() {
 
   const openClaimModal = (claim: PostClosureClaimDto) => {
     setActiveClaim(claim);
+    setClaimStep(
+      isSuperAdmin &&
+        ['UnderInvestigation', 'LiabilityDetermined', 'CompensationApproved'].includes(claim.claimStatus)
+        ? 'decide'
+        : 'investigate',
+    );
     setInvNotes(claim.investigationNotes ?? '');
     setLiableParty(claim.liableParty ?? 'Provider');
     setApprovedAmount(claim.approvedCompensationAmount != null ? String(claim.approvedCompensationAmount) : claim.claimedAmount != null ? String(claim.claimedAmount) : '');
@@ -245,29 +254,29 @@ export function ExecutionControlTowerPage() {
           </div>
         </header>
 
-        {/* Compact Uniform-Border KPI Strip */}
+        {/* Compact Uniform-Border KPI Strip (clean RTL start alignment) */}
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          <div className="admin-surface-card p-3.5">
+          <div className="admin-surface-card flex flex-col items-start gap-1 p-3.5 text-start">
             <p className="text-[11.5px] font-semibold text-ink-muted">{t('execution:tabs.trips')}</p>
-            <p dir="ltr" className="mt-1 text-[20px] font-extrabold tabular-nums text-ink">{trips.length}</p>
+            <p dir="ltr" className="text-[22px] font-extrabold tabular-nums text-ink">{trips.length}</p>
           </div>
-          <div className="admin-surface-card p-3.5">
+          <div className="admin-surface-card flex flex-col items-start gap-1 p-3.5 text-start">
             <p className="text-[11.5px] font-semibold text-ink-muted">{t('execution:filters.PendingAssignment')}</p>
-            <p dir="ltr" className="mt-1 text-[20px] font-extrabold tabular-nums text-warning-strong">{pendingAssignCount}</p>
+            <p dir="ltr" className="text-[22px] font-extrabold tabular-nums text-warning-strong">{pendingAssignCount}</p>
           </div>
-          <div className="admin-surface-card p-3.5">
+          <div className="admin-surface-card flex flex-col items-start gap-1 p-3.5 text-start">
             <p className="text-[11.5px] font-semibold text-ink-muted">{t('execution:activeExceptionBadge')}</p>
-            <p dir="ltr" className={`mt-1 text-[20px] font-extrabold tabular-nums ${activeExceptionsCount > 0 ? 'text-danger-strong' : 'text-ink'}`}>
+            <p dir="ltr" className={`text-[22px] font-extrabold tabular-nums ${activeExceptionsCount > 0 ? 'text-danger-strong' : 'text-ink'}`}>
               {activeExceptionsCount}
             </p>
           </div>
-          <div className="admin-surface-card p-3.5">
+          <div className="admin-surface-card flex flex-col items-start gap-1 p-3.5 text-start">
             <p className="text-[11.5px] font-semibold text-ink-muted">{t('execution:tabs.claims')}</p>
-            <p dir="ltr" className="mt-1 text-[20px] font-extrabold tabular-nums text-ink">{openClaimsCount}</p>
+            <p dir="ltr" className="text-[22px] font-extrabold tabular-nums text-ink">{openClaimsCount}</p>
           </div>
-          <div className="admin-surface-card p-3.5">
+          <div className="admin-surface-card flex flex-col items-start gap-1 p-3.5 text-start">
             <p className="text-[11.5px] font-semibold text-ink-muted">{t('execution:ratings.statuses.HeldForModeration')}</p>
-            <p dir="ltr" className="mt-1 text-[20px] font-extrabold tabular-nums text-warning-strong">{heldRatingsCount}</p>
+            <p dir="ltr" className="text-[22px] font-extrabold tabular-nums text-warning-strong">{heldRatingsCount}</p>
           </div>
         </section>
 
@@ -391,7 +400,10 @@ export function ExecutionControlTowerPage() {
                               </p>
                             )}
                             {tr.hasActiveException && tr.latestExceptionSummary && (
-                              <p className="mt-0.5 max-w-[240px] truncate text-[11.5px] font-medium text-danger-strong">
+                              <p
+                                title={tr.latestExceptionSummary}
+                                className="mt-0.5 max-w-[240px] truncate text-[11.5px] font-medium text-danger-strong"
+                              >
                                 {tr.latestExceptionSummary}
                               </p>
                             )}
@@ -408,7 +420,7 @@ export function ExecutionControlTowerPage() {
                               </>
                             ) : '—'}
                           </td>
-                          <td dir="ltr" className="font-mono text-[12px] tabular-nums text-ink-secondary">
+                          <td dir="ltr" className="whitespace-nowrap font-mono text-[12px] tabular-nums text-ink-secondary">
                             {formatCleanUtc(tr.pickupWindowStartUtc ?? tr.updatedAtUtc)}
                           </td>
                           <td>
@@ -418,15 +430,29 @@ export function ExecutionControlTowerPage() {
                             />
                           </td>
                           <td dir="ltr" className="font-mono font-bold tabular-nums text-ink">
-                            {tr.estimatedNetPayoutAmount.toLocaleString('en-US')} {tr.currencyCode}
+                            {tr.estimatedNetPayoutAmount.toLocaleString('en-US', {
+                              minimumFractionDigits: tr.currencyCode === 'YER' ? 0 : 2,
+                              maximumFractionDigits: 2,
+                            })}{' '}
+                            {tr.currencyCode}
                           </td>
                           <td>
-                            <Link
-                              to={`/operations/loads-marketplace/${tr.loadId}?tab=execution`}
-                              className="inline-flex min-h-[34px] items-center rounded-[10px] border border-primary-border bg-primary-soft px-3 text-[12px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
-                            >
-                              {t('execution:openLoad')}
-                            </Link>
+                            <div className="flex flex-wrap items-center justify-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setQuickViewTrip(tr)}
+                                className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-[10px] border border-line bg-surface-subtle px-2.5 text-[12px] font-bold text-ink hover:border-primary hover:text-primary-text"
+                              >
+                                <AppIcon name="eye" size="xs" />
+                                <span>{isEn ? 'Details' : 'عرض التفاصيل'}</span>
+                              </button>
+                              <Link
+                                to={`/operations/loads-marketplace/${tr.loadId}?tab=execution`}
+                                className="inline-flex min-h-[34px] items-center rounded-[10px] border border-primary-border bg-primary-soft px-2.5 text-[12px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
+                              >
+                                {t('execution:openLoad')}
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -444,7 +470,7 @@ export function ExecutionControlTowerPage() {
               <thead>
                 <tr>
                   <th>{t('execution:cols.claimCode')}</th>
-                  <th>{t('execution:cols.load')}</th>
+                  <th>{t('execution:cols.loadOnly', { defaultValue: isEn ? 'Load #' : 'رقم الحمولة' })}</th>
                   <th className="col-start">{t('execution:cols.parties')}</th>
                   <th>{t('execution:cols.category')}</th>
                   <th>{t('execution:cols.submittedAt', { defaultValue: 'تاريخ التقديم' })}</th>
@@ -536,7 +562,7 @@ export function ExecutionControlTowerPage() {
               <table className="admin-data-table w-full">
                 <thead>
                   <tr>
-                    <th>{t('execution:cols.load')}</th>
+                    <th>{t('execution:cols.loadOnly', { defaultValue: isEn ? 'Load #' : 'رقم الحمولة' })}</th>
                     <th>{t('execution:cols.parties')}</th>
                     <th>{t('execution:ratings.colScore')}</th>
                     <th>{t('execution:ratings.colStatus')}</th>
@@ -719,7 +745,11 @@ export function ExecutionControlTowerPage() {
               <p className="text-ink-secondary">{activeClaim.claimSummary}</p>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[12px]">
                 <span className="text-ink-muted">
-                  {activeClaim.filedByDisplayName ?? '—'} {arrow} {activeClaim.againstDisplayName ?? '—'}
+                  <strong className="text-ink-secondary">{isEn ? 'Claimant:' : 'مقدم المطالبة:'}</strong>{' '}
+                  {activeClaim.filedByDisplayName ?? '—'}{' '}
+                  <span aria-hidden="true">•</span>{' '}
+                  <strong className="text-ink-secondary">{isEn ? 'Against:' : 'الطرف المقابل:'}</strong>{' '}
+                  {activeClaim.againstDisplayName ?? '—'}
                 </span>
                 <Link
                   to={`/operations/loads-marketplace/${activeClaim.loadId}?tab=execution`}
@@ -732,53 +762,84 @@ export function ExecutionControlTowerPage() {
             </div>
 
             {!['SettledViaSecurityDeposit', 'SettledManually', 'RejectedClosed'].includes(activeClaim.claimStatus) && (
-              <>
-                <form onSubmit={(e) => void handleInvestigate(e)} className="space-y-3 border-b border-line-subtle pb-4">
-                  <h3 className="text-[13.5px] font-extrabold text-ink">{t('execution:claims.investigateSection')}</h3>
-                  <div className="space-y-1">
-                    <label htmlFor="claim-inv-notes" className="block text-[12px] font-bold text-ink-secondary">
-                      {t('execution:claims.investigationNotes')}
-                    </label>
-                    <textarea
-                      id="claim-inv-notes"
-                      name="investigationNotes"
-                      required
-                      minLength={5}
-                      rows={2}
-                      value={invNotes}
-                      onChange={(e) => setInvNotes(e.target.value)}
-                      placeholder={t('execution:claims.investigationNotes')}
-                      className="w-full rounded-[10px] border border-line bg-canvas p-2.5 text-[13px] text-ink"
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-end justify-between gap-2">
-                    <div className="space-y-1">
-                      <label htmlFor="claim-liable-party" className="block text-[12px] font-bold text-ink-secondary">
-                        {t('execution:claims.liableParty')}
-                      </label>
-                      <select
-                        id="claim-liable-party"
-                        name="liableParty"
-                        value={liableParty}
-                        onChange={(e) => setLiableParty(e.target.value)}
-                        className="min-h-[38px] rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink"
-                      >
-                        {(['Provider', 'Owner', 'Shared', 'ForceMajeure', 'None'] as const).map((p) => (
-                          <option key={p} value={p}>{t(`execution:claims.liableParties.${p}`)}</option>
-                        ))}
-                      </select>
-                    </div>
+              <div className="space-y-4">
+                {isSuperAdmin && (
+                  <div className="flex flex-wrap gap-2 border-b border-line-subtle pb-2">
                     <button
-                      type="submit"
-                      disabled={busy}
-                      className="min-h-[38px] cursor-pointer rounded-[10px] border border-primary bg-primary-soft px-4 text-[12.5px] font-bold text-primary-text"
+                      type="button"
+                      onClick={() => setClaimStep('investigate')}
+                      className={`min-h-[36px] cursor-pointer rounded-[10px] px-3.5 text-[12.5px] font-bold transition ${
+                        claimStep === 'investigate'
+                          ? 'bg-primary text-on-accent'
+                          : 'border border-line-subtle bg-surface-subtle text-ink-secondary hover:border-primary'
+                      }`}
                     >
-                      {t('execution:claims.saveInvestigation')}
+                      {isEn ? '1. Investigation & Liability' : '1. التحقيق وتحديد المسؤولية'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setClaimStep('decide')}
+                      className={`min-h-[36px] cursor-pointer rounded-[10px] px-3.5 text-[12.5px] font-bold transition ${
+                        claimStep === 'decide'
+                          ? 'bg-primary text-on-accent'
+                          : 'border border-line-subtle bg-surface-subtle text-ink-secondary hover:border-primary'
+                      }`}
+                    >
+                      {isEn ? '2. Final Ruling & Settlement' : '2. القرار النهائي والتسوية'}
                     </button>
                   </div>
-                </form>
+                )}
 
-                {isSuperAdmin && (
+                {(!isSuperAdmin || claimStep === 'investigate') && (
+                  <form onSubmit={(e) => void handleInvestigate(e)} className="space-y-3">
+                    <h3 className="text-[13.5px] font-extrabold text-ink">{t('execution:claims.investigateSection')}</h3>
+                    <div className="space-y-1">
+                      <label htmlFor="claim-inv-notes" className="block text-[12px] font-bold text-ink-secondary">
+                        {t('execution:claims.investigationNotes')}
+                      </label>
+                      <textarea
+                        id="claim-inv-notes"
+                        name="investigationNotes"
+                        required
+                        minLength={5}
+                        rows={3}
+                        value={invNotes}
+                        onChange={(e) => setInvNotes(e.target.value)}
+                        placeholder={t('execution:claims.investigationNotes')}
+                        className="w-full rounded-[10px] border border-line bg-canvas p-2.5 text-[13px] text-ink"
+                      />
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
+                      <div className="space-y-1">
+                        <label htmlFor="claim-liable-party" className="block text-[12px] font-bold text-ink-secondary">
+                          {t('execution:claims.liableParty')}
+                        </label>
+                        <select
+                          id="claim-liable-party"
+                          name="liableParty"
+                          value={liableParty}
+                          onChange={(e) => setLiableParty(e.target.value)}
+                          className="min-h-[40px] w-full rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink"
+                        >
+                          {(['Provider', 'Owner', 'Shared', 'ForceMajeure', 'None'] as const).map((p) => (
+                            <option key={p} value={p}>{t(`execution:claims.liableParties.${p}`)}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={busy}
+                          className="min-h-[40px] cursor-pointer rounded-[10px] border border-primary bg-primary-soft px-4 text-[12.5px] font-bold text-primary-text hover:bg-primary hover:text-on-accent"
+                        >
+                          {t('execution:claims.saveInvestigation')}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                )}
+
+                {isSuperAdmin && claimStep === 'decide' && (
                   <form onSubmit={(e) => void handleDecide(e)} className="space-y-3">
                     <h3 className="text-[13.5px] font-extrabold text-ink">{t('execution:claims.decideSection')}</h3>
                     <div className="grid gap-2.5 sm:grid-cols-2">
@@ -791,7 +852,7 @@ export function ExecutionControlTowerPage() {
                           name="outcomeStatus"
                           value={outcomeStatus}
                           onChange={(e) => setOutcomeStatus(e.target.value)}
-                          className="min-h-[38px] w-full rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink"
+                          className="min-h-[40px] w-full rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink"
                         >
                           {(['SettledViaSecurityDeposit', 'SettledManually', 'RejectedClosed'] as const).map((s) => (
                             <option key={s} value={s}>{t(`execution:claims.statuses.${s}`)}</option>
@@ -807,7 +868,7 @@ export function ExecutionControlTowerPage() {
                           name="settlementChannel"
                           value={settlementChannel}
                           onChange={(e) => setSettlementChannel(e.target.value)}
-                          className="min-h-[38px] w-full rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink"
+                          className="min-h-[40px] w-full rounded-[10px] border border-line bg-canvas px-3 text-[13px] text-ink"
                         >
                           {(['SecurityDepositDeduction', 'ManualSettlement', 'NoCompensation'] as const).map((ch) => (
                             <option key={ch} value={ch}>{t(`execution:claims.channels.${ch}`)}</option>
@@ -829,7 +890,7 @@ export function ExecutionControlTowerPage() {
                         value={approvedAmount}
                         onChange={(e) => setApprovedAmount(e.target.value)}
                         placeholder={`${t('execution:claims.approvedAmount')} (${activeClaim.currencyCode})`}
-                        className="min-h-[38px] w-full rounded-[10px] border border-line bg-canvas px-3 text-[13px] tabular-nums text-ink"
+                        className="min-h-[40px] w-full rounded-[10px] border border-line bg-canvas px-3 text-[13px] tabular-nums text-ink"
                       />
                     </div>
                     <div className="space-y-1">
@@ -852,18 +913,24 @@ export function ExecutionControlTowerPage() {
                       <button
                         type="submit"
                         disabled={busy}
-                        className="min-h-[40px] cursor-pointer rounded-[10px] bg-primary px-5 text-[13px] font-extrabold text-on-accent"
+                        className="min-h-[40px] cursor-pointer rounded-[10px] bg-primary px-5 text-[13px] font-extrabold text-on-accent hover:bg-primary-hover"
                       >
                         {t('execution:claims.submitDecision')}
                       </button>
                     </div>
                   </form>
                 )}
-              </>
+              </div>
             )}
           </div>
         )}
       </CenteredModal>
+
+      <AdminTripQuickViewModal
+        trip={quickViewTrip}
+        isEn={isEn}
+        onClose={() => setQuickViewTrip(null)}
+      />
 
       <ToastBanner
         toasts={toasts}

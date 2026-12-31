@@ -89,6 +89,7 @@ export function ActiveLoadMarketplacePage() {
   const [reversalModalOpen, setReversalModalOpen] = useState(false);
   const [disputeModalOpen, setDisputeModalOpen] = useState(false);
   const [waybillModalOpen, setWaybillModalOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<'execution' | 'award' | 'bids' | 'attachments' | null>(null);
   const [reversalResponseNotes, setReversalResponseNotes] = useState('');
   const [mutating, setMutating] = useState(false);
 
@@ -476,6 +477,12 @@ export function ActiveLoadMarketplacePage() {
   );
   const showRepublishControl = isRepublishCycleStatus || hasActiveHold;
   const canRepublish = isRepublishCycleStatus && !hasActiveHold;
+  const isExecutionStage = Boolean(
+    load && ['EscrowFunded', 'InTransit', 'Completed', 'Disputed'].includes(load.loadStatus),
+  );
+  const showBidsTab = !(activeAward?.awardSource === 'InstantBook' && (overview?.bids.length ?? 0) === 0);
+  const resolvedTab: 'execution' | 'award' | 'bids' | 'attachments' =
+    activeTab ?? (isExecutionStage ? 'execution' : 'bids');
 
   return (
     <ShipperShell
@@ -634,6 +641,39 @@ export function ActiveLoadMarketplacePage() {
               </div>
             )}
 
+            {isExecutionStage && (
+              <nav
+                aria-label={lang === 'en' ? 'Load workspace sections' : 'أقسام ملف الحمولة'}
+                className="flex flex-wrap gap-2 border-b border-line pb-2"
+              >
+                {(
+                  [
+                    { key: 'execution' as const, label: lang === 'en' ? 'Execution & Delivery' : 'التنفيذ وإثبات التسليم' },
+                    ...(activeAward ? [{ key: 'award' as const, label: lang === 'en' ? 'Award & Escrow' : 'الترسية والضمان' }] : []),
+                    ...(showBidsTab ? [{ key: 'bids' as const, label: lang === 'en' ? `Bids (${overview.bids.length})` : `العروض (${overview.bids.length})` }] : []),
+                    { key: 'attachments' as const, label: lang === 'en' ? `Attachments (${attachments.length})` : `المرفقات (${attachments.length})` },
+                  ]
+                ).map((tabItem) => {
+                  const isActive = resolvedTab === tabItem.key;
+                  return (
+                    <button
+                      key={tabItem.key}
+                      type="button"
+                      onClick={() => setActiveTab(tabItem.key)}
+                      className={`min-h-[38px] cursor-pointer rounded-[11px] px-4 text-[13px] font-bold transition-colors ${
+                        isActive
+                          ? 'bg-primary text-on-accent'
+                          : 'border border-line-subtle bg-surface text-ink-secondary hover:border-primary hover:text-ink'
+                      }`}
+                    >
+                      {tabItem.label}
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
+
+            {(!isExecutionStage || resolvedTab === 'bids') && (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <KpiCard
                 label={t('loads:marketplace.kpiCycleLabel')}
@@ -671,6 +711,7 @@ export function ActiveLoadMarketplacePage() {
                 tone="emerald"
               />
             </div>
+            )}
 
             {(canCloseBidding || showRepublishControl) && (
               <div className="shipper-surface-card flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-line-subtle bg-surface p-4">
@@ -718,7 +759,7 @@ export function ActiveLoadMarketplacePage() {
               </div>
             )}
 
-            {activeAward && (
+            {activeAward && (!isExecutionStage || resolvedTab === 'award') && (
               <section className="shipper-surface-card space-y-4 rounded-[16px] border border-primary/30 bg-surface p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle pb-3">
                   <div className="flex flex-wrap items-center gap-2.5">
@@ -918,7 +959,7 @@ export function ActiveLoadMarketplacePage() {
                       {t('loads:marketplace.agreedFreight')}
                     </p>
                     <p className="mt-1 text-[14px] font-bold tabular-nums text-ink">
-                      {activeAward.agreedFreightAmount.toLocaleString()} {activeAward.loadCurrency}
+                      <bdi dir="ltr">{activeAward.agreedFreightAmount.toLocaleString()} {activeAward.loadCurrency}</bdi>
                     </p>
                   </div>
                   <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5">
@@ -926,7 +967,7 @@ export function ActiveLoadMarketplacePage() {
                       {t('loads:marketplace.ownerFee')}
                     </p>
                     <p className="mt-1 text-[14px] font-bold tabular-nums text-ink">
-                      {activeAward.ownerFeeAmount.toLocaleString()} {activeAward.loadCurrency}
+                      <bdi dir="ltr">{activeAward.ownerFeeAmount.toLocaleString()} {activeAward.loadCurrency}</bdi>
                     </p>
                   </div>
                   <div className="rounded-[12px] border border-primary/25 bg-primary-soft/40 p-3.5">
@@ -934,14 +975,14 @@ export function ActiveLoadMarketplacePage() {
                       {t('loads:marketplace.totalEscrowHeld')}
                     </p>
                     <p className="mt-1 text-[15px] font-extrabold tabular-nums text-primary-text">
-                      {activeAward.totalOwnerEscrowAmount.toLocaleString()} {activeAward.loadCurrency}
+                      <bdi dir="ltr">{activeAward.totalOwnerEscrowAmount.toLocaleString()} {activeAward.loadCurrency}</bdi>
                     </p>
                   </div>
                 </div>
               </section>
             )}
 
-            {!(activeAward?.awardSource === 'InstantBook' && overview.bids.length === 0) && (
+            {showBidsTab && (!isExecutionStage || resolvedTab === 'bids') && (
             <section className="shipper-surface-card overflow-hidden rounded-[16px] border border-line-subtle bg-surface">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle px-5 py-4">
                 <div>
@@ -1092,7 +1133,7 @@ export function ActiveLoadMarketplacePage() {
                             )}
                           </td>
                           <td className="px-4 py-3.5 font-bold tabular-nums text-ink">
-                            {bid.offeredAmount.toLocaleString()} {bid.currencyCode}
+                            <bdi dir="ltr">{bid.offeredAmount.toLocaleString()} {bid.currencyCode}</bdi>
                           </td>
                           <td className="px-4 py-3.5 text-ink-secondary">
                             <div>{bid.proposedVehicleSummary || '—'}</div>
@@ -1178,21 +1219,19 @@ export function ActiveLoadMarketplacePage() {
             )}
 
             {/* Live PH06-PH09 Execution, Delivery OTP, ePOD & Post-Closure Claims */}
-            {load &&
-              ['EscrowFunded', 'InTransit', 'Completed', 'Disputed'].includes(
-                load.loadStatus,
-              ) && (
-                <ShipperExecutionPanel
-                  loadId={load.loadId}
-                  actor={{ actorUserId, ownerAccountId }}
-                  lang={lang}
-                  onNotifySuccess={(msg) => pushToast('success', msg)}
-                  onNotifyError={(msg) => pushToast('error', msg)}
-                  onLifecycleMutated={() => void fetchOverview(false)}
-                />
-              )}
+            {isExecutionStage && resolvedTab === 'execution' && load && (
+              <ShipperExecutionPanel
+                loadId={load.loadId}
+                actor={{ actorUserId, ownerAccountId }}
+                lang={lang}
+                onNotifySuccess={(msg) => pushToast('success', msg)}
+                onNotifyError={(msg) => pushToast('error', msg)}
+                onLifecycleMutated={() => void fetchOverview(false)}
+              />
+            )}
 
             {/* Published Load Attachments (Photos & Protected Documents) */}
+            {(!isExecutionStage || resolvedTab === 'attachments') && (
             <section className="shipper-surface-card rounded-[16px] border border-line-subtle bg-surface p-5">
               <div className="mb-4 border-b border-line-subtle pb-3">
                 <h2 className="text-[16px] font-bold text-ink">
@@ -1209,9 +1248,10 @@ export function ActiveLoadMarketplacePage() {
                 isEditing={false}
                 uploading={false}
                 cargoPhotoRequired={false}
-                isEscrowFunded={Boolean(
-                  activeAward && activeAward.awardStatus === 'ActiveEscrowFunded',
-                )}
+                isEscrowFunded={
+                  Boolean(activeAward && activeAward.awardStatus === 'ActiveEscrowFunded') ||
+                  Boolean(load && ['EscrowFunded', 'InTransit', 'Completed', 'Disputed'].includes(load.loadStatus))
+                }
                 limits={{
                   maxPhotos: catalogs?.governance?.limits?.maxCargoPhotosPerLoad ?? 6,
                   maxDocs: catalogs?.governance?.limits?.maxSupportingDocsPerLoad ?? 5,
@@ -1220,6 +1260,7 @@ export function ActiveLoadMarketplacePage() {
                 }}
               />
             </section>
+            )}
           </>
         )}
       </div>
@@ -1317,11 +1358,16 @@ export function ActiveLoadMarketplacePage() {
               defaultValue: load.loadStatus,
             }),
             isAwardedOrFunded: Boolean(activeAward) || ['EscrowFunded', 'InTransit', 'Completed', 'Disputed'].includes(load.loadStatus),
-            shipperName: lang === 'en' ? 'Registered Shipper Account' : 'حساب الشاحن الموثّق',
+            shipperName: lang === 'en' ? 'Verified Shipper Account' : 'الشاحن الموثّق',
             carrierName:
-              activeAward?.winningProviderAccountId
-                ? (lang === 'en' ? `Verified Carrier (${activeAward.winningProviderAccountId.slice(0, 8)})` : `شريك نقل موثّق (${activeAward.winningProviderAccountId.slice(0, 8)})`)
-                : (lang === 'en' ? 'Pending Carrier Award' : 'بانتظار الترسية لشريك نقل'),
+              activeAward?.winningProviderDisplayName ||
+              (activeAward?.winningProviderType
+                ? t(`loads:marketplace.bidderTypes.${activeAward.winningProviderType}`, {
+                    defaultValue: lang === 'en' ? 'Verified Carrier' : 'شريك نقل موثّق',
+                  })
+                : lang === 'en'
+                  ? 'Pending Carrier Award'
+                  : 'بانتظار الترسية لشريك نقل'),
             originCityLabel: resolveStopDisplayLabel(
               {
                 regionId: pickupStop?.regionId ?? null,

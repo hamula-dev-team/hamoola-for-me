@@ -36,6 +36,11 @@
     "reassignCrew": "تغيير السائق أو الشاحنة"
   },
   "unassignedCrew": "لم يُعيَّن سائق أو شاحنة بعد",
+  "labels": {
+    "shipper": "الشاحن",
+    "driver": "السائق",
+    "plate": "اللوحة"
+  },
   "estimatedNetLabel": "صافي مستحق تقديري",
   "agreedFreightLabel": "إجمالي الأجرة",
   "resolvedTripsLabel": "{{count}} رحلات محسومة",
@@ -146,7 +151,17 @@
   },
   "timeline": {
     "title": "سجل أحداث الرحلة",
-    "empty": "لا توجد أحداث مسجلة بعد."
+    "empty": "لا توجد أحداث مسجلة بعد.",
+    "events": {
+      "ExceptionReported": "بلاغ طارئ أو تأخير",
+      "PostClosureClaimUpdated": "تحديث مطالبة بعد الإغلاق",
+      "AssignmentUpdated": "تحديث تعيين السائق والشاحنة",
+      "DriverAssigned": "تعيين السائق والشاحنة",
+      "EpodSubmitted": "تقديم إثبات التسليم",
+      "EpodUploaded": "رفع مرفق إثبات التسليم",
+      "DeliveryConfirmed": "تأكيد التسليم",
+      "GenericEvent": "تحديث تشغيلي"
+    }
   },
   "empty": {
     "title": "لا توجد رحلات تنفيذ مطابقة حالياً",

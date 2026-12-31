@@ -26,7 +26,7 @@
   "reliability": {
     "label": "موثوقية الناقل التشغيلية",
     "insufficient": "قيد البناء (يتطلب {{min}} رحلات محسومة)",
-    "summary": "نسبة الإتمام {{completion}}% • تسليم نظيف {{epod}}% ({{count}} رحلة)"
+    "summary": "نسبة الإتمام {{completion}}% • تسليم نظيف {{epod}}% ({{count}} رحلات)"
   },
   "claims": {
     "title": "مطالبات ما بعد الإغلاق المستقلة",
@@ -72,6 +72,16 @@
     "TerminatedByAdmin": "منهية إدارياً"
   },
   "timelineTitle": "السجل الزمني الموثّق للرحلة",
+  "timelineEvents": {
+    "ExceptionReported": "بلاغ طارئ أو تأخير",
+    "PostClosureClaimUpdated": "تحديث مطالبة بعد الإغلاق",
+    "AssignmentUpdated": "تحديث تعيين السائق والشاحنة",
+    "DriverAssigned": "تعيين السائق والشاحنة",
+    "EpodSubmitted": "تقديم إثبات التسليم",
+    "EpodUploaded": "رفع مرفق إثبات التسليم",
+    "DeliveryConfirmed": "تأكيد التسليم",
+    "GenericEvent": "تحديث تشغيلي"
+  },
   "rating": {
     "title": "تقييم أداء الناقل لهذه الرحلة",
     "subtitle": "تقييمك الموثّق يساعد الشاحنين على اختيار الناقلين الأكثر موثوقية دون كشف تفاصيلك الخاصة.",
@@ -92,7 +102,7 @@
       "handling_issue": "ملاحظة على المناولة أو التثبيت",
       "clear_communication": "تواصل واضح ومستمر",
       "communication_gap": "صعوبة في التواصل",
-      "clean_epod": "توثيق سريع ومكتمل (ePOD)",
+      "clean_epod": "توثيق سريع ومكتمل للتسليم",
       "docs_issue": "نقص في المستندات"
     }
   }

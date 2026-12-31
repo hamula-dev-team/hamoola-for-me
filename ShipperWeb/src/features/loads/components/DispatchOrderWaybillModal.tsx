@@ -35,14 +35,12 @@ interface DispatchOrderWaybillModalProps {
   data: ShipperWaybillDataProps;
 }
 
-function fmtUtc(iso: string | null | undefined, lang: 'ar' | 'en'): string {
+function fmtUtc(iso: string | null | undefined): string {
   if (!iso) return '—';
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) return '—';
-  return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ar-YE-u-nu-latn', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(dt);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}/${pad(dt.getMonth() + 1)}/${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
 }
 
 function fmtMoney(amount: number, currency: string): string {
@@ -68,7 +66,7 @@ export function DispatchOrderWaybillModal({
 
   if (!open) return null;
 
-  const generatedAt = fmtUtc(new Date().toISOString(), lang);
+  const generatedAt = fmtUtc(new Date().toISOString());
 
   return (
     <CenteredModal
@@ -107,19 +105,19 @@ export function DispatchOrderWaybillModal({
 
         <article
           id="hamoola-printable-waybill"
-          className="waybill-print-sheet space-y-4 rounded-[14px] border border-line bg-surface p-5 text-ink"
+          className="waybill-print-sheet space-y-3 rounded-[14px] border border-line bg-surface p-4 text-ink"
         >
           <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-3">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-primary-text">
-                HAMOOLA FREIGHT • بوابة حمولة للنقل البري
+              <p className="text-[11px] font-bold tracking-wider text-primary-text">
+                {isAr ? 'بوابة حمولة للنقل البري' : 'HAMOOLA FREIGHT'}
               </p>
-              <h2 className="mt-1 text-[18px] font-extrabold text-ink">
+              <h2 className="mt-0.5 text-[17px] font-extrabold text-ink">
                 {isAr ? 'أمر التشغيل وبوليصة الشحن' : 'Dispatch Order & Digital Waybill'}
               </h2>
               <p className="mt-0.5 text-[11.5px] text-ink-muted">
                 {isAr ? 'تاريخ الإصدار:' : 'Issued:'}{' '}
-                <span dir="ltr" className="tabular-nums">{generatedAt}</span>
+                <bdi dir="ltr" className="font-mono tabular-nums">{generatedAt}</bdi>
               </p>
             </div>
             <div className="rounded-[10px] border border-line bg-surface-subtle px-3.5 py-2 text-end">
@@ -159,17 +157,22 @@ export function DispatchOrderWaybillModal({
           <section className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-[10px] border border-line-subtle p-3">
               <p className="text-[11px] font-bold text-ink-muted">
-                {isAr ? 'محطة التحميل (Origin)' : 'Pickup Origin'}
+                {isAr ? 'محطة التحميل' : 'Pickup Origin'}
               </p>
               <p className="mt-1 text-[13.5px] font-bold text-ink">{data.originCityLabel}</p>
               {data.isAwardedOrFunded ? (
                 <>
                   {data.originFacility && <p className="mt-0.5 text-[12px] text-ink-secondary">{data.originFacility}</p>}
                   {data.originAddress && <p className="mt-0.5 text-[11.5px] text-ink-muted">{data.originAddress}</p>}
-                  {data.originContactName && (
-                    <p className="mt-1 text-[11.5px] text-ink-secondary">
-                      {data.originContactName}
-                      {data.originContactPhone ? ` • ${data.originContactPhone}` : ''}
+                  {(data.originContactName || data.originContactPhone) && (
+                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-secondary">
+                      {data.originContactName && <span>{data.originContactName}</span>}
+                      {data.originContactName && data.originContactPhone && (
+                        <span aria-hidden="true" className="text-ink-muted">•</span>
+                      )}
+                      {data.originContactPhone && (
+                        <bdi dir="ltr" className="font-mono tabular-nums">{data.originContactPhone}</bdi>
+                      )}
                     </p>
                   )}
                 </>
@@ -181,24 +184,29 @@ export function DispatchOrderWaybillModal({
               {data.pickupWindowUtc && (
                 <p className="mt-1 text-[11.5px] text-ink-muted">
                   {isAr ? 'نافذة التحميل:' : 'Pickup:'}{' '}
-                  <span dir="ltr" className="tabular-nums">{fmtUtc(data.pickupWindowUtc, lang)}</span>
+                  <bdi dir="ltr" className="font-mono tabular-nums">{fmtUtc(data.pickupWindowUtc)}</bdi>
                 </p>
               )}
             </div>
 
             <div className="rounded-[10px] border border-line-subtle p-3">
               <p className="text-[11px] font-bold text-ink-muted">
-                {isAr ? 'محطة التفريغ (Destination)' : 'Dropoff Destination'}
+                {isAr ? 'محطة التفريغ' : 'Dropoff Destination'}
               </p>
               <p className="mt-1 text-[13.5px] font-bold text-ink">{data.destinationCityLabel}</p>
               {data.isAwardedOrFunded ? (
                 <>
                   {data.destinationFacility && <p className="mt-0.5 text-[12px] text-ink-secondary">{data.destinationFacility}</p>}
                   {data.destinationAddress && <p className="mt-0.5 text-[11.5px] text-ink-muted">{data.destinationAddress}</p>}
-                  {data.destinationContactName && (
-                    <p className="mt-1 text-[11.5px] text-ink-secondary">
-                      {data.destinationContactName}
-                      {data.destinationContactPhone ? ` • ${data.destinationContactPhone}` : ''}
+                  {(data.destinationContactName || data.destinationContactPhone) && (
+                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-secondary">
+                      {data.destinationContactName && <span>{data.destinationContactName}</span>}
+                      {data.destinationContactName && data.destinationContactPhone && (
+                        <span aria-hidden="true" className="text-ink-muted">•</span>
+                      )}
+                      {data.destinationContactPhone && (
+                        <bdi dir="ltr" className="font-mono tabular-nums">{data.destinationContactPhone}</bdi>
+                      )}
                     </p>
                   )}
                 </>
@@ -210,7 +218,7 @@ export function DispatchOrderWaybillModal({
               {data.deliveryDeadlineUtc && (
                 <p className="mt-1 text-[11.5px] text-ink-muted">
                   {isAr ? 'موعد التسليم:' : 'Deadline:'}{' '}
-                  <span dir="ltr" className="tabular-nums">{fmtUtc(data.deliveryDeadlineUtc, lang)}</span>
+                  <bdi dir="ltr" className="font-mono tabular-nums">{fmtUtc(data.deliveryDeadlineUtc)}</bdi>
                 </p>
               )}
             </div>
@@ -225,8 +233,11 @@ export function DispatchOrderWaybillModal({
                 {data.cargoCategoryLabel || (isAr ? 'بضاعة عامة موثّقة' : 'Verified Freight Cargo')}
               </p>
               {typeof data.weightKg === 'number' && data.weightKg > 0 && (
-                <p dir="ltr" className="mt-0.5 text-[12px] font-semibold tabular-nums text-ink-secondary">
-                  {(data.weightKg / 1000).toFixed(2)} T ({data.weightKg} kg)
+                <p className="mt-0.5 text-[12px] font-semibold tabular-nums text-ink-secondary">
+                  <bdi dir="ltr">{(data.weightKg / 1000).toFixed(2)}</bdi>{' '}
+                  {isAr ? 'طن' : 'T'}{' '}
+                  (<bdi dir="ltr">{data.weightKg.toLocaleString('en-US')}</bdi>{' '}
+                  {isAr ? 'كجم' : 'kg'})
                 </p>
               )}
             </div>
@@ -288,14 +299,9 @@ export function DispatchOrderWaybillModal({
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-2 text-[10.5px] text-ink-muted">
             <span>
               {isAr
-                ? 'وثيقة إلكترونية صادرة من منصة حمولة — لا تتضمن رمز التسليم السري OTP.'
-                : 'Electronic dispatch document issued by Hamoola — never includes secret delivery OTP.'}
+                ? 'وثيقة إلكترونية صادرة من منصة حمولة — لا تتضمن رمز التسليم السري.'
+                : 'Electronic dispatch document issued by Hamoola — never includes the secret delivery code.'}
             </span>
-            {data.escrowReference && (
-              <span dir="ltr" className="font-mono tabular-nums">
-                Ref: {data.escrowReference.slice(0, 8).toUpperCase()}
-              </span>
-            )}
           </footer>
         </article>
       </div>

@@ -9,6 +9,7 @@ import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { useToast } from '../../../shared/toast/toastContext.ts';
 import { DispatchOrderWaybillModal } from '../components/DispatchOrderWaybillModal.tsx';
+import { TripTimelineSection } from '../components/TripTimelineSection.tsx';
 import {
   advanceTripMilestone,
   assignDriverAndVehicle,
@@ -272,7 +273,10 @@ export function TripExecutionRoomPage() {
     }
   };
 
-  const breadcrumb = t('execution:breadcrumbDetail', { returnObjects: true }) as string[];
+  const baseBreadcrumb = t('execution:breadcrumbList', { returnObjects: true }) as string[];
+  const breadcrumb = detail?.publicLoadNumber
+    ? [...baseBreadcrumb, detail.publicLoadNumber]
+    : (t('execution:breadcrumbDetail', { returnObjects: true }) as string[]);
   const canAssignOrReassign =
     detail &&
     ['PendingAssignment', 'Assigned', 'EnRouteToPickup', 'ArrivedAtPickup'].includes(
@@ -389,12 +393,33 @@ export function TripExecutionRoomPage() {
                       {originLabel ?? '—'} {arrow} {destLabel ?? '—'}
                     </p>
                   )}
-                  <p className="mt-0.5 text-[13px] text-ink-secondary">
-                    {detail.ownerDisplayName}
-                    {detail.assignedDriverName
-                      ? ` • ${detail.assignedDriverName} (${detail.assignedVehiclePlate})${detail.assignedDriverPhone ? ` • ${detail.assignedDriverPhone}` : ''}`
-                      : ` • ${t('execution:unassignedCrew', { defaultValue: 'لم يُعيَّن سائق أو شاحنة بعد' })}`}
-                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-secondary">
+                    <span>
+                      <strong className="font-bold text-ink-muted">{t('execution:labels.shipper')}: </strong>
+                      {detail.ownerDisplayName}
+                    </span>
+                    <span aria-hidden="true" className="text-ink-muted">•</span>
+                    {detail.assignedDriverName ? (
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <strong className="font-bold text-ink-muted">{t('execution:labels.driver')}: </strong>
+                        <span>{detail.assignedDriverName}</span>
+                        {detail.assignedVehiclePlate && (
+                          <bdi dir="ltr" className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[12px] font-bold text-ink">
+                            {detail.assignedVehiclePlate}
+                          </bdi>
+                        )}
+                        {detail.assignedDriverPhone && (
+                          <bdi dir="ltr" className="font-mono text-[12px] tabular-nums text-ink-secondary">
+                            {detail.assignedDriverPhone}
+                          </bdi>
+                        )}
+                      </span>
+                    ) : (
+                      <span className="font-semibold text-warning-strong">
+                        {t('execution:unassignedCrew', { defaultValue: 'لم يُعيَّن سائق أو شاحنة بعد' })}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="text-end">
@@ -406,21 +431,23 @@ export function TripExecutionRoomPage() {
                   <p dir="ltr" className="text-[19px] font-extrabold tabular-nums text-primary-text">
                     {formatMoneyAmount(detail.estimatedNetPayoutAmount, detail.currencyCode, lang)}
                   </p>
-                  <p className="mt-0.5 text-[11.5px] text-ink-muted">
-                    {t('execution:agreedFreightLabel', { defaultValue: 'إجمالي الأجرة' })}:{' '}
-                    <span dir="ltr" className="font-semibold tabular-nums">
-                      {formatMoneyAmount(detail.agreedFreightAmount, detail.currencyCode, lang)}
-                    </span>
-                    {detail.providerCommissionAmount > 0 && (
-                      <>
-                        {' • '}
-                        {t('execution:epod.platformFee')}:{' '}
-                        <span dir="ltr" className="tabular-nums">
-                          {formatMoneyAmount(detail.providerCommissionAmount, detail.currencyCode, lang)}
-                        </span>
-                      </>
-                    )}
-                  </p>
+                  {(detail.providerCommissionAmount > 0 || detail.agreedFreightAmount !== detail.estimatedNetPayoutAmount) && (
+                    <p className="mt-0.5 text-[11.5px] text-ink-muted">
+                      {t('execution:agreedFreightLabel', { defaultValue: 'إجمالي الأجرة' })}:{' '}
+                      <bdi dir="ltr" className="font-semibold tabular-nums">
+                        {formatMoneyAmount(detail.agreedFreightAmount, detail.currencyCode, lang)}
+                      </bdi>
+                      {detail.providerCommissionAmount > 0 && (
+                        <>
+                          {' • '}
+                          {t('execution:epod.platformFee')}:{' '}
+                          <bdi dir="ltr" className="tabular-nums">
+                            {formatMoneyAmount(detail.providerCommissionAmount, detail.currencyCode, lang)}
+                          </bdi>
+                        </>
+                      )}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -738,12 +765,12 @@ export function TripExecutionRoomPage() {
                           key={file.fileId}
                           type="button"
                           onClick={() => void handleOpenEvidence(file.fileId)}
-                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface-subtle px-3 text-[12.5px] font-bold text-ink hover:border-primary"
+                          className="inline-flex min-h-[38px] max-w-full cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface-subtle px-3 py-1.5 text-[12.5px] font-bold text-ink hover:border-primary"
                         >
-                          <AppIcon name="eye" size="xs" />
-                          <span dir="ltr" className="max-w-[200px] truncate">{file.fileName}</span>
+                          <AppIcon name="eye" size="xs" className="shrink-0" />
+                          <bdi dir="ltr" className="max-w-[260px] truncate">{file.fileName}</bdi>
                           {file.legalHoldActive && (
-                            <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[10.5px] text-warning-strong">
+                            <span className="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-[10.5px] text-warning-strong">
                               {t('execution:epod.legalHoldBadge')}
                             </span>
                           )}
@@ -855,50 +882,8 @@ export function TripExecutionRoomPage() {
               </section>
             )}
 
-            {/* Append-Only Operational Timeline */}
-            <section className="partner-surface-card space-y-3 rounded-[18px] p-5">
-              <h2 className="text-[15.5px] font-extrabold text-ink">{t('execution:timeline.title')}</h2>
-              {detail.timeline.length === 0 ? (
-                <p className="text-[13px] text-ink-muted">{t('execution:timeline.empty')}</p>
-              ) : (
-                <ol className="space-y-2.5 border-s-2 border-line-subtle ps-4">
-                  {detail.timeline.map((ev) => {
-                    const isExc = ev.eventType === 'ExceptionReported';
-                    return (
-                      <li
-                        key={ev.eventId}
-                        className={`rounded-[12px] border p-3 ${
-                          isExc
-                            ? 'border-danger-border bg-danger-soft/40'
-                            : 'border-line-subtle bg-surface-subtle'
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <strong className="text-ink">
-                              {isExc
-                                ? t(`execution:exceptions.codes.${ev.eventCode ?? 'OtherOperationalDelay'}`)
-                                : ev.toStatus
-                                  ? t(`execution:statuses.${ev.toStatus}`, { defaultValue: ev.eventType })
-                                  : ev.eventType}
-                            </strong>
-                            {isExc && (
-                              <StatusBadge tone="danger" label={t('execution:milestones.activeExceptionBadge')} />
-                            )}
-                          </div>
-                          <span dir="ltr" className="tabular-nums text-ink-muted">
-                            {formatUtcTimestamp(ev.occurredAtUtc, lang)}
-                          </span>
-                        </div>
-                        {ev.eventNotes && (
-                          <p className="mt-1 text-[12.5px] text-ink-secondary">{ev.eventNotes}</p>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-            </section>
+            {/* Append-Only Operational Timeline (sanitized & modular) */}
+            <TripTimelineSection events={detail.timeline} lang={lang} />
           </>
         )}
       </div>

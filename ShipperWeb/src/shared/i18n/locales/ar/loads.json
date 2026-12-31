@@ -95,7 +95,8 @@
     "sortUpdatedDesc": "الأحدث تعديلاً",
     "sortUpdatedAsc": "الأقدم تعديلاً",
     "sortCreatedDesc": "الأحدث إنشاءً",
-    "searchPlaceholder": "ابحث برقم المسودة أو المرجع أو المنطقة..."
+    "searchPlaceholder": "ابحث برقم المسودة أو المرجع أو المنطقة...",
+    "activeSearchPlaceholder": "ابحث برقم الحمولة أو المرجع أو المنطقة..."
   },
   "localSection": {
     "title": "مسودات محفوظة على هذا الجهاز",

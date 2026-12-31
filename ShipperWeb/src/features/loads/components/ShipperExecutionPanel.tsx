@@ -241,11 +241,33 @@ export function ShipperExecutionPanel({
     }
   };
 
-  const fmtTime = (iso: string) =>
-    new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ar-SA', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(iso));
+  const fmtTime = (iso: string) => {
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return '—';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${dt.getFullYear()}/${pad(dt.getMonth() + 1)}/${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+  };
+
+  const resolveEventTitle = (ev: { eventType: string; toStatus?: string | null }) => {
+    if (ev.toStatus) {
+      const statusLabel = t(`execution:statuses.${ev.toStatus}`, { defaultValue: '' });
+      if (statusLabel) return statusLabel;
+    }
+    return t(`execution:timelineEvents.${ev.eventType}`, {
+      defaultValue: t('execution:timelineEvents.GenericEvent'),
+    });
+  };
+
+  const sanitizeNotes = (notes: string | null | undefined) => {
+    if (!notes?.trim()) return null;
+    if (lang === 'en') {
+      return notes.trim().replaceAll('LegalHold', 'legal evidence hold');
+    }
+    return notes
+      .trim()
+      .replaceAll('LegalHold', 'حفظ قانوني للأدلة')
+      .replace(/\bOTP\b/g, 'رمز التسليم');
+  };
 
   const showOtpSection =
     (detail.executionStatus === 'ArrivedAtDropoff' || detail.executionStatus === 'DeliveryProofPending') &&
@@ -268,9 +290,22 @@ export function ShipperExecutionPanel({
                 {t('execution:sectionTitle')}
               </h2>
               <StatusBadge
-                tone={detail.executionStatus === 'Completed' ? 'success' : detail.hasActiveException ? 'danger' : 'info'}
+                tone={
+                  detail.executionStatus === 'Completed'
+                    ? 'success'
+                    : detail.executionStatus === 'PendingAssignment' ||
+                        detail.executionStatus === 'DeliveryProofPending'
+                      ? 'warning'
+                      : 'info'
+                }
                 label={t(`execution:statuses.${detail.executionStatus}`, { defaultValue: detail.executionStatus })}
               />
+              {detail.hasActiveException && (
+                <StatusBadge
+                  tone="danger"
+                  label={lang === 'en' ? 'Active Exception' : 'طارئ نشط'}
+                />
+              )}
             </div>
             <p className="mt-0.5 text-[12.5px] text-ink-muted">{t('execution:sectionSubtitle')}</p>
           </div>
@@ -313,11 +348,21 @@ export function ShipperExecutionPanel({
         <div className="rounded-[12px] border border-line-subtle bg-surface-subtle p-3.5">
           <p className="text-[12px] font-bold text-ink-muted">{t('execution:driverInfo')}</p>
           {detail.assignedDriverName ? (
-            <p className="mt-1 text-[13.5px] font-extrabold text-ink">
-              {detail.assignedDriverName}{' '}
-              <span dir="ltr" className="font-mono text-[12.5px] text-ink-secondary">
-                ({detail.assignedVehiclePlate}) • {detail.assignedDriverPhone}
-              </span>
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[13.5px] font-extrabold text-ink">
+              <span>{detail.assignedDriverName}</span>
+              {detail.assignedVehiclePlate && (
+                <bdi dir="ltr" className="rounded bg-surface px-1.5 py-0.5 font-mono text-[12px] font-bold text-ink-secondary">
+                  {detail.assignedVehiclePlate}
+                </bdi>
+              )}
+              {detail.assignedDriverPhone && (
+                <>
+                  <span aria-hidden="true" className="text-ink-muted">•</span>
+                  <bdi dir="ltr" className="font-mono text-[12.5px] font-semibold tabular-nums text-ink-secondary">
+                    {detail.assignedDriverPhone}
+                  </bdi>
+                </>
+              )}
             </p>
           ) : (
             <p className="mt-1 text-[12.5px] text-ink-secondary">{t('execution:unassignedYet')}</p>
@@ -426,12 +471,12 @@ export function ShipperExecutionPanel({
                 key={f.fileId}
                 type="button"
                 onClick={() => void handleViewEvidence(f.fileId)}
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[12.5px] font-bold text-ink hover:border-primary"
+                className="inline-flex min-h-[38px] max-w-full cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-3 py-1.5 text-[12.5px] font-bold text-ink hover:border-primary"
               >
-                <AppIcon name="eye" size="xs" />
-                <span dir="ltr" className="max-w-[200px] truncate">{f.fileName}</span>
+                <AppIcon name="eye" size="xs" className="shrink-0" />
+                <bdi dir="ltr" className="max-w-[280px] truncate">{f.fileName}</bdi>
                 {f.legalHoldActive && (
-                  <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[10.5px] text-warning-strong">
+                  <span className="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-[10.5px] text-warning-strong">
                     {t('execution:epod.legalHoldBadge')}
                   </span>
                 )}
@@ -475,9 +520,26 @@ export function ShipperExecutionPanel({
                   {t('execution:rating.alreadyRatedTitle')}
                 </h3>
                 <div className="flex items-center gap-2">
-                  <span dir="ltr" className="text-[15px] font-extrabold text-warning-strong tabular-nums">
-                    {'★'.repeat(detail.existingRating.overallStars)}
-                    {'☆'.repeat(5 - detail.existingRating.overallStars)} ({detail.existingRating.overallStars}/5)
+                  <span
+                    dir="ltr"
+                    aria-label={`${detail.existingRating.overallStars} / 5`}
+                    className="inline-flex items-center gap-0.5 text-[15px] font-extrabold tabular-nums"
+                  >
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <span
+                        key={star}
+                        className={
+                          star <= detail.existingRating!.overallStars
+                            ? 'text-warning-strong'
+                            : 'text-ink-muted/45'
+                        }
+                      >
+                        ★
+                      </span>
+                    ))}
+                    <span className="ms-1 text-[13px] text-ink">
+                      ({detail.existingRating.overallStars}/5)
+                    </span>
                   </span>
                   <StatusBadge
                     tone={detail.existingRating.moderationStatus === 'Published' ? 'success' : 'warning'}
@@ -647,17 +709,18 @@ export function ShipperExecutionPanel({
             {t('execution:timelineTitle')} ({detail.timeline.length})
           </summary>
           <ol className="mt-3 space-y-2 border-s-2 border-line ps-3.5">
-            {detail.timeline.map((ev) => (
-              <li key={ev.eventId} className="text-[12.5px]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <strong className="text-ink">
-                    {ev.toStatus ? t(`execution:statuses.${ev.toStatus}`, { defaultValue: ev.eventType }) : ev.eventType}
-                  </strong>
-                  <span dir="ltr" className="tabular-nums text-ink-muted">{fmtTime(ev.occurredAtUtc)}</span>
-                </div>
-                {ev.eventNotes && <p className="text-ink-secondary">{ev.eventNotes}</p>}
-              </li>
-            ))}
+            {detail.timeline.map((ev) => {
+              const notes = sanitizeNotes(ev.eventNotes);
+              return (
+                <li key={ev.eventId} className="text-[12.5px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <strong className="text-ink">{resolveEventTitle(ev)}</strong>
+                    <bdi dir="ltr" className="tabular-nums text-ink-muted">{fmtTime(ev.occurredAtUtc)}</bdi>
+                  </div>
+                  {notes && <p className="mt-0.5 text-ink-secondary">{notes}</p>}
+                </li>
+              );
+            })}
           </ol>
         </details>
       )}

@@ -276,106 +276,84 @@ export function ExecutionTripsPage() {
           </div>
         </header>
 
-        {/* Clean Uniform-Border Interactive KPI Row (ZERO one-sided stripes) */}
+        {/* Clean Uniform-Border Interactive KPI Row (tight alignment, zero dead whitespace) */}
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <button
             type="button"
             onClick={() => setStatusFilter('All')}
-            className={`partner-surface-card flex cursor-pointer items-center justify-between gap-3 rounded-[14px] p-3.5 text-start transition-colors hover:border-primary ${
+            className={`partner-surface-card flex cursor-pointer items-center gap-3 rounded-[14px] p-3.5 text-start transition-colors hover:border-primary ${
               statusFilter === 'All' ? 'border-primary' : ''
             }`}
           >
-            <div>
-              <p className="text-[12px] font-semibold text-ink-muted">{t('execution:kpi.totalTrips')}</p>
-              <p dir="ltr" className="mt-1 text-[22px] font-extrabold tabular-nums text-ink">{stats.total}</p>
-            </div>
-            <span className="icon-chip icon-chip--primary">
+            <span className="icon-chip icon-chip--primary shrink-0">
               <AppIcon name="truck" size="sm" />
             </span>
+            <div className="min-w-0">
+              <p className="truncate text-[12px] font-semibold text-ink-muted">{t('execution:kpi.totalTrips')}</p>
+              <p dir="ltr" className="mt-0.5 text-[22px] font-extrabold tabular-nums text-ink">{stats.total}</p>
+            </div>
           </button>
 
           <button
             type="button"
             onClick={() => setStatusFilter('PendingAssignment')}
-            className={`partner-surface-card flex cursor-pointer items-center justify-between gap-3 rounded-[14px] p-3.5 text-start transition-colors hover:border-primary ${
+            className={`partner-surface-card flex cursor-pointer items-center gap-3 rounded-[14px] p-3.5 text-start transition-colors hover:border-primary ${
               statusFilter === 'PendingAssignment' ? 'border-primary' : ''
             }`}
           >
-            <div>
-              <p className="text-[12px] font-semibold text-ink-muted">{t('execution:kpi.needsAssignment')}</p>
-              <p dir="ltr" className="mt-1 text-[22px] font-extrabold tabular-nums text-warning-strong">{stats.needsAssign}</p>
-            </div>
-            <span className="icon-chip icon-chip--warning">
+            <span className="icon-chip icon-chip--warning shrink-0">
               <AppIcon name="clock" size="sm" />
             </span>
+            <div className="min-w-0">
+              <p className="truncate text-[12px] font-semibold text-ink-muted">{t('execution:kpi.needsAssignment')}</p>
+              <p dir="ltr" className="mt-0.5 text-[22px] font-extrabold tabular-nums text-warning-strong">{stats.needsAssign}</p>
+            </div>
           </button>
 
           <button
             type="button"
             onClick={() => setStatusFilter('InTransit')}
-            className={`partner-surface-card flex cursor-pointer items-center justify-between gap-3 rounded-[14px] p-3.5 text-start transition-colors hover:border-primary ${
+            className={`partner-surface-card flex cursor-pointer items-center gap-3 rounded-[14px] p-3.5 text-start transition-colors hover:border-primary ${
               statusFilter === 'InTransit' ? 'border-primary' : ''
             }`}
           >
-            <div>
-              <p className="text-[12px] font-semibold text-ink-muted">{t('execution:kpi.activeTransit')}</p>
-              <p dir="ltr" className="mt-1 text-[22px] font-extrabold tabular-nums text-primary-text">{stats.onRoad}</p>
-            </div>
-            <span className="icon-chip icon-chip--info">
+            <span className="icon-chip icon-chip--info shrink-0">
               <AppIcon name="mapPin" size="sm" />
             </span>
+            <div className="min-w-0">
+              <p className="truncate text-[12px] font-semibold text-ink-muted">{t('execution:kpi.activeTransit')}</p>
+              <p dir="ltr" className="mt-0.5 text-[22px] font-extrabold tabular-nums text-primary-text">{stats.onRoad}</p>
+            </div>
           </button>
 
           <button
             type="button"
             onClick={() => setStatusFilter('Exceptions')}
-            className={`partner-surface-card flex cursor-pointer items-center justify-between gap-3 rounded-[14px] p-3.5 text-start transition-colors hover:border-primary ${
+            className={`partner-surface-card flex cursor-pointer items-center gap-3 rounded-[14px] p-3.5 text-start transition-colors hover:border-primary ${
               statusFilter === 'Exceptions' ? 'border-primary' : ''
             }`}
           >
-            <div>
-              <p className="text-[12px] font-semibold text-ink-muted">{t('execution:kpi.activeExceptions')}</p>
+            <span className={`icon-chip shrink-0 ${stats.exceptions > 0 ? 'icon-chip--danger' : 'icon-chip--success'}`}>
+              <AppIcon name={stats.exceptions > 0 ? 'alertTriangle' : 'shield-check'} size="sm" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[12px] font-semibold text-ink-muted">{t('execution:kpi.activeExceptions')}</p>
               <p
                 dir="ltr"
-                className={`mt-1 text-[22px] font-extrabold tabular-nums ${
+                className={`mt-0.5 text-[22px] font-extrabold tabular-nums ${
                   stats.exceptions > 0 ? 'text-danger-strong' : 'text-ink'
                 }`}
               >
                 {stats.exceptions}
               </p>
             </div>
-            <span className={`icon-chip ${stats.exceptions > 0 ? 'icon-chip--danger' : 'icon-chip--success'}`}>
-              <AppIcon name="alertTriangle" size="sm" />
-            </span>
           </button>
         </section>
 
-        {/* Filter Chips with Live Counts + Full-Width Search */}
+        {/* Two-Row Clean Filter & Search Toolbar */}
         <section className="partner-surface-card space-y-3 rounded-[16px] p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap gap-1.5">
-              {FILTER_KEYS.map((key) => {
-                const active = statusFilter === key;
-                const count = filterCounts[key];
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setStatusFilter(key)}
-                    className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-bold transition-colors ${
-                      active
-                        ? 'bg-primary text-on-accent'
-                        : 'border border-line-subtle bg-surface-subtle text-ink-secondary hover:border-primary hover:text-ink'
-                    }`}
-                  >
-                    <span>{t(`execution:filters.${key}`, { defaultValue: key })}</span>
-                    <span dir="ltr" className="text-[11px] opacity-80 tabular-nums">({count})</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex w-full items-center gap-2 sm:w-[320px]">
+            <div className="flex w-full items-center gap-2 sm:max-w-[380px]">
               <input
                 id="partner-execution-search"
                 name="partnerExecutionSearch"
@@ -399,6 +377,31 @@ export function ExecutionTripsPage() {
                 </button>
               )}
             </div>
+            <span className="text-[12px] font-bold text-ink-muted tabular-nums">
+              {t('execution:kpi.totalTrips')}: {visibleItems.length}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5 border-t border-line-subtle pt-2.5">
+            {FILTER_KEYS.map((key) => {
+              const active = statusFilter === key;
+              const count = filterCounts[key];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setStatusFilter(key)}
+                  className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-bold transition-colors ${
+                    active
+                      ? 'bg-primary text-on-accent'
+                      : 'border border-line-subtle bg-surface-subtle text-ink-secondary hover:border-primary hover:text-ink'
+                  }`}
+                >
+                  <span>{t(`execution:filters.${key}`, { defaultValue: key })}</span>
+                  <span dir="ltr" className="text-[11px] opacity-80 tabular-nums">({count})</span>
+                </button>
+              );
+            })}
           </div>
         </section>
 

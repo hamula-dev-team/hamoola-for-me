@@ -32,6 +32,7 @@
   "openLoad": "Open Load",
   "cols": {
     "load": "Load",
+    "loadOnly": "Load #",
     "parties": "Shipper / Carrier",
     "driverVehicle": "Driver & Vehicle",
     "status": "Execution Status",

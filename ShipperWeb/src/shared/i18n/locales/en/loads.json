@@ -95,7 +95,8 @@
     "sortUpdatedDesc": "Recently Updated",
     "sortUpdatedAsc": "Oldest Updated",
     "sortCreatedDesc": "Recently Created",
-    "searchPlaceholder": "Search draft number, reference, or region..."
+    "searchPlaceholder": "Search draft number, reference, or region...",
+    "activeSearchPlaceholder": "Search load number, reference, or region..."
   },
   "localSection": {
     "title": "Saved on This Device",

@@ -278,6 +278,8 @@ export function ActiveLoadsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-[240px] flex-1 max-w-md">
             <input
+              id="shipper-active-loads-search"
+              name="activeLoadsSearch"
               type="search"
               data-shortcut-search="true"
               value={search}
@@ -285,7 +287,8 @@ export function ActiveLoadsPage() {
                 setPage(1);
                 setSearch(e.target.value);
               }}
-              placeholder={t('loads:filters.searchPlaceholder')}
+              placeholder={t('loads:filters.activeSearchPlaceholder')}
+              aria-label={t('loads:filters.activeSearchPlaceholder')}
               className="shipper-input px-3.5 text-[13.5px]"
             />
           </div>
@@ -345,7 +348,7 @@ export function ActiveLoadsPage() {
                   <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-muted">
                     <th className="px-4 py-3 text-start">{t('loads:table.activeLoadNumber')}</th>
                     <th className="px-4 py-3 text-start">{t('loads:table.route')}</th>
-                    <th className="px-4 py-3 text-start">{t('loads:table.cargo')}</th>
+                    <th className="px-4 py-3 text-start">{t('loads:table.weightLabel', { defaultValue: lang === 'en' ? 'Weight' : 'الوزن' })}</th>
                     <th className="px-4 py-3 text-start">{t('loads:table.pricing')}</th>
                     <th className="px-4 py-3 text-start">{t('loads:table.status')}</th>
                     <th className="px-4 py-3 text-end">{t('loads:table.actions')}</th>
