@@ -31,6 +31,24 @@ export class AdminSseUnauthorizedError extends Error {
   }
 }
 
+export class AdminSseRateLimitedError extends Error {
+  readonly retryAfterMs: number;
+
+  constructor(retryAfterMs: number) {
+    super(`SSE HTTP 429 (retry after ${retryAfterMs}ms)`);
+    this.name = 'AdminSseRateLimitedError';
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+function parseRetryAfterMs(headerValue: string | null): number {
+  const seconds = Number(headerValue);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    return Math.ceil(seconds * 1000);
+  }
+  return 5000;
+}
+
 const API_BASE_URL =
   (import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim().replace(/\/$/, '') ?? '';
 
@@ -371,6 +389,12 @@ export async function consumeAdminSseStream(
     throw new AdminSseUnauthorizedError();
   }
 
+  if (response.status === 429) {
+    throw new AdminSseRateLimitedError(
+      parseRetryAfterMs(response.headers.get('Retry-After')),
+    );
+  }
+
   if (!response.ok || !response.body) {
     throw new Error(`SSE HTTP ${response.status}`);
   }
@@ -417,11 +441,10 @@ export async function consumeAdminSseStream(
       }
     }
   } finally {
-    try {
-      await reader.cancel();
-    } catch {
+    // Non-blocking cancel ensures aborted/stalled dev-proxy streams never deadlock caller locks.
+    void reader.cancel().catch(() => {
       // Ignore cancel errors on already closed stream.
-    }
+    });
   }
 }
 
@@ -515,6 +538,54 @@ function normalizeToken(raw: string | null | undefined): string | null {
   return trimmed ? trimmed : null;
 }
 
+const DEFAULT_JSON_TIMEOUT_MS = 30_000;
+
+async function fetchJsonWithTimeout(
+  targetUrl: string,
+  init: RequestInit,
+  body: BodyInit | null | undefined,
+  headers: Headers,
+): Promise<Response> {
+  const controller = new AbortController();
+  const externalSignal = init.signal;
+  let timedOut = false;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+  const timeoutId = globalThis.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, DEFAULT_JSON_TIMEOUT_MS);
+
+  try {
+    return await fetch(targetUrl, {
+      ...init,
+      credentials: 'include',
+      body,
+      headers,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (timedOut) {
+      throw new CatalogApiError('apiUnavailable');
+    }
+    if ((err as Error).name === 'AbortError') {
+      throw err;
+    }
+    throw new CatalogApiError('apiUnavailable');
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
+  }
+}
+
 /**
  * Shared JSON/Multipart request transport for all AdminWeb API modules.
  * Sends credentials for HttpOnly refresh cookies, prefers Bearer auth over DEV headers,
@@ -528,21 +599,13 @@ export async function requestApiJson<T>(
   const isMultipart = typeof FormData !== 'undefined' && init.body instanceof FormData;
   const originalFormData = isMultipart ? (init.body as FormData) : null;
 
-  const performFetch = async (accessToken: string | null): Promise<Response> => {
-    try {
-      return await fetch(targetUrl, {
-        ...init,
-        credentials: 'include',
-        body: originalFormData ? cloneFormData(originalFormData) : init.body,
-        headers: buildRequestHeaders(init.headers, isMultipart, accessToken),
-      });
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') {
-        throw err;
-      }
-      throw new CatalogApiError('apiUnavailable');
-    }
-  };
+  const performFetch = (accessToken: string | null): Promise<Response> =>
+    fetchJsonWithTimeout(
+      targetUrl,
+      init,
+      originalFormData ? cloneFormData(originalFormData) : init.body,
+      buildRequestHeaders(init.headers, isMultipart, accessToken),
+    );
 
   let response = await performFetch(normalizeToken(authBridge?.getAccessToken()));
 
@@ -614,21 +677,13 @@ export async function requestApiEnvelope<T>(
   const isMultipart = typeof FormData !== 'undefined' && init.body instanceof FormData;
   const originalFormData = isMultipart ? (init.body as FormData) : null;
 
-  const performFetch = async (accessToken: string | null): Promise<Response> => {
-    try {
-      return await fetch(targetUrl, {
-        ...init,
-        credentials: 'include',
-        body: originalFormData ? cloneFormData(originalFormData) : init.body,
-        headers: buildRequestHeaders(init.headers, isMultipart, accessToken),
-      });
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') {
-        throw err;
-      }
-      throw new CatalogApiError('apiUnavailable');
-    }
-  };
+  const performFetch = (accessToken: string | null): Promise<Response> =>
+    fetchJsonWithTimeout(
+      targetUrl,
+      init,
+      originalFormData ? cloneFormData(originalFormData) : init.body,
+      buildRequestHeaders(init.headers, isMultipart, accessToken),
+    );
 
   let response = await performFetch(normalizeToken(authBridge?.getAccessToken()));
 

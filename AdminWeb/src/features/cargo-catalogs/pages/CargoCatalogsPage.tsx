@@ -198,24 +198,29 @@ export function CargoCatalogsPage() {
     }
   }, [fetchAllCatalogs]);
 
-  const refreshSuggestionsOnly = useCallback(async () => {
-    setRefreshing(true);
+  const refreshSuggestionsOnly = useCallback(async (opts?: { silent?: boolean }) => {
+    const silent = opts?.silent ?? false;
+    if (!silent) setRefreshing(true);
     try {
       const suggs = await cargoCatalogsApi.listCargoItemSuggestions();
       setSuggestions(suggs);
     } catch (err) {
-      pushToast('error', mapApiErrorMessage(err));
+      if (!silent) pushToast('error', mapApiErrorMessage(err));
     } finally {
-      setRefreshing(false);
+      if (!silent) setRefreshing(false);
     }
   }, [mapApiErrorMessage, pushToast]);
+
+  const refreshSuggestionsSilent = useCallback(async () => {
+    await refreshSuggestionsOnly({ silent: true });
+  }, [refreshSuggestionsOnly]);
 
   const {
     hasPendingUpdate: hasPendingSuggestionUpdate,
     applyPendingUpdate: applyPendingSuggestionUpdate,
   } = useAdminQueueLiveSync({
     topics: ['cargo_suggestions'],
-    onRefresh: refreshSuggestionsOnly,
+    onRefresh: refreshSuggestionsSilent,
     isEditing: suggestionEditing || itemTypeModalOpen || drawerOpen,
     language: i18n.language,
   });

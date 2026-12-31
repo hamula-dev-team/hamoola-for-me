@@ -40,10 +40,21 @@ This rule applies workspace-wide (`always_on`) across `Hamoola-Backend`, all Web
 
 ## 4. Client Stream & UX Rules (`Rule 13` Compatible)
 
-* **One Multiplexed Stream per Browser Tab:** Never open a dedicated SSE connection per screen/widget (HTTP/1.1 limits ~6 concurrent connections per origin). Use a single ref-counted stream manager per portal and route events to subscribers by `topic`.
+* **One Multiplexed Stream per Browser Profile (Across All Tabs):** Never open a dedicated SSE connection per screen, widget, or duplicate tab (HTTP/1.1 limits ~6 concurrent sockets per origin and Kestrel enforces `SseMaxConcurrentPerStaff`). Use a single ref-counted stream manager per portal using `navigator.locks` leader election + `BroadcastChannel` fan-out, routing events to subscribers by `topic`.
+* **Deadlock-Free Leader Lock Teardown:** When a reconnect loop runs inside `navigator.locks.request`, separate `lockController` from `streamController`, **always** wake/resolve any pending backoff timer promise inside `stop()` (never just `clearTimeout`), and keep `reader.cancel()` non-blocking (`void reader.cancel().catch(() => {})`) so an aborted/stalled proxy socket can never trap the leader lock across tabs.
+* **Mandatory Vite HMR Disposal:** Any module-level singleton owning sockets, timers, `BroadcastChannel`, or DOM listeners MUST implement `dispose()` and wire `import.meta.hot?.dispose(() => instance.dispose())` so dev HMR edits never leak live SSE connections.
+* **Explicit `429 Retry-After` Backoff:** Parse HTTP `429` + `Retry-After` explicitly (minimum `5s` + jitter, capped at `30s`) instead of blind 1s retry loops.
 * **Secure Auth Transport:** Never use native `EventSource` with JWTs in URL query strings. Use `fetch` streaming (`Authorization: Bearer ...`) through the portal's single `httpClient` gateway (`consumeAdminSseStream` on `AdminWeb`).
-* **Offline & Visibility Discipline:** Pause/abort stream reconnects when `document.hidden` or `navigator.onLine === false`. Reconnect with exponential backoff + jitter on resume, and trigger a silent refetch on `window.focus` / `visibilitychange`.
+* **Offline & Visibility Discipline:** Pause/abort stream reconnects when `document.hidden`, `navigator.onLine === false`, `pagehide`, or `beforeunload`. Reconnect with exponential backoff + jitter on resume, and trigger a debounced, cooled-down silent refetch on `window.focus` / `visibilitychange`.
 * **Non-Disruptive Refresh UX:**
   * If no inline decision form, edit drawer, or modal is actively open, refetch silently in the background.
   * If the reviewer is actively editing a form, **never overwrite or unmount their input**; show a calm inline banner («وصل تحديث جديد — عرض الآن» / "New updates available — Refresh").
-* **Graceful Fallback:** Keep a manual «تحديث» / "Refresh" control accessible; SSE failures MUST never block navigation, forms, or mutations.
+* **Graceful Fallback & Bounded HTTP Timeouts:** Keep a manual «تحديث» / "Refresh" control accessible; SSE failures MUST never block navigation, forms, or mutations. All shared JSON request helpers (`requestApiJson` / `requestApiEnvelope`) MUST enforce a default timeout (e.g., `30s`, mapped to `apiUnavailable` on internal timeout) so stalled sockets never leave UI screens stuck on infinite skeletons.
+
+---
+
+## 5. React 19 `StrictMode` & Live Diagnostics Guardrails
+
+* **Single-Flight Auth Bootstrap (Zero `StrictMode` Hangs):** Never pair a one-shot `attemptedRef` early return with a cleanup `cancelled = true` flag inside a `useEffect`. Store the shared `promiseRef` instead and let each mount attach its own `.then(...)` handler so dev `StrictMode` double-mount never leaves `isAuthChecking = true` hanging on `401`.
+* **Diagnose Live Transport Before Editing:** Whenever a screen hangs on skeletons or stops responding, inspect DevTools **Console + Network (`pending` / `429` / `401` / duplicate `stream` calls) + `navigator.locks.query()` + active TCP sockets** first—never guess or apply blind edits before verifying whether the client socket pool is starved.
+* **Reset Dev Proxy on Leaked Sockets:** After fixing an SSE/proxy leak in dev, restart the Vite dev server and close starved browser tabs so upstream keep-alive sockets held against `Hamoola.API` are released immediately.

@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  AdminSseRateLimitedError,
+  CatalogApiError,
   configureAdminAuthBridge,
+  consumeAdminSseStream,
   requestApiJson,
 } from '../httpClient.ts';
 
@@ -73,5 +76,51 @@ describe('AdminWeb httpClient auth bridge', () => {
     const secondHeaders = new Headers(fetchMock.mock.calls[1][1]?.headers);
     expect(firstHeaders.get('Authorization')).toBe('Bearer jwt-expired');
     expect(secondHeaders.get('Authorization')).toBe('Bearer jwt-admin-token-2');
+  });
+
+  it('throws AdminSseRateLimitedError with Retry-After ms on SSE HTTP 429', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ success: false }), {
+        status: 429,
+        headers: {
+          'Content-Type': 'application/json',
+          'Retry-After': '7',
+        },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const controller = new AbortController();
+    await expect(
+      consumeAdminSseStream('/api/v1/admin/operations/stream', {
+        language: 'ar',
+        token: 'jwt-valid',
+        signal: controller.signal,
+        onEvent: () => {},
+      }),
+    ).rejects.toMatchObject({
+      name: AdminSseRateLimitedError.name,
+      retryAfterMs: 7000,
+    });
+  });
+
+  it('maps requestApiJson timeout abort to CatalogApiError(apiUnavailable)', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(
+      (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const promise = requestApiJson('/api/v1/admin/catalogs/geography/countries');
+    const assertion = expect(promise).rejects.toBeInstanceOf(CatalogApiError);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await assertion;
+    await expect(promise).rejects.toMatchObject({ kind: 'apiUnavailable' });
+    vi.useRealTimers();
   });
 });
