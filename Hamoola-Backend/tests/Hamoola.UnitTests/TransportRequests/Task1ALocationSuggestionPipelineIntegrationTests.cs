@@ -100,36 +100,7 @@ public sealed class Task1ALocationSuggestionPipelineIntegrationTests
             => Task.CompletedTask;
     }
 
-    private static string ResolveConnectionString()
-    {
-        var connStr = Environment.GetEnvironmentVariable("HAMOOLA_TEST_CONNECTION");
-        if (string.IsNullOrWhiteSpace(connStr))
-        {
-            var config = new ConfigurationBuilder()
-                .AddUserSecrets("6c2d97f1-99f5-4f72-90bf-3ad42c1a8ad9")
-                .AddEnvironmentVariables()
-                .Build();
-            connStr = config["Database:ConnectionString"]
-                ?? config["ConnectionStrings:DefaultConnection"];
-        }
-
-        if (string.IsNullOrWhiteSpace(connStr))
-        {
-            throw new InvalidOperationException("Database connection string missing (set HAMOOLA_TEST_CONNECTION or API UserSecrets).");
-        }
-
-        var builder = new NpgsqlConnectionStringBuilder(connStr);
-        var dbName = builder.Database;
-        if (string.IsNullOrWhiteSpace(dbName)
-            || (!dbName.Contains("test", StringComparison.OrdinalIgnoreCase)
-                && !dbName.Contains("_tmp_", StringComparison.OrdinalIgnoreCase)))
-        {
-            throw new InvalidOperationException(
-                $"Refusing to run integration test against non-test database '{dbName ?? "<empty>"}'. Database name must contain 'test' or '_tmp_'.");
-        }
-
-        return connStr;
-    }
+    private static string ResolveConnectionString() => TestDatabaseGuard.ResolveConnectionString();
 
     private static DbContextOptions<T> BuildOptions<T>(string connStr) where T : DbContext
         => new DbContextOptionsBuilder<T>()
