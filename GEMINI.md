@@ -34,6 +34,7 @@ All file-creation, code-modification, deletion, and repository gates live in [`.
 * `.agent/rules/18-database-migration-sync-and-schema-parity.md` (`glob`: Backend, SQL, DB docs) — Timestamped `migrations/` sync, `hamoola_sql_migrations` ledger & pre-merge/deploy Schema Parity Gate (Rule 18).
 * `.agent/rules/19-live-queue-sse-updates.md` (`glob`: Backend, Web) — Unified SSE invalidation stream, Web Locks leader election, HMR dispose, `429 Retry-After` backoff & `StrictMode` auth bootstrap (Rule 19).
 * `.agent/rules/20-planning-and-resume-continuity.md` (`always_on`) — Lean planning & resume protocol across sessions using `ROADMAP.md`, `PROGRESS.md` & `DEC-PROD-*` (Rule 20).
+* `.agent/rules/21-proactive-product-advisory.md` (`always_on`) — Lean proactive product/engineering advisory posture & risk-based activation gate for `hamoola-product-advisor` (Rule 21).
 
 ### B. `.agent/skills/` & Canonical Design Sources of Truth
 
@@ -42,6 +43,7 @@ All file-creation, code-modification, deletion, and repository gates live in [`.
 
 * `.agent/skills/hamoola-db-spec/SKILL.md` — Database-First 8-section table blueprint & 5-platform visibility matrix.
 * `.agent/skills/hamoola-ui-design-system/SKILL.md` — 6-portal UI/UX implementation playbook (`@theme inline`, Flutter themes, MapLibre, roles).
+* `.agent/skills/hamoola-product-advisor/SKILL.md` — Hamoola heavy-haul product, operational, UX, and engineering advisory methodology (loaded on-demand via Rule 21).
 * `DESIGN_GUIDELINES.md` — Single Source of Truth (`v2.0`) for palettes, portal accents, `@theme inline` tokens, `Cairo` & `PH01–PH09`.
 * `BACKEND_DESIGN_GUIDELINES.md` — Canonical .NET 10 + PostgreSQL 18 Modular Monolith engineering manual.
 * `FRONTEND_DESIGN_GUIDELINES.md` — Canonical React + Flutter Clean Modular engineering manual.
