@@ -14,6 +14,7 @@ import {
 } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
+import { formatCurrencyLabel } from '../../../shared/utils/currencyLabels.ts';
 import { loadShipperCatalogBundle } from '../api/publicCatalogsApi.ts';
 import { shipperLoadsApi } from '../api/shipperLoadsApi.ts';
 import {
@@ -1144,7 +1145,7 @@ export function ActiveLoadMarketplacePage() {
                             )}
                           </td>
                           <td className="px-4 py-3.5 font-bold tabular-nums text-ink">
-                            <bdi dir="ltr">{bid.offeredAmount.toLocaleString()} {bid.currencyCode}</bdi>
+                            <bdi dir="auto">{bid.offeredAmount.toLocaleString('en-US')} {formatCurrencyLabel(bid.currencyCode, lang)}</bdi>
                           </td>
                           <td className="px-4 py-3.5 text-ink-secondary">
                             <div>{bid.proposedVehicleSummary || '—'}</div>

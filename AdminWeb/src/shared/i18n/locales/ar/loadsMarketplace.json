@@ -3,18 +3,18 @@
   "syncLabel": "محدّث",
   "tabs": {
     "loads": "سجل الحمولات",
-    "reversals": "إلغاء الترسية",
-    "disputes": "النزاعات ومراجعة الترسية"
+    "reversals": "إلغاء الإسناد",
+    "disputes": "النزاعات ومراجعة الإسناد"
   },
   "kpi": {
     "publishedLoads": "حمولات منشورة",
     "publishedLoadsSub": "{{bidding}} مزايدة • {{instant}} فوري",
     "heldLoads": "معلقة بتجميد",
     "heldLoadsSub": "{{operational}} تشغيلي • {{financial}} مالي • {{compliance}} سجل",
-    "pendingReversals": "طلبات إلغاء الترسية",
+    "pendingReversals": "طلبات إلغاء الإسناد",
     "pendingReversalsSub": "{{pendingDecision}} بانتظار القرار السيادي",
     "openDisputes": "نزاعات مفتوحة",
-    "openDisputesSub": "{{validity}} مراجعة الترسية • {{other}} تنفيذ وتسليم"
+    "openDisputesSub": "{{validity}} مراجعة الإسناد • {{other}} تنفيذ وتسليم"
   },
   "filters": {
     "ariaLabel": "تصفية الحمولات وطلبات الإلغاء والنزاعات",
@@ -55,7 +55,7 @@
     "cargoSpec": "نوع الحمولة والوزن",
     "price": "السعر",
     "status": "الحالة",
-    "reversalPair": "الترسية والأطراف",
+    "reversalPair": "الإسناد والأطراف",
     "reversalReason": "سبب الإلغاء والمهلة",
     "reversalStatus": "حالة الطلب",
     "disputeCode": "رقم النزاع والحمولة",
@@ -106,7 +106,7 @@
   "cycleStatuses": {
     "Published": "منشورة",
     "Suspended": "معلقة",
-    "Awarded": "تمت الترسية",
+    "Awarded": "تم إسنادها",
     "BiddingExpired": "انتهت المهلة",
     "BiddingClosed": "أُغلقت",
     "ClosedByMaterialEdit": "أُغلقت لتعديل جوهري",
@@ -137,8 +137,8 @@
     "RejectedByCounterparty": "مرفوض من الطرف الآخر",
     "EscalatedToAdminOnTimeout": "تصعيد لانتهاء المهلة",
     "DisputedToAdmin": "متنازع عليه للإدارة",
-    "ApprovedCancelledBySuperAdmin": "معتمد • أُلغيت الترسية",
-    "RejectedBySuperAdmin": "مرفوض • تستمر الترسية"
+    "ApprovedCancelledBySuperAdmin": "معتمد • أُلغي الإسناد",
+    "RejectedBySuperAdmin": "مرفوض • يستمر الإسناد"
   },
   "financialDecisions": {
     "NoFinancialImpact": "بلا أثر مالي",
@@ -160,7 +160,7 @@
     "OTHER": "سبب تشغيلي آخر"
   },
   "disputeCategories": {
-    "AwardValidity": "صحة الترسية",
+    "AwardValidity": "صحة الإسناد",
     "ExecutionException": "عائق تنفيذ",
     "DeliveryProof": "إثبات التسليم",
     "FinancialClaim": "مطالبة مالية"
@@ -225,8 +225,8 @@
     "previewAttachment": "معاينة",
     "openAttachment": "فتح الملف",
     "saveTriage": "حفظ ملاحظة الفحص الإداري",
-    "approveReversal": "اعتماد إلغاء الترسية والتسوية",
-    "rejectReversal": "رفض الإلغاء واستمرار الترسية",
+    "approveReversal": "اعتماد إلغاء الإسناد والتسوية",
+    "rejectReversal": "رفض الإلغاء واستمرار الإسناد",
     "submitRecommendation": "رفع التوصية للمشرف الأعلى",
     "executeSettlement": "اعتماد التسوية النهائية",
     "rejectDispute": "رفض النزاع وإغلاقه",
@@ -240,7 +240,7 @@
     "confirmCloseCycleDesc": "سيُغلق المزاد أو العرض الفوري نهائياً بهذه الدورة، ويُلزم إشعار الشاحن والناقلين.",
     "confirmDisqualifyBidTitle": "تأكيد استبعاد العرض المخالف",
     "confirmDisqualifyBidDesc": "سيُستبعد هذا العرض نهائياً من المنافسة مع إثبات السبب في سجل التدقيق الإداري.",
-    "confirmReversalTitle": "تأكيد القرار السيادي لإلغاء الترسية",
+    "confirmReversalTitle": "تأكيد القرار السيادي لإلغاء الإسناد",
     "confirmReversalDesc": "سيتم حسم الطلب وتمرير التسوية المالية إلى أجرة النقل المحجوزة وفق القرار المحدد.",
     "confirmSettlementTitle": "تأكيد التسوية النهائية للنزاع",
     "confirmSettlementDesc": "سيُرحَّل قيد التصرف بأجرة النقل المحجوزة في دفتر القيود ولا يمكن التراجع عن التسوية بعد التثبيت."
@@ -273,13 +273,13 @@
     "quarantineReasonLabel": "سبب عزل المرفق (5 أحرف على الأقل)",
     "statusHistoryTitle": "سجل تغير حالات الحمولة",
     "noStatusHistory": "لم تبدأ انتقالات حالة مسجلة بعد.",
-    "reversalTitle": "فحص طلب إلغاء الترسية",
+    "reversalTitle": "فحص طلب إلغاء الإسناد",
     "escrowProtected": "أجرة النقل المحجوزة",
     "requesterSide": "مقدم الطلب",
     "counterpartySide": "الطرف الآخر",
     "triageSectionTitle": "التجهيز والمراجعة التشغيلية",
     "triageNotesLabel": "ملاحظة الفرز الإداري (5 أحرف على الأقل)",
-    "sovereignReversalTitle": "القرار السيادي وإلغاء الترسية",
+    "sovereignReversalTitle": "القرار السيادي وإلغاء الإسناد",
     "financialDecisionLabel": "الأثر المالي المعتمد",
     "compensationLabel": "تعويض الناقل ({{currency}})",
     "cancellationFeeLabel": "غرامة / حماية العمولة ({{currency}})",
@@ -294,7 +294,7 @@
     "sovereignSettlementTitle": "اعتماد التسوية النهائية لأجرة النقل المحجوزة",
     "finalOutcomeLabel": "قرار التسوية النهائي",
     "resolutionNotesLabel": "تعليل القرار المالي (10 أحرف على الأقل)",
-    "selfExecutionBlocked": "لا يمكنك إصدار قرار مالي أو إلغاء ترسية لطلب يخص حسابك الشخصي."
+    "selfExecutionBlocked": "لا يمكنك إصدار قرار مالي أو إلغاء إسناد لطلب يخص حسابك الشخصي."
   },
   "detail": {
     "pageBreadcrumb": "ملف الحمولة",
@@ -316,14 +316,14 @@
     "optional": "اختياري",
     "stackable": "قابل للتكديس",
     "nonStackable": "غير قابل للتكديس",
-    "awardAndEscrowTitle": "الترسية وأجرة النقل المحجوزة",
-    "noAwardYet": "لم تتم الترسية بعد — الحمولة قيد المنافسة أو معلقة.",
+    "awardAndEscrowTitle": "الإسناد وأجرة النقل المحجوزة",
+    "noAwardYet": "لم يتم إسناد الحمولة بعد — قيد المنافسة أو معلقة.",
     "agreedFreight": "الأجرة المتفق عليها",
     "totalEscrowHeld": "أجرة النقل المحجوزة",
     "providerNetPayout": "صافي مستحق الناقل التقديري",
     "platformCommission": "عمولة المنصة التقديرية",
     "winningProvider": "شريك النقل الفائز",
-    "linkedCasesTitle": "طلبات إلغاء الترسية والنزاعات المرتبطة",
+    "linkedCasesTitle": "طلبات إلغاء الإسناد والنزاعات المرتبطة",
     "ownerAccountTitle": "ملف الحساب والأهلية",
     "referenceNumber": "المرجع",
     "createdAt": "تاريخ الإنشاء",
@@ -336,7 +336,7 @@
     "phaseIntake": "إنشاء",
     "phasePublish": "نشر",
     "phaseBidding": "عروض",
-    "phaseAward": "ترسية",
+    "phaseAward": "إسناد",
     "phaseTransit": "نقل",
     "phaseComplete": "تسليم",
     "notFoundTitle": "تعذّر العثور على الحمولة",
@@ -350,7 +350,7 @@
       "overview": "نظرة عامة",
       "cargo": "البضاعة والشاحنة",
       "cycles": "العروض",
-      "award": "الترسية والمالية",
+      "award": "الإسناد والمالية",
       "execution": "التنفيذ والتسليم",
       "media": "المرفقات",
       "audit": "السجل"
@@ -379,15 +379,15 @@
     "nextAttachment": "المرفق التالي",
     "previewHiddenFinance": "معاينة المرفقات متاحة لفريق الإشراف التشغيلي فقط.",
     "openCasePage": "فتح صفحة القضية",
-    "backToReversals": "العودة لطلبات إلغاء الترسية",
+    "backToReversals": "العودة لطلبات إلغاء الإسناد",
     "backToDisputes": "العودة لقائمة النزاعات",
-    "reversalPageBreadcrumb": "تفاصيل إلغاء الترسية",
+    "reversalPageBreadcrumb": "تفاصيل إلغاء الإسناد",
     "disputePageBreadcrumb": "تفاصيل النزاع",
-    "reversalNotFoundTitle": "تعذّر العثور على طلب إلغاء الترسية",
+    "reversalNotFoundTitle": "تعذّر العثور على طلب إلغاء الإسناد",
     "reversalNotFoundDesc": "قد يكون الطلب غير موجود أو خارج نطاق صلاحيتك.",
     "disputeNotFoundTitle": "تعذّر العثور على النزاع",
     "disputeNotFoundDesc": "قد يكون ملف النزاع غير موجود أو خارج نطاق صلاحيتك.",
-    "reversalPartiesTitle": "أطراف طلب إلغاء الترسية",
+    "reversalPartiesTitle": "أطراف طلب إلغاء الإسناد",
     "disputePartiesTitle": "أطراف النزاع",
     "raisedBy": "مقدم النزاع",
     "againstParty": "الطرف المشكو ضده",
@@ -405,10 +405,10 @@
     "noBackendDescription": "تأكد من الاتصال ثم أعد المحاولة.",
     "noLoadsTitle": "لا توجد حمولات مسجلة بعد",
     "noLoadsDescription": "ستظهر الحمولات ودورات النشر تلقائياً بمجرد إنشائها أو نشرها في السوق.",
-    "noReversalsTitle": "لا توجد طلبات إلغاء ترسية",
-    "noReversalsDescription": "تظهر هنا طلبات الفسخ بعد الترسية والطلبات المصعّدة بانتظار المراجعة.",
+    "noReversalsTitle": "لا توجد طلبات إلغاء إسناد",
+    "noReversalsDescription": "تظهر هنا طلبات الفسخ بعد الإسناد والطلبات المصعّدة بانتظار المراجعة.",
     "noDisputesTitle": "لا توجد نزاعات مفتوحة حالياً",
-    "noDisputesDescription": "تسير جميع الرحلات الممولة دون قضايا نزاع أو طعون على الترسية.",
+    "noDisputesDescription": "تسير جميع الرحلات الممولة دون قضايا نزاع أو طعون على الإسناد.",
     "noFilterMatchesTitle": "لا توجد نتائج مطابقة",
     "noFilterMatchesDescription": "جرّب تغيير كلمة البحث أو شرائح التصفية."
   },
@@ -420,7 +420,7 @@
     "amountNonNegative": "يجب أن يكون المبلغ صفراً أو رقماً موجباً صحيحاً.",
     "monetaryAmountRequired": "يتطلب هذا القرار المالي إدخال مبلغ تعويض أو غرامة أكبر من صفر.",
     "splitPositiveRequired": "يجب إدخال مبلغ واحد على الأقل لصالح الشاحن أو الناقل عند القسمة.",
-    "exceedsEscrowTotal": "يتجاوز مجموع المبالغ إجمالي أجرة النقل المحجوزة لهذه الترسية."
+    "exceedsEscrowTotal": "يتجاوز مجموع المبالغ إجمالي أجرة النقل المحجوزة لهذا الإسناد."
   },
   "toasts": {
     "operationalHoldPlaced": "تم تجميد الحمولة تشغيلياً وتعليق دورة النشر.",
@@ -430,8 +430,8 @@
     "bidDisqualified": "تم استبعاد العرض المخالف وتوثيق السبب.",
     "attachmentQuarantined": "تم عزل المرفق المخالف وحجبه عن السوق.",
     "triageSaved": "تم حفظ ملاحظة الفحص الإداري.",
-    "reversalApproved": "تم اعتماد إلغاء الترسية وترحيل التسوية المالية.",
-    "reversalRejected": "تم رفض طلب الإلغاء واستمرار الترسية الحالية.",
+    "reversalApproved": "تم اعتماد إلغاء الإسناد وترحيل التسوية المالية.",
+    "reversalRejected": "تم رفض طلب الإلغاء واستمرار إسناد الحمولة الحالي.",
     "recommendationSubmitted": "تم رفع التوصية إلى المشرف الأعلى.",
     "disputeSettled": "تم اعتماد التسوية النهائية وتمرير التصرف بأجرة النقل المحجوزة.",
     "disputeRejected": "تم رفض النزاع وإغلاقه رسمياً.",

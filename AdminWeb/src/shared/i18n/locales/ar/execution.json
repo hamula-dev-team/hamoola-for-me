@@ -109,7 +109,7 @@
       "UnderInvestigation": "قيد التحقيق",
       "LiabilityDetermined": "تم تحديد المسؤولية",
       "CompensationApproved": "تم اعتماد التعويض",
-      "SettledViaSecurityDeposit": "مسوّاة من الضمان المالي",
+      "SettledViaSecurityDeposit": "مسوّاة من وديعة الالتزام",
       "SettledManually": "مسوّاة يدوياً",
       "RejectedClosed": "مرفوضة ومغلقة"
     },
@@ -128,7 +128,7 @@
       "ForceMajeure": "قوة قاهرة"
     },
     "channels": {
-      "SecurityDepositDeduction": "اقتطاع من الضمان المالي",
+      "SecurityDepositDeduction": "اقتطاع من وديعة الالتزام",
       "ManualSettlement": "تسوية يدوية موثّقة",
       "NoCompensation": "دون تعويض مالي"
     }

@@ -275,7 +275,7 @@ export function SettlementsAndEscrowReportView({
               subTab === 'escrow' ? 'bg-primary text-on-accent' : 'text-ink-muted hover:text-ink'
             }`}
           >
-            {isArabic ? 'تقادم الضمان المالي' : 'Escrow Aging'}
+            {isArabic ? 'تقادم أجور الرحلات المحجوزة' : 'Escrow Aging'}
           </button>
         </div>
 

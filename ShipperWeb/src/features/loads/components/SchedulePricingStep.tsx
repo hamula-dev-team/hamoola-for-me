@@ -1,6 +1,7 @@
 import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatCurrencyLabel } from '../../../shared/utils/currencyLabels.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import type { LocalDraftPayload } from '../../../shared/storage/shipperIndexedDb.ts';
 import type { PublishReadinessSummary } from '../schemas/loadValidation.ts';
@@ -67,7 +68,7 @@ export function SchedulePricingStep({
       : 0;
   const previewFee = Math.round(rawFreight * ownerCommissionRate * 100) / 100;
   const previewTotal = Math.round((rawFreight + previewFee) * 100) / 100;
-  const currencyLabel = payload.loadCurrency ?? 'YER';
+  const currencyLabel = formatCurrencyLabel(payload.loadCurrency ?? 'YER', lang);
 
   const checklistItems: Array<{ ok: boolean; key: string; jumpToAttachments?: boolean }> = [
     { ok: readiness.stopsOk, key: 'checkStops' },

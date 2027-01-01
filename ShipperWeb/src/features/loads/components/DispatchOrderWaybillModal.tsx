@@ -134,7 +134,7 @@ export function DispatchOrderWaybillModal({
           {!data.isAwardedOrFunded && (
             <div className="rounded-[10px] border border-warning-border bg-warning-bg px-3 py-2 text-[11.5px] font-semibold text-warning-strong">
               {isAr
-                ? 'نسخة معاينة قبل الترسية: تُحجب العناوين التفصيلية وأرقام التواصل تلقائياً حتى اكتمال الترسية والضمان المالي.'
+                ? 'نسخة معاينة قبل إسناد الحمولة: تُحجب العناوين التفصيلية وأرقام التواصل تلقائياً حتى اكتمال إسناد الحمولة وحجز الأجرة.'
                 : 'Pre-Award Preview: Detailed street addresses and contact phones remain masked until award & escrow funding.'}
             </div>
           )}
@@ -178,7 +178,7 @@ export function DispatchOrderWaybillModal({
                 </>
               ) : (
                 <p className="mt-0.5 text-[11.5px] text-ink-muted">
-                  {isAr ? 'العنوان التفصيلي محجوب قبل الترسية' : 'Exact address masked pre-award'}
+                  {isAr ? 'العنوان التفصيلي محجوب قبل إسناد الحمولة' : 'Exact address masked pre-award'}
                 </p>
               )}
               {data.pickupWindowUtc && (
@@ -212,7 +212,7 @@ export function DispatchOrderWaybillModal({
                 </>
               ) : (
                 <p className="mt-0.5 text-[11.5px] text-ink-muted">
-                  {isAr ? 'العنوان التفصيلي محجوب قبل الترسية' : 'Exact address masked pre-award'}
+                  {isAr ? 'العنوان التفصيلي محجوب قبل إسناد الحمولة' : 'Exact address masked pre-award'}
                 </p>
               )}
               {data.deliveryDeadlineUtc && (

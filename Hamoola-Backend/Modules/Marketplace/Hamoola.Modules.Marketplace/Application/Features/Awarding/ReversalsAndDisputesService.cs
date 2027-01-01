@@ -122,9 +122,9 @@ internal sealed class ReversalsAndDisputesService(
                     Category: NotificationCategories.Disputes,
                     Severity: NotificationSeverities.Warning,
                     EventCode: "Marketplace.ReversalSubmitted",
-                    TitleAr: "طلب إلغاء ترسية بانتظار ردك",
+                    TitleAr: "طلب إلغاء إسناد الحمولة بانتظار ردك",
                     TitleEn: "Award Reversal Request Awaiting Response",
-                    BodyAr: "تم تقديم طلب إلغاء ترسية على إحدى الحمولات النشطة. يرجى مراجعة التفاصيل والرد قبل انتهاء المهلة.",
+                    BodyAr: "تم تقديم طلب إلغاء إسناد على إحدى الحمولات النشطة. يرجى مراجعة التفاصيل والرد قبل انتهاء المهلة.",
                     BodyEn: "An award reversal request was submitted on an active load. Review details and respond before the deadline.",
                     ActionRoute: counterpartyRoute,
                     EntityType: "Reversal",
@@ -138,9 +138,9 @@ internal sealed class ReversalsAndDisputesService(
                     Category: NotificationCategories.Disputes,
                     Severity: NotificationSeverities.Warning,
                     EventCode: "Marketplace.ReversalSubmitted",
-                    TitleAr: "طلب إلغاء ترسية جديد للمتابعة",
+                    TitleAr: "طلب إلغاء إسناد جديد للمتابعة",
                     TitleEn: "New Award Reversal Request",
-                    BodyAr: "تم تسجيل طلب إلغاء ترسية جديد يتطلب المتابعة التشغيلية في برج التحكم.",
+                    BodyAr: "تم تسجيل طلب إلغاء إسناد جديد يتطلب المتابعة التشغيلية في برج التحكم.",
                     BodyEn: "A new award reversal request requires operational triage in the control tower.",
                     ActionRoute: $"/operations/loads-marketplace/reversals/{rev.ReversalRequestId}",
                     EntityType: "Reversal",
@@ -334,7 +334,7 @@ internal sealed class ReversalsAndDisputesService(
 
         if (notifications is not null)
         {
-            var revStatusAr = request.ApproveCancellation ? "تمت الموافقة على إلغاء الترسية" : "تم رفض طلب إلغاء الترسية";
+            var revStatusAr = request.ApproveCancellation ? "تمت الموافقة على إلغاء إسناد الحمولة" : "تم رفض طلب إلغاء إسناد الحمولة";
             var revStatusEn = request.ApproveCancellation ? "Award Reversal Approved" : "Award Reversal Declined";
             await notifications.PublishBatchAsync(
             [
@@ -348,7 +348,7 @@ internal sealed class ReversalsAndDisputesService(
                     EventCode: "Marketplace.ReversalDecided",
                     TitleAr: revStatusAr,
                     TitleEn: revStatusEn,
-                    BodyAr: "صدر القرار النهائي بشأن طلب إلغاء الترسية على حمولتك. راجع التفاصيل المالية والتشغيلية.",
+                    BodyAr: "صدر القرار النهائي بشأن طلب إلغاء إسناد الحمولة على حمولتك. راجع التفاصيل المالية والتشغيلية.",
                     BodyEn: "A final decision was issued on the award reversal request for your load. Review the outcome.",
                     ActionRoute: $"/loads/active/{award.LoadId}",
                     EntityType: "Reversal",
@@ -364,7 +364,7 @@ internal sealed class ReversalsAndDisputesService(
                     EventCode: "Marketplace.ReversalDecided",
                     TitleAr: revStatusAr,
                     TitleEn: revStatusEn,
-                    BodyAr: "صدر القرار النهائي بشأن طلب إلغاء الترسية على الرحلة المسندة إليك.",
+                    BodyAr: "صدر القرار النهائي بشأن طلب إلغاء إسناد الحمولة على الرحلة المسندة إليك.",
                     BodyEn: "A final decision was issued on the award reversal request for your assigned load.",
                     ActionRoute: $"/execution/{award.LoadId}",
                     EntityType: "Reversal",

@@ -158,7 +158,7 @@ internal sealed class CapacityCommitmentGuard(
                         actorRole: "System",
                         occurredAtUtc: nowUtc,
                         eventCode: "FUNDED_AWARD_READY",
-                        eventNotes: $"Execution initialized for funded award on {assignment.PublicLoadNumber}."));
+                        eventNotes: $"تم تهيئة تنفيذ الرحلة للحمولة المسندة والممولة {assignment.PublicLoadNumber}."));
                 }
 
                 var commitment = CapacityCommitment.CommitForAssignment(

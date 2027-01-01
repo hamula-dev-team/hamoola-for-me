@@ -1872,7 +1872,7 @@ internal sealed class TripExecutionService(
             "System",
             nowUtc,
             eventCode: "FUNDED_AWARD_READY",
-            eventNotes: $"Execution initialized for funded award on {created.PublicLoadNumber}."));
+            eventNotes: $"تم تهيئة تنفيذ الرحلة للحمولة المسندة والممولة {created.PublicLoadNumber}."));
 
         try
         {

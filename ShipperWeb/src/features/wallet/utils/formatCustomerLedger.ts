@@ -65,7 +65,7 @@ function translateMemo(memo: string, lang: 'ar' | 'en'): string {
     return lang === 'ar' ? 'تغذية رصيد من الخزينة' : 'Treasury funding inflow';
   }
   if (lower.includes('security deposit funded')) {
-    return lang === 'ar' ? 'تمويل الضمان المالي' : 'Security deposit funded';
+    return lang === 'ar' ? 'تمويل وديعة الالتزام' : 'Security deposit funded';
   }
   if (lower.includes('single-payout freight earnings')) {
     return lang === 'ar' ? 'صرف مستحقات أجرة النقل' : 'Single-payout freight earnings';
@@ -97,8 +97,8 @@ function translateMemo(memo: string, lang: 'ar' | 'en'): string {
   if (lower.includes('collateral slash for case')) {
     return lang === 'ar'
       ? caseRef
-        ? `خصم من الضمان المالي (${caseRef})`
-        : 'خصم من الضمان المالي'
+        ? `خصم من وديعة الالتزام (${caseRef})`
+        : 'خصم من وديعة الالتزام'
       : caseRef
         ? `Security deposit deduction (${caseRef})`
         : 'Security deposit deduction';
@@ -114,12 +114,12 @@ function translateMemo(memo: string, lang: 'ar' | 'en'): string {
   }
   if (lower.includes('security deposit funding')) {
     return lang === 'ar'
-      ? 'تحويل من المحفظة إلى الضمان'
+      ? 'تحويل من المحفظة إلى الوديعة'
       : 'Transfer from wallet to deposit';
   }
   if (lower.includes('security deposit release')) {
     return lang === 'ar'
-      ? 'تحويل من الضمان إلى المحفظة'
+      ? 'تحويل من الوديعة إلى المحفظة'
       : 'Transfer from deposit to wallet';
   }
   if (lower.includes('escrow hold')) {
@@ -183,7 +183,7 @@ export function buildCustomerLedgerRows(
           : 'Internal transfer'
         : isSecurityDeposit
           ? lang === 'ar'
-            ? 'الضمان المالي'
+            ? 'وديعة الالتزام'
             : 'Security deposit'
           : entry.balanceBucket === 'Held'
             ? lang === 'ar'

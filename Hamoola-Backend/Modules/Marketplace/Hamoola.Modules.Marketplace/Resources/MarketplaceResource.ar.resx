@@ -190,13 +190,13 @@
     <value>لا يُسمح بالحجز الفوري غير المشروط لحمولة مقيدة أو خطرة تنقصها الصور أو تفاصيل الأصناف؛ يرجى التواصل للمراجعة.</value>
   </data>
   <data name="Marketplace.Eligibility.SecurityDepositRequired" xml:space="preserve">
-    <value>يلزم إيداع الضمان المالي المطلوب قبل إنشاء التزامات جديدة أو تعديل العروض القائمة.</value>
+    <value>يلزم إيداع وديعة الالتزام المطلوبة قبل إنشاء التزامات جديدة أو تعديل العروض القائمة.</value>
   </data>
   <data name="Marketplace.Eligibility.SecurityDepositShortfall" xml:space="preserve">
-    <value>يلزم استكمال الضمان المالي قبل إنشاء التزامات جديدة أو تعديل العروض القائمة.</value>
+    <value>يلزم استكمال وديعة الالتزام قبل إنشاء التزامات جديدة أو تعديل العروض القائمة.</value>
   </data>
   <data name="Marketplace.Eligibility.SecurityDepositCheckUnavailable" xml:space="preserve">
-    <value>تعذر التحقق من حالة الضمان المالي حالياً؛ يُرجى المحاولة مرة أخرى بعد قليل.</value>
+    <value>تعذر التحقق من حالة وديعة الالتزام حالياً؛ يُرجى المحاولة مرة أخرى بعد قليل.</value>
   </data>
   <data name="Marketplace.Awards.ProviderTemporarilyUnavailable" xml:space="preserve">
     <value>مقدم خدمة النقل غير متاح حالياً لإتمام إسناد الحمولة؛ يُرجى اختيار عرض آخر أو المحاولة لاحقاً.</value>
@@ -223,6 +223,6 @@
     <value>خيار الترتيب غير صالح. القيم المسموحة: newest أو pickupSoon أو pricePerKm.</value>
   </data>
   <data name="Marketplace.Awards.RevealNotAllowed" xml:space="preserve">
-    <value>الموقع الدقيق وبيانات التواصل لا تُكشف إلا للأطراف المخولة عند حالة الترسية الممولة بأجرة النقل المحجوزة.</value>
+    <value>الموقع الدقيق وبيانات التواصل لا تُكشف إلا للأطراف المخولة عند حالة إسناد الحمولة الممول بأجرة النقل المحجوزة.</value>
   </data>
 </root>

@@ -104,11 +104,29 @@ export function formatNumeric(
   }).format(value);
 }
 
+const CURRENCY_LABELS_AR: Record<string, string> = {
+  YER: 'ريال يمني',
+  SAR: 'ريال سعودي',
+  USD: 'دولار أمريكي',
+  AED: 'درهم إماراتي',
+  OMR: 'ريال عماني',
+  KWD: 'دينار كويتي',
+  QAR: 'ريال قطري',
+  BHD: 'دينار بحريني',
+};
+
+export function formatCurrencyLabel(currencyCode: string, lang: UiLang): string {
+  const code = (currencyCode || '').trim().toUpperCase();
+  if (!code) return '';
+  if (lang === 'en') return code;
+  return CURRENCY_LABELS_AR[code] ?? code;
+}
+
 export function formatMoneyAmount(
   amount: number | null | undefined,
   currencyCode: string,
   lang: UiLang,
 ): string {
   if (typeof amount !== 'number' || !Number.isFinite(amount)) return '—';
-  return `${formatNumeric(amount, lang, 2)} ${currencyCode}`;
+  return `${formatNumeric(amount, lang, 2)} ${formatCurrencyLabel(currencyCode, lang)}`;
 }

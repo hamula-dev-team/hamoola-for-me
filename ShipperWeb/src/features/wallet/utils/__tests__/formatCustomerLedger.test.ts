@@ -51,7 +51,7 @@ describe('formatCustomerLedger', () => {
     expect(rows[0].isSecurityDeposit).toBe(true);
     expect(rows[0].isInternalTransfer).toBe(true);
     expect(rows[0].tone).toBe('neutral');
-    expect(rows[0].title).toBe('تحويل من المحفظة إلى الضمان');
+    expect(rows[0].title).toBe('تحويل من المحفظة إلى الوديعة');
     expect(rows[0].title).not.toContain('كفالة');
   });
 
@@ -124,6 +124,6 @@ describe('formatCustomerLedger', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].isInternalTransfer).toBe(true);
     expect(rows[0].tone).toBe('neutral');
-    expect(rows[0].title).toBe('تحويل من الضمان إلى المحفظة');
+    expect(rows[0].title).toBe('تحويل من الوديعة إلى المحفظة');
   });
 });

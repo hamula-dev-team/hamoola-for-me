@@ -339,7 +339,7 @@ INSERT INTO administration.pricing_mode_policies (
         'OpenBidding',
         'قابل لتقديم العروض (مزايدة مفتوحة)',
         'Open Bidding',
-        'يمكن النشر برصيد صفر واستقبال عروض الناقلين ثم الشحن قبل الترسية.',
+        'يمكن النشر برصيد صفر واستقبال عروض الناقلين ثم شحن المحفظة قبل إسناد الحمولة.',
         'Publish with zero balance, collect competitive bids, and fund wallet prior to awarding.',
         true, false,
         true, true,

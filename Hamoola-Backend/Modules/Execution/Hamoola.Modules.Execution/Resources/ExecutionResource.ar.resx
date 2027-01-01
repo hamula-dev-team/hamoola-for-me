@@ -22,7 +22,7 @@
     <value>تتطلب هذه العملية صلاحية المشرف العام لتجاوز التسليم أو حسم مطالبات ما بعد الإغلاق.</value>
   </data>
   <data name="Execution.Assignment.NotFound" xml:space="preserve">
-    <value>لم يُعثر على ترسية ممولة نشطة أو سجل تنفيذ لهذه الحمولة.</value>
+    <value>لم يُعثر على حمولة مسندة وممولة نشطة أو سجل تنفيذ لهذه الحمولة.</value>
   </data>
   <data name="Execution.Assignment.DriverAndVehicleRequired" xml:space="preserve">
     <value>يجب إدخال اسم السائق ورقم هاتفه ورقم لوحة الشاحنة قبل تثبيت التعيين.</value>
@@ -85,7 +85,7 @@
     <value>هذه الحمولة ليست في حالة انتظار تأكيد الاستلام اليدوي حالياً.</value>
   </data>
   <data name="Execution.Delivery.BlockedByDisputeOrReversal" xml:space="preserve">
-    <value>تم إيقاف صرف أجرة النقل مؤقتاً لوجود نزاع مفتوح أو طلب إلغاء ترسية نشط على هذه الحمولة.</value>
+    <value>تم إيقاف صرف أجرة النقل مؤقتاً لوجود نزاع مفتوح أو طلب إلغاء إسناد نشط على هذه الحمولة.</value>
   </data>
   <data name="Execution.Delivery.OverrideReasonRequired" xml:space="preserve">
     <value>يجب توثيق سبب إداري واضح لا يقل عن 10 أحرف لتنفيذ تجاوز التسليم.</value>

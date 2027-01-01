@@ -65,7 +65,7 @@
     "canUsePrivateNetwork": "استخدام الشبكة الخاصة",
     "canPlaceBids": "تقديم عروض الأسعار",
     "canInstantBook": "تنفيذ الحجز الفوري",
-    "canRequestReversal": "طلب تراجع عن الترسية",
+    "canRequestReversal": "طلب إلغاء إسناد الحمولة",
     "canTopupWallet": "شحن المحفظة",
     "canWithdrawPayout": "السحب لحساب خارجي"
   },

@@ -62,20 +62,20 @@ function translateMemo(memo: string, balanceBucket: string, lang: 'ar' | 'en'): 
     lower.includes('collateral deposit') ||
     lower.includes('self-deposit')
   ) {
-    return lang === 'ar' ? 'تحويل من المحفظة إلى الضمان' : 'Transfer from wallet to deposit';
+    return lang === 'ar' ? 'تحويل من المحفظة إلى الوديعة' : 'Transfer from wallet to deposit';
   }
   if (
     lower.includes('security deposit release') ||
     lower.includes('collateral release') ||
     lower.includes('self-refund')
   ) {
-    return lang === 'ar' ? 'تحويل من الضمان إلى المحفظة' : 'Transfer from deposit to wallet';
+    return lang === 'ar' ? 'تحويل من الوديعة إلى المحفظة' : 'Transfer from deposit to wallet';
   }
   if (lower.includes('collateral slash') || lower.includes('security deposit slash')) {
     return lang === 'ar'
       ? caseRef
-        ? `خصم من الضمان المالي (${caseRef})`
-        : 'خصم من الضمان المالي'
+        ? `خصم من وديعة الالتزام (${caseRef})`
+        : 'خصم من وديعة الالتزام'
       : caseRef
         ? `Security deposit deduction (${caseRef})`
         : 'Security deposit deduction';
@@ -129,7 +129,7 @@ function translateMemo(memo: string, balanceBucket: string, lang: 'ar' | 'en'): 
     return lang === 'ar' ? 'تسوية مالية معتمدة' : 'Approved balance adjustment';
   }
   if (balanceBucket === 'SecurityDeposit') {
-    return lang === 'ar' ? 'حركة ضمان مالي' : 'Security deposit transaction';
+    return lang === 'ar' ? 'حركة وديعة الالتزام' : 'Security deposit transaction';
   }
   return m || (lang === 'ar' ? 'حركة مالية' : 'Wallet transaction');
 }
@@ -180,7 +180,7 @@ export function buildCustomerLedgerRows(
           : 'Internal transfer'
         : isSecurityDeposit
           ? lang === 'ar'
-            ? 'الضمان المالي'
+            ? 'وديعة الالتزام'
             : 'Security deposit'
           : entry.balanceBucket === 'Held'
             ? lang === 'ar'

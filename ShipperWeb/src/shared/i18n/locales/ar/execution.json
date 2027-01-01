@@ -52,7 +52,7 @@
       "UnderInvestigation": "قيد التحقيق الإداري",
       "LiabilityDetermined": "تم تحديد المسؤولية",
       "CompensationApproved": "تم اعتماد التعويض",
-      "SettledViaSecurityDeposit": "مسوّاة من الضمان المالي",
+      "SettledViaSecurityDeposit": "مسوّاة من وديعة الالتزام",
       "SettledManually": "مسوّاة يدوياً",
       "RejectedClosed": "مرفوضة ومغلقة"
     }

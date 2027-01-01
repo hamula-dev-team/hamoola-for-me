@@ -98,6 +98,7 @@ describe('Wave 2A PartnerWeb Hardening', () => {
 
   it('formats monetary amounts consistently with thousands separators', () => {
     expect(formatMoneyAmount(450000, 'YER', 'ar')).toContain('450,000');
-    expect(formatMoneyAmount(450000, 'YER', 'ar')).toContain('YER');
+    expect(formatMoneyAmount(450000, 'YER', 'ar')).toContain('ريال يمني');
+    expect(formatMoneyAmount(450000, 'YER', 'en')).toContain('YER');
   });
 });

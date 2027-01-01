@@ -546,7 +546,7 @@ internal sealed class FinancialReportingService(
                 nonWalletLines.Add(new TrialBalanceLineDto(
                     AccountGroup: "Liability",
                     AccountCode: "SYS:WALLETS:ALL",
-                    LabelAr: "محافظ العملاء والضمان المالي",
+                    LabelAr: "محافظ العملاء وودائع الالتزام",
                     LabelEn: "Customer Wallets & Escrow Liabilities",
                     ProviderCode: null,
                     ProviderCategory: null,

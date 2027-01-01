@@ -43,7 +43,7 @@
     "currencies": "العملات والتسعير",
     "financeProviders": "مزودو الدفع والحسابات",
     "topupsPayouts": "طلبات الشحن والسحب",
-    "ledgerSagas": "دفتر الأستاذ والضمان المالي"
+    "ledgerSagas": "دفتر الأستاذ وودائع الالتزام"
   },
   "myProfile": {
     "breadcrumb": "حساب الموظف",
@@ -94,19 +94,19 @@
       "openDeletionQueue": "طلبات الحذف"
     },
     "opsStrip": {
-      "title": "ملخص التشغيل والسوق والضمان المالي",
-      "subtitle": "مؤشرات حية مباشرة من سوق الحمولات والضمانات المالية والرسائل التشغيلية",
+      "title": "ملخص التشغيل والسوق وودائع الالتزام",
+      "subtitle": "مؤشرات حية مباشرة من سوق الحمولات وودائع الالتزام والرسائل التشغيلية",
       "openLoadsTower": "برج إدارة الحمولات",
       "openExecutionTower": "برج التنفيذ والتسليم",
       "openPolicies": "سياسات السوق",
       "openSettings": "إعدادات التشغيل",
-      "openDeposits": "الضمان المالي",
+      "openDeposits": "وديعة الالتزام",
       "publishedLoads": "دورات نشر سارية",
       "activePreHolds": "حجوزات احترازية فعالة",
       "pendingBids": "عروض أسعار معلقة",
-      "fundedAwards": "ترسيات ممولة بالضمان",
+      "fundedAwards": "حمولات مسندة وممولة",
       "activeHolds": "تجميدات نشطة",
-      "pendingReversals": "طلبات إلغاء ترسية",
+      "pendingReversals": "طلبات إلغاء الإسناد",
       "openDisputes": "نزاعات مفتوحة",
       "outboxHealth": "مهام المزامنة المعلقة",
       "loadError": "تعذر تحميل مؤشرات سوق الحمولات حالياً.",

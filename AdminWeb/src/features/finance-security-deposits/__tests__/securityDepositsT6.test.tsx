@@ -91,7 +91,7 @@ describe('T6 AdminWeb Security Deposit helpers & contracts', () => {
   });
 
   it('contains zero banned legacy terms in Arabic AdminWeb locales', () => {
-    const banned = /الكفالة|كفالة|الاستعاضة|استعاضة/;
+    const banned = /الكفالة|كفالة|الاستعاضة|استعاضة|الضمان المالي|الترسية|نقلة|نقلات/;
     expect(banned.test(JSON.stringify(arCommon))).toBe(false);
     expect(banned.test(JSON.stringify(arLedgerSagas))).toBe(false);
     expect(banned.test(JSON.stringify(arSecurityDeposits))).toBe(false);

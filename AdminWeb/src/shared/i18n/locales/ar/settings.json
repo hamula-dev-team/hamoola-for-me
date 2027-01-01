@@ -34,7 +34,7 @@
     "percent": "%",
     "count": "الحد",
     "zeroUnlimitedHint": "القيمة 0 تعني غير محدود",
-    "zeroUntilAwardHint": "القيمة 0 تعني مفتوح حتى الترسية"
+    "zeroUntilAwardHint": "القيمة 0 تعني مفتوح حتى إسناد الحمولة"
   },
   "fields": {
     "minPickupLeadMinutes": "أقل مهلة زمنية قبل موعد التحميل",
@@ -67,7 +67,7 @@
     "requirePreHoldOnInstantBookPublish": "إلزام حجز الرصيد الاحترازي عند نشر الحجز الفوري",
     "requirePreHoldOnInstantBookPublishHint": "يمنع نشر حمولة حجز فوري بدون توفر كامل مبلغ الأجرة والعمولة في المحفظة.",
     "allowOpenBiddingWithZeroBalance": "السماح بنشر المزايدة المفتوحة برصيد صفر",
-    "allowOpenBiddingWithZeroBalanceHint": "يتيح النشر واستقبال العروض، ويُطلب شحن الرصيد فقط عند ترسية العرض.",
+    "allowOpenBiddingWithZeroBalanceHint": "يتيح النشر واستقبال العروض، ويُطلب شحن الرصيد فقط عند إسناد الحمولة.",
     "maxBidRevisionsPerBid": "أقصى عدد تعديلات للعرض الواحد",
     "bidWithdrawCutoffMinutes": "مهلة منع سحب العرض قبل إغلاق المزاد",
     "maxPendingBidsPerIndependentDriver": "سقف العروض المعلقة للسائق المستقل",
