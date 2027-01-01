@@ -99,17 +99,88 @@ public static class ImageMetadataStripper
                 return output.ToArray();
             }
 
-            if (marker == 0xDA) // SOS: write minimal orientation APP1 if needed, then scan bytes verbatim
+            if (marker == 0xDA) // SOS: validate header length, support progressive scans, and require valid EOI
             {
-                hasSos = true;
-                if (preservedOrientation is >= 1 and <= 8 and not 1)
+                if (i + 2 > data.Length)
                 {
-                    WriteMinimalOrientationApp1(output, preservedOrientation.Value);
+                    return null;
                 }
+                var sosLen = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(i, 2));
+                if (sosLen < 6 || i + sosLen > data.Length)
+                {
+                    return null;
+                }
+
+                var numComponents = data[i + 2];
+                var expectedSosLen = 6 + (2 * numComponents);
+                if (numComponents == 0 || sosLen != expectedSosLen)
+                {
+                    return null;
+                }
+
+                if (!hasSos)
+                {
+                    hasSos = true;
+                    if (preservedOrientation is >= 1 and <= 8 and not 1)
+                    {
+                        WriteMinimalOrientationApp1(output, preservedOrientation.Value);
+                    }
+                }
+
                 output.WriteByte(0xFF);
                 output.WriteByte(0xDA);
-                output.Write(data[i..]);
-                return output.ToArray();
+                output.Write(data.Slice(i, sosLen));
+                i += sosLen;
+
+                // Copy entropy-coded scan bytes until next non-stuffed, non-restart marker.
+                var foundNextMarker = false;
+                while (i < data.Length)
+                {
+                    var b = data[i++];
+                    output.WriteByte(b);
+                    if (b != 0xFF)
+                    {
+                        continue;
+                    }
+
+                    while (i < data.Length && data[i] == 0xFF)
+                    {
+                        output.WriteByte(0xFF);
+                        i++;
+                    }
+
+                    if (i >= data.Length)
+                    {
+                        // Truncated scan stream ending at 0xFF without EOI
+                        return null;
+                    }
+
+                    var nextMarker = data[i++];
+                    if (nextMarker == 0x00 || nextMarker is >= 0xD0 and <= 0xD7)
+                    {
+                        output.WriteByte(nextMarker);
+                        continue;
+                    }
+
+                    if (nextMarker == 0xD9) // EOI: valid end of JPEG; discard any trailing bytes/polyglots
+                    {
+                        output.WriteByte(0xD9);
+                        return output.ToArray();
+                    }
+
+                    // Progressive/multi-scan JPEG: rewind onto marker byte so outer loop handles next segment
+                    output.SetLength(output.Length - 1);
+                    i -= 2;
+                    foundNextMarker = true;
+                    break;
+                }
+
+                if (!foundNextMarker)
+                {
+                    // Reached EOF inside entropy-coded scan without EOI
+                    return null;
+                }
+                continue;
             }
 
             if (marker is >= 0xD0 and <= 0xD7 or 0x01 or 0x00)
@@ -321,17 +392,18 @@ public static class ImageMetadataStripper
             return null;
         }
 
-        using var body = new MemoryStream(data.Length);
-        body.Write("WEBP"u8);
+        using var bodyBytes = new MemoryStream(data.Length);
+        bodyBytes.Write("WEBP"u8);
 
+        var riffEnd = (int)(declaredRiffSize + 8L);
         var hasImageChunk = false;
         var i = 12;
-        while (i + 8 <= data.Length)
+        while (i + 8 <= riffEnd)
         {
             var fourCc = data.Slice(i, 4);
             var chunkSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(i + 4, 4));
             var paddedSize = (long)chunkSize + (chunkSize % 2 == 1 ? 1 : 0);
-            if (i + 8 + paddedSize > data.Length)
+            if (i + 8 + paddedSize > riffEnd)
             {
                 return null;
             }
@@ -353,27 +425,27 @@ public static class ImageMetadataStripper
                     var vp8x = slice.ToArray();
                     // Clear EXIF (bit 3 = 0x08) and XMP (bit 2 = 0x04) flags in VP8X header
                     vp8x[8] = (byte)(vp8x[8] & ~0x0C);
-                    body.Write(vp8x);
+                    bodyBytes.Write(vp8x);
                 }
                 else
                 {
-                    body.Write(slice);
+                    bodyBytes.Write(slice);
                 }
             }
 
             i += 8 + (int)paddedSize;
         }
 
-        if (!hasImageChunk)
+        if (!hasImageChunk || i != riffEnd)
         {
             return null;
         }
 
-        var bodyBytes = body.ToArray();
-        var result = new byte[8 + bodyBytes.Length];
+        var resultBody = bodyBytes.ToArray();
+        var result = new byte[8 + resultBody.Length];
         "RIFF"u8.CopyTo(result);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4, 4), (uint)bodyBytes.Length);
-        bodyBytes.CopyTo(result.AsSpan(8));
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4, 4), (uint)resultBody.Length);
+        resultBody.CopyTo(result.AsSpan(8));
         return result;
     }
 }

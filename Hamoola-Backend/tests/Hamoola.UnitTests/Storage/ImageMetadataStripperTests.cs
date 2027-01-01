@@ -10,19 +10,19 @@ public sealed class ImageMetadataStripperTests
     [Fact]
     public void StripLossless_Jpeg_RemovesApp1ExifAndComment_WhilePreservingScanData()
     {
-        // SOI + APP0(JFIF) + APP1(Exif) + COM(comment) + SOS(scan bytes) + EOI
+        // SOI + APP0(JFIF) + APP1(Exif) + COM(comment) + SOS(Ls=8, Ns=1, scan bytes) + EOI
         var jpeg = new List<byte>
         {
             0xFF, 0xD8,
             0xFF, 0xE0, 0x00, 0x04, 0x4A, 0x46,
             0xFF, 0xE1, 0x00, 0x06, (byte)'E', (byte)'x', (byte)'i', (byte)'f',
             0xFF, 0xFE, 0x00, 0x04, 0x41, 0x42,
-            0xFF, 0xDA, 0x00, 0x03, 0x01, 0x11, 0x22, 0xFF, 0xD9
+            0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0x11, 0x22, 0xFF, 0xD9
         };
 
         var stripped = ImageMetadataStripper.StripLossless(jpeg.ToArray(), "image/jpeg").ToArray();
 
-        Assert.Equal([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x4A, 0x46, 0xFF, 0xDA, 0x00, 0x03, 0x01, 0x11, 0x22, 0xFF, 0xD9], stripped);
+        Assert.Equal([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x4A, 0x46, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0x11, 0x22, 0xFF, 0xD9], stripped);
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class ImageMetadataStripperTests
         jpeg.AddRange([0xFF, 0xEE, 0x00, 0x0E]);
         jpeg.AddRange("Adobe"u8.ToArray());
         jpeg.AddRange([0x00, 0x64, 0x00, 0x00, 0x00, 0x00, 0x02]);
-        jpeg.AddRange([0xFF, 0xDA, 0x00, 0x03, 0x01, 0x11, 0x22, 0xFF, 0xD9]);
+        jpeg.AddRange([0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0x11, 0x22, 0xFF, 0xD9]);
 
         var ok = ImageMetadataStripper.TryStripLossless(jpeg.ToArray(), "image/jpeg", out var stripped);
         Assert.True(ok);
@@ -64,13 +64,81 @@ public sealed class ImageMetadataStripperTests
     public void TryStripLossless_FailsClosed_OnMalformedJpegPngAndWebP()
     {
         byte[] badJpeg = [0xFF, 0xD8, 0xFF, 0xE1, 0x00, 0x50, 0x45, 0x78]; // truncated APP1
+        byte[] truncatedAfterSos = [0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0x11, 0x22]; // missing EOI
+        byte[] malformedSosLen = [0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x03, 0x01, 0x11, 0xFF, 0xD9]; // invalid Ls != 6 + 2*Ns
         byte[] badPng = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x04]; // missing IHDR/IEND
         byte[] badWebP = "RIFF\x10\x00\x00\x00WEBPEXIF\x04\x00\x00\x00\x01\x02\x03\x04"u8.ToArray(); // no VP8 image chunk
+        byte[] badWebPTrailing = "RIFF\x0F\x00\x00\x00WEBPVP8 \x04\x00\x00\x00\x01\x02\x03\x04"u8.ToArray(); // declared size mismatch (leaves orphan bytes)
 
         Assert.False(ImageMetadataStripper.TryStripLossless(badJpeg, "image/jpeg", out _));
+        Assert.False(ImageMetadataStripper.TryStripLossless(truncatedAfterSos, "image/jpeg", out _));
+        Assert.False(ImageMetadataStripper.TryStripLossless(malformedSosLen, "image/jpeg", out _));
         Assert.False(ImageMetadataStripper.TryStripLossless(badPng, "image/png", out _));
         Assert.False(ImageMetadataStripper.TryStripLossless(badWebP, "image/webp", out _));
-        Assert.Throws<InvalidDataException>(() => ImageMetadataStripper.StripLossless(badJpeg, "image/jpeg"));
+        Assert.False(ImageMetadataStripper.TryStripLossless(badWebPTrailing, "image/webp", out _));
+        Assert.Throws<InvalidDataException>(() => ImageMetadataStripper.StripLossless(truncatedAfterSos, "image/jpeg"));
+    }
+
+    [Fact]
+    public void TryStripLossless_Jpeg_TrimsTrailingPayloadAfterEoi_AndSupportsStuffedFfAndMultiScan()
+    {
+        // Progressive-style 2-scan JPEG with stuffed 0xFF 0x00, restart marker 0xFF 0xD0, EOI, and trailing secret payload
+        var jpeg = new List<byte>
+        {
+            0xFF, 0xD8,
+            0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00,
+            0xAA, 0xFF, 0x00, 0xBB, 0xFF, 0xD0, 0xCC,
+            0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x01,
+            0x12, 0x34,
+            0xFF, 0xD9
+        };
+        jpeg.AddRange("TRAILING-POLYGLOT"u8.ToArray());
+
+        var ok = ImageMetadataStripper.TryStripLossless(jpeg.ToArray(), "image/jpeg", out var stripped);
+        Assert.True(ok);
+        var bytes = stripped.ToArray();
+        Assert.Equal(0xFF, bytes[^2]);
+        Assert.Equal(0xD9, bytes[^1]);
+        Assert.DoesNotContain("TRAILING-POLYGLOT", Encoding.ASCII.GetString(bytes), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TryStripLossless_RealPillowEncodedSamples_StripsSecretsPreservesOrientationAndRejectsTruncation()
+    {
+        var baselineJpeg = Convert.FromBase64String(
+            "/9j/4AAQSkZJRgABAQAAAQABAAD/4QCERXhpZgAATU0AKgAAAAgAAwEPAAIAAAAUAAAAMgESAAMAAAABAAYAAIglAAQAAAABAAAARgAAAABTRUNSRVQtQ0FNRVJBLU1PREVMAAACAAEAAgAAAAJOAAAAAAIABQAAAAMAAABkAAAAAAAAAA8AAAABAAAAFgAAAAEAAAAKAAAAAf/bAEMAAwICAwICAwMDAwQDAwQFCAUFBAQFCgcHBggMCgwMCwoLCw0OEhANDhEOCwsQFhARExQVFRUMDxcYFhQYEhQVFP/bAEMBAwQEBQQFCQUFCRQNCw0UFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFP/AABEIABgAKAMBIgACEQEDEQH/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/xAAfAQADAQEBAQEBAQEBAAAAAAAAAQIDBAUGBwgJCgv/xAC1EQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/APMqKKK/pg/mcKKKKACiiigAooooAKKKKACiiigD/9k=");
+        var progressiveJpeg = Convert.FromBase64String(
+            "/9j/4AAQSkZJRgABAQAAAQABAAD/4QCERXhpZgAATU0AKgAAAAgAAwEPAAIAAAAUAAAAMgESAAMAAAABAAYAAIglAAQAAAABAAAARgAAAABTRUNSRVQtQ0FNRVJBLU1PREVMAAACAAEAAgAAAAJOAAAAAAIABQAAAAMAAABkAAAAAAAAAA8AAAABAAAAFgAAAAEAAAAKAAAAAf/bAEMABQMEBAQDBQQEBAUFBQYHDAgHBwcHDwsLCQwRDxISEQ8RERMWHBcTFBoVEREYIRgaHR0fHx8TFyIkIh4kHB4fHv/bAEMBBQUFBwYHDggIDh4UERQeHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHv/CABEIABgAKAMBIgACEQEDEQH/xAAVAAEBAAAAAAAAAAAAAAAAAAAABf/EABUBAQEAAAAAAAAAAAAAAAAAAAAG/9oADAMBAAIQAxAAAAGQK2RAAAAA/8QAFBABAAAAAAAAAAAAAAAAAAAAMP/aAAgBAQABBQJ//8QAFBEBAAAAAAAAAAAAAAAAAAAAIP/aAAgBAwEBPwFf/8QAFBEBAAAAAAAAAAAAAAAAAAAAIP/aAAgBAgEBPwFf/8QAFBABAAAAAAAAAAAAAAAAAAAAMP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAMP/aAAgBAQABPyF//9oADAMBAAIAAwAAABAMMMMMP//EABQRAQAAAAAAAAAAAAAAAAAAACD/2gAIAQMBAT8QX//EABQRAQAAAAAAAAAAAAAAAAAAACD/2gAIAQIBAT8QX//EABQQAQAAAAAAAAAAAAAAAAAAADD/2gAIAQEAAT8Qf//Z");
+        var metaPng = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAACgAAAAYCAIAAAAH5iiXAAAAGnRFWHRHUFMtU0VDUkVUADE1LjM2OTQsNDQuMTkxMDTDqFkAAAAZaVRYdEF1dGhvcgAAAAAAU0VDUkVULVNISVBQRVLHRDwAAAAAfGVYSWZNTQAqAAAACAADAQ8AAgAAABQAAAAyARIAAwAAAAEABgAAiCUABAAAAAEAAABGAAAAAFNFQ1JFVC1DQU1FUkEtTU9ERUwAAAIAAQACAAAAAk4AAAAAAgAFAAAAAwAAAGQAAAAAAAAADwAAAAEAAAAWAAAAAQAAAAoAAAABLTQDtgAAAD1JREFUeJztzUEBACAMA7FRDYhFIrL4rgZuDxoDWfvcmqCRtRKDRGZdYoy4yiXGiKtcYoy4yiXGiKvq8/gBKgwBhLWKDwYAAAAASUVORK5CYII=");
+        var metaWebp = Convert.FromBase64String(
+            "UklGRuAAAABXRUJQVlA4WAoAAAAIAAAAJwAAFwAAVlA4ID4AAACwAwCdASooABgAPlEmkEYjoiGhJWgAcAoJZwB2APwA/AAAWjXvQAD+7gpn//pNGqfj7S3//00UYUx9tAAAAEVYSUZ8AAAATU0AKgAAAAgAAwEPAAIAAAAUAAAAMgESAAMAAAABAAYAAIglAAQAAAABAAAARgAAAABTRUNSRVQtQ0FNRVJBLU1PREVMAAACAAEAAgAAAAJOAAAAAAIABQAAAAMAAABkAAAAAAAAAA8AAAABAAAAFgAAAAEAAAAKAAAAAQ==");
+
+        Assert.True(ImageMetadataStripper.TryStripLossless(baselineJpeg, "image/jpeg", out var cleanBase));
+        Assert.DoesNotContain("SECRET-CAMERA-MODEL", Encoding.ASCII.GetString(cleanBase.Span), StringComparison.Ordinal);
+        Assert.Contains(new byte[] { 0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06 }, WindowSlices(cleanBase.ToArray(), 10));
+        Assert.Equal([0xFF, 0xD9], cleanBase.Span[^2..].ToArray());
+
+        Assert.True(ImageMetadataStripper.TryStripLossless(progressiveJpeg, "image/jpeg", out var cleanProg));
+        Assert.DoesNotContain("SECRET-CAMERA-MODEL", Encoding.ASCII.GetString(cleanProg.Span), StringComparison.Ordinal);
+        Assert.Contains(new byte[] { 0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06 }, WindowSlices(cleanProg.ToArray(), 10));
+        Assert.Equal([0xFF, 0xD9], cleanProg.Span[^2..].ToArray());
+
+        // Truncating real baseline JPEG mid-scan MUST fail closed
+        Assert.False(ImageMetadataStripper.TryStripLossless(baselineJpeg[..^10], "image/jpeg", out _));
+        Assert.False(ImageMetadataStripper.TryStripLossless(progressiveJpeg[..^10], "image/jpeg", out _));
+
+        Assert.True(ImageMetadataStripper.TryStripLossless(metaPng, "image/png", out var cleanPng));
+        var pngText = Encoding.ASCII.GetString(cleanPng.Span);
+        Assert.DoesNotContain("SECRET-CAMERA-MODEL", pngText, StringComparison.Ordinal);
+        Assert.DoesNotContain("GPS-SECRET", pngText, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRET-SHIPPER", pngText, StringComparison.Ordinal);
+
+        Assert.True(ImageMetadataStripper.TryStripLossless(metaWebp, "image/webp", out var cleanWebp));
+        var webpText = Encoding.ASCII.GetString(cleanWebp.Span);
+        Assert.DoesNotContain("SECRET-CAMERA-MODEL", webpText, StringComparison.Ordinal);
+        Assert.DoesNotContain("EXIF", webpText, StringComparison.Ordinal);
+        Assert.Equal((uint)(cleanWebp.Length - 8), BinaryPrimitives.ReadUInt32LittleEndian(cleanWebp.Span.Slice(4, 4)));
     }
 
     [Fact]

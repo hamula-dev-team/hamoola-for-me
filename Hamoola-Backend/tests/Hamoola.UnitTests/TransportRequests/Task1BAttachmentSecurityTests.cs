@@ -371,7 +371,7 @@ public sealed class Task1BAttachmentSecurityTests
         // 7. Admin downloading Quarantined file gets ForceAttachment = true
         var qPhotoRes = await svc.UploadAsync(
             load.LoadId,
-            new UploadLoadAttachmentCommand("CargoPhoto", null, null, "q.jpg", [0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x03, 0x01, 0x11, 0xFF, 0xD9]),
+            new UploadLoadAttachmentCommand("CargoPhoto", null, null, "q.jpg", [0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0x11, 0xFF, 0xD9]),
             ct);
         Assert.True(qPhotoRes.IsSuccess);
         var qAtt = await db.LoadAttachments.FirstAsync(a => a.AttachmentId == qPhotoRes.Value!.AttachmentId, ct);
