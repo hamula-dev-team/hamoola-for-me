@@ -22,7 +22,10 @@
 ## قاعدة معالجة المخاطر الحرجة (`P0`) بين `R1` و`R2`
 
 * **فحص المرفقات التقني والأمني:**
-  * **الحد الأدنى الإلزامي قبل الاعتماد (`R1` — المهمة `1B`):** فحص magic bytes + امتداد/MIME، إعادة تسمية `UUID` خارج `wwwroot`، تجريد `EXIF` عبر `ImageMetadataStripper`، ترويسات `Content-Disposition` و`X-Content-Type-Options: nosniff`، منع إعادة تحويل `Quarantined` إلى `Clean` عند النسخ، فحص `LegalHoldActive` خادمياً عند العزل، وفرض `VisibleToIndividualShipper` في API والواجهة.
+  * **الحد الأدنى الإلزامي قبل الاعتماد (`R1` — المهمة `1B`):** فحص magic bytes + امتداد/MIME، إعادة تسمية `UUID` خارج `wwwroot`، تجريد `EXIF` عبر `ImageMetadataStripper` (مع حفظ توجيه `Orientation` و`APP14` و`Fail-Closed`)، ترويسات `Content-Disposition` و`X-Content-Type-Options: nosniff`، منع إعادة تحويل `Quarantined` إلى `Clean` عند النسخ، فحص `LegalHoldActive` خادمياً عند العزل والتعديل، وفرض `VisibleToIndividualShipper` في API والواجهة.
+  * **بند أمني مستقل قبل `Go-Live` (مفصول عن `1A/1B` — `Finance` و`Execution`):**
+    * **`Finance` (`TransferReceiptStorageService` + `FinanceWalletEndpoints`):** تمرير إيصالات التحويل البنكي عبر `ImageMetadataStripper.TryStripLossless` وإضافة ترويسات `Content-Disposition` و`X-Content-Type-Options: nosniff`.
+    * **`Execution` (`TripExecutionService` + `PostClosureClaimsService` + `ExecutionEndpoints`):** إضافة `X-Content-Type-Options: nosniff` (عبر Middleware عام أو Endpoints)، ومراجعة **الغرض الوظيفي لـ `SHA-256`** (هل تمثل الملف الأصلي المرفوع أم الملف المعالج والمحفوظ على القرص بعد `ImageMetadataStripper`!) مع الحفاظ التام على سلامة الأدلة والبيانات التاريخية.
   * **المرحلة المتقدمة (`R2` — المهمة `4E`):** فحص الفيروسات الخارجي (`ClamAV` / `CDR`) يُفعَّل قبل التوسع العام غير المضبوط للمرفقات وبموافقة `Rule 07`.
 * **المطابقة ومنع `Overbooking` (`DEC-PROD-008`):**
   * **الحد الأدنى قبل `Go-Live` (`R1` — المهمة `1E`):** فحص تداخل النوافذ الزمنية على `execution.capacity_commitments` (`409`).
