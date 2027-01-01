@@ -273,30 +273,42 @@ internal sealed class CustomLocationSuggestionsService(
                     new DomainError("Administration.Geography.InvalidGovernanceValue", ErrorKind.Validation));
         }
 
-        suggestion.MarkResolved(
-            "Promoted",
-            resolvedCityId,
-            resolvedDistrictId,
-            resolvedHubId,
-            request.ResolutionReason,
-            actorId,
-            nowUtc);
-
-        await mutationSupport.BumpVersionAndAuditAsync(
-            catalogKey,
-            "CustomLocationSuggestion",
-            suggestion.SuggestionId,
-            "CUSTOM_LOCATION_PROMOTED",
-            $"Promoted custom location '{suggestion.EnteredName}' as {targetLevel}",
-            new { Status = "Pending" },
-            new { suggestion.Status, resolvedCityId, resolvedDistrictId, resolvedHubId },
-            nowUtc,
-            ct,
-            request.ResolutionReason);
-
         try
         {
-            await db.SaveChangesAsync(ct);
+            // Persist the new City/District/LogisticsHub FIRST inside one transaction so PostgreSQL FKs
+            // (fk_cls_resolved_city / fk_cls_resolved_district / fk_cls_resolved_hub) are always satisfied
+            // before custom_location_suggestions is updated (EF Core may otherwise order UPDATE before INSERT).
+            await spatialQuery.ExecuteInTransactionAsync(
+                $"promote:{suggestion.SuggestionId:N}",
+                async innerCt =>
+                {
+                    await db.SaveChangesAsync(innerCt);
+
+                    suggestion.MarkResolved(
+                        "Promoted",
+                        resolvedCityId,
+                        resolvedDistrictId,
+                        resolvedHubId,
+                        request.ResolutionReason,
+                        actorId,
+                        nowUtc);
+
+                    await mutationSupport.BumpVersionAndAuditAsync(
+                        catalogKey,
+                        "CustomLocationSuggestion",
+                        suggestion.SuggestionId,
+                        "CUSTOM_LOCATION_PROMOTED",
+                        $"Promoted custom location '{suggestion.EnteredName}' as {targetLevel}",
+                        new { Status = "Pending" },
+                        new { suggestion.Status, resolvedCityId, resolvedDistrictId, resolvedHubId },
+                        nowUtc,
+                        innerCt,
+                        request.ResolutionReason);
+
+                    await db.SaveChangesAsync(innerCt);
+                },
+                ct);
+
             realtime?.Notify(AdminOperationsTopics.LocationSuggestions, "LOCATION_SUGGESTION_PROMOTED");
         }
         catch (DbUpdateConcurrencyException)

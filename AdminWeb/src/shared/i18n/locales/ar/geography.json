@@ -390,6 +390,7 @@
     "selectCityFirst": "اختر مدينة معتمدة أولاً...",
     "directRegionAssociation": "على مستوى المنطقة",
     "mergeTarget": "الموقع الرسمي الهدف للدمج",
+    "selectMergeTarget": "اختر الموقع الرسمي الهدف...",
     "suggestionLandmark": "معلم قريب مقترح",
     "noMergeCandidates": "لا توجد مواقع رسمية نشطة في هذا النطاق للدمج معها",
     "resolutionReason": "سبب القرار والتوثيق",

@@ -176,7 +176,7 @@ function SuggestionResolutionBody({
     void load().then((items) => {
       if (!active) return;
       setCandidates(items);
-      if (items.length > 0) setTargetEntityId(items[0].id);
+      setTargetEntityId('');
       setLoadingCandidates(false);
     });
 
@@ -214,7 +214,7 @@ function SuggestionResolutionBody({
             lng: d.centerLongitude,
           }));
         setCandidates(mapped);
-        setTargetEntityId(mapped[0]?.id ?? '');
+        setTargetEntityId('');
         setLoadingCandidates(false);
       })
       .catch(() => {
@@ -392,6 +392,7 @@ function SuggestionResolutionBody({
               <SearchableSelect
                 id="sugg-merge-target"
                 name="mergeTargetId"
+                emptyPrompt={t('geography:fields.selectMergeTarget')}
                 disabled={loadingCandidates || (isOrphanDistrictMerge && !selectedMergeCityId)}
                 value={targetEntityId}
                 onFocus={() => setFieldError(null)}
@@ -401,19 +402,24 @@ function SuggestionResolutionBody({
                 }}
                 className="admin-input px-3 text-[14px]"
               >
-                {candidates.length === 0 ? (
-                  <option value="">
-                    {isOrphanDistrictMerge && !selectedMergeCityId
-                      ? t('geography:fields.selectCityFirst')
-                      : t('geography:fields.noMergeCandidates')}
-                  </option>
-                ) : (
-                  candidates.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.label}
-                    </option>
-                  ))
-                )}
+                {candidates.length === 0
+                  ? [
+                      <option key="__empty" value="">
+                        {isOrphanDistrictMerge && !selectedMergeCityId
+                          ? t('geography:fields.selectCityFirst')
+                          : t('geography:fields.noMergeCandidates')}
+                      </option>,
+                    ]
+                  : [
+                      <option key="__prompt" value="">
+                        {t('geography:fields.selectMergeTarget')}
+                      </option>,
+                      ...candidates.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.label}
+                        </option>
+                      )),
+                    ]}
               </SearchableSelect>
             </FormFieldShell>
 

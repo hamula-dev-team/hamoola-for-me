@@ -390,6 +390,7 @@
     "selectCityFirst": "Select an approved city first...",
     "directRegionAssociation": "Region-wide",
     "mergeTarget": "Target Verified Location",
+    "selectMergeTarget": "Select target verified location...",
     "suggestionLandmark": "Suggested landmark",
     "noMergeCandidates": "No active verified targets available in this scope",
     "resolutionReason": "Resolution Reason",

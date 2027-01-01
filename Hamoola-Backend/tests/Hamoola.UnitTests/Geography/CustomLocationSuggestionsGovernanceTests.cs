@@ -365,4 +365,185 @@ public sealed class CustomLocationSuggestionsGovernanceTests
         Assert.False(mismatchedCountry.IsSuccess);
         Assert.Equal("Administration.Geography.InvalidGovernanceValue", mismatchedCountry.Error!.Code);
     }
+
+    [Fact]
+    public async Task Ingest_EnforcesCityRegionCompositeFk_AndSameRequestIdDoesNotInflateOccurrenceCount()
+    {
+        await using var db = CreateDb();
+        var l2Region = await db.Regions.AsNoTracking()
+            .Where(r => r.IsActive && r.AdminLevel == 2 && r.ParentRegionId.HasValue)
+            .Select(r => new { r.RegionId, r.CountryId, ParentId = r.ParentRegionId!.Value })
+            .FirstOrDefaultAsync();
+        if (l2Region is null)
+        {
+            return;
+        }
+
+        var parentL1City = await db.Cities.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.RegionId == l2Region.ParentId && c.IsActive && !c.IsOtherOption);
+        if (parentL1City is null)
+        {
+            return;
+        }
+
+        var uniqueDistrict = $"حي تكرار_{Guid.NewGuid():N}"[..18];
+        var stableRequestId = Guid.NewGuid();
+        Guid? createdId = null;
+
+        try
+        {
+            var ingestion = new CustomLocationSuggestionIngestionService(db, new FakeSpatialQuery());
+
+            // 1. Mismatched (L2 region, L1 city) is rejected cleanly before hitting DB composite FK fk_cls_city_region.
+            var mismatched = await ingestion.IngestAsync(new CustomLocationSuggestedEvent(
+                SourceLoadLocationId: Guid.NewGuid(),
+                CountryId: l2Region.CountryId,
+                ParentRegionId: l2Region.RegionId,
+                ParentCityId: parentL1City.CityId,
+                TargetLevel: "District",
+                EnteredName: uniqueDistrict,
+                SampleLatitude: null,
+                SampleLongitude: null,
+                OccurredAtUtc: DateTimeOffset.UtcNow));
+            Assert.False(mismatched.IsSuccess);
+            Assert.Equal("Administration.Geography.InvalidGovernanceValue", mismatched.Error!.Code);
+
+            // 2. Matching (L1 region, L1 city) succeeds and replay of same requestId keeps OccurrenceCount == 1.
+            var evt = new CustomLocationSuggestedEvent(
+                SourceLoadLocationId: stableRequestId,
+                CountryId: l2Region.CountryId,
+                ParentRegionId: parentL1City.RegionId,
+                ParentCityId: parentL1City.CityId,
+                TargetLevel: "District",
+                EnteredName: uniqueDistrict,
+                SampleLatitude: null,
+                SampleLongitude: null,
+                OccurredAtUtc: DateTimeOffset.UtcNow);
+
+            var first = await ingestion.IngestAsync(evt);
+            Assert.True(first.IsSuccess);
+            createdId = first.Value!.SuggestionId;
+            Assert.Equal(1, first.Value.OccurrenceCount);
+
+            // Simulate retry after lost response / publish replay with the same stableRequestId
+            var retry = await ingestion.IngestAsync(evt);
+            Assert.True(retry.IsSuccess);
+            Assert.Equal(createdId.Value, retry.Value!.SuggestionId);
+            Assert.True(retry.Value.DeduplicatedExisting);
+            Assert.Equal(1, retry.Value.OccurrenceCount);
+
+            // Verify persisted DB count stays strictly 1
+            var persisted = await db.CustomLocationSuggestions.AsNoTracking()
+                .FirstAsync(s => s.SuggestionId == createdId.Value);
+            Assert.Equal(1, persisted.OccurrenceCount);
+        }
+        finally
+        {
+            if (createdId.HasValue)
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM administration.custom_location_suggestion_sources WHERE suggestion_id = {0}", createdId.Value);
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM administration.custom_location_suggestions WHERE suggestion_id = {0}", createdId.Value);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Promote_OrphanDistrict_InsertsDistrictBeforeUpdatingSuggestionFk_AndCleansUp()
+    {
+        await using var db = CreateDb();
+        var city = await (
+            from ci in db.Cities.AsNoTracking()
+            join r in db.Regions.AsNoTracking() on ci.RegionId equals r.RegionId
+            where ci.IsActive && !ci.IsOtherOption && r.IsActive && r.AdminLevel == 1
+            select new { ci.CityId, ci.RegionId, r.CountryId }).FirstAsync();
+
+        var uniqueDistrict = $"حي ترقية_{Guid.NewGuid():N}"[..18];
+        Guid? suggestionId = null;
+        Guid? promotedDistrictId = null;
+        long? prevDistrictVersion = null;
+
+        try
+        {
+            var spatial = new FakeSpatialQuery();
+            var ingestion = new CustomLocationSuggestionIngestionService(db, spatial);
+            var ingestRes = await ingestion.IngestAsync(new CustomLocationSuggestedEvent(
+                SourceLoadLocationId: Guid.NewGuid(),
+                CountryId: city.CountryId,
+                ParentRegionId: city.RegionId,
+                ParentCityId: null,
+                TargetLevel: "District",
+                EnteredName: uniqueDistrict,
+                SampleLatitude: null,
+                SampleLongitude: null,
+                OccurredAtUtc: DateTimeOffset.UtcNow,
+                PendingParentCityName: "مدينة معلقة للاختبار"));
+
+            Assert.True(ingestRes.IsSuccess);
+            suggestionId = ingestRes.Value!.SuggestionId;
+
+            prevDistrictVersion = await db.CatalogVersions.AsNoTracking()
+                .Where(v => v.CatalogKey == "DISTRICTS")
+                .Select(v => v.CurrentVersion)
+                .FirstAsync();
+
+            var tracked = await db.CustomLocationSuggestions.AsNoTracking()
+                .FirstAsync(s => s.SuggestionId == suggestionId.Value);
+
+            var actor = new FakeActor(Guid.NewGuid(), "SuperAdmin");
+            var adminSvc = new CustomLocationSuggestionsService(
+                db, new GeographyAccessGuard(actor), new CatalogMutationSupport(db, actor),
+                spatial, actor, TimeProvider.System);
+
+            var promoteRes = await adminSvc.PromoteAsync(
+                suggestionId.Value,
+                new PromoteCustomSuggestionRequest(
+                    TargetLevel: "District",
+                    RegionId: city.RegionId,
+                    CityId: city.CityId,
+                    HubKind: null,
+                    SettlementKind: null,
+                    LocalUnitKind: "Neighborhood",
+                    NameAr: uniqueDistrict,
+                    NameEn: $"Promoted {Guid.NewGuid():N}"[..18],
+                    CenterLatitude: null,
+                    CenterLongitude: null,
+                    GeofenceRadiusKm: null,
+                    ResolutionReason: "Regression test FK insert order",
+                    RowVersion: tracked.RowVersion.ToString()),
+                CancellationToken.None);
+
+            Assert.True(promoteRes.IsSuccess, promoteRes.Error?.Code);
+            Assert.Equal("Promoted", promoteRes.Value!.Status);
+            Assert.NotNull(promoteRes.Value.ResolvedDistrictId);
+            promotedDistrictId = promoteRes.Value.ResolvedDistrictId;
+
+            var newDistrictVersion = await db.CatalogVersions.AsNoTracking()
+                .Where(v => v.CatalogKey == "DISTRICTS")
+                .Select(v => v.CurrentVersion)
+                .FirstAsync();
+            Assert.Equal(prevDistrictVersion.Value + 1, newDistrictVersion);
+        }
+        finally
+        {
+            if (suggestionId.HasValue)
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM administration.custom_location_suggestion_sources WHERE suggestion_id = {0}", suggestionId.Value);
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM administration.custom_location_suggestions WHERE suggestion_id = {0}", suggestionId.Value);
+            }
+            if (promotedDistrictId.HasValue)
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM administration.districts WHERE district_id = {0}", promotedDistrictId.Value);
+            }
+            if (prevDistrictVersion.HasValue)
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "UPDATE administration.catalog_versions SET current_version = {0} WHERE catalog_key = 'DISTRICTS'", prevDistrictVersion.Value);
+            }
+        }
+    }
 }
