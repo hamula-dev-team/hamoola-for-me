@@ -12,6 +12,8 @@ import type {
 import { submitPublicLocationSuggestion } from '../api/publicCatalogsApi.ts';
 import {
   buildSuggestionScopeKey,
+  CLEAR_DISTRICT_SUGGESTION_PATCH,
+  clearDependentDistrictSuggestion,
   normalizeSuggestionScopeName,
 } from '../utils/draftMappers.ts';
 import { SuggestCustomLocationModal } from './SuggestCustomLocationModal.tsx';
@@ -292,18 +294,14 @@ export function StopLocationFields({
                 onSelectCity(nextCityId);
               } else {
                 const parentChanged = Boolean(stop.cityId);
-                onChange({
-                  ...stop,
-                  cityId: null,
-                  ...(parentChanged
-                    ? {
-                        districtId: null,
-                        districtSuggestionRequestId: null,
-                        districtSuggestionSent: false,
-                        suggestPublicLocation: Boolean(stop.customDistrictName || (stop.customCityName && !stop.citySuggestionSent)),
-                      }
-                    : {}),
-                });
+                onChange(
+                  parentChanged
+                    ? clearDependentDistrictSuggestion(
+                        { ...stop, cityId: null },
+                        Boolean(stop.customCityName && !stop.citySuggestionSent),
+                      )
+                    : { ...stop, cityId: null },
+                );
               }
             }}
             className="shipper-input px-3 text-[13.5px]"
@@ -582,8 +580,10 @@ export function StopLocationFields({
                       citySuggestionSent: isSameName && !stop.cityId ? Boolean(stop.citySuggestionSent) : false,
                       ...(districtParentChanged
                         ? {
-                            districtSuggestionRequestId: null,
-                            districtSuggestionSent: false,
+                            ...CLEAR_DISTRICT_SUGGESTION_PATCH,
+                            publicSuggestionLandmark: null,
+                            publicSuggestionLatitude: null,
+                            publicSuggestionLongitude: null,
                           }
                         : {}),
                     });
@@ -639,13 +639,17 @@ export function StopLocationFields({
                       citySuggestionSent: true,
                       ...(districtParentChanged
                         ? {
-                            districtSuggestionRequestId: null,
-                            districtSuggestionSent: false,
+                            ...CLEAR_DISTRICT_SUGGESTION_PATCH,
+                            publicSuggestionLandmark: null,
+                            publicSuggestionLatitude: null,
+                            publicSuggestionLongitude: null,
+                            suggestPublicLocation: false,
                           }
-                        : {}),
-                      suggestPublicLocation: Boolean(
-                        stop.customDistrictName && (districtParentChanged || !stop.districtSuggestionSent),
-                      ),
+                        : {
+                            suggestPublicLocation: Boolean(
+                              stop.customDistrictName && !stop.districtSuggestionSent,
+                            ),
+                          }),
                     });
                   } else {
                     onChange({
@@ -686,12 +690,16 @@ export function StopLocationFields({
                 citySuggestionSent: sent,
                 ...(districtParentChanged
                   ? {
-                      districtSuggestionRequestId: null,
-                      districtSuggestionSent: false,
+                      ...CLEAR_DISTRICT_SUGGESTION_PATCH,
+                      publicSuggestionLandmark: null,
+                      publicSuggestionLatitude: null,
+                      publicSuggestionLongitude: null,
+                      suggestPublicLocation: !sent,
                     }
-                  : {}),
-                suggestPublicLocation:
-                  !sent || Boolean(stop.customDistrictName && (districtParentChanged || !stop.districtSuggestionSent)),
+                  : {
+                      suggestPublicLocation:
+                        !sent || Boolean(stop.customDistrictName && !stop.districtSuggestionSent),
+                    }),
               });
             } else {
               const isSameName = normalizeSuggestionScopeName(val.name) === normalizeSuggestionScopeName(stop.customDistrictName);
@@ -719,6 +727,7 @@ export function StopLocationFields({
           }}
           onClear={() => {
             if (suggestModalTarget === 'City') {
+              const noParentCityRemains = !stop.cityId;
               onChange({
                 ...stop,
                 customCityName: null,
@@ -727,10 +736,20 @@ export function StopLocationFields({
                 citySuggestionLongitude: null,
                 citySuggestionRequestId: null,
                 citySuggestionSent: false,
-                suggestPublicLocation: Boolean(stop.customDistrictName && !stop.districtSuggestionSent),
-                publicSuggestionLandmark: districtLandmark,
-                publicSuggestionLatitude: districtLat,
-                publicSuggestionLongitude: districtLng,
+                ...(noParentCityRemains
+                  ? {
+                      ...CLEAR_DISTRICT_SUGGESTION_PATCH,
+                      suggestPublicLocation: false,
+                      publicSuggestionLandmark: null,
+                      publicSuggestionLatitude: null,
+                      publicSuggestionLongitude: null,
+                    }
+                  : {
+                      suggestPublicLocation: Boolean(stop.customDistrictName && !stop.districtSuggestionSent),
+                      publicSuggestionLandmark: districtLandmark,
+                      publicSuggestionLatitude: districtLat,
+                      publicSuggestionLongitude: districtLng,
+                    }),
               });
             } else {
               onChange({

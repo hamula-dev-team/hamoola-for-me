@@ -12,6 +12,7 @@ import type {
   SyncLogisticsHubItem,
   SyncRegionItem,
 } from '../types/loads.types.ts';
+import { CLEAR_DISTRICT_SUGGESTION_PATCH } from '../utils/draftMappers.ts';
 
 export interface CatalogCityMatch {
   city: SyncCityItem;
@@ -217,6 +218,17 @@ export function useStopLocationResolver({
           setOutsideWarning(true);
           onChange({
             ...immediate,
+            ...CLEAR_DISTRICT_SUGGESTION_PATCH,
+            ...(immediate.customCityName
+              ? {}
+              : {
+                  publicSuggestionLandmark: null,
+                  publicSuggestionLatitude: null,
+                  publicSuggestionLongitude: null,
+                }),
+            suggestPublicLocation: Boolean(
+              immediate.customCityName && !immediate.citySuggestionSent,
+            ),
             regionId: '',
             cityId: null,
             logisticsHubId: null,
@@ -230,10 +242,29 @@ export function useStopLocationResolver({
           resolved.nearestCity && resolved.nearestCity.distanceKm <= 25
             ? resolved.nearestCity.cityId
             : null;
+        const nextCityId = immediate.customCityName ? null : autoCityId;
+        const parentChanged =
+          resolvedRegionId !== immediate.regionId ||
+          (!immediate.customCityName && nextCityId !== immediate.cityId);
         onChange({
           ...immediate,
           regionId: resolvedRegionId,
-          cityId: immediate.customCityName ? null : autoCityId,
+          cityId: nextCityId,
+          ...(parentChanged
+            ? {
+                ...CLEAR_DISTRICT_SUGGESTION_PATCH,
+                ...(immediate.customCityName
+                  ? {}
+                  : {
+                      publicSuggestionLandmark: null,
+                      publicSuggestionLatitude: null,
+                      publicSuggestionLongitude: null,
+                    }),
+                suggestPublicLocation: Boolean(
+                  immediate.customCityName && !immediate.citySuggestionSent,
+                ),
+              }
+            : {}),
         });
       } catch {
         // Keep manual region fallback available if spatial resolve fails transiently.
@@ -320,10 +351,11 @@ export function useStopLocationResolver({
         citySuggestionSent: false,
         ...(parentChanged
           ? {
-              districtId: null,
-              districtSuggestionRequestId: null,
-              districtSuggestionSent: false,
-              suggestPublicLocation: Boolean(prev.customDistrictName),
+              ...CLEAR_DISTRICT_SUGGESTION_PATCH,
+              publicSuggestionLandmark: null,
+              publicSuggestionLatitude: null,
+              publicSuggestionLongitude: null,
+              suggestPublicLocation: false,
             }
           : {}),
         latitude: city.centerLatitude,
@@ -359,10 +391,11 @@ export function useStopLocationResolver({
         citySuggestionSent: false,
         ...(parentChanged
           ? {
-              districtId: null,
-              districtSuggestionRequestId: null,
-              districtSuggestionSent: false,
-              suggestPublicLocation: Boolean(prev.customDistrictName),
+              ...CLEAR_DISTRICT_SUGGESTION_PATCH,
+              publicSuggestionLandmark: null,
+              publicSuggestionLatitude: null,
+              publicSuggestionLongitude: null,
+              suggestPublicLocation: false,
             }
           : {}),
         latitude: hub.centerLatitude,

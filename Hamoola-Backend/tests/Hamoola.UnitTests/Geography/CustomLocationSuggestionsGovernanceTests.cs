@@ -231,7 +231,9 @@ public sealed class CustomLocationSuggestionsGovernanceTests
             select new { r.RegionId, r.CountryId }).FirstAsync();
 
         var otherCity = await db.Cities.AsNoTracking()
-            .FirstOrDefaultAsync(c => c.RegionId == sampleRegion.RegionId && c.IsOtherOption);
+            .FirstOrDefaultAsync(c => c.RegionId == sampleRegion.RegionId && c.IsActive && c.IsOtherOption)
+            ?? await db.Cities.AsNoTracking()
+                .FirstOrDefaultAsync(c => c.IsActive && c.IsOtherOption);
 
         var uniqueDistrict = $"حي النور_{Guid.NewGuid():N}"[..18];
         var pendingParent = $"مدينة مقترحة_{Guid.NewGuid():N}"[..20];
@@ -243,21 +245,19 @@ public sealed class CustomLocationSuggestionsGovernanceTests
             var ingestion = new CustomLocationSuggestionIngestionService(db, spatial);
 
             // 1. IsOtherOption parentCityId MUST be rejected cleanly instead of hitting DB trigger / dead-letter.
-            if (otherCity is not null)
-            {
-                var badRes = await ingestion.IngestAsync(new CustomLocationSuggestedEvent(
-                    SourceLoadLocationId: Guid.NewGuid(),
-                    CountryId: sampleRegion.CountryId,
-                    ParentRegionId: sampleRegion.RegionId,
-                    ParentCityId: otherCity.CityId,
-                    TargetLevel: "District",
-                    EnteredName: uniqueDistrict,
-                    SampleLatitude: null,
-                    SampleLongitude: null,
-                    OccurredAtUtc: DateTimeOffset.UtcNow));
-                Assert.False(badRes.IsSuccess);
-                Assert.Equal("Administration.Geography.InvalidGovernanceValue", badRes.Error!.Code);
-            }
+            Assert.NotNull(otherCity);
+            var badRes = await ingestion.IngestAsync(new CustomLocationSuggestedEvent(
+                SourceLoadLocationId: Guid.NewGuid(),
+                CountryId: sampleRegion.CountryId,
+                ParentRegionId: otherCity.RegionId,
+                ParentCityId: otherCity.CityId,
+                TargetLevel: "District",
+                EnteredName: uniqueDistrict,
+                SampleLatitude: null,
+                SampleLongitude: null,
+                OccurredAtUtc: DateTimeOffset.UtcNow));
+            Assert.False(badRes.IsSuccess);
+            Assert.Equal("Administration.Geography.InvalidGovernanceValue", badRes.Error!.Code);
 
             // 2. Positive test: District with CityId == null + PendingParentCityName + explicit independent public coords + landmark.
             var res = await ingestion.IngestAsync(new CustomLocationSuggestedEvent(
@@ -370,21 +370,19 @@ public sealed class CustomLocationSuggestionsGovernanceTests
     public async Task Ingest_EnforcesCityRegionCompositeFk_AndSameRequestIdDoesNotInflateOccurrenceCount()
     {
         await using var db = CreateDb();
-        var l2Region = await db.Regions.AsNoTracking()
-            .Where(r => r.IsActive && r.AdminLevel == 2 && r.ParentRegionId.HasValue)
-            .Select(r => new { r.RegionId, r.CountryId, ParentId = r.ParentRegionId!.Value })
-            .FirstOrDefaultAsync();
-        if (l2Region is null)
-        {
-            return;
-        }
-
-        var parentL1City = await db.Cities.AsNoTracking()
-            .FirstOrDefaultAsync(c => c.RegionId == l2Region.ParentId && c.IsActive && !c.IsOtherOption);
-        if (parentL1City is null)
-        {
-            return;
-        }
+        var pair = await (
+            from r in db.Regions.AsNoTracking()
+            join c in db.Cities.AsNoTracking() on r.ParentRegionId equals c.RegionId
+            where r.IsActive && r.AdminLevel == 2 && r.ParentRegionId.HasValue
+                  && c.IsActive && !c.IsOtherOption
+            select new
+            {
+                L2RegionId = r.RegionId,
+                r.CountryId,
+                ParentL1CityId = c.CityId,
+                ParentL1RegionId = c.RegionId
+            }).FirstOrDefaultAsync();
+        Assert.NotNull(pair);
 
         var uniqueDistrict = $"حي تكرار_{Guid.NewGuid():N}"[..18];
         var stableRequestId = Guid.NewGuid();
@@ -397,9 +395,9 @@ public sealed class CustomLocationSuggestionsGovernanceTests
             // 1. Mismatched (L2 region, L1 city) is rejected cleanly before hitting DB composite FK fk_cls_city_region.
             var mismatched = await ingestion.IngestAsync(new CustomLocationSuggestedEvent(
                 SourceLoadLocationId: Guid.NewGuid(),
-                CountryId: l2Region.CountryId,
-                ParentRegionId: l2Region.RegionId,
-                ParentCityId: parentL1City.CityId,
+                CountryId: pair.CountryId,
+                ParentRegionId: pair.L2RegionId,
+                ParentCityId: pair.ParentL1CityId,
                 TargetLevel: "District",
                 EnteredName: uniqueDistrict,
                 SampleLatitude: null,
@@ -411,9 +409,9 @@ public sealed class CustomLocationSuggestionsGovernanceTests
             // 2. Matching (L1 region, L1 city) succeeds and replay of same requestId keeps OccurrenceCount == 1.
             var evt = new CustomLocationSuggestedEvent(
                 SourceLoadLocationId: stableRequestId,
-                CountryId: l2Region.CountryId,
-                ParentRegionId: parentL1City.RegionId,
-                ParentCityId: parentL1City.CityId,
+                CountryId: pair.CountryId,
+                ParentRegionId: pair.ParentL1RegionId,
+                ParentCityId: pair.ParentL1CityId,
                 TargetLevel: "District",
                 EnteredName: uniqueDistrict,
                 SampleLatitude: null,
@@ -543,6 +541,84 @@ public sealed class CustomLocationSuggestionsGovernanceTests
             {
                 await db.Database.ExecuteSqlRawAsync(
                     "UPDATE administration.catalog_versions SET current_version = {0} WHERE catalog_key = 'DISTRICTS'", prevDistrictVersion.Value);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task DirectSubmit_ThenDraftSaveRestore_AndPublishReplay_KeepsOccurrenceCountOne()
+    {
+        await using var db = CreateDb();
+        var city = await (
+            from ci in db.Cities.AsNoTracking()
+            join r in db.Regions.AsNoTracking() on ci.RegionId equals r.RegionId
+            where ci.IsActive && !ci.IsOtherOption && r.IsActive && r.AdminLevel == 1
+            select new { ci.CityId, ci.RegionId, r.CountryId }).FirstOrDefaultAsync();
+        Assert.NotNull(city);
+
+        var uniqueDistrict = $"حي دورة_{Guid.NewGuid():N}"[..18];
+        var stableClientRequestId = Guid.NewGuid();
+        Guid? suggestionId = null;
+
+        try
+        {
+            var spatial = new FakeSpatialQuery();
+            var ingestion = new CustomLocationSuggestionIngestionService(db, spatial);
+            var directEvent = new CustomLocationSuggestedEvent(
+                SourceLoadLocationId: stableClientRequestId,
+                CountryId: city.CountryId,
+                ParentRegionId: city.RegionId,
+                ParentCityId: city.CityId,
+                TargetLevel: "District",
+                EnteredName: uniqueDistrict,
+                SampleLatitude: 15.3712m,
+                SampleLongitude: 44.1988m,
+                OccurredAtUtc: DateTimeOffset.UtcNow,
+                PendingParentCityName: null,
+                SampleLandmark: "قرب دوار الاختبار");
+
+            // 1. Direct submit from modal (Send Now)
+            var directRes = await ingestion.IngestAsync(directEvent);
+            Assert.True(directRes.IsSuccess, directRes.Error?.Code);
+            suggestionId = directRes.Value!.SuggestionId;
+            Assert.Equal(1, directRes.Value.OccurrenceCount);
+            Assert.False(directRes.Value.DeduplicatedExisting);
+
+            // 2. Simulated lost-response retry using the same clientRequestId
+            var retryRes = await ingestion.IngestAsync(directEvent with { OccurredAtUtc = DateTimeOffset.UtcNow.AddSeconds(2) });
+            Assert.True(retryRes.IsSuccess, retryRes.Error?.Code);
+            Assert.Equal(suggestionId.Value, retryRes.Value!.SuggestionId);
+            Assert.True(retryRes.Value.DeduplicatedExisting);
+            Assert.Equal(1, retryRes.Value.OccurrenceCount);
+
+            // 3. Simulated publish outbox dispatch after draft save/restore (even if sent flag was false after lost response)
+            var publishEvent = directEvent with { OccurredAtUtc = DateTimeOffset.UtcNow.AddSeconds(5) };
+            var publishRes = await ingestion.IngestAsync(publishEvent);
+            Assert.True(publishRes.IsSuccess, publishRes.Error?.Code);
+            Assert.Equal(suggestionId.Value, publishRes.Value!.SuggestionId);
+            Assert.True(publishRes.Value.DeduplicatedExisting);
+            Assert.Equal(1, publishRes.Value.OccurrenceCount);
+
+            // 4. Simulated republish replay with same logical requestId
+            var republishRes = await ingestion.IngestAsync(directEvent with { OccurredAtUtc = DateTimeOffset.UtcNow.AddSeconds(10) });
+            Assert.True(republishRes.IsSuccess, republishRes.Error?.Code);
+            Assert.Equal(suggestionId.Value, republishRes.Value!.SuggestionId);
+            Assert.True(republishRes.Value.DeduplicatedExisting);
+            Assert.Equal(1, republishRes.Value.OccurrenceCount);
+
+            // Assert persisted state & single source entry
+            var persisted = await db.CustomLocationSuggestions.AsNoTracking()
+                .FirstAsync(s => s.SuggestionId == suggestionId.Value);
+            Assert.Equal(1, persisted.OccurrenceCount);
+        }
+        finally
+        {
+            if (suggestionId.HasValue)
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM administration.custom_location_suggestion_sources WHERE suggestion_id = {0}", suggestionId.Value);
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM administration.custom_location_suggestions WHERE suggestion_id = {0}", suggestionId.Value);
             }
         }
     }

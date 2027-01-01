@@ -16,6 +16,7 @@ import {
 } from '../utils/draftFormatting.ts';
 import {
   buildSuggestionScopeKey,
+  clearDependentDistrictSuggestion,
   createDefaultLoadItem,
   createEmptyDraftPayload,
   payloadFromLoadDetail,
@@ -525,5 +526,75 @@ describe('ShipperWeb Core Drafts & IndexedDB Contracts', () => {
     expect(cityAScope).not.toBe(cityBScope);
     expect(pendingCityXScope).not.toBe(pendingCityYScope);
     expect(cityAScope).not.toBe(pendingCityXScope);
+  });
+
+  it('clears stale district suggestion fields and legacy coords on parent city change without clobbering unrelated stop data', () => {
+    const base = createEmptyDraftPayload('YER', null).locations[0];
+    const withDistrict = {
+      ...base,
+      regionId: 'reg-sanaa',
+      cityId: 'city-sanaa',
+      districtId: 'dist-old',
+      facilityName: 'مستودع التاجر',
+      latitude: 15.3694,
+      longitude: 44.191,
+      customDistrictName: 'حي النور القديم',
+      districtSuggestionLandmark: 'قرب الجولة القديمة',
+      districtSuggestionLatitude: 15.371,
+      districtSuggestionLongitude: 44.195,
+      districtSuggestionRequestId: '44444444-4444-4444-8444-444444444444',
+      districtSuggestionSent: true,
+      publicSuggestionLandmark: 'معلم قديم',
+      publicSuggestionLatitude: 15.371,
+      publicSuggestionLongitude: 44.195,
+      suggestPublicLocation: true,
+    };
+
+    const clearedNoPendingCity = clearDependentDistrictSuggestion(withDistrict, false);
+    expect(clearedNoPendingCity).toMatchObject({
+      regionId: 'reg-sanaa',
+      cityId: 'city-sanaa',
+      facilityName: 'مستودع التاجر',
+      latitude: 15.3694,
+      longitude: 44.191,
+      districtId: null,
+      customDistrictName: null,
+      districtSuggestionLandmark: null,
+      districtSuggestionLatitude: null,
+      districtSuggestionLongitude: null,
+      districtSuggestionRequestId: null,
+      districtSuggestionSent: false,
+      publicSuggestionLandmark: null,
+      publicSuggestionLatitude: null,
+      publicSuggestionLongitude: null,
+      suggestPublicLocation: false,
+    });
+
+    const clearedWithPendingCity = clearDependentDistrictSuggestion(
+      {
+        ...withDistrict,
+        cityId: null,
+        customCityName: 'مدينة مقترحة جديدة',
+        citySuggestionLandmark: 'معلم المدينة',
+        citySuggestionLatitude: 15.5,
+        citySuggestionLongitude: 44.5,
+        citySuggestionSent: false,
+      },
+      true,
+    );
+    expect(clearedWithPendingCity).toMatchObject({
+      customCityName: 'مدينة مقترحة جديدة',
+      citySuggestionLandmark: 'معلم المدينة',
+      citySuggestionLatitude: 15.5,
+      citySuggestionLongitude: 44.5,
+      districtId: null,
+      customDistrictName: null,
+      districtSuggestionLandmark: null,
+      districtSuggestionLatitude: null,
+      districtSuggestionLongitude: null,
+      districtSuggestionRequestId: null,
+      districtSuggestionSent: false,
+      suggestPublicLocation: true,
+    });
   });
 });

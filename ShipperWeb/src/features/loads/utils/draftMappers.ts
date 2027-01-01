@@ -111,6 +111,34 @@ export function createEmptyDraftPayload(
   };
 }
 
+export const CLEAR_DISTRICT_SUGGESTION_PATCH = {
+  districtId: null,
+  customDistrictName: null,
+  districtSuggestionLandmark: null,
+  districtSuggestionLatitude: null,
+  districtSuggestionLongitude: null,
+  districtSuggestionRequestId: null,
+  districtSuggestionSent: false,
+} as const;
+
+export function clearDependentDistrictSuggestion(
+  stop: LocalDraftStopPayload,
+  nextHasPendingCity: boolean,
+): LocalDraftStopPayload {
+  return {
+    ...stop,
+    ...CLEAR_DISTRICT_SUGGESTION_PATCH,
+    ...(nextHasPendingCity
+      ? {}
+      : {
+          publicSuggestionLandmark: null,
+          publicSuggestionLatitude: null,
+          publicSuggestionLongitude: null,
+        }),
+    suggestPublicLocation: nextHasPendingCity,
+  };
+}
+
 export function normalizeSuggestionScopeName(value: string | null | undefined): string {
   return (value ?? '').trim().toLowerCase();
 }
