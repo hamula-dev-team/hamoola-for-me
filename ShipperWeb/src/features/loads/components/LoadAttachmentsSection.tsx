@@ -32,7 +32,7 @@ export interface LoadAttachmentsSectionProps {
     file: File,
     documentTypeId?: string | null,
     customDocumentTypeName?: string | null,
-  ) => Promise<void>;
+  ) => Promise<boolean | void>;
   onUpdateCustomDocName?: (
     attachmentId: string,
     customDocumentTypeName: string,
@@ -64,6 +64,10 @@ function isPdfAttachment(att: LoadAttachmentDto): boolean {
   return /\.pdf$/i.test(att.originalFileName);
 }
 
+function isAttachmentPreviewBlocked(att: LoadAttachmentDto): boolean {
+  return att.scanStatus === 'Quarantined' || att.scanStatus === 'Pending';
+}
+
 export function LoadAttachmentsSection({
   attachments,
   documentTypes,
@@ -93,10 +97,10 @@ export function LoadAttachmentsSection({
   const [editingDocName, setEditingDocName] = useState<string>('');
   const [thumbs, setThumbs] = useState<Record<string, ThumbState>>({});
 
-  // In-screen Lightbox State
+  // In-screen Lightbox State (keyed by attachmentId to stay immune to filtering/status flips)
   const [lightboxState, setLightboxState] = useState<{
     group: 'photos' | 'docs';
-    index: number;
+    attachmentId: string;
   } | null>(null);
   const [previewBlob, setPreviewBlob] = useState<{
     id: string;
@@ -114,17 +118,25 @@ export function LoadAttachmentsSection({
     () => attachments.filter((a) => a.attachmentCategory === 'SupportingDocument'),
     [attachments],
   );
+  const previewablePhotos = useMemo(
+    () => photos.filter((a) => !isAttachmentPreviewBlocked(a)),
+    [photos],
+  );
+  const previewableDocs = useMemo(
+    () => docs.filter((a) => !isAttachmentPreviewBlocked(a)),
+    [docs],
+  );
 
-  const photoKey = photos.map((p) => p.attachmentId).join('|');
+  const photoKey = photos.map((p) => `${p.attachmentId}:${p.scanStatus}`).join('|');
   const docImageKey = docs
     .filter((d) => isImageAttachment(d))
-    .map((d) => d.attachmentId)
+    .map((d) => `${d.attachmentId}:${d.scanStatus}`)
     .join('|');
 
   // Auto-load authenticated Blob thumbnails for clean images only & revoke safely on unmount.
   useEffect(() => {
     const imageTargets = [...photos, ...docs.filter((d) => isImageAttachment(d))]
-      .filter((att) => att.scanStatus !== 'Quarantined' && att.scanStatus !== 'Pending');
+      .filter((att) => !isAttachmentPreviewBlocked(att));
     if (imageTargets.length === 0) return;
 
     let cancelled = false;
@@ -178,10 +190,23 @@ export function LoadAttachmentsSection({
     return att.customDocumentTypeName ? `${base} — ${att.customDocumentTypeName}` : base;
   };
 
+  const activePreviewableList = useMemo(() => {
+    if (!lightboxState) return [];
+    return lightboxState.group === 'photos' ? previewablePhotos : previewableDocs;
+  }, [lightboxState, previewableDocs, previewablePhotos]);
+
+  const activeLightboxIndex = useMemo(() => {
+    if (!lightboxState) return null;
+    const idx = activePreviewableList.findIndex((a) => a.attachmentId === lightboxState.attachmentId);
+    return idx >= 0 ? idx : null;
+  }, [activePreviewableList, lightboxState]);
+
+  const activeAttachment =
+    activeLightboxIndex !== null ? activePreviewableList[activeLightboxIndex] ?? null : null;
+
   const lightboxItems: LightboxItem[] = useMemo(() => {
     if (!lightboxState) return [];
-    const list = lightboxState.group === 'photos' ? photos : docs;
-    return list.map((att) => ({
+    return activePreviewableList.map((att) => ({
       id: att.attachmentId,
       fileName: att.originalFileName,
       mimeType: att.mimeType,
@@ -194,7 +219,7 @@ export function LoadAttachmentsSection({
       isPdf: isPdfAttachment(att),
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lightboxState, photos, docs, documentTypes, lang]);
+  }, [activePreviewableList, lightboxState, documentTypes, lang]);
 
   const closeLightbox = () => {
     setPreviewBlob((prev) => {
@@ -204,25 +229,33 @@ export function LoadAttachmentsSection({
     setLightboxState(null);
   };
 
+  // Close lightbox immediately if the active item disappears or becomes blocked (Quarantined/Pending).
+  useEffect(() => {
+    if (lightboxState !== null && !activeAttachment) {
+      setPreviewBlob((prev) => {
+        if (prev?.isTransient && prev.url) URL.revokeObjectURL(prev.url);
+        return null;
+      });
+      setLightboxState(null);
+    }
+  }, [activeAttachment, lightboxState]);
+
   // Fetch active lightbox item blob (reuses cached thumbnail URL when available).
   useEffect(() => {
-    if (!lightboxState) return;
-    const list = lightboxState.group === 'photos' ? photos : docs;
-    const att = list[lightboxState.index];
-    if (!att) return;
+    if (!activeAttachment || isAttachmentPreviewBlocked(activeAttachment)) return;
 
-    const cached = thumbs[att.attachmentId];
-    if (cached?.url && isImageAttachment(att)) {
+    const cached = thumbs[activeAttachment.attachmentId];
+    if (cached?.url && isImageAttachment(activeAttachment)) {
       return;
     }
 
     let cancelled = false;
-    fetchShipperBlob(att.contentUrl, { actorUserId, ownerAccountId, profileType })
+    fetchShipperBlob(activeAttachment.contentUrl, { actorUserId, ownerAccountId, profileType })
       .then((blob) => {
         if (cancelled) return;
         const objUrl = URL.createObjectURL(blob);
         setPreviewBlob({
-          id: att.attachmentId,
+          id: activeAttachment.attachmentId,
           url: objUrl,
           loading: false,
           error: false,
@@ -232,7 +265,7 @@ export function LoadAttachmentsSection({
       .catch(() => {
         if (cancelled) return;
         setPreviewBlob({
-          id: att.attachmentId,
+          id: activeAttachment.attachmentId,
           url: null,
           loading: false,
           error: true,
@@ -243,11 +276,8 @@ export function LoadAttachmentsSection({
     return () => {
       cancelled = true;
     };
-  }, [actorUserId, docs, lightboxState, ownerAccountId, photos, profileType, thumbs]);
+  }, [activeAttachment, actorUserId, ownerAccountId, profileType, thumbs]);
 
-  const activeAttachment = lightboxState
-    ? (lightboxState.group === 'photos' ? photos : docs)[lightboxState.index] ?? null
-    : null;
   const activeCachedThumb = activeAttachment ? thumbs[activeAttachment.attachmentId] : null;
   const effectiveLightboxUrl =
     activeAttachment && activeCachedThumb?.url && isImageAttachment(activeAttachment)
@@ -287,13 +317,13 @@ export function LoadAttachmentsSection({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !effectiveDocTypeId || !onUpload) return;
-    await onUpload(
+    const ok = await onUpload(
       'SupportingDocument',
       file,
       effectiveDocTypeId,
       requiresCustomDocName ? customDocName.trim() : null,
     );
-    if (requiresCustomDocName) setCustomDocName('');
+    if (ok === true && requiresCustomDocName) setCustomDocName('');
   };
 
   return (
@@ -367,10 +397,14 @@ export function LoadAttachmentsSection({
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {photos.map((photo, index) => {
+            {photos.map((photo) => {
               const entry = thumbs[photo.attachmentId];
               const isGhs = /ghs|label|pictogram/i.test(photo.originalFileName);
-              const isPreviewBlocked = photo.scanStatus === 'Quarantined' || photo.scanStatus === 'Pending';
+              const isPreviewBlocked = isAttachmentPreviewBlocked(photo);
+              const blockedStatusLabel =
+                photo.scanStatus === 'Quarantined'
+                  ? t('loads:editor.attachments.quarantinedBadge')
+                  : t('loads:editor.attachments.pendingScanBadge');
               return (
                 <article
                   key={photo.attachmentId}
@@ -379,18 +413,14 @@ export function LoadAttachmentsSection({
                   {isPreviewBlocked ? (
                     <div
                       className="relative flex aspect-[16/10] w-full flex-col items-center justify-center gap-1.5 bg-canvas text-ink-muted"
-                      aria-label={t('loads:editor.attachments.quarantinedBadge')}
+                      aria-label={blockedStatusLabel}
                     >
                       <AppIcon
                         name={photo.scanStatus === 'Quarantined' ? 'alertTriangle' : 'clock'}
                         size="md"
                         className={photo.scanStatus === 'Quarantined' ? 'text-danger-strong' : 'text-warning-strong'}
                       />
-                      <span className="text-[11px] font-bold">
-                        {photo.scanStatus === 'Quarantined'
-                          ? t('loads:editor.attachments.quarantinedBadge')
-                          : (lang === 'en' ? 'Scan pending' : 'بانتظار الفحص')}
-                      </span>
+                      <span className="text-[11px] font-bold">{blockedStatusLabel}</span>
                       <span
                         dir="ltr"
                         className="absolute start-2 top-2 rounded-full border border-line bg-surface/92 px-2 py-0.5 text-[10.5px] font-extrabold text-ink shadow-xs tabular-nums"
@@ -401,7 +431,7 @@ export function LoadAttachmentsSection({
                   ) : (
                     <button
                       type="button"
-                      onClick={() => setLightboxState({ group: 'photos', index })}
+                      onClick={() => setLightboxState({ group: 'photos', attachmentId: photo.attachmentId })}
                       className="group relative flex aspect-[16/10] w-full cursor-pointer items-center justify-center overflow-hidden bg-canvas"
                       aria-label={`${t('loads:editor.attachments.previewBtn')}: ${photo.originalFileName}`}
                     >
@@ -447,10 +477,10 @@ export function LoadAttachmentsSection({
                       </p>
                     </div>
                     <div className="flex items-center justify-between gap-2 border-t border-line-subtle pt-2">
-                      {photo.scanStatus !== 'Quarantined' && photo.scanStatus !== 'Pending' ? (
+                      {!isPreviewBlocked ? (
                         <button
                           type="button"
-                          onClick={() => setLightboxState({ group: 'photos', index })}
+                          onClick={() => setLightboxState({ group: 'photos', attachmentId: photo.attachmentId })}
                           className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-line bg-surface px-2.5 py-1 text-[11.5px] font-bold text-ink-secondary hover:border-primary hover:text-primary-text"
                         >
                           <AppIcon name="eye" size="xs" />
@@ -458,13 +488,19 @@ export function LoadAttachmentsSection({
                         </button>
                       ) : (
                         <span className="text-[11px] font-semibold text-ink-muted">
-                          {lang === 'en' ? 'Preview unavailable' : 'المعاينة غير متاحة'}
+                          {t('loads:editor.attachments.previewUnavailable')}
                         </span>
                       )}
                       {photo.scanStatus === 'Quarantined' && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-subtle px-2 py-0.5 text-[10.5px] font-bold text-danger-strong">
                           <AppIcon name="alertTriangle" size="xs" />
                           <span>{t('loads:editor.attachments.quarantinedBadge')}</span>
+                        </span>
+                      )}
+                      {photo.scanStatus === 'Pending' && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-notice-soft px-2 py-0.5 text-[10.5px] font-bold text-warning-strong">
+                          <AppIcon name="clock" size="xs" />
+                          <span>{t('loads:editor.attachments.pendingScanBadge')}</span>
                         </span>
                       )}
                       {photo.legalHoldActive && (
@@ -727,10 +763,14 @@ export function LoadAttachmentsSection({
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
-            {docs.map((doc, index) => {
+            {docs.map((doc) => {
               const isPdf = isPdfAttachment(doc);
               const entry = thumbs[doc.attachmentId];
-              const isPreviewBlocked = doc.scanStatus === 'Quarantined' || doc.scanStatus === 'Pending';
+              const isPreviewBlocked = isAttachmentPreviewBlocked(doc);
+              const blockedStatusLabel =
+                doc.scanStatus === 'Quarantined'
+                  ? t('loads:editor.attachments.quarantinedBadge')
+                  : t('loads:editor.attachments.pendingScanBadge');
               return (
                 <article
                   key={doc.attachmentId}
@@ -738,7 +778,10 @@ export function LoadAttachmentsSection({
                 >
                   <div className="flex items-start gap-3">
                     {isPreviewBlocked ? (
-                      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-line-subtle bg-surface">
+                      <div
+                        aria-label={blockedStatusLabel}
+                        className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-line-subtle bg-surface"
+                      >
                         <span
                           className={`inline-flex h-10 w-10 items-center justify-center rounded-[10px] ${
                             doc.scanStatus === 'Quarantined'
@@ -755,7 +798,7 @@ export function LoadAttachmentsSection({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setLightboxState({ group: 'docs', index })}
+                        onClick={() => setLightboxState({ group: 'docs', attachmentId: doc.attachmentId })}
                         className="flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[12px] border border-line-subtle bg-surface"
                         aria-label={`${t('loads:editor.attachments.previewBtn')}: ${doc.originalFileName}`}
                       >
@@ -799,6 +842,12 @@ export function LoadAttachmentsSection({
                             {t('loads:editor.attachments.quarantinedBadge')}
                           </span>
                         )}
+                        {doc.scanStatus === 'Pending' && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-notice-soft px-2 py-0.5 text-[10.5px] font-bold text-warning-strong">
+                            <AppIcon name="clock" size="xs" />
+                            {t('loads:editor.attachments.pendingScanBadge')}
+                          </span>
+                        )}
                         <span
                           className={`inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[10.5px] font-bold ${
                             isEscrowFunded ? 'text-success-strong' : 'text-info-strong'
@@ -837,10 +886,10 @@ export function LoadAttachmentsSection({
                   )}
 
                   <div className="flex items-center justify-between gap-2 border-t border-line-subtle pt-2">
-                    {doc.scanStatus !== 'Quarantined' && doc.scanStatus !== 'Pending' ? (
+                    {!isPreviewBlocked ? (
                       <button
                         type="button"
-                        onClick={() => setLightboxState({ group: 'docs', index })}
+                        onClick={() => setLightboxState({ group: 'docs', attachmentId: doc.attachmentId })}
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-line bg-surface px-3 py-1.5 text-[12px] font-bold text-ink hover:border-primary hover:text-primary-text"
                       >
                         <AppIcon name="eye" size="xs" />
@@ -848,7 +897,7 @@ export function LoadAttachmentsSection({
                       </button>
                     ) : (
                       <span className="text-[11px] font-semibold text-ink-muted">
-                        {lang === 'en' ? 'Preview unavailable' : 'المعاينة غير متاحة'}
+                        {t('loads:editor.attachments.previewUnavailable')}
                       </span>
                     )}
                     <div className="flex items-center gap-1">
@@ -892,13 +941,15 @@ export function LoadAttachmentsSection({
 
       <AttachmentLightboxModal
         items={lightboxItems}
-        activeIndex={lightboxState?.index ?? null}
+        activeIndex={activeLightboxIndex}
         blobUrl={effectiveLightboxUrl}
         loading={effectiveLightboxLoading}
         error={effectiveLightboxError}
-        onChangeIndex={(nextIndex) =>
-          setLightboxState((prev) => (prev ? { ...prev, index: nextIndex } : null))
-        }
+        onChangeIndex={(nextIndex) => {
+          const target = activePreviewableList[nextIndex];
+          if (!target) return;
+          setLightboxState((prev) => (prev ? { ...prev, attachmentId: target.attachmentId } : null));
+        }}
         onClose={closeLightbox}
       />
     </div>

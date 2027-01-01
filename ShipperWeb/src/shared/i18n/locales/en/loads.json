@@ -392,6 +392,8 @@
       "releasedToWinnerBadge": "Released to winning carrier",
       "legalHoldBadge": "Legal Hold (Protected)",
       "quarantinedBadge": "Quarantined",
+      "pendingScanBadge": "Scan pending",
+      "previewUnavailable": "Preview unavailable",
       "docFallbackLabel": "Supporting Document",
       "prevItem": "Previous attachment",
       "nextItem": "Next attachment",

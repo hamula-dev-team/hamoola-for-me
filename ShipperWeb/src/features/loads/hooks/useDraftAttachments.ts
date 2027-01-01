@@ -55,11 +55,11 @@ export function useDraftAttachments({
     file: File,
     documentTypeId?: string | null,
     customDocumentTypeName?: string | null,
-  ) => {
+  ): Promise<boolean> => {
     clearError();
     const actor = { actorUserId, ownerAccountId, profileType };
     const target = officialDetail ?? (await ensureSavedOfficial());
-    if (!target) return;
+    if (!target) return false;
 
     setUploadingAttachment(true);
     try {
@@ -83,12 +83,14 @@ export function useDraftAttachments({
         uploaded.loadDraftVersion,
       );
       pushToast('success', t('loads:editor.toasts.uploadedAttachment'));
+      return true;
     } catch (err) {
       const msg =
         err instanceof ShipperApiError
           ? err.message || t(`common:errors.${err.kind}`)
           : t('common:errors.serverError');
       onError(msg, 'cargoPhotos');
+      return false;
     } finally {
       setUploadingAttachment(false);
     }

@@ -395,6 +395,8 @@
       "releasedToWinnerBadge": "مفرج عنها للناقل الفائز",
       "legalHoldBadge": "قفل قانوني (محمي من الحذف)",
       "quarantinedBadge": "معزول أمنياً",
+      "pendingScanBadge": "بانتظار الفحص",
+      "previewUnavailable": "المعاينة غير متاحة",
       "docFallbackLabel": "وثيقة داعمة",
       "prevItem": "المرفق السابق",
       "nextItem": "المرفق التالي",
