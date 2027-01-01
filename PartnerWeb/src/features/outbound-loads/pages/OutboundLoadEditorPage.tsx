@@ -664,6 +664,7 @@ export function OutboundLoadEditorPage() {
                 documentTypes={catalogs.documentTypes ?? []}
                 attachments={attachments}
                 uploading={uploading}
+                limits={catalogs.attachmentLimits}
                 onUpload={handleUploadAttachment}
                 onDelete={handleDeleteAttachment}
               />

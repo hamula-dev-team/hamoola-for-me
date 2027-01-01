@@ -506,7 +506,7 @@ internal sealed class LoadDraftsService(
             .ToListAsync(ct);
         var sourceAttachments = await db.LoadAttachments
             .AsNoTracking()
-            .Where(a => a.LoadId == sourceLoadId && !a.IsDeleted && a.UploadStatus == "Uploaded")
+            .Where(a => a.LoadId == sourceLoadId && !a.IsDeleted && a.UploadStatus == "Uploaded" && a.ScanStatus == "Clean")
             .OrderBy(a => a.AttachmentCategory)
             .ThenBy(a => a.DisplayOrder)
             .ToListAsync(ct);
@@ -1176,7 +1176,18 @@ internal sealed class LoadDraftsService(
             stopsCountOutOfRange: stopGovErr is not null);
         var mergedIssues = new List<string>(readiness.Issues);
         var docEval = await DocumentRequirementRuleEvaluator.EvaluateAsync(
-            geoReader, load, stops, loadItems, activeCategory, attachments, ct);
+            geoReader,
+            load,
+            stops,
+            loadItems,
+            activeCategory,
+            attachments,
+            ct,
+            isCommercialShipper: LoadAttachmentsService.IsCommercialShipperEligible(actor, load.LoadSource));
+        foreach (var blockedRule in docEval.BlockedCommercialOnly)
+        {
+            mergedIssues.Add($"CommercialAccountRequiredForDocument:{blockedRule.DocumentTypeCode}");
+        }
         foreach (var reqRule in docEval.MissingBeforePublish)
         {
             mergedIssues.Add($"MissingRequiredDoc:{reqRule.DocumentTypeCode}");
@@ -1190,9 +1201,7 @@ internal sealed class LoadDraftsService(
     }
 
     private bool IsCommercialShipperEligible() =>
-        actor.IsInRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin, HamoolaActorRoles.FinanceAdmin)
-        || (string.Equals(actor.AccountType, "SHIPPER_BUSINESS", StringComparison.OrdinalIgnoreCase)
-            && string.Equals(actor.VerificationStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase));
+        LoadAttachmentsService.IsCommercialShipperEligible(actor, "ShipperLoad");
 
     private async Task<bool> IsCategoryPhotoRequiredAsync(Guid? cargoCategoryId, CancellationToken ct)
     {

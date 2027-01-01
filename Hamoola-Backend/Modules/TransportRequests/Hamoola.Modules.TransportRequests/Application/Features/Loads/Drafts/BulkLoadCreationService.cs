@@ -103,7 +103,7 @@ internal sealed class BulkLoadCreationService(
 
             sourceAttachments = await db.LoadAttachments
                 .AsNoTracking()
-                .Where(a => a.LoadId == srcLoad.LoadId && !a.IsDeleted && a.UploadStatus == "Uploaded")
+                .Where(a => a.LoadId == srcLoad.LoadId && !a.IsDeleted && a.UploadStatus == "Uploaded" && a.ScanStatus == "Clean")
                 .OrderBy(a => a.AttachmentCategory)
                 .ThenBy(a => a.DisplayOrder)
                 .ToListAsync(ct);

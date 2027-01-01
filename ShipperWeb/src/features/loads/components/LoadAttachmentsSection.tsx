@@ -429,6 +429,12 @@ export function LoadAttachmentsSection({
                         <AppIcon name="eye" size="xs" />
                         <span>{t('loads:editor.attachments.previewBtn')}</span>
                       </button>
+                      {photo.scanStatus === 'Quarantined' && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-subtle px-2 py-0.5 text-[10.5px] font-bold text-danger-strong">
+                          <AppIcon name="alertTriangle" size="xs" />
+                          <span>{t('loads:editor.attachments.quarantinedBadge')}</span>
+                        </span>
+                      )}
                       {photo.legalHoldActive && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-notice-soft px-2 py-0.5 text-[10.5px] font-bold text-warning-strong">
                           <AppIcon name="lock" size="xs" />
@@ -726,6 +732,12 @@ export function LoadAttachmentsSection({
                         <span dir="ltr" className="tabular-nums">
                           {formatFileSize(doc.fileSizeBytes)} · {isPdf ? 'PDF' : doc.mimeType}
                         </span>
+                        {doc.scanStatus === 'Quarantined' && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-subtle px-2 py-0.5 text-[10.5px] font-bold text-danger-strong">
+                            <AppIcon name="alertTriangle" size="xs" />
+                            {t('loads:editor.attachments.quarantinedBadge')}
+                          </span>
+                        )}
                         <span
                           className={`inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[10.5px] font-bold ${
                             isEscrowFunded ? 'text-success-strong' : 'text-info-strong'

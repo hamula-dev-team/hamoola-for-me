@@ -210,9 +210,17 @@ export interface PublicCommissionRateDto {
   providerCommissionRate: number;
 }
 
+export interface PublicGovernanceLimitsDto {
+  maxCargoPhotosPerLoad: number;
+  maxSupportingDocsPerLoad: number;
+  maxCargoPhotoSizeMb: number;
+  maxSupportingDocSizeMb: number;
+}
+
 export interface PublicGovernanceSyncResponse {
   settingsVersion: number;
   commissionRates?: PublicCommissionRateDto[] | null;
+  limits?: PublicGovernanceLimitsDto | null;
 }
 
 export interface CargoCategoryDto {
@@ -285,4 +293,10 @@ export interface PartnerCatalogBundle {
   handling?: HandlingRequirementDto[];
   currencies: CurrencyDto[];
   providerCommissionRate?: number;
+  attachmentLimits?: {
+    maxPhotos: number;
+    maxDocs: number;
+    maxPhotoSizeMb: number;
+    maxDocSizeMb: number;
+  };
 }

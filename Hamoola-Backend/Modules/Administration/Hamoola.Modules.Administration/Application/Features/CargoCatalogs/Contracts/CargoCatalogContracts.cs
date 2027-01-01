@@ -93,7 +93,8 @@ public sealed record CargoItemSuggestionDto(
     string? AppealJustification = null,
     Guid? SafetyReviewId = null,
     string? LastClarificationReply = null,
-    DateTimeOffset? LastClarifiedAtUtc = null);
+    DateTimeOffset? LastClarifiedAtUtc = null,
+    string? InternalAdminNote = null);
 
 /// <summary>Shipper-facing "My Suggestions" item returned strictly to owner/follower accounts.</summary>
 public sealed record MyCargoItemSuggestionDto(
@@ -154,7 +155,8 @@ public sealed record ReviewCargoItemSuggestionRequest(
     Guid? MatchedItemTypeId,
     CargoItemTypeUpsertRequest? NewItemType,
     string? RowVersion,
-    Guid? NewCargoCategoryId = null);
+    Guid? NewCargoCategoryId = null,
+    string? InternalNote = null);
 
 /// <summary>Safety &amp; Dangerous Goods (DG) review queue item DTO.</summary>
 public sealed record SafetyReviewItemDto(

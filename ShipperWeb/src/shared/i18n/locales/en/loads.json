@@ -386,6 +386,7 @@
       "hiddenUntilEscrowBadge": "Hidden until freight escrow",
       "releasedToWinnerBadge": "Released to winning carrier",
       "legalHoldBadge": "Legal Hold (Protected)",
+      "quarantinedBadge": "Quarantined",
       "docFallbackLabel": "Supporting Document",
       "prevItem": "Previous attachment",
       "nextItem": "Next attachment",

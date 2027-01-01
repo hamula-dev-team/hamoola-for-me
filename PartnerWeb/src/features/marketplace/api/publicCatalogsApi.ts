@@ -142,6 +142,12 @@ export async function fetchPartnerCatalogBundle(
         (c) => c.isActive && c.isAllowedForFreight,
       ),
       providerCommissionRate: matchedRate?.providerCommissionRate ?? 0,
+      attachmentLimits: {
+        maxPhotos: governanceRes?.limits?.maxCargoPhotosPerLoad ?? 6,
+        maxDocs: governanceRes?.limits?.maxSupportingDocsPerLoad ?? 5,
+        maxPhotoSizeMb: governanceRes?.limits?.maxCargoPhotoSizeMb ?? 10,
+        maxDocSizeMb: governanceRes?.limits?.maxSupportingDocSizeMb ?? 25,
+      },
     };
 
     cachedCatalogBundle = { data: bundle, fetchedAt: Date.now() };

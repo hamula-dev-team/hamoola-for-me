@@ -44,6 +44,7 @@ export function filterAndSortSuggestions(
         cat?.nameAr ?? '',
         cat?.nameEn ?? '',
         s.adminResolutionNote ?? '',
+        s.internalAdminNote ?? '',
         s.lastClarificationReply ?? '',
       ]
         .join(' ')

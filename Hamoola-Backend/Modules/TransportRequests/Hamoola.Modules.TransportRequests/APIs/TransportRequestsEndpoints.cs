@@ -368,6 +368,7 @@ internal static class TransportRequestsEndpoints
         group.MapGet("/{loadId:guid}/attachments/{attachmentId:guid}/content", async (
             Guid loadId,
             Guid attachmentId,
+            bool? download,
             LoadAttachmentsService svc,
             HttpContext http,
             IStringLocalizer<TransportRequestsResource> loc,
@@ -380,6 +381,19 @@ internal static class TransportRequestsEndpoints
                 return EndpointResultMapper.ToOk(Result<bool>.Failure(res.Error!), http, loc, shared);
             }
             var content = res.Value!;
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            http.Response.Headers["Cache-Control"] = "private, no-store";
+            var disposition = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue(
+                download == true ? "attachment" : "inline");
+            try
+            {
+                disposition.SetHttpFileName(content.FileName);
+            }
+            catch (FormatException)
+            {
+                disposition.SetHttpFileName("attachment");
+            }
+            http.Response.Headers.ContentDisposition = disposition.ToString();
             return Results.Stream(content.Stream, content.MimeType, enableRangeProcessing: true);
         })
         .WithName("GetLoadAttachmentContent")

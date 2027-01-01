@@ -297,9 +297,11 @@ export function MyCargoSuggestionsPage() {
                       />
                     </div>
 
-                    <p className="line-clamp-1 text-[12.5px] font-medium text-ink-secondary">
-                      {s.shortDescription || t('loads:mySuggestions.noDescription')}
-                    </p>
+                    {!s.isFollower && (
+                      <p className="line-clamp-1 text-[12.5px] font-medium text-ink-secondary">
+                        {s.shortDescription || t('loads:mySuggestions.noDescription')}
+                      </p>
+                    )}
 
                     <div className="flex min-h-[22px] flex-wrap items-center gap-1.5">
                       {matchedName && (
@@ -404,18 +406,20 @@ export function MyCargoSuggestionsPage() {
                 {t('loads:mySuggestions.timelineHeading')}
               </h3>
               <ol className="relative space-y-4 border-s border-line ps-5">
-                <li className="relative">
-                  <span className="absolute -start-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-ink-faint" />
-                  <div className="flex flex-wrap items-center gap-2 text-[11.5px] font-bold text-ink-muted">
-                    <span>{t('loads:mySuggestions.originalDescriptionLabel')}</span>
-                    <span dir="ltr" className="font-semibold text-ink-faint tabular-nums">
-                      {formatDate(selected.firstSeenAtUtc)}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-[13px] font-medium text-ink">
-                    {selected.shortDescription || t('loads:mySuggestions.noDescription')}
-                  </p>
-                </li>
+                {!selected.isFollower && (
+                  <li className="relative">
+                    <span className="absolute -start-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-ink-faint" />
+                    <div className="flex flex-wrap items-center gap-2 text-[11.5px] font-bold text-ink-muted">
+                      <span>{t('loads:mySuggestions.originalDescriptionLabel')}</span>
+                      <span dir="ltr" className="font-semibold text-ink-faint tabular-nums">
+                        {formatDate(selected.firstSeenAtUtc)}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[13px] font-medium text-ink">
+                      {selected.shortDescription || t('loads:mySuggestions.noDescription')}
+                    </p>
+                  </li>
+                )}
 
                 {selected.adminResolutionNote && (
                   <li className="relative">

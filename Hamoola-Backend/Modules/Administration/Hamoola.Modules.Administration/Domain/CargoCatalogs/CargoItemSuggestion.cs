@@ -28,6 +28,7 @@ public sealed class CargoItemSuggestion
     public string Status { get; private set; } = StatusPending;
     public Guid? MatchedItemTypeId { get; private set; }
     public string? AdminResolutionNote { get; private set; }
+    public string? InternalAdminNote { get; private set; }
     public Guid? ReviewedByStaffId { get; private set; }
     public DateTimeOffset? ReviewedAtUtc { get; private set; }
     public DateTimeOffset? LastRejectedAtUtc { get; private set; }
@@ -96,11 +97,20 @@ public sealed class CargoItemSuggestion
         Guid? matchedItemTypeId,
         string? adminNote,
         Guid staffId,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        string? internalAdminNote = null,
+        bool preserveUserNoteWhenNull = false)
     {
         Status = nextStatus;
         MatchedItemTypeId = matchedItemTypeId;
-        AdminResolutionNote = string.IsNullOrWhiteSpace(adminNote) ? null : adminNote.Trim();
+        if (!preserveUserNoteWhenNull || !string.IsNullOrWhiteSpace(adminNote))
+        {
+            AdminResolutionNote = string.IsNullOrWhiteSpace(adminNote) ? null : adminNote.Trim();
+        }
+        if (internalAdminNote is not null)
+        {
+            InternalAdminNote = string.IsNullOrWhiteSpace(internalAdminNote) ? null : internalAdminNote.Trim();
+        }
         ReviewedByStaffId = staffId;
         ReviewedAtUtc = nowUtc;
         if (string.Equals(nextStatus, StatusRejected, StringComparison.Ordinal))
@@ -133,14 +143,19 @@ public sealed class CargoItemSuggestion
 
     public void ReassignCategory(
         Guid newCargoCategoryId,
-        string? adminNote,
+        string? internalAdminNote,
         Guid staffId,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        string? userFacingNote = null)
     {
         CargoCategoryId = newCargoCategoryId;
-        if (!string.IsNullOrWhiteSpace(adminNote))
+        if (!string.IsNullOrWhiteSpace(internalAdminNote))
         {
-            AdminResolutionNote = adminNote.Trim();
+            InternalAdminNote = internalAdminNote.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(userFacingNote))
+        {
+            AdminResolutionNote = userFacingNote.Trim();
         }
         ReviewedByStaffId = staffId;
         ReviewedAtUtc = nowUtc;

@@ -160,6 +160,21 @@ describe('cargoSuggestionsFilter and catalog terminology', () => {
         (s) => s.suggestionId,
       ),
     ).toEqual(['s-pending-low']);
+
+    const withInternal = [
+      ...list,
+      {
+        ...list[0],
+        suggestionId: 's-internal',
+        proposedName: 'صنف تجريبي',
+        internalAdminNote: 'مراجعة جمركية داخلية خاصة',
+      },
+    ];
+    expect(
+      filterAndSortSuggestions(withInternal, CATEGORIES, 'all', 'جمركية داخلية').map(
+        (s) => s.suggestionId,
+      ),
+    ).toEqual(['s-internal']);
   });
 
   it('keeps AR and EN tab, KPI, and suggestion terminology unified', () => {

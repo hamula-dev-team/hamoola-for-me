@@ -39,6 +39,7 @@ export function evaluateDocumentSuggestions(params: {
   selectedBody: BodyTypeItem | null;
   selectedTrailer: TrailerTypeItem | null;
   attachedDocumentTypeIds: Set<string>;
+  isCommercial?: boolean;
 }): EvaluatedDocumentSuggestion[] {
   const {
     rules,
@@ -50,6 +51,7 @@ export function evaluateDocumentSuggestions(params: {
     selectedBody,
     selectedTrailer,
     attachedDocumentTypeIds,
+    isCommercial = true,
   } = params;
 
   if (!rules.length) return [];
@@ -101,6 +103,12 @@ export function evaluateDocumentSuggestions(params: {
     if (!triggered) continue;
 
     const dt = docTypeMap.get(rule.documentTypeId);
+    if (!isCommercial && (!dt || dt.visibleToIndividualShipper === false)) {
+      if (rule.requirementStage !== 'RequiredBeforePublish') {
+        continue;
+      }
+    }
+
     const candidate: EvaluatedDocumentSuggestion = {
       ruleId: rule.ruleId,
       documentTypeId: rule.documentTypeId,

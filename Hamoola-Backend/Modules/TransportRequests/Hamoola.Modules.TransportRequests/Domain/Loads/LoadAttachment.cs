@@ -132,6 +132,12 @@ public sealed class LoadAttachment
 
     public Result Quarantine(Guid adminUserId, string reason, DateTimeOffset nowUtc)
     {
+        if (LegalHoldActive)
+        {
+            return Result.Failure(
+                new DomainError("TransportRequests.Loads.AttachmentUnderLegalHold", ErrorKind.Conflict));
+        }
+
         if (ScanStatus == "Quarantined")
         {
             return Result.Failure(

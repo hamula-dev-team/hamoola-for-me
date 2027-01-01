@@ -4,6 +4,7 @@ using Hamoola.BuildingBlocks.Governance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.BuildingBlocks.Results;
+using Hamoola.BuildingBlocks.Storage;
 using Hamoola.Modules.TransportRequests.Application.Abstractions;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
 using Hamoola.Modules.TransportRequests.Domain.Loads;
@@ -38,6 +39,13 @@ internal sealed class LoadAttachmentsService(
 {
     private const long HardMaxPhotoBytes = 10_485_760;
     private const long HardMaxDocBytes = 26_214_400;
+
+    internal static bool IsCommercialShipperEligible(ICurrentActorContext actor, string loadSource) =>
+        actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin, HamoolaActorRoles.FinanceAdmin)
+        || string.Equals(loadSource, "Outbound", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(actor.AccountType, "TRANSPORT_PARTNER", StringComparison.OrdinalIgnoreCase)
+        || (string.Equals(actor.AccountType, "SHIPPER_BUSINESS", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(actor.VerificationStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase));
 
     public async Task<Result<IReadOnlyList<LoadAttachmentDto>>> ListAsync(Guid loadId, CancellationToken ct)
     {
@@ -179,6 +187,12 @@ internal sealed class LoadAttachmentsService(
                     new DomainError("TransportRequests.Loads.DocumentTypeNotActive", ErrorKind.Unprocessable));
             }
 
+            if (!docType.VisibleToIndividualShipper && !IsCommercialShipperEligible(actor, load.LoadSource))
+            {
+                return Result<LoadAttachmentDto>.Failure(
+                    new DomainError("TransportRequests.Loads.DocumentTypeCommercialOnly", ErrorKind.Forbidden));
+            }
+
             docTypeId = docType.DocumentTypeId;
             if (docType.RequiresCustomDescription)
             {
@@ -196,7 +210,12 @@ internal sealed class LoadAttachmentsService(
                 new DomainError("TransportRequests.Loads.DocumentTypeForbiddenForPhoto", ErrorKind.Validation));
         }
 
-        var hashHex = Convert.ToHexStringLower(SHA256.HashData(command.Content));
+        var format = formatRes.Value!;
+        var payloadBytes = format.MimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+            ? ImageMetadataStripper.StripLossless(command.Content, format.MimeType).ToArray()
+            : command.Content;
+
+        var hashHex = Convert.ToHexStringLower(SHA256.HashData(payloadBytes));
         if (existingActive.Any(a => string.Equals(a.FileHashSha256, hashHex, StringComparison.OrdinalIgnoreCase)))
         {
             return Result<LoadAttachmentDto>.Failure(
@@ -205,9 +224,8 @@ internal sealed class LoadAttachmentsService(
 
         var nextOrder = sameCategory.Count > 0 ? sameCategory.Max(a => a.DisplayOrder) + 1 : 1;
         var attachmentId = Guid.CreateVersion7();
-        var format = formatRes.Value!;
 
-        var stored = await storage.SaveAsync(loadId, attachmentId, format.FileExtension, command.Content, ct);
+        var stored = await storage.SaveAsync(loadId, attachmentId, format.FileExtension, payloadBytes, ct);
         var nowUtc = timeProvider.GetUtcNow();
 
         var entity = LoadAttachment.CreateUploadedClean(

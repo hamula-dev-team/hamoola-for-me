@@ -14,6 +14,12 @@ export interface OutboundStepAttachmentsProps {
   documentTypes: DocumentTypeDto[];
   attachments: OutboundAttachmentDto[];
   uploading: boolean;
+  limits?: {
+    maxPhotos: number;
+    maxDocs: number;
+    maxPhotoSizeMb?: number;
+    maxDocSizeMb?: number;
+  };
   onUpload: (
     file: File,
     category: 'CargoPhoto' | 'SupportingDocument',
@@ -76,10 +82,13 @@ export function OutboundStepAttachments({
   documentTypes,
   attachments,
   uploading,
+  limits,
   onUpload,
   onDelete,
 }: OutboundStepAttachmentsProps) {
   const { t } = useTranslation('outboundLoads');
+  const maxPhotos = limits?.maxPhotos ?? 6;
+  const maxDocs = limits?.maxDocs ?? 5;
   const [selectedDocType, setSelectedDocType] = useState<string>(
     documentTypes[0]?.documentTypeId ?? '',
   );
@@ -126,7 +135,7 @@ export function OutboundStepAttachments({
       <section className="partner-surface-card space-y-4 rounded-[16px] p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-[14.5px] font-extrabold text-ink">
-            {t('editor.photosTitle')} ({photos.length}/6)
+            {t('editor.photosTitle')} ({photos.length}/{maxPhotos})
           </h3>
           <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[12.5px] font-bold text-on-accent hover:bg-primary-hover">
             <AppIcon name="plus" size="xs" />
@@ -136,7 +145,7 @@ export function OutboundStepAttachments({
               name="cargoPhoto"
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              disabled={uploading || photos.length >= 6}
+              disabled={uploading || photos.length >= maxPhotos}
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -186,7 +195,7 @@ export function OutboundStepAttachments({
       <section className="partner-surface-card space-y-4 rounded-[16px] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-[14.5px] font-extrabold text-ink">
-            {t('editor.docsTitle')} ({docs.length}/5)
+            {t('editor.docsTitle')} ({docs.length}/{maxDocs})
           </h3>
           <div className="flex flex-wrap items-center gap-2">
             {documentTypes.length > 0 && (
@@ -212,8 +221,8 @@ export function OutboundStepAttachments({
                 id="outbound-upload-doc"
                 name="supportingDocument"
                 type="file"
-                accept="application/pdf,image/jpeg,image/png,image/webp"
-                disabled={uploading || docs.length >= 5}
+                accept="application/pdf,image/jpeg,image/png"
+                disabled={uploading || docs.length >= maxDocs}
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];

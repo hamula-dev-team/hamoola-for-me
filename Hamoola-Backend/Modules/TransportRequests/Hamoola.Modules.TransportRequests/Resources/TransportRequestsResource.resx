@@ -183,6 +183,9 @@
   <data name="TransportRequests.Loads.DocumentTypeNotActive" xml:space="preserve">
     <value>The selected document type is invalid or no longer active.</value>
   </data>
+  <data name="TransportRequests.Loads.DocumentTypeCommercialOnly" xml:space="preserve">
+    <value>This document type is restricted to verified commercial accounts.</value>
+  </data>
   <data name="TransportRequests.Loads.CustomDocumentTypeNameRequired" xml:space="preserve">
     <value>A custom document name is required when selecting Other Document.</value>
   </data>
@@ -217,7 +220,7 @@
     <value>This load cannot be republished in its current status.</value>
   </data>
   <data name="TransportRequests.Loads.AttachmentUnderLegalHold" xml:space="preserve">
-    <value>This attachment is under Legal Hold for dispute evidence preservation and cannot be deleted.</value>
+    <value>This attachment is under Legal Hold for dispute evidence preservation and cannot be deleted or quarantined.</value>
   </data>
   <data name="TransportRequests.Loads.BulkIdempotencyRequired" xml:space="preserve">
     <value>An idempotency key is required to safely create a bulk load batch.</value>

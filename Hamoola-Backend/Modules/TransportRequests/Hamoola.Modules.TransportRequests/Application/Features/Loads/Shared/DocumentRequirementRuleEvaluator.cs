@@ -11,7 +11,12 @@ internal static class DocumentRequirementRuleEvaluator
 {
     public sealed record EvaluatedDocumentRequirements(
         IReadOnlyList<CatalogDocumentRequirementRuleSummary> MissingBeforePublish,
-        IReadOnlyList<CatalogDocumentRequirementRuleSummary> MissingBeforeDispatch);
+        IReadOnlyList<CatalogDocumentRequirementRuleSummary> MissingBeforeDispatch,
+        IReadOnlyList<CatalogDocumentRequirementRuleSummary>? BlockedCommercialOnlyBeforePublish = null)
+    {
+        public IReadOnlyList<CatalogDocumentRequirementRuleSummary> BlockedCommercialOnly { get; } =
+            BlockedCommercialOnlyBeforePublish ?? [];
+    }
 
     public static async Task<EvaluatedDocumentRequirements> EvaluateAsync(
         IGeographyReferenceReader geoReader,
@@ -20,12 +25,13 @@ internal static class DocumentRequirementRuleEvaluator
         IReadOnlyList<LoadItem> items,
         CatalogCargoCategorySummary? cargoCategory,
         IReadOnlyList<LoadAttachment> attachments,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool isCommercialShipper = true)
     {
         var rules = await geoReader.GetActiveDocumentRequirementRulesAsync(ct);
         if (rules.Count == 0)
         {
-            return new EvaluatedDocumentRequirements([], []);
+            return new EvaluatedDocumentRequirements([], [], []);
         }
 
         var isHazardous = cargoCategory?.IsRestrictedOrHazardous ?? false;
@@ -67,6 +73,7 @@ internal static class DocumentRequirementRuleEvaluator
 
         var missingPublish = new List<CatalogDocumentRequirementRuleSummary>();
         var missingDispatch = new List<CatalogDocumentRequirementRuleSummary>();
+        var blockedCommercialOnly = new List<CatalogDocumentRequirementRuleSummary>();
 
         foreach (var rule in rules)
         {
@@ -87,7 +94,22 @@ internal static class DocumentRequirementRuleEvaluator
                 _ => false,
             };
 
-            if (!triggered || attachedCleanDocTypeIds.Contains(rule.DocumentTypeId))
+            if (!triggered)
+            {
+                continue;
+            }
+
+            if (!isCommercialShipper && !rule.VisibleToIndividualShipper)
+            {
+                if (rule.RequirementStage == "RequiredBeforePublish"
+                    && blockedCommercialOnly.All(x => x.DocumentTypeId != rule.DocumentTypeId))
+                {
+                    blockedCommercialOnly.Add(rule);
+                }
+                continue;
+            }
+
+            if (attachedCleanDocTypeIds.Contains(rule.DocumentTypeId))
             {
                 continue;
             }
@@ -108,6 +130,6 @@ internal static class DocumentRequirementRuleEvaluator
             }
         }
 
-        return new EvaluatedDocumentRequirements(missingPublish, missingDispatch);
+        return new EvaluatedDocumentRequirements(missingPublish, missingDispatch, blockedCommercialOnly);
     }
 }

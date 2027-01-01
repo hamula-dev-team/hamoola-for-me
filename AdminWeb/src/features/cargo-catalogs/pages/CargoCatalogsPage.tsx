@@ -643,6 +643,7 @@ export function CargoCatalogsPage() {
     options?: {
       matchedItemTypeId?: string;
       adminNote?: string;
+      internalNote?: string;
       newCargoCategoryId?: string;
     },
   ) => {
@@ -651,6 +652,7 @@ export function CargoCatalogsPage() {
         action,
         matchedItemTypeId: options?.matchedItemTypeId ?? null,
         adminNote: options?.adminNote ?? null,
+        internalNote: options?.internalNote ?? null,
         newCargoCategoryId: options?.newCargoCategoryId ?? null,
         rowVersion: suggestion.rowVersion,
       });

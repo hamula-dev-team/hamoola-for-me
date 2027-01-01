@@ -134,7 +134,13 @@ export function LoadDraftWorkspacePage() {
   const suggestedDocs = useMemo(() => {
     const attachedIds = new Set(
       ws.attachments
-        .filter((a) => a.attachmentCategory === 'SupportingDocument' && a.documentTypeId)
+        .filter(
+          (a) =>
+            a.attachmentCategory === 'SupportingDocument' &&
+            a.uploadStatus === 'Uploaded' &&
+            a.scanStatus === 'Clean' &&
+            Boolean(a.documentTypeId),
+        )
         .map((a) => a.documentTypeId!),
     );
     return evaluateDocumentSuggestions({
@@ -147,12 +153,14 @@ export function LoadDraftWorkspacePage() {
       selectedBody: ws.selectedBody,
       selectedTrailer: ws.selectedTrailer,
       attachedDocumentTypeIds: attachedIds,
+      isCommercial: ws.isCommercial,
     });
   }, [
     ws.attachments,
     ws.cargoCategories,
     ws.catalogs,
     ws.documentTypes,
+    ws.isCommercial,
     ws.payload,
     ws.selectedBody,
     ws.selectedTrailer,

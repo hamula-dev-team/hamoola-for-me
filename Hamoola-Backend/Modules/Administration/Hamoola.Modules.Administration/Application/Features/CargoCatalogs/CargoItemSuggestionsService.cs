@@ -104,14 +104,15 @@ internal sealed class CargoItemSuggestionsService(
             var rejectedAt = rejected.LastRejectedAtUtc ?? rejected.UpdatedAtUtc;
             var daysElapsed = (timeProvider.GetUtcNow() - rejectedAt).TotalDays;
             var remaining = Math.Max(0, (int)Math.Ceiling(RejectionCooldownDays - daysElapsed));
+            var isAuthenticated = actor.IsAuthenticated;
             return Result<CargoItemSuggestionCheckResult>.Success(new CargoItemSuggestionCheckResult(
                 DuplicateFound: true,
-                SuggestionId: rejected.SuggestionId,
+                SuggestionId: isAuthenticated ? rejected.SuggestionId : null,
                 ProposedName: rejected.ProposedName,
                 Status: rejected.Status,
                 OccurrenceCount: rejected.OccurrenceCount,
                 MatchKind: "RejectedSuggestion",
-                AdminResolutionNote: rejected.AdminResolutionNote,
+                AdminResolutionNote: isAuthenticated ? rejected.AdminResolutionNote : null,
                 LastRejectedAtUtc: rejectedAt,
                 CooldownActive: remaining > 0,
                 CooldownDaysRemaining: remaining));
@@ -553,7 +554,8 @@ internal sealed class CargoItemSuggestionsService(
             s.AppealJustification,
             safetyReviews.TryGetValue(s.SuggestionId, out var revId) ? revId : null,
             s.LastClarificationReply,
-            s.LastClarifiedAtUtc)).ToList();
+            s.LastClarifiedAtUtc,
+            s.InternalAdminNote)).ToList();
 
         return Result<IReadOnlyList<CargoItemSuggestionDto>>.Success(dtos);
     }
@@ -587,6 +589,13 @@ internal sealed class CargoItemSuggestionsService(
         Guid? safetyReviewId = null;
         string? matchedNameAr = null;
         string nextStatus;
+
+        var isInternalDefaultAction = action is "ReferToSafety" or "ReassignCategory";
+        var effectiveInternalNote = request.InternalNote ?? (isInternalDefaultAction ? request.AdminNote : null);
+        var effectiveUserNote = isInternalDefaultAction
+            ? (request.InternalNote is not null ? request.AdminNote : null)
+            : request.AdminNote;
+        var ticketNote = effectiveInternalNote ?? effectiveUserNote;
 
         switch (action)
         {
@@ -686,7 +695,7 @@ internal sealed class CargoItemSuggestionsService(
                     }
                 }
                 nextStatus = suggestion.Status;
-                suggestion.ReassignCategory(newCatId, request.AdminNote, staffId, nowUtc);
+                suggestion.ReassignCategory(newCatId, effectiveInternalNote, staffId, nowUtc, effectiveUserNote);
                 break;
 
             case "ReferToSafety":
@@ -703,25 +712,25 @@ internal sealed class CargoItemSuggestionsService(
                         suggestion.SuggestionId,
                         suggestion.CargoCategoryId,
                         suggestion.ProposedName,
-                        request.AdminNote,
+                        ticketNote,
                         nowUtc);
                     db.SafetyReviewItems.Add(openTicket);
                     db.SafetyReviewEvents.Add(SafetyReviewEvent.Create(
                         openTicket.ReviewId,
                         "OPENED_FROM_SUGGESTION",
                         staffId == Guid.Empty ? null : staffId,
-                        request.AdminNote,
+                        ticketNote,
                         "{}",
                         nowUtc));
                 }
                 else
                 {
-                    openTicket.Reopen(request.AdminNote, nowUtc);
+                    openTicket.Reopen(ticketNote, nowUtc);
                     db.SafetyReviewEvents.Add(SafetyReviewEvent.Create(
                         openTicket.ReviewId,
                         "REFERRED_AGAIN",
                         staffId == Guid.Empty ? null : staffId,
-                        request.AdminNote,
+                        ticketNote,
                         "{}",
                         nowUtc));
                 }
@@ -735,7 +744,14 @@ internal sealed class CargoItemSuggestionsService(
 
         if (action != "ReassignCategory")
         {
-            suggestion.Resolve(nextStatus, matchedId, request.AdminNote, staffId, nowUtc);
+            suggestion.Resolve(
+                nextStatus,
+                matchedId,
+                effectiveUserNote,
+                staffId,
+                nowUtc,
+                internalAdminNote: effectiveInternalNote,
+                preserveUserNoteWhenNull: isInternalDefaultAction);
         }
         await mutationSupport.BumpVersionAndAuditAsync(
             CargoCatalogSupport.ItemTypesKey,
@@ -744,7 +760,7 @@ internal sealed class CargoItemSuggestionsService(
             $"CARGO_SUGGESTION_{nextStatus.ToUpperInvariant()}",
             $"Moderated cargo suggestion '{suggestion.ProposedName}' -> {nextStatus}",
             null,
-            new { suggestion.SuggestionId, nextStatus, matchedId, safetyReviewId, request.AdminNote },
+            new { suggestion.SuggestionId, nextStatus, matchedId, safetyReviewId, userNote = effectiveUserNote, internalNote = effectiveInternalNote },
             nowUtc,
             ct);
 
@@ -760,7 +776,7 @@ internal sealed class CargoItemSuggestionsService(
         // Notify submitter + followers (and Admin staff for Safety referrals)
         if (action != "ReassignCategory")
         {
-            await NotifySuggestionStakeholdersAsync(suggestion, nextStatus, matchedNameAr, request.AdminNote, safetyReviewId, ct);
+            await NotifySuggestionStakeholdersAsync(suggestion, nextStatus, matchedNameAr, effectiveUserNote, safetyReviewId, ct);
         }
 
         realtime?.Notify(AdminOperationsTopics.CargoSuggestions, action.ToUpperInvariant());
@@ -787,7 +803,8 @@ internal sealed class CargoItemSuggestionsService(
             suggestion.AppealJustification,
             safetyReviewId,
             suggestion.LastClarificationReply,
-            suggestion.LastClarifiedAtUtc));
+            suggestion.LastClarifiedAtUtc,
+            suggestion.InternalAdminNote));
     }
 
     internal async Task NotifySuggestionStakeholdersAsync(
@@ -800,11 +817,14 @@ internal sealed class CargoItemSuggestionsService(
     {
         if (notifications is null) return;
 
-        var recipients = await db.CargoItemSuggestionFollowers
-            .AsNoTracking()
-            .Where(f => f.SuggestionId == suggestion.SuggestionId)
-            .Select(f => f.AccountId)
-            .ToListAsync(ct);
+        // Clarification requests target the suggestion owner exclusively — never leak to followers.
+        var recipients = nextStatus == CargoItemSuggestion.StatusNeedsClarification
+            ? new List<Guid>()
+            : await db.CargoItemSuggestionFollowers
+                .AsNoTracking()
+                .Where(f => f.SuggestionId == suggestion.SuggestionId)
+                .Select(f => f.AccountId)
+                .ToListAsync(ct);
 
         if (suggestion.SubmittedByAccountId.HasValue && !recipients.Contains(suggestion.SubmittedByAccountId.Value))
         {
@@ -964,19 +984,19 @@ internal sealed class CargoItemSuggestionsService(
             s.SuggestionId,
             s.CargoCategoryId,
             s.ProposedName,
-            s.ShortDescription,
+            isOwner ? s.ShortDescription : null,
             s.Status,
             s.MatchedItemTypeId,
             matchedName?.Ar,
             matchedName?.En,
-            s.AdminResolutionNote,
+            !isOwner && s.Status == CargoItemSuggestion.StatusNeedsClarification ? null : s.AdminResolutionNote,
             IsFollower: !isOwner,
             s.AppealCount,
             s.FirstSeenAtUtc,
             s.LastSeenAtUtc,
             s.LastRejectedAtUtc,
-            s.LastClarificationReply,
-            s.LastClarifiedAtUtc,
+            isOwner ? s.LastClarificationReply : null,
+            isOwner ? s.LastClarifiedAtUtc : null,
             CanWithdraw: canWithdraw,
             CanHide: isClosed);
     }

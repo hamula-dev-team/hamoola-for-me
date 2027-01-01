@@ -427,7 +427,8 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
                 d.Code,
                 r.TriggerKind,
                 r.TriggerRefId,
-                r.RequirementStage)
+                r.RequirementStage,
+                d.VisibleToIndividualShipper)
         ).ToListAsync(ct);
     }
 

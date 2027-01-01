@@ -203,6 +203,7 @@ export const cargoCatalogsApi = {
     payload: {
       action: CargoSuggestionReviewAction;
       adminNote?: string | null;
+      internalNote?: string | null;
       matchedItemTypeId?: string | null;
       newItemType?: Record<string, unknown> | null;
       rowVersion?: string;

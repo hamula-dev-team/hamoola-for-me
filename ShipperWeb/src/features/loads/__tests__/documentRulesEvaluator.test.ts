@@ -179,4 +179,20 @@ describe('evaluateDocumentSuggestions', () => {
     });
     expect(res.map((r) => r.documentTypeCode)).toEqual(['GATE_PASS']);
   });
+
+  it('hides commercial-only dispatch/recommended rules from Individual shippers', () => {
+    const res = evaluateDocumentSuggestions({
+      rules,
+      documentTypes: baseDocs,
+      payload: basePayload({ primaryCargoCategoryId: 'cat-chem' }),
+      cargoCategories: categories,
+      cargoItemTypes: [],
+      logisticsHubs: hubs,
+      selectedBody: null,
+      selectedTrailer: null,
+      attachedDocumentTypeIds: new Set(),
+      isCommercial: false,
+    });
+    expect(res).toHaveLength(0);
+  });
 });

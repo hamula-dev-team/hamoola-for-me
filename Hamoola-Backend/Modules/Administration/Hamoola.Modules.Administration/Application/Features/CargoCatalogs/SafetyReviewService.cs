@@ -156,10 +156,27 @@ internal sealed class SafetyReviewService(
                 };
                 if (linkedNextStatus is not null)
                 {
-                    var notePrefix = nextStatus == SafetyReviewItem.StatusApproved
-                        ? $"[اجتاز مراجعة السلامة] {request.DecisionNote}".Trim()
-                        : request.DecisionNote;
-                    linkedSuggestion.Resolve(linkedNextStatus, linkedSuggestion.MatchedItemTypeId, notePrefix, staffId, nowUtc);
+                    if (nextStatus == SafetyReviewItem.StatusApproved)
+                    {
+                        var internalSummary = $"[اجتاز مراجعة السلامة] {request.DecisionNote}".Trim();
+                        linkedSuggestion.Resolve(
+                            linkedNextStatus,
+                            linkedSuggestion.MatchedItemTypeId,
+                            adminNote: null,
+                            staffId,
+                            nowUtc,
+                            internalAdminNote: internalSummary,
+                            preserveUserNoteWhenNull: true);
+                    }
+                    else
+                    {
+                        linkedSuggestion.Resolve(
+                            linkedNextStatus,
+                            linkedSuggestion.MatchedItemTypeId,
+                            request.DecisionNote,
+                            staffId,
+                            nowUtc);
+                    }
                 }
             }
         }

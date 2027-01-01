@@ -22,6 +22,7 @@ internal sealed class CargoItemSuggestionConfiguration : IEntityTypeConfiguratio
         builder.Property(x => x.Status).HasColumnName("status").IsRequired();
         builder.Property(x => x.MatchedItemTypeId).HasColumnName("matched_item_type_id");
         builder.Property(x => x.AdminResolutionNote).HasColumnName("admin_resolution_note");
+        builder.Property(x => x.InternalAdminNote).HasColumnName("internal_admin_note");
         builder.Property(x => x.ReviewedByStaffId).HasColumnName("reviewed_by_staff_id");
         builder.Property(x => x.ReviewedAtUtc).HasColumnName("reviewed_at_utc");
         builder.Property(x => x.LastRejectedAtUtc).HasColumnName("last_rejected_at_utc");

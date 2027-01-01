@@ -5,6 +5,7 @@ using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.TransportRequests.Application.Abstractions;
+using Hamoola.Modules.TransportRequests.Application.Features.Loads.Attachments;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Drafts;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
 using Hamoola.Modules.TransportRequests.Domain.Loads;
@@ -367,7 +368,19 @@ internal sealed class PublishLoadService(
             .ToListAsync(ct);
 
         var evaluatedDocs = await DocumentRequirementRuleEvaluator.EvaluateAsync(
-            geoReader, load, stopsForRules, storedItems, cargoCat, allCleanAttachments, ct);
+            geoReader,
+            load,
+            stopsForRules,
+            storedItems,
+            cargoCat,
+            allCleanAttachments,
+            ct,
+            isCommercialShipper: LoadAttachmentsService.IsCommercialShipperEligible(actor, load.LoadSource));
+        if (evaluatedDocs.BlockedCommercialOnly.Count > 0)
+        {
+            return Result<PreparedPublishContext>.Failure(
+                new DomainError("TransportRequests.Loads.DocumentTypeCommercialOnly", ErrorKind.Forbidden));
+        }
         if (evaluatedDocs.MissingBeforePublish.Count > 0)
         {
             var codes = string.Join(", ", evaluatedDocs.MissingBeforePublish.Select(r => r.DocumentTypeCode));

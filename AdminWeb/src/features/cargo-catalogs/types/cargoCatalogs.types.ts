@@ -92,6 +92,7 @@ export interface CargoItemSuggestionDto {
   safetyReviewId?: string | null;
   lastClarificationReply?: string | null;
   lastClarifiedAtUtc?: string | null;
+  internalAdminNote?: string | null;
 }
 
 export type CargoSuggestionReviewAction =

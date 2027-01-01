@@ -183,6 +183,9 @@
   <data name="TransportRequests.Loads.DocumentTypeNotActive" xml:space="preserve">
     <value>نوع الوثيقة المختار غير صالح أو غير مفعل حالياً.</value>
   </data>
+  <data name="TransportRequests.Loads.DocumentTypeCommercialOnly" xml:space="preserve">
+    <value>نوع الوثيقة هذا مخصّص لحسابات الشاحن التجاري الموثّقة وشركاء النقل فقط.</value>
+  </data>
   <data name="TransportRequests.Loads.CustomDocumentTypeNameRequired" xml:space="preserve">
     <value>يجب كتابة اسم الوثيقة المخصصة عند اختيار «وثيقة أخرى».</value>
   </data>
@@ -217,7 +220,7 @@
     <value>لا يمكن إعادة نشر الحمولة في حالتها الحالية.</value>
   </data>
   <data name="TransportRequests.Loads.AttachmentUnderLegalHold" xml:space="preserve">
-    <value>لا يمكن حذف هذا المرفق لأنه محمي بقفل قانوني لحفظ أدلة النزاع.</value>
+    <value>لا يمكن حذف أو عزل هذا المرفق لأنه محمي بقفل قانوني لحفظ أدلة النزاع.</value>
   </data>
   <data name="TransportRequests.Loads.BulkIdempotencyRequired" xml:space="preserve">
     <value>معرّف عدم التكرار مطلوب لإنشاء دفعة الحمولات المتعددة بأمان.</value>

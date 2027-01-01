@@ -26,6 +26,7 @@ export interface CargoItemSuggestionsPanelProps {
     options?: {
       matchedItemTypeId?: string;
       adminNote?: string;
+      internalNote?: string;
       newCargoCategoryId?: string;
     },
   ) => Promise<void>;
@@ -77,6 +78,7 @@ export function CargoItemSuggestionsPanel({
   const [selectedMatchItemId, setSelectedMatchItemId] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [adminNote, setAdminNote] = useState('');
+  const [internalNote, setInternalNote] = useState('');
   const [busy, setBusy] = useState(false);
 
   const selected = selectedId
@@ -98,6 +100,7 @@ export function CargoItemSuggestionsPanel({
     setSelectedMatchItemId('');
     setSelectedCategoryId('');
     setAdminNote('');
+    setInternalNote('');
   };
 
   const openModal = (s: CargoItemSuggestionDto) => {
@@ -147,6 +150,7 @@ export function CargoItemSuggestionsPanel({
     options?: {
       matchedItemTypeId?: string;
       adminNote?: string;
+      internalNote?: string;
       newCargoCategoryId?: string;
     },
   ) => {
@@ -377,6 +381,21 @@ export function CargoItemSuggestionsPanel({
                   </li>
                 )}
 
+                {selected.internalAdminNote && (
+                  <li className="relative">
+                    <span className="absolute -start-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-ink-muted" />
+                    <div className="flex flex-wrap items-center gap-2 text-[11.5px] font-bold text-ink">
+                      <span>{t('catalogs:suggestions.internalNoteLabel')}</span>
+                      <span className="rounded-full border border-line bg-surface-subtle px-2 py-0.5 text-[10.5px] font-bold text-ink-muted">
+                        {t('catalogs:suggestions.internalOnlyBadge')}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[13px] font-medium text-ink-secondary">
+                      {selected.internalAdminNote}
+                    </p>
+                  </li>
+                )}
+
                 {selected.lastClarificationReply && (
                   <li className="relative">
                     <span className="absolute -start-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-primary" />
@@ -471,6 +490,7 @@ export function CargoItemSuggestionsPanel({
                         onClick={() =>
                           void runAction(selected, 'ReassignCategory', {
                             newCargoCategoryId: selectedCategoryId,
+                            internalNote: internalNote.trim() || undefined,
                           })
                         }
                         className="min-h-[40px] cursor-pointer rounded-[10px] bg-primary px-4 text-[12.5px] font-bold text-white hover:bg-primary-hover disabled:opacity-50"
@@ -485,6 +505,22 @@ export function CargoItemSuggestionsPanel({
                         {t('common:actions.cancel')}
                       </button>
                     </div>
+                    <div>
+                      <label
+                        htmlFor={`suggestion-reassign-internal-${selected.suggestionId}`}
+                        className="mb-1 block text-[11.5px] font-bold text-ink-muted"
+                      >
+                        {t('catalogs:suggestions.internalNoteLabel')}
+                      </label>
+                      <textarea
+                        id={`suggestion-reassign-internal-${selected.suggestionId}`}
+                        rows={2}
+                        value={internalNote}
+                        onChange={(e) => setInternalNote(e.target.value)}
+                        placeholder={t('catalogs:suggestions.internalNotePlaceholder')}
+                        className="admin-input w-full px-3 py-2 text-[13px]"
+                      />
+                    </div>
                   </div>
                 ) : actionMode !== null ? (
                   <div className="space-y-2.5">
@@ -495,20 +531,50 @@ export function CargoItemSuggestionsPanel({
                           ? t('catalogs:suggestions.referSafetyHint')
                           : t('catalogs:suggestions.clarifyHint')}
                     </p>
-                    <textarea
-                      rows={2}
-                      value={adminNote}
-                      onChange={(e) => setAdminNote(e.target.value)}
-                      placeholder={t('catalogs:suggestions.notePlaceholder')}
-                      className="admin-input w-full px-3 py-2 text-[13px]"
-                    />
+                    {actionMode !== 'ReferToSafety' && (
+                      <div>
+                        <label
+                          htmlFor={`suggestion-user-note-${selected.suggestionId}`}
+                          className="mb-1 block text-[11.5px] font-bold text-ink"
+                        >
+                          {t('catalogs:suggestions.adminNoteLabel')}
+                        </label>
+                        <textarea
+                          id={`suggestion-user-note-${selected.suggestionId}`}
+                          rows={2}
+                          value={adminNote}
+                          onChange={(e) => setAdminNote(e.target.value)}
+                          placeholder={t('catalogs:suggestions.notePlaceholder')}
+                          className="admin-input w-full px-3 py-2 text-[13px]"
+                        />
+                      </div>
+                    )}
+                    <div>
+                      <label
+                        htmlFor={`suggestion-internal-note-${selected.suggestionId}`}
+                        className="mb-1 block text-[11.5px] font-bold text-ink-muted"
+                      >
+                        {actionMode === 'ReferToSafety'
+                          ? t('catalogs:suggestions.safetyInternalNoteLabel')
+                          : t('catalogs:suggestions.internalNoteLabel')}
+                      </label>
+                      <textarea
+                        id={`suggestion-internal-note-${selected.suggestionId}`}
+                        rows={2}
+                        value={internalNote}
+                        onChange={(e) => setInternalNote(e.target.value)}
+                        placeholder={t('catalogs:suggestions.internalNotePlaceholder')}
+                        className="admin-input w-full px-3 py-2 text-[13px]"
+                      />
+                    </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() =>
                           void runAction(selected, actionMode, {
-                            adminNote: adminNote.trim() || undefined,
+                            adminNote: actionMode === 'ReferToSafety' ? undefined : adminNote.trim() || undefined,
+                            internalNote: internalNote.trim() || undefined,
                           })
                         }
                         className={`min-h-[40px] cursor-pointer rounded-[10px] px-4 text-[12.5px] font-bold text-white disabled:opacity-50 ${
