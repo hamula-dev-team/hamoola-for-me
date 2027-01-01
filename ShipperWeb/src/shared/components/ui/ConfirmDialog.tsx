@@ -1,4 +1,5 @@
 import { useEscapeLayer, useFocusRestore } from '../../keyboard/useEscapeLayer.ts';
+import { useActiveWorkScope } from '../../session/sessionManager.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
 
 export interface ConfirmDialogProps {
@@ -33,6 +34,7 @@ export function ConfirmDialog({
     onDismiss: onCancel,
   });
   useFocusRestore(open);
+  useActiveWorkScope(open);
 
   if (!open) return null;
 

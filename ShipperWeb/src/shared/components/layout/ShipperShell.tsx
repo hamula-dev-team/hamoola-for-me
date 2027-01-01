@@ -14,7 +14,6 @@ import {
 import { AppIcon } from '../icons/AppIcon.tsx';
 import { LanguageSwitcherPill } from '../LanguageSwitcherPill.tsx';
 import { ThemeSwitcherPill } from '../ThemeSwitcherPill.tsx';
-import { NotificationBellMenu } from '../../../features/notifications/index.ts';
 import { KeyboardShortcutsModal } from './KeyboardShortcutsModal.tsx';
 import { QuickJumpModal } from './QuickJumpModal.tsx';
 import {
@@ -25,6 +24,7 @@ import {
 export interface ShipperShellProps {
   breadcrumb: string[];
   statusBadge?: string;
+  headerActions?: ReactNode;
   banner?: ReactNode;
   children: ReactNode;
 }
@@ -42,6 +42,7 @@ function readInitialPinned(): boolean {
 export function ShipperShell({
   breadcrumb,
   statusBadge,
+  headerActions,
   banner,
   children,
 }: ShipperShellProps) {
@@ -280,7 +281,7 @@ export function ShipperShell({
             <span className="hidden rounded-full border border-line-subtle bg-canvas px-3 py-1 text-[12px] font-semibold text-ink-secondary sm:inline-flex">
               {t(`profiles.${profileType}`)}
             </span>
-            <NotificationBellMenu />
+            {headerActions}
             <ThemeSwitcherPill />
             <LanguageSwitcherPill />
           </div>

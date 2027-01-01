@@ -4,29 +4,17 @@ import {
   reportConnectivityOnline,
 } from '../connectivity/connectivityState.ts';
 import {
+  getOrCreateShipperDeviceId,
+  getShipperDeviceMetadataHeaders,
+} from '../session/deviceMetadata.ts';
+import {
   getActiveShipperToken,
+  handleShipperAuthMachineCode,
   isAccessTokenExpiringSoon,
   tryRefreshShipperSession,
 } from '../session/sessionManager.ts';
 
-const DEVICE_ID_STORAGE_KEY = 'hamoola_shipperweb_device_id';
-
-export function getOrCreateShipperDeviceId(): string {
-  try {
-    const existing = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY);
-    if (existing && existing.trim()) {
-      return existing.trim();
-    }
-    const generated =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `web-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, generated);
-    return generated;
-  } catch {
-    return 'web-browser';
-  }
-}
+export { getOrCreateShipperDeviceId };
 
 export interface ApiResponseEnvelope<T> {
   success: boolean;
@@ -45,302 +33,6 @@ export interface ShipperApiResult<T> {
   message?: string;
   fallbackKey?: string;
 }
-
-function mapHttpFallbackKey(status: number): string {
-  switch (status) {
-    case 401:
-      return 'errors.http.unauthorized';
-    case 403:
-      return 'errors.http.forbidden';
-    case 404:
-      return 'errors.http.notFound';
-    case 409:
-      return 'errors.http.conflict';
-    default:
-      return status >= 500 ? 'errors.http.serverError' : 'errors.unknown';
-  }
-}
-
-async function resolveOutboundToken(
-  explicitToken: string | null | undefined,
-  language: string,
-  skipAuthRetry: boolean,
-): Promise<string | null> {
-  const token = explicitToken ?? getActiveShipperToken();
-  if (!token || skipAuthRetry) {
-    return token ?? null;
-  }
-
-  if (isAccessTokenExpiringSoon(token)) {
-    const refreshed = await tryRefreshShipperSession(language, token);
-    if (refreshed.outcome === 'refreshed') {
-      return refreshed.accessToken;
-    }
-  }
-
-  return getActiveShipperToken() ?? token;
-}
-
-async function requestShipperIdentityApi<T>(
-  path: string,
-  options: {
-    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-    language: string;
-    token?: string | null;
-    body?: unknown;
-    skipAuthRetry?: boolean;
-  },
-): Promise<ShipperApiResult<T>> {
-  const baseUrl = getApiBaseUrl();
-  const normalizedLang = options.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
-
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    reportConnectivityOffline();
-    return { ok: false, status: 0, fallbackKey: 'errors.network.offline' };
-  }
-
-  const skipAuthRetry =
-    Boolean(options.skipAuthRetry) ||
-    path.startsWith('/api/v1/identity/auth/login') ||
-    path.startsWith('/api/v1/identity/auth/refresh') ||
-    path.startsWith('/api/v1/identity/auth/logout') ||
-    path.startsWith('/api/v1/identity/auth/register') ||
-    path.startsWith('/api/v1/identity/auth/resend-otp') ||
-    path.startsWith('/api/v1/identity/auth/verify-otp') ||
-    path.startsWith('/api/v1/identity/auth/set-password') ||
-    path.startsWith('/api/v1/identity/auth/verify-device-otp');
-
-  const performFetch = async (bearerToken: string | null): Promise<ShipperApiResult<T>> => {
-    const headers: Record<string, string> = {
-      'Accept-Language': normalizedLang,
-      'X-Client-Platform': 'WEB',
-      'X-Device-Id': getOrCreateShipperDeviceId(),
-      Accept: 'application/json',
-    };
-
-    if (bearerToken) {
-      headers.Authorization = `Bearer ${bearerToken}`;
-    }
-    if (options.body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-    }
-
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
-
-    try {
-      const response = await fetch(`${baseUrl}${path}`, {
-        method: options.method,
-        credentials: 'include',
-        headers,
-        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-        signal: controller.signal,
-      });
-
-      reportConnectivityOnline();
-
-      let parsed: Partial<ApiResponseEnvelope<T>> | null = null;
-      try {
-        parsed = (await response.json()) as Partial<ApiResponseEnvelope<T>>;
-      } catch {
-        parsed = null;
-      }
-
-      if (response.ok && parsed?.success && parsed.data !== undefined) {
-        return {
-          ok: true,
-          status: response.status,
-          data: parsed.data,
-          code: parsed.code,
-          message: parsed.message,
-        };
-      }
-
-      return {
-        ok: false,
-        status: response.status,
-        meta: parsed?.meta,
-        code: parsed?.code,
-        message: parsed?.message?.trim() || undefined,
-        fallbackKey: mapHttpFallbackKey(response.status),
-      };
-    } catch (error) {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        reportConnectivityOffline();
-        return { ok: false, status: 0, fallbackKey: 'errors.network.offline' };
-      }
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        return { ok: false, status: 0, fallbackKey: 'errors.network.timeout' };
-      }
-      return { ok: false, status: 0, fallbackKey: 'errors.unknown' };
-    } finally {
-      window.clearTimeout(timeoutId);
-    }
-  };
-
-  const token = await resolveOutboundToken(options.token, normalizedLang, skipAuthRetry);
-  const firstResult = await performFetch(token);
-
-  if (firstResult.status === 401 && !skipAuthRetry && token) {
-    const refresh = await tryRefreshShipperSession(normalizedLang, token);
-    if (refresh.outcome === 'refreshed') {
-      return performFetch(refresh.accessToken);
-    }
-    if (refresh.outcome === 'network_error') {
-      return { ok: false, status: 0, fallbackKey: 'errors.network.offline' };
-    }
-  }
-
-  return firstResult;
-}
-
-export async function requestShipperFormApi<T>(
-  path: string,
-  options: {
-    language: string;
-    token: string;
-    formData: FormData;
-  },
-): Promise<ShipperApiResult<T>> {
-  const baseUrl = getApiBaseUrl();
-  const normalizedLang = options.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
-
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    reportConnectivityOffline();
-    return { ok: false, status: 0, fallbackKey: 'errors.network.offline' };
-  }
-
-  const sendForm = async (bearerToken: string): Promise<ShipperApiResult<T>> => {
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 60000);
-
-    try {
-      const response = await fetch(`${baseUrl}${path}`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Accept-Language': normalizedLang,
-          Accept: 'application/json',
-          Authorization: `Bearer ${bearerToken}`,
-        },
-        body: options.formData,
-        signal: controller.signal,
-      });
-
-      reportConnectivityOnline();
-
-      let parsed: Partial<ApiResponseEnvelope<T>> | null = null;
-      try {
-        parsed = (await response.json()) as Partial<ApiResponseEnvelope<T>>;
-      } catch {
-        parsed = null;
-      }
-
-      if (response.ok && parsed?.success && parsed.data !== undefined) {
-        return {
-          ok: true,
-          status: response.status,
-          data: parsed.data,
-          code: parsed.code,
-          message: parsed.message,
-        };
-      }
-
-      return {
-        ok: false,
-        status: response.status,
-        code: parsed?.code,
-        message: parsed?.message?.trim() || undefined,
-        fallbackKey: mapHttpFallbackKey(response.status),
-      };
-    } catch (error) {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        reportConnectivityOffline();
-        return { ok: false, status: 0, fallbackKey: 'errors.network.offline' };
-      }
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        return { ok: false, status: 0, fallbackKey: 'errors.network.timeout' };
-      }
-      return { ok: false, status: 0, fallbackKey: 'errors.unknown' };
-    } finally {
-      window.clearTimeout(timeoutId);
-    }
-  };
-
-  const activeToken =
-    (await resolveOutboundToken(options.token, normalizedLang, false)) ?? options.token;
-  const firstResult = await sendForm(activeToken);
-
-  if (firstResult.status === 401) {
-    const refresh = await tryRefreshShipperSession(normalizedLang, activeToken);
-    if (refresh.outcome === 'refreshed') {
-      return sendForm(refresh.accessToken);
-    }
-    if (refresh.outcome === 'network_error') {
-      return { ok: false, status: 0, fallbackKey: 'errors.network.offline' };
-    }
-  }
-
-  return firstResult;
-}
-
-export async function fetchShipperBlobApi(
-  path: string,
-  options: {
-    language: string;
-    token: string;
-  },
-): Promise<Blob | null> {
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    reportConnectivityOffline();
-    return null;
-  }
-
-  const baseUrl = getApiBaseUrl();
-  const normalizedLang = options.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
-
-  const fetchOnce = async (bearerToken: string): Promise<Response | null> => {
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 20000);
-    try {
-      const response = await fetch(`${baseUrl}${path}`, {
-        method: 'GET',
-        credentials: 'include',
-        headers: {
-          'Accept-Language': normalizedLang,
-          Authorization: `Bearer ${bearerToken}`,
-        },
-        signal: controller.signal,
-      });
-      reportConnectivityOnline();
-      return response;
-    } catch {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        reportConnectivityOffline();
-      }
-      return null;
-    } finally {
-      window.clearTimeout(timeoutId);
-    }
-  };
-
-  const activeToken =
-    (await resolveOutboundToken(options.token, normalizedLang, false)) ?? options.token;
-  let response = await fetchOnce(activeToken);
-  if (response?.status === 401) {
-    const refresh = await tryRefreshShipperSession(normalizedLang, activeToken);
-    if (refresh.outcome === 'refreshed') {
-      response = await fetchOnce(refresh.accessToken);
-    }
-  }
-
-  if (!response || !response.ok) {
-    return null;
-  }
-  return await response.blob();
-}
-
-// --- Shipper Loads & Catalogs typed transport (v2.0) ---
 
 export type ShipperApiErrorKind =
   | 'apiUnavailable'
@@ -392,10 +84,16 @@ export interface RequestActorContext {
     | 'SHIPPER_BUSINESS';
 }
 
-const API_BASE_URL =
-  (import.meta.env?.VITE_API_BASE_URL as string | undefined)
-    ?.trim()
-    .replace(/\/$/, '') ?? '';
+export interface ShipperIdentityRequestOptions {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  language: string;
+  token?: string | null;
+  body?: unknown;
+  skipAuthRetry?: boolean;
+  keepalive?: boolean;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
 
 let authBridge: ApiAuthBridge | null = null;
 
@@ -404,16 +102,43 @@ export function configureShipperAuthBridge(bridge: ApiAuthBridge | null): void {
   authBridge = bridge;
 }
 
-function resolveLanguageHeader(): string {
-  const lang = document.documentElement.lang?.toLowerCase();
-  return lang === 'en' ? 'en' : 'ar';
+function normalizeLanguage(language?: string): 'en' | 'ar' {
+  if (language) {
+    return language.toLowerCase().startsWith('en') ? 'en' : 'ar';
+  }
+  if (typeof document !== 'undefined') {
+    const docLang = document.documentElement.lang?.toLowerCase();
+    return docLang === 'en' ? 'en' : 'ar';
+  }
+  return 'ar';
 }
 
-function resolveApiUrl(url: string): string {
-  if (!API_BASE_URL || /^https?:\/\//i.test(url)) {
-    return url;
+function mapHttpFallbackKey(status: number): string {
+  switch (status) {
+    case 401:
+      return 'errors.http.unauthorized';
+    case 403:
+      return 'errors.http.forbidden';
+    case 404:
+      return 'errors.http.notFound';
+    case 409:
+      return 'errors.http.conflict';
+    default:
+      return status >= 500 ? 'errors.http.serverError' : 'errors.unknown';
   }
-  return `${API_BASE_URL}${url}`;
+}
+
+function resolveApiUrl(urlOrPath: string): string {
+  if (/^https?:\/\//i.test(urlOrPath)) {
+    return urlOrPath;
+  }
+  const baseUrl = getApiBaseUrl();
+  return baseUrl ? `${baseUrl}${urlOrPath}` : urlOrPath;
+}
+
+function normalizeToken(raw: string | null | undefined): string | null {
+  const trimmed = raw?.trim();
+  return trimmed ? trimmed : null;
 }
 
 function normalizeAccountTypeHeader(
@@ -449,90 +174,440 @@ function cloneFormData(formData: FormData): FormData {
   return cloned;
 }
 
-function normalizeToken(raw: string | null | undefined): string | null {
-  const trimmed = raw?.trim();
-  return trimmed ? trimmed : null;
+function shouldAttachDeviceHeaders(urlOrPath: string): boolean {
+  return (
+    urlOrPath.startsWith('/api/v1/identity/auth') ||
+    urlOrPath.startsWith('/api/v1/identity/devices')
+  );
 }
 
-function buildRequestHeaders(
-  initHeaders: HeadersInit | undefined,
-  isMultipart: boolean,
-  accessToken: string | null,
-  actor?: RequestActorContext,
-): Headers {
-  const headers = new Headers();
-  if (!isMultipart) {
-    headers.set('Content-Type', 'application/json');
-  }
-  headers.set('Accept-Language', resolveLanguageHeader());
+function isAuthFlowBypassRetry(urlOrPath: string): boolean {
+  return (
+    urlOrPath.startsWith('/api/v1/identity/auth/login') ||
+    urlOrPath.startsWith('/api/v1/identity/auth/refresh') ||
+    urlOrPath.startsWith('/api/v1/identity/auth/logout') ||
+    urlOrPath.startsWith('/api/v1/identity/auth/register') ||
+    urlOrPath.startsWith('/api/v1/identity/auth/resend-otp') ||
+    urlOrPath.startsWith('/api/v1/identity/auth/verify-otp') ||
+    urlOrPath.startsWith('/api/v1/identity/auth/set-password') ||
+    urlOrPath.startsWith('/api/v1/identity/auth/verify-device-otp') ||
+    urlOrPath.startsWith('/api/v1/identity/auth/forgot-password')
+  );
+}
 
-  if (accessToken) {
-    headers.set('Authorization', `Bearer ${accessToken}`);
-  } else {
-    for (const [key, value] of Object.entries(buildDevHeaders(actor))) {
-      headers.set(key, value);
+function composeAbortSignal(
+  callerSignal: AbortSignal | null | undefined,
+  timeoutMs: number,
+): { signal: AbortSignal; cleanup: () => void; wasTimeout: () => boolean } {
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const timerId =
+    typeof window !== 'undefined'
+      ? window.setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : undefined;
+
+  const onCallerAbort = () => {
+    controller.abort();
+  };
+
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      controller.abort();
+    } else {
+      callerSignal.addEventListener('abort', onCallerAbort, { once: true });
     }
   }
 
-  if (initHeaders) {
-    new Headers(initHeaders).forEach((value, key) => {
-      headers.set(key, value);
-    });
-  }
-
-  return headers;
+  return {
+    signal: controller.signal,
+    wasTimeout: () => timedOut,
+    cleanup: () => {
+      if (timerId !== undefined && typeof window !== 'undefined') {
+        window.clearTimeout(timerId);
+      }
+      if (callerSignal) {
+        callerSignal.removeEventListener('abort', onCallerAbort);
+      }
+    },
+  };
 }
 
-/**
- * Shared JSON/Multipart request transport for ShipperWeb APIs.
- * Sends credentials for HttpOnly refresh cookies, prefers Bearer auth over DEV headers,
- * and replays once after an auth-bridge refresh on HTTP 401 (cloning FormData bodies safely).
- */
+async function resolveProactiveToken(
+  explicitToken: string | null | undefined,
+  language: string,
+  skipAuthRetry: boolean,
+): Promise<string | null> {
+  const token = normalizeToken(
+    explicitToken ?? authBridge?.getAccessToken() ?? getActiveShipperToken(),
+  );
+  if (!token || skipAuthRetry) {
+    return token;
+  }
+
+  if (isAccessTokenExpiringSoon(token)) {
+    if (authBridge?.refreshSession) {
+      const refreshed = normalizeToken(await authBridge.refreshSession());
+      if (refreshed) return refreshed;
+    } else {
+      const refreshed = await tryRefreshShipperSession(language, token);
+      if (refreshed.outcome === 'refreshed') {
+        return refreshed.accessToken;
+      }
+    }
+  }
+
+  return normalizeToken(authBridge?.getAccessToken() ?? getActiveShipperToken()) ?? token;
+}
+
+async function tryReactiveRefresh(
+  language: string,
+  expiredToken: string | null,
+): Promise<{ refreshedToken: string | null; networkError: boolean }> {
+  if (authBridge?.refreshSession) {
+    const token = normalizeToken(await authBridge.refreshSession());
+    return { refreshedToken: token, networkError: false };
+  }
+  const result = await tryRefreshShipperSession(language, expiredToken);
+  if (result.outcome === 'refreshed') {
+    return { refreshedToken: result.accessToken, networkError: false };
+  }
+  if (result.outcome === 'network_error') {
+    return { refreshedToken: null, networkError: true };
+  }
+  return { refreshedToken: null, networkError: false };
+}
+
+interface UnifiedFetchConfig {
+  urlOrPath: string;
+  init: RequestInit;
+  language: string;
+  explicitToken?: string | null;
+  actor?: RequestActorContext;
+  skipAuthRetry?: boolean;
+  attachDeviceHeaders?: boolean;
+  timeoutMs: number;
+}
+
+type UnifiedFetchOutcome =
+  | { kind: 'response'; response: Response; parsedJson: unknown | null; isJson: boolean }
+  | { kind: 'network'; offline: boolean; timeout: boolean; aborted: boolean };
+
+async function executeUnifiedFetch(config: UnifiedFetchConfig): Promise<UnifiedFetchOutcome> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    reportConnectivityOffline();
+    return { kind: 'network', offline: true, timeout: false, aborted: false };
+  }
+
+  const targetUrl = resolveApiUrl(config.urlOrPath);
+  const isMultipart =
+    typeof FormData !== 'undefined' && config.init.body instanceof FormData;
+  const originalFormData = isMultipart ? (config.init.body as FormData) : null;
+
+  const buildHeaders = (bearerToken: string | null): Headers => {
+    const headers = new Headers();
+    if (!isMultipart && config.init.body !== undefined) {
+      headers.set('Content-Type', 'application/json');
+    } else if (!isMultipart && !config.attachDeviceHeaders) {
+      // Preserve legacy Loads transport default Content-Type for JSON endpoints
+      headers.set('Content-Type', 'application/json');
+    }
+    headers.set('Accept', 'application/json');
+    headers.set('Accept-Language', config.language);
+
+    if (config.attachDeviceHeaders) {
+      for (const [k, v] of Object.entries(getShipperDeviceMetadataHeaders())) {
+        headers.set(k, v);
+      }
+    }
+
+    if (bearerToken) {
+      headers.set('Authorization', `Bearer ${bearerToken}`);
+    } else if (config.actor) {
+      for (const [k, v] of Object.entries(buildDevHeaders(config.actor))) {
+        headers.set(k, v);
+      }
+    }
+
+    if (config.init.headers) {
+      new Headers(config.init.headers).forEach((value, key) => {
+        headers.set(key, value);
+      });
+    }
+
+    return headers;
+  };
+
+  const sendAttempt = async (bearerToken: string | null): Promise<UnifiedFetchOutcome> => {
+    const { signal, cleanup, wasTimeout } = composeAbortSignal(
+      config.init.signal,
+      config.timeoutMs,
+    );
+    try {
+      const response = await fetch(targetUrl, {
+        ...config.init,
+        credentials: 'include',
+        body: originalFormData ? cloneFormData(originalFormData) : config.init.body,
+        headers: buildHeaders(bearerToken),
+        signal,
+      });
+
+      reportConnectivityOnline();
+
+      const contentType = response.headers.get('content-type') ?? '';
+      const isJson = contentType.includes('application/json');
+      let parsedJson: unknown | null = null;
+      if (isJson || !response.ok) {
+        try {
+          parsedJson = await response.clone().json();
+        } catch {
+          parsedJson = null;
+        }
+      }
+
+      return { kind: 'response', response, parsedJson, isJson };
+    } catch (err) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        reportConnectivityOffline();
+        return { kind: 'network', offline: true, timeout: false, aborted: false };
+      }
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return {
+          kind: 'network',
+          offline: false,
+          timeout: wasTimeout(),
+          aborted: !wasTimeout(),
+        };
+      }
+      return { kind: 'network', offline: false, timeout: false, aborted: false };
+    } finally {
+      cleanup();
+    }
+  };
+
+  const skipAuthRetry = Boolean(config.skipAuthRetry);
+  const initialToken = await resolveProactiveToken(
+    config.explicitToken,
+    config.language,
+    skipAuthRetry,
+  );
+  const first = await sendAttempt(initialToken);
+
+  if (first.kind !== 'response') {
+    return first;
+  }
+
+  const firstEnvelope =
+    first.parsedJson && typeof first.parsedJson === 'object'
+      ? (first.parsedJson as Partial<ApiResponseEnvelope<unknown>>)
+      : null;
+  const firstCode = firstEnvelope?.code?.trim();
+
+  // Check terminal 401/403 machine codes before attempting refresh
+  if (first.response.status === 403) {
+    handleShipperAuthMachineCode(403, firstCode, {
+      data: firstEnvelope?.data,
+      message: firstEnvelope?.message,
+    });
+    return first;
+  }
+
+  if (first.response.status === 401) {
+    const upperCode = firstCode?.toUpperCase();
+    if (upperCode === 'SESSION_REVOKED') {
+      handleShipperAuthMachineCode(401, upperCode, {
+        data: firstEnvelope?.data,
+        message: firstEnvelope?.message,
+      });
+      return first;
+    }
+
+    if (!skipAuthRetry && initialToken) {
+      const { refreshedToken, networkError } = await tryReactiveRefresh(
+        config.language,
+        initialToken,
+      );
+      if (networkError) {
+        return { kind: 'network', offline: true, timeout: false, aborted: false };
+      }
+      if (refreshedToken) {
+        const retried = await sendAttempt(refreshedToken);
+        if (retried.kind === 'response' && (retried.response.status === 401 || retried.response.status === 403)) {
+          const retryEnv =
+            retried.parsedJson && typeof retried.parsedJson === 'object'
+              ? (retried.parsedJson as Partial<ApiResponseEnvelope<unknown>>)
+              : null;
+          handleShipperAuthMachineCode(retried.response.status, retryEnv?.code, {
+            data: retryEnv?.data,
+            message: retryEnv?.message,
+          });
+        }
+        return retried;
+      }
+    }
+  }
+
+  return first;
+}
+
+async function requestShipperIdentityApi<T>(
+  path: string,
+  options: ShipperIdentityRequestOptions,
+): Promise<ShipperApiResult<T>> {
+  const normalizedLang = normalizeLanguage(options.language);
+  const skipAuthRetry = Boolean(options.skipAuthRetry) || isAuthFlowBypassRetry(path);
+
+  const outcome = await executeUnifiedFetch({
+    urlOrPath: path,
+    init: {
+      method: options.method,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      keepalive: options.keepalive,
+      signal: options.signal,
+    },
+    language: normalizedLang,
+    explicitToken: options.token,
+    skipAuthRetry,
+    attachDeviceHeaders: shouldAttachDeviceHeaders(path),
+    timeoutMs: options.timeoutMs ?? 15_000,
+  });
+
+  if (outcome.kind === 'network') {
+    if (outcome.offline) {
+      return { ok: false, status: 0, fallbackKey: 'errors.network.offline' };
+    }
+    if (outcome.timeout) {
+      return { ok: false, status: 0, fallbackKey: 'errors.network.timeout' };
+    }
+    return { ok: false, status: 0, fallbackKey: 'errors.unknown' };
+  }
+
+  const parsed = outcome.parsedJson as Partial<ApiResponseEnvelope<T>> | null;
+  if (outcome.response.ok && parsed?.success && parsed.data !== undefined) {
+    return {
+      ok: true,
+      status: outcome.response.status,
+      data: parsed.data,
+      code: parsed.code,
+      message: parsed.message,
+    };
+  }
+
+  return {
+    ok: false,
+    status: outcome.response.status,
+    code: parsed?.code,
+    message: parsed?.message?.trim() || undefined,
+    fallbackKey: mapHttpFallbackKey(outcome.response.status),
+  };
+}
+
+export async function requestShipperFormApi<T>(
+  path: string,
+  options: {
+    language: string;
+    token: string;
+    formData: FormData;
+  },
+): Promise<ShipperApiResult<T>> {
+  const normalizedLang = normalizeLanguage(options.language);
+  const outcome = await executeUnifiedFetch({
+    urlOrPath: path,
+    init: {
+      method: 'POST',
+      body: options.formData,
+    },
+    language: normalizedLang,
+    explicitToken: options.token,
+    skipAuthRetry: false,
+    attachDeviceHeaders: shouldAttachDeviceHeaders(path),
+    timeoutMs: 60_000,
+  });
+
+  if (outcome.kind === 'network') {
+    if (outcome.offline) {
+      return { ok: false, status: 0, fallbackKey: 'errors.network.offline' };
+    }
+    if (outcome.timeout) {
+      return { ok: false, status: 0, fallbackKey: 'errors.network.timeout' };
+    }
+    return { ok: false, status: 0, fallbackKey: 'errors.unknown' };
+  }
+
+  const parsed = outcome.parsedJson as Partial<ApiResponseEnvelope<T>> | null;
+  if (outcome.response.ok && parsed?.success && parsed.data !== undefined) {
+    return {
+      ok: true,
+      status: outcome.response.status,
+      data: parsed.data,
+      code: parsed.code,
+      message: parsed.message,
+    };
+  }
+
+  return {
+    ok: false,
+    status: outcome.response.status,
+    code: parsed?.code,
+    message: parsed?.message?.trim() || undefined,
+    fallbackKey: mapHttpFallbackKey(outcome.response.status),
+  };
+}
+
+export async function fetchShipperBlobApi(
+  path: string,
+  options: {
+    language: string;
+    token: string;
+  },
+): Promise<Blob | null> {
+  const normalizedLang = normalizeLanguage(options.language);
+  const outcome = await executeUnifiedFetch({
+    urlOrPath: path,
+    init: { method: 'GET' },
+    language: normalizedLang,
+    explicitToken: options.token,
+    skipAuthRetry: false,
+    timeoutMs: 20_000,
+  });
+
+  if (outcome.kind !== 'response' || !outcome.response.ok) {
+    return null;
+  }
+  return await outcome.response.blob();
+}
+
 async function requestShipperLoadsApi<T>(
   url: string,
   init: RequestInit = {},
   actor?: RequestActorContext,
 ): Promise<T> {
-  const targetUrl = resolveApiUrl(url);
-  const isMultipart = typeof FormData !== 'undefined' && init.body instanceof FormData;
-  const originalFormData = isMultipart ? (init.body as FormData) : null;
+  const normalizedLang = normalizeLanguage();
+  const outcome = await executeUnifiedFetch({
+    urlOrPath: url,
+    init,
+    language: normalizedLang,
+    actor,
+    skipAuthRetry: false,
+    timeoutMs: 20_000,
+  });
 
-  const performFetch = async (accessToken: string | null): Promise<Response> => {
-    try {
-      return await fetch(targetUrl, {
-        ...init,
-        credentials: 'include',
-        body: originalFormData ? cloneFormData(originalFormData) : init.body,
-        headers: buildRequestHeaders(init.headers, isMultipart, accessToken, actor),
-      });
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') {
-        throw err;
-      }
-      throw new ShipperApiError('apiUnavailable');
+  if (outcome.kind === 'network') {
+    if (outcome.aborted) {
+      throw new DOMException('The operation was aborted.', 'AbortError');
     }
-  };
-
-  let response = await performFetch(normalizeToken(authBridge?.getAccessToken()));
-
-  if (response.status === 401 && authBridge?.refreshSession) {
-    const refreshedToken = normalizeToken(await authBridge.refreshSession());
-    if (refreshedToken) {
-      response = await performFetch(refreshedToken);
-    }
-  }
-
-  const contentType = response.headers.get('content-type') ?? '';
-  if (!contentType.includes('application/json')) {
     throw new ShipperApiError('apiUnavailable');
   }
 
-  let body: ApiEnvelope<T> | T;
-  try {
-    body = (await response.json()) as ApiEnvelope<T> | T;
-  } catch {
+  const { response, parsedJson, isJson } = outcome;
+  if (!isJson || parsedJson === null) {
     throw new ShipperApiError('apiUnavailable');
   }
+
+  const body = parsedJson as ApiEnvelope<T> | T;
 
   if (!response.ok) {
     const serverCode =
@@ -577,51 +652,40 @@ export async function fetchShipperBlob(
   actor?: RequestActorContext,
   signal?: AbortSignal,
 ): Promise<Blob> {
-  const targetUrl = resolveApiUrl(url);
+  const normalizedLang = normalizeLanguage();
+  const outcome = await executeUnifiedFetch({
+    urlOrPath: url,
+    init: { method: 'GET', signal },
+    language: normalizedLang,
+    actor,
+    skipAuthRetry: false,
+    timeoutMs: 20_000,
+  });
 
-  const performFetch = async (accessToken: string | null): Promise<Response> => {
-    const headers: Record<string, string> = {
-      'Accept-Language': resolveLanguageHeader(),
-      ...(accessToken
-        ? { Authorization: `Bearer ${accessToken}` }
-        : buildDevHeaders(actor)),
-    };
-
-    return await fetch(targetUrl, {
-      method: 'GET',
-      credentials: 'include',
-      headers,
-      signal,
-    });
-  };
-
-  let response = await performFetch(normalizeToken(authBridge?.getAccessToken()));
-
-  if (response.status === 401 && authBridge?.refreshSession) {
-    const refreshedToken = normalizeToken(await authBridge.refreshSession());
-    if (refreshedToken) {
-      response = await performFetch(refreshedToken);
-    }
+  if (outcome.kind === 'network') {
+    throw new ShipperApiError('apiUnavailable');
   }
-
-  if (!response.ok) {
+  if (!outcome.response.ok) {
     throw new ShipperApiError(
-      response.status === 403 ? 'forbidden' : response.status === 404 ? 'notFound' : 'serverError',
+      outcome.response.status === 403
+        ? 'forbidden'
+        : outcome.response.status === 404
+          ? 'notFound'
+          : 'serverError',
     );
   }
-  return await response.blob();
+  return await outcome.response.blob();
 }
 
-export interface ShipperIdentityRequestOptions {
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  language: string;
-  token?: string | null;
-  body?: unknown;
-  skipAuthRetry?: boolean;
-}
-
-export function requestShipperApi<T>(path: string, options: ShipperIdentityRequestOptions): Promise<ShipperApiResult<T>>;
-export function requestShipperApi<T>(url: string, init?: RequestInit, actor?: RequestActorContext): Promise<T>;
+export function requestShipperApi<T>(
+  path: string,
+  options: ShipperIdentityRequestOptions,
+): Promise<ShipperApiResult<T>>;
+export function requestShipperApi<T>(
+  url: string,
+  init?: RequestInit,
+  actor?: RequestActorContext,
+): Promise<T>;
 export function requestShipperApi<T>(
   urlOrPath: string,
   initOrOptions?: RequestInit | ShipperIdentityRequestOptions,
@@ -630,5 +694,9 @@ export function requestShipperApi<T>(
   if (initOrOptions && 'language' in initOrOptions) {
     return requestShipperIdentityApi<T>(urlOrPath, initOrOptions);
   }
-  return requestShipperLoadsApi<T>(urlOrPath, initOrOptions as RequestInit | undefined, actor);
+  return requestShipperLoadsApi<T>(
+    urlOrPath,
+    initOrOptions as RequestInit | undefined,
+    actor,
+  );
 }

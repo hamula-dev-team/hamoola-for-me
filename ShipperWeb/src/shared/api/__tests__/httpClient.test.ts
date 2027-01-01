@@ -112,4 +112,26 @@ describe('ShipperWeb httpClient auth bridge', () => {
     expect(headers.get('Authorization')).toBe('Bearer jwt-blob-token');
     expect(headers.get('X-Dev-Actor-Id')).toBeNull();
   });
+
+  it('attaches X-Client-Platform: WEB and X-Device-* headers on identity/device requests', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse({ success: true, data: [] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await requestShipperApi('/api/v1/identity/devices', {
+      method: 'GET',
+      language: 'ar',
+      token: 'jwt-shipper-1',
+    });
+
+    expect(res.ok).toBe(true);
+    const [, init] = fetchMock.mock.calls[0];
+    const headers = new Headers(init?.headers);
+    expect(headers.get('X-Client-Platform')).toBe('WEB');
+    expect(headers.get('X-Device-Id')).toBeTruthy();
+    expect(headers.get('X-Device-Name')).toBeTruthy();
+    expect(headers.get('X-Device-Model')).toBeTruthy();
+    expect(headers.get('X-Device-Os')).toBeTruthy();
+  });
 });

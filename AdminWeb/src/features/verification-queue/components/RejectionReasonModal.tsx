@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminStore } from '../../../shared/admin/adminStore.ts';
+import { useActiveWorkScope } from '../../../shared/auth/sessionManager.ts';
 import type {
   VerificationRejectionReason,
   VerificationSectionType,
@@ -39,6 +40,7 @@ export function RejectionReasonModal({
   const [reloadTick, setReloadTick] = useState(0);
 
   useEscapeLayer({ active: true, onDismiss: onCancel });
+  useActiveWorkScope(true);
 
   useEffect(() => {
     if (!accessToken) return;

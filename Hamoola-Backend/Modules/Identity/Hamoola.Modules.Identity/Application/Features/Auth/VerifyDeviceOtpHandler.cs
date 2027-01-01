@@ -1,4 +1,6 @@
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.BuildingBlocks.Results;
+using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Domain;
 using Hamoola.Modules.Identity.Domain.Entities;
@@ -25,7 +27,9 @@ public sealed class VerifyDeviceOtpHandler(
     IOtpCodeGenerator codeGenerator,
     IAccessTokenIssuer accessTokenIssuer,
     IDeviceMetadataResolver deviceMetadataResolver,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IRealtimeTokenSecurityCache? securityCache = null,
+    IRealtimeHubConnectionRegistry? hubConnectionRegistry = null)
 {
     public async Task<Result<AuthSessionResponse>> HandleAsync(
         VerifyDeviceOtpCommand command,
@@ -164,7 +168,6 @@ public sealed class VerifyDeviceOtpHandler(
             }
         }
 
-        var token = accessTokenIssuer.IssueAccessToken(user, account, authPolicy.AccessTokenMinutes);
         var slidingExpiresAt = now.AddDays(authPolicy.RefreshTokenDays);
         var absoluteExpiresAt = now.AddDays(Math.Clamp(authPolicy.RefreshTokenDays * 2, authPolicy.RefreshTokenDays, 90));
         var refresh = await refreshTokenRepository.CreateWithCapAsync(
@@ -178,6 +181,28 @@ public sealed class VerifyDeviceOtpHandler(
             cancellationToken,
             trustedDeviceId,
             resolved.DeviceName);
+
+        if (refresh.RevokedTokenFamilyIds is { Count: > 0 })
+        {
+            foreach (var revokedFamilyId in refresh.RevokedTokenFamilyIds)
+            {
+                securityCache?.EvictFamily(revokedFamilyId);
+                if (hubConnectionRegistry is not null)
+                {
+                    await hubConnectionRegistry.AbortFamilyConnectionsAsync(
+                        revokedFamilyId,
+                        HamoolaAuthConstants.ErrorCodeSessionRevoked,
+                        cancellationToken);
+                }
+            }
+        }
+
+        var token = accessTokenIssuer.IssueAccessToken(
+            user,
+            account,
+            authPolicy.AccessTokenMinutes,
+            refresh.TokenFamilyId,
+            trustedDeviceId);
 
         return Result.Success(new AuthSessionResponse(
             token.Token,

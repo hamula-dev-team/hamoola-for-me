@@ -1,5 +1,6 @@
 using Hamoola.BuildingBlocks;
 using Hamoola.BuildingBlocks.Options;
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.Modules.Staff.APIs.Endpoints;
 using Hamoola.Modules.Staff.APIs.Security;
 using Hamoola.Modules.Staff.Application.Abstractions;
@@ -11,6 +12,7 @@ using Hamoola.Modules.Staff.Application.Features.SystemSettings;
 using Hamoola.Modules.Staff.Infrastructure.Health;
 using Hamoola.Modules.Staff.Infrastructure.Persistence;
 using Hamoola.Modules.Staff.Infrastructure.Services;
+using Hamoola.Modules.Staff.Infrastructure.Workers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
@@ -51,6 +53,8 @@ public static class StaffModuleExtensions
         services.AddScoped<ISystemSettingsReader>(sp => sp.GetRequiredService<SystemSettingsStore>());
         services.AddScoped<IAdminAuthRepository, AdminAuthRepository>();
         services.AddScoped<IStaffRefreshTokenRepository, StaffRefreshTokenRepository>();
+        services.AddScoped<IStaffTokenSecurityReader, StaffTokenSecurityReader>();
+        services.AddScoped<IOutboxModuleProcessor, StaffOutboxModuleProcessor>();
         services.AddScoped<AdminStaffReadRepository>();
         services.AddScoped<IAdminStaffReadRepository>(sp => sp.GetRequiredService<AdminStaffReadRepository>());
         services.AddScoped<IStaffSummaryReader>(sp => sp.GetRequiredService<AdminStaffReadRepository>());

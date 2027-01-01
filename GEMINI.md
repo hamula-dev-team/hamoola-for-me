@@ -32,9 +32,7 @@ All file-creation, code-modification, deletion, and repository gates live in [`.
 * `.agent/rules/16-keyboard-shortcuts.md` (`glob`: `*Web`) — Physical-key (`event.code`) Web shortcuts, LIFO `Escape` stack & `Ctrl/Cmd+K`.
 * `.agent/rules/17-mobile-modal-messages.md` (`glob`: `DriverApp`, `ShipperApp`) — Centered modal dialogs for offline, data-fetch failure & system messages (Rule 17).
 * `.agent/rules/18-database-migration-sync-and-schema-parity.md` (`glob`: Backend, SQL, DB docs) — Timestamped `migrations/` sync, `hamoola_sql_migrations` ledger & pre-merge/deploy Schema Parity Gate (Rule 18).
-* `.agent/rules/19-live-queue-sse-updates.md` (`glob`: Backend, Web) — Unified SSE invalidation stream, Web Locks leader election, HMR dispose, `429 Retry-After` backoff & `StrictMode` auth bootstrap (Rule 19).
-* `.agent/rules/20-planning-and-resume-continuity.md` (`always_on`) — Lean planning & resume protocol across sessions using `ROADMAP.md`, `PROGRESS.md` & `DEC-PROD-*` (Rule 20).
-* `.agent/rules/21-proactive-product-advisory.md` (`always_on`) — Lean proactive product/engineering advisory posture & risk-based activation gate for `hamoola-product-advisor` (Rule 21).
+* `.agent/rules/19-realtime-sync-and-session-reauth.md` (`always_on`) — System-wide real-time sync (`SignalR`/`Outbox`), instant `OnTokenValidated` revocation, machine-readable `401`/`403` codes & non-destructive `Re-Auth` (Rule 19).
 
 ### B. `.agent/skills/` & Canonical Design Sources of Truth
 

@@ -40,7 +40,8 @@
       "dashboard": "لوحة الحساب",
       "verifyIdentity": "توثيق الهوية",
       "profileDocuments": "الملف والمستندات",
-      "accountSecurity": "الأمان والجلسات"
+      "accountSecurity": "الأمان والجلسات",
+      "notifications": "الإشعارات"
     }
   },
   "countries": {
@@ -99,20 +100,59 @@
       "phoneLabel": "رقم الجوال",
       "passwordLabel": "كلمة المرور",
       "passwordPlaceholder": "أدخل كلمة المرور...",
+      "showPasswordAria": "إظهار كلمة المرور",
+      "hidePasswordAria": "إخفاء كلمة المرور",
       "confirmButton": "تأكيد ومتابعة العمل",
-      "signOutButton": "تسجيل الخروج"
-    }
+      "signOutButton": "تسجيل الخروج",
+      "deviceOtpTitle": "تأكيد الجهاز الموثوق",
+      "deviceOtpSubtitle": "تم إلغاء توثيق هذا الجهاز. أدخل رمز التحقق المرسل إلى جوالك لمتابعة عملك دون فقدان بياناتك.",
+      "deviceOtpResend": "إعادة إرسال الرمز",
+      "deviceOtpResendWait": "إعادة الإرسال خلال {{seconds}} ث",
+      "deviceOtpConfirm": "تأكيد الجهاز والمتابعة"
+    },
+    "realtimeUpdateBanner": "توجد تحديثات جديدة على حسابك. احفظ عملك أو حدّث البيانات عند جاهزيتك.",
+    "realtimeUpdateAction": "تحديث الآن"
   },
   "connectivity": {
     "offlineBanner": "انقطع الاتصال بالإنترنت — لن تُفقد بياناتك المدخلة، يمكنك إعادة الإرسال فور عودة الاتصال.",
     "offlineToast": "لا يوجد اتصال بالإنترنت حالياً.",
     "restoredToast": "تمت استعادة الاتصال بالإنترنت."
   },
+  "notifications": {
+    "title": "مركز الإشعارات",
+    "subtitle": "تحديثات التوثيق، حالة الوثائق، والتنبيهات التشغيلية",
+    "bellAria": "عرض الإشعارات",
+    "emptyTitle": "لا توجد إشعارات حالياً",
+    "emptySubtitle": "ستظهر هنا تنبيهات التوثيق وحالة الحساب فور توفرها.",
+    "markRead": "تحديد كمقروء",
+    "unreadBadge": "جديد",
+    "openTarget": "مراجعة القسم",
+    "items": {
+      "identityRejectedTitle": "الهوية الوطنية — مرفوضة",
+      "identityRejectedFallback": "يرجى مراجعة بيانات الهوية والمرفقات وإعادة الإرسال.",
+      "companyRejectedTitle": "وثائق المنشأة — مرفوضة",
+      "companyRejectedFallback": "يرجى مراجعة بيانات السجل التجاري والبطاقة الضريبية وإعادة الإرسال.",
+      "identityApprovedTitle": "تم اعتماد حساب الشاحن",
+      "identityApprovedBody": "مرحباً {{name}}، حسابك موثق وجاهز لإدارة طلبات الشحن.",
+      "identityExpiringTitle": "الهوية الوطنية — تنتهي قريباً",
+      "identityExpiringBody": "يرجى تحديث وثيقة الهوية الوطنية قبل انتهاء صلاحيتها لتفادي توقف العمليات.",
+      "identityExpiredTitle": "الهوية الوطنية — منتهية الصلاحية",
+      "identityExpiredBody": "انتهت صلاحية الهوية الوطنية. يرجى تحديث الوثيقة لاستعادة الصلاحية الكاملة.",
+      "companyExpiringTitle": "وثائق المنشأة — تنتهي قريباً",
+      "companyExpiringBody": "يرجى تحديث السجل التجاري قبل انتهاء صلاحيته.",
+      "companyExpiredTitle": "وثائق المنشأة — منتهية الصلاحية",
+      "companyExpiredBody": "انتهت صلاحية السجل التجاري. يرجى تحديث الوثيقة."
+    }
+  },
   "supportModal": {
     "title": "الدعم والمساعدة لشركاء الشحن",
     "subtitle": "فريق خدمة الشاحنين جاهز لمساندتك في الطلبات والتوثيق",
     "hoursLabel": "ساعات العمل",
     "hoursValue": "الأحد – الخميس، ٨:٠٠ صباحاً – ٦:٠٠ مساءً",
+    "tollFreeLabel": "الرقم المجاني",
+    "tollFreeValue": "8000000",
+    "whatsappLabel": "الدعم الفوري عبر واتساب",
+    "whatsappValue": "+967 770 000 000",
     "note": "يمكنك إتمام التوثيق أو متابعة حالة حسابك مباشرةً من داخل بوابة الشاحن."
   },
   "validation": {

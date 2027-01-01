@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.Application.Abstractions;
@@ -19,7 +20,10 @@ public sealed class ChangePasswordHandler(
     IIdentityRefreshTokenRepository refreshTokenRepository,
     IAuthPolicyProvider policyProvider,
     IPasswordHashingService passwordHashingService,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IRealtimeTokenSecurityCache? securityCache = null,
+    IRealtimeEventPublisher? realtimePublisher = null,
+    IRealtimeHubConnectionRegistry? hubConnectionRegistry = null)
 {
     public async Task<Result> HandleAsync(
         ChangePasswordCommand command,
@@ -70,12 +74,30 @@ public sealed class ChangePasswordHandler(
                 cancellationToken);
         }
 
-        await refreshTokenRepository.RevokeAllSecondarySessionsAsync(
+        var revokedFamilies = await refreshTokenRepository.RevokeAllSecondarySessionsAsync(
             command.UserId,
             currentFamilyId,
             "PASSWORD_CHANGED",
             now,
             cancellationToken);
+
+        securityCache?.EvictUser(command.UserId);
+        foreach (var familyId in revokedFamilies)
+        {
+            securityCache?.EvictFamily(familyId);
+            if (hubConnectionRegistry is not null)
+            {
+                await hubConnectionRegistry.AbortFamilyConnectionsAsync(
+                    familyId,
+                    HamoolaAuthConstants.ErrorCodeSessionRevoked,
+                    cancellationToken);
+            }
+        }
+
+        if (realtimePublisher is not null)
+        {
+            await realtimePublisher.SignalOutboxWakeupAsync("identity", cancellationToken);
+        }
 
         return Result.Success();
     }

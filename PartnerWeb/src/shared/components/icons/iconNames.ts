@@ -17,8 +17,6 @@ export type AppIconName =
   | 'truck'
   | 'packageBox'
   | 'fileText'
-  | 'copy'
-  | 'upload'
   | 'coins'
   | 'wallet'
   | 'sun'
@@ -55,8 +53,14 @@ export type AppIconName =
   | 'layout-dashboard'
   | 'file-text'
   | 'wifi-off'
-  | 'arrow-left-right'
+  | 'more-vertical'
   | 'bell'
+  | 'copy'
+  | 'download'
+  | 'external-link'
+  | 'message-circle'
+  | 'arrow-left-right'
+  | 'upload'
   | 'checkDouble';
 
 export type AppIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';

@@ -1,3 +1,5 @@
+import { getApiBaseUrl } from '../config/portalConfig.ts';
+import { getActiveShipperToken } from '../session/sessionManager.ts';
 import {
   requestShipperApi,
   requestShipperFormApi,
@@ -17,6 +19,22 @@ export interface VerificationDocumentDto {
   mimeType: string;
   fileSizeBytes: number;
   updatedAt: string;
+  sectionType?: string | null;
+  downloadUrl?: string | null;
+}
+
+export interface VerificationSectionStatusDto {
+  sectionType: string;
+  status: string;
+  rejectionReason?: string | null;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
+  canEdit?: boolean;
+  rejectType?: string | null;
+  rejectionCode?: string | null;
+  expiryStatus?: string | null;
+  expiryDate?: string | null;
+  canUpdate?: boolean | null;
 }
 
 export interface PersonalIdDraftDto {
@@ -44,6 +62,10 @@ export interface MyPersonalIdVerificationDto {
   canEdit: boolean;
   draft: PersonalIdDraftDto | null;
   documents: VerificationDocumentDto[];
+  sections?: VerificationSectionStatusDto[];
+  expiryStatus?: string | null;
+  nextDocumentExpiry?: string | null;
+  canUpdate?: boolean | null;
 }
 
 export interface CompanyDraftDto {
@@ -67,6 +89,10 @@ export interface MyCompanyVerificationDto {
   isPersonalIdVerified: boolean;
   draft: CompanyDraftDto | null;
   documents: VerificationDocumentDto[];
+  sections?: VerificationSectionStatusDto[];
+  expiryStatus?: string | null;
+  nextDocumentExpiry?: string | null;
+  canUpdate?: boolean | null;
 }
 
 export interface ShipperProfileSummaryDto {
@@ -172,4 +198,37 @@ export function fetchMyVerifiedShipperProfileApi(
     language,
     token,
   });
+}
+
+export async function fetchVerificationDocumentBlobUrlApi(
+  documentId: string,
+  downloadUrl?: string | null,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const token = getActiveShipperToken();
+  if (!token || !documentId) return null;
+
+  const rawPath =
+    downloadUrl && downloadUrl.trim().length > 0
+      ? downloadUrl.trim()
+      : `/api/v1/verification/documents/${encodeURIComponent(documentId)}/stream`;
+  const url = /^https?:\/\//i.test(rawPath)
+    ? rawPath
+    : `${getApiBaseUrl().replace(/\/+$/, '')}${rawPath.startsWith('/') ? rawPath : `/${rawPath}`}`;
+
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      credentials: 'include',
+      signal,
+    });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return URL.createObjectURL(blob);
+  } catch {
+    return null;
+  }
 }

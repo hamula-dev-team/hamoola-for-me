@@ -2656,5 +2656,9 @@
   "screenAccountNationalId": "National ID",
   "@screenAccountNationalId": { "description": "National ID option inside Shipper Profile accordion." },
   "screenAccountBusinessDocs": "Business Documents",
-  "@screenAccountBusinessDocs": { "description": "Business documents option inside Shipper Profile accordion." }
+  "@screenAccountBusinessDocs": { "description": "Business documents option inside Shipper Profile accordion." },
+  "screenReauthDeviceOtpTitle": "Device Verification",
+  "@screenReauthDeviceOtpTitle": { "description": "Title inside SessionExpiredReauthSheet when Device OTP is required." },
+  "screenReauthDeviceOtpSubtitle": "This device is no longer trusted. Enter the verification code sent to your mobile number to continue.",
+  "@screenReauthDeviceOtpSubtitle": { "description": "Subtitle inside SessionExpiredReauthSheet when Device OTP is required." }
 }

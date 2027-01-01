@@ -13,7 +13,8 @@ internal sealed class JwtAdminAccessTokenIssuer(IHamoolaJwtIssuer jwtIssuer) : I
     public AdminAccessTokenResult IssueAccessToken(
         AdminStaff staff,
         IReadOnlyList<string> roles,
-        int lifetimeMinutes)
+        int lifetimeMinutes,
+        Guid? tokenFamilyId = null)
     {
         var canonicalActorRole = ActorRoleMapper.MapStaffRole(roles);
         var claims = new Dictionary<string, object?>(StringComparer.Ordinal)
@@ -25,8 +26,14 @@ internal sealed class JwtAdminAccessTokenIssuer(IHamoolaJwtIssuer jwtIssuer) : I
             [HamoolaAuthConstants.DepartmentCodeClaim] = staff.DepartmentCode,
             ["roles"] = roles,
             ["is_system_protected"] = staff.IsSystemProtected,
-            [HamoolaAuthConstants.TokenPurposeClaim] = HamoolaAuthConstants.AdminAccessTokenPurpose
+            [HamoolaAuthConstants.TokenPurposeClaim] = HamoolaAuthConstants.AdminAccessTokenPurpose,
+            [HamoolaAuthConstants.TokenVersionClaim] = staff.TokenVersion
         };
+
+        if (tokenFamilyId.HasValue && tokenFamilyId.Value != Guid.Empty)
+        {
+            claims[HamoolaAuthConstants.TokenFamilyIdClaim] = tokenFamilyId.Value.ToString("D");
+        }
 
         var issued = jwtIssuer.IssueToken(claims, lifetimeMinutes);
         return new AdminAccessTokenResult(issued.Token, issued.ExpiresAt);

@@ -1,14 +1,12 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { getOrCreatePartnerDeviceId } from '../../../shared/api/httpClient.ts';
 import {
   type CountryCatalogItem,
   fetchCountriesCatalogApi,
   fetchPublicAuthPolicyApi,
   loginPartnerApi,
   resendPartnerOtpApi,
-  setPrimaryDeviceApi,
   verifyDeviceOtpApi,
 } from '../../../shared/api/identityAuthApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -19,13 +17,41 @@ import { AuthSplitShell } from '../components/AuthSplitShell.tsx';
 import { CountryPhoneField } from '../components/CountryPhoneField.tsx';
 import { OtpBoxesInput } from '../components/OtpBoxesInput.tsx';
 
+const REMEMBERED_PHONE_KEY = 'hamoola_partnerweb_remembered_phone';
+
 const BLOCK_REASON_MAP: Record<string, string> = {
   'Identity.Auth.Login.AccountLocked': 'locked',
   'Identity.Auth.Login.AccountBanned': 'banned',
   'Identity.Auth.Login.AccountSuspended': 'suspended',
   'Identity.Auth.Login.AccountRevoked': 'revoked',
   'Identity.Auth.Login.AccountDeleted': 'deleted',
+  'Identity.Auth.Login.AccountPendingDeletion': 'pending_deletion',
 };
+
+function readRememberedPhone(): { countryCode: string; phoneNumber: string } | null {
+  try {
+    const raw = window.localStorage.getItem(REMEMBERED_PHONE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { countryCode?: string; phoneNumber?: string };
+    if (parsed.countryCode && parsed.phoneNumber) {
+      return { countryCode: parsed.countryCode, phoneNumber: parsed.phoneNumber };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function saveRememberedPhone(countryCode: string, phoneNumber: string): void {
+  try {
+    window.localStorage.setItem(
+      REMEMBERED_PHONE_KEY,
+      JSON.stringify({ countryCode, phoneNumber }),
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function LoginPage() {
   const { t, i18n } = useTranslation(['auth', 'common']);
@@ -36,19 +62,18 @@ export function LoginPage() {
 
   const locale = i18n.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
 
+  const remembered = readRememberedPhone();
   const [countries, setCountries] = useState<CountryCatalogItem[]>([]);
-  const [countryCode, setCountryCode] = useState('+967');
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [countryCode, setCountryCode] = useState(remembered?.countryCode ?? '+967');
+  const [phoneNumber, setPhoneNumber] = useState(remembered?.phoneNumber ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [deviceOtpMode, setDeviceOtpMode] = useState(false);
-  const [trustThisDevice, setTrustThisDevice] = useState(true);
   const [otpLength, setOtpLength] = useState(6);
   const [otpCode, setOtpCode] = useState('');
   const [cooldown, setCooldown] = useState(0);
-  const [devPreviewCode, setDevPreviewCode] = useState<string | null>(null);
 
   const { activeError, showError, showApiError, clearError, dismissFieldError } =
     useSequentialFormError<'phone' | 'password' | 'otp'>();
@@ -104,27 +129,17 @@ export function LoginPage() {
     setSubmitting(false);
 
     if (res.ok && res.data) {
+      saveRememberedPhone(countryCode, phoneNumber.trim());
       applySession(res.data);
       navigateAfterLogin();
       return;
     }
 
     if (res.code === 'Identity.Auth.Login.DeviceOtpRequired') {
-      const challenge =
-        res.meta && typeof res.meta === 'object'
-          ? (res.meta as {
-              otpLength?: number;
-              resendCooldownSeconds?: number;
-              devPreviewCode?: string | null;
-            })
-          : null;
+      saveRememberedPhone(countryCode, phoneNumber.trim());
       clearError();
       setOtpCode('');
-      if (challenge?.otpLength) {
-        setOtpLength(challenge.otpLength);
-      }
-      setDevPreviewCode(challenge?.devPreviewCode ?? null);
-      setCooldown(challenge?.resendCooldownSeconds || 60);
+      setCooldown(60);
       setDeviceOtpMode(true);
       if (res.message) {
         showToast(res.message, 'info');
@@ -134,7 +149,12 @@ export function LoginPage() {
 
     const blockReason = res.code ? BLOCK_REASON_MAP[res.code] : undefined;
     if (blockReason) {
-      navigate(`/security-block?reason=${blockReason}`, { replace: true });
+      const minutesMatch = res.message?.match(/\d+/);
+      const minutesParam =
+        blockReason === 'locked' && minutesMatch
+          ? `&minutes=${encodeURIComponent(minutesMatch[0])}`
+          : '';
+      navigate(`/security-block?reason=${blockReason}${minutesParam}`, { replace: true });
       return;
     }
 
@@ -153,30 +173,14 @@ export function LoginPage() {
 
     setSubmitting(true);
     const res = await verifyDeviceOtpApi(countryCode, phoneNumber.trim(), otpCode, locale);
+    setSubmitting(false);
 
     if (res.ok && res.data) {
       applySession(res.data);
-      if (trustThisDevice && password) {
-        try {
-          const trustRes = await setPrimaryDeviceApi(
-            password,
-            getOrCreatePartnerDeviceId(),
-            locale,
-            res.data.accessToken,
-          );
-          if (trustRes.ok) {
-            showToast(t('auth:screens.LoginScreen.deviceTrustedToast'), 'success');
-          }
-        } catch {
-          // Non-blocking: login already succeeded cleanly.
-        }
-      }
-      setSubmitting(false);
       navigateAfterLogin();
       return;
     }
 
-    setSubmitting(false);
     showApiError('otp', res.message, res.fallbackKey);
   };
 
@@ -191,9 +195,11 @@ export function LoginPage() {
     if (res.ok && res.data) {
       setCooldown(res.data.resendCooldownSeconds || 60);
       if (res.data.devPreviewCode) {
-        setDevPreviewCode(res.data.devPreviewCode);
+        showToast(
+          t('auth:screens.RegisterScreen.devPreviewHint', { code: res.data.devPreviewCode }),
+          'info',
+        );
       }
-      showToast(t('auth:screens.LoginScreen.resendSuccessToast'), 'success');
     } else {
       showToast(
         res.message || (res.fallbackKey ? t(`common:${res.fallbackKey}`) : t('common:errors.unknown')),
@@ -205,39 +211,16 @@ export function LoginPage() {
   return (
     <AuthSplitShell>
       {deviceOtpMode ? (
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-sm sm:p-8 dark:border-[#293548] dark:bg-[#131C31]">
-          <h2 className="text-[22px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+        <div className="rounded-2xl border border-line-subtle bg-surface p-6 shadow-sm sm:p-8">
+          <h2 className="text-[22px] font-extrabold text-ink">
             {t('auth:screens.LoginScreen.deviceOtpTitle')}
           </h2>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
+          <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
             {t('auth:screens.LoginScreen.deviceOtpSubtitle', {
               count: otpLength,
               phone: `${countryCode} ${phoneNumber}`,
             })}
           </p>
-
-          {devPreviewCode && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-info-border bg-info-bg px-3.5 py-2.5 text-start">
-              <div className="space-y-0.5 text-[12.5px]">
-                <p className="font-bold text-info-strong">
-                  {t('auth:screens.LoginScreen.devPreviewLabel')}
-                </p>
-                <p dir="ltr" className="font-mono text-[16px] font-extrabold tracking-[0.2em] text-ink tabular-nums">
-                  {devPreviewCode}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setOtpCode(devPreviewCode.slice(0, otpLength));
-                  dismissFieldError('otp');
-                }}
-                className="min-h-[34px] cursor-pointer rounded-lg border border-info-border bg-surface px-3 text-[12px] font-bold text-info-strong hover:bg-surface-hover"
-              >
-                {t('auth:screens.LoginScreen.fillDevCodeButton')}
-              </button>
-            </div>
-          )}
 
           <form onSubmit={(e) => void handleDeviceOtpSubmit(e)} className="mt-6 space-y-5">
             <OtpBoxesInput
@@ -248,28 +231,10 @@ export function LoginPage() {
               onFocusField={() => dismissFieldError('otp')}
             />
 
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line-subtle bg-surface-subtle p-3 text-start">
-              <input
-                id="partner-trust-device"
-                type="checkbox"
-                checked={trustThisDevice}
-                onChange={(e) => setTrustThisDevice(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
-              />
-              <span className="space-y-0.5 text-[12.5px]">
-                <span className="block font-bold text-ink">
-                  {t('auth:screens.LoginScreen.trustDeviceLabel')}
-                </span>
-                <span className="block text-[11.5px] text-ink-muted">
-                  {t('auth:screens.LoginScreen.trustDeviceHint')}
-                </span>
-              </span>
-            </label>
-
             <button
               type="submit"
               disabled={submitting}
-              className="h-11 w-full rounded-xl bg-[#0F4C81] text-[14px] font-bold text-white hover:bg-[#0B3B64] disabled:opacity-60"
+              className="h-11 w-full rounded-xl bg-primary text-[14px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60"
             >
               {t('auth:screens.LoginScreen.deviceOtpSubmitBtn')}
             </button>
@@ -279,7 +244,7 @@ export function LoginPage() {
                 type="button"
                 disabled={cooldown > 0}
                 onClick={() => void handleResendDeviceOtp()}
-                className="font-bold text-[#0F4C81] disabled:text-[#94A3B8] dark:text-[#38BDF8]"
+                className="font-bold text-primary-text disabled:text-ink-faint"
               >
                 {cooldown > 0
                   ? t('auth:screens.LoginScreen.resendCountdown', { seconds: cooldown })
@@ -291,7 +256,7 @@ export function LoginPage() {
                   clearError();
                   setDeviceOtpMode(false);
                 }}
-                className="font-bold text-[#64748B] hover:text-[#0F172A] dark:text-[#94A3B8]"
+                className="font-bold text-ink-muted hover:text-ink"
               >
                 {t('auth:screens.LoginScreen.deviceOtpBackBtn')}
               </button>
@@ -299,16 +264,16 @@ export function LoginPage() {
           </form>
         </div>
       ) : (
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-sm sm:p-8 dark:border-[#293548] dark:bg-[#131C31]">
-          <h2 className="text-[22px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+        <div className="rounded-2xl border border-line-subtle bg-surface p-6 shadow-sm sm:p-8">
+          <h2 className="text-[22px] font-extrabold text-ink">
             {t('auth:screens.LoginScreen.title')}
           </h2>
-          <p className="mt-1 text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+          <p className="mt-1 text-[13px] text-ink-muted">
             {t('auth:screens.LoginScreen.subtitle')}
           </p>
 
           {sessionExpiredReason && (
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12px] font-bold text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+            <div className="mt-4 rounded-xl border border-warning-border bg-warning-soft px-3.5 py-2.5 text-[12px] font-bold text-warning-strong">
               {t('auth:screens.LoginScreen.sessionExpiredNotice')}
             </div>
           )}
@@ -328,7 +293,7 @@ export function LoginPage() {
             />
 
             <div>
-              <label className="mb-1.5 block text-[13px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+              <label className="mb-1.5 block text-[13px] font-bold text-ink">
                 {t('auth:screens.LoginScreen.passwordLabel')}
               </label>
               <div className="relative">
@@ -342,10 +307,10 @@ export function LoginPage() {
                     dismissFieldError('password');
                     setPassword(e.target.value);
                   }}
-                  className={`hamoola-ltr-input h-11 w-full rounded-xl border bg-white pe-11 ps-3.5 text-[14px] text-[#0F172A] outline-none focus:border-[#0F4C81] dark:bg-[#0B1120] dark:text-[#F1F5F9] ${
+                  className={`hamoola-ltr-input h-11 w-full rounded-xl border bg-surface pe-11 ps-3.5 text-[14px] text-ink outline-none focus:border-primary ${
                     activeError?.field === 'password'
-                      ? 'border-rose-500'
-                      : 'border-[#CBD5E1] dark:border-[#334155]'
+                      ? 'border-danger'
+                      : 'border-line'
                   }`}
                 />
                 <button
@@ -356,13 +321,13 @@ export function LoginPage() {
                       : t('auth:screens.LoginScreen.showPassword')
                   }
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute inset-y-0 end-0 flex w-11 items-center justify-center text-[#64748B]"
+                  className="absolute inset-y-0 end-0 flex w-11 items-center justify-center text-ink-muted"
                 >
                   <AppIcon name={showPassword ? 'eye-off' : 'eye'} size="sm" />
                 </button>
               </div>
               {activeError?.field === 'password' && (
-                <p className="mt-1.5 text-[12px] font-bold text-rose-600 dark:text-rose-400">
+                <p className="mt-1.5 text-[12px] font-bold text-danger-strong">
                   {activeError.message}
                 </p>
               )}
@@ -370,8 +335,12 @@ export function LoginPage() {
 
             <div className="flex justify-end">
               <Link
-                to="/forgot-password"
-                className="text-[12px] font-bold text-[#0F4C81] hover:underline dark:text-[#38BDF8]"
+                to={
+                  phoneNumber.trim()
+                    ? `/forgot-password?phone=${encodeURIComponent(phoneNumber.trim())}&countryCode=${encodeURIComponent(countryCode)}`
+                    : '/forgot-password'
+                }
+                className="text-[12px] font-bold text-primary-text hover:underline"
               >
                 {t('auth:screens.LoginScreen.forgotPasswordLink')}
               </Link>
@@ -380,7 +349,7 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="h-11 w-full rounded-xl bg-[#0F4C81] text-[14px] font-bold text-white hover:bg-[#0B3B64] disabled:opacity-60"
+              className="h-11 w-full rounded-xl bg-primary text-[14px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60"
             >
               {submitting
                 ? t('auth:screens.LoginScreen.submittingBtn')
@@ -388,11 +357,11 @@ export function LoginPage() {
             </button>
           </form>
 
-          <p className="mt-6 text-center text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+          <p className="mt-6 text-center text-[13px] text-ink-muted">
             {t('auth:screens.LoginScreen.noAccountPrompt')}{' '}
             <Link
               to="/register"
-              className="font-bold text-[#0F4C81] hover:underline dark:text-[#38BDF8]"
+              className="font-bold text-primary-text hover:underline"
             >
               {t('auth:screens.LoginScreen.registerLink')}
             </Link>

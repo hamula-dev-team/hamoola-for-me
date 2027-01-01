@@ -11,6 +11,7 @@ import 'package:shipper_app/core/device/device_info_service.dart';
 import 'package:shipper_app/core/l10n/locale_controller.dart';
 import 'package:shipper_app/core/network/auth_http_client.dart';
 import 'package:shipper_app/core/network/connectivity_service.dart';
+import 'package:shipper_app/core/realtime/portal_realtime_service.dart';
 import 'package:shipper_app/core/router/app_router.dart';
 import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/core/theme/shipper_theme.dart';
@@ -73,6 +74,7 @@ class ShipperApp extends StatefulWidget {
     this.connectivityService,
     this.verificationRepository,
     this.photoCaptureService,
+    this.realtimeService,
     this.ownsControllers = false,
   });
 
@@ -86,6 +88,7 @@ class ShipperApp extends StatefulWidget {
   final ConnectivityService? connectivityService;
   final VerificationRepository? verificationRepository;
   final IdentityPhotoCaptureService? photoCaptureService;
+  final PortalRealtimeService? realtimeService;
   final bool ownsControllers;
 
   @override
@@ -102,12 +105,14 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
   late final DeviceInfoService _deviceInfoService;
   late final ConnectivityService _connectivityService;
   late final AuthHttpClient _authHttpClient;
+  late final PortalRealtimeService _realtimeService;
   late final GoRouter _router;
 
   late final bool _ownsLocale;
   late final bool _ownsSession;
   late final bool _ownsConnectivity;
   late final bool _ownsAuthRepository;
+  late final bool _ownsRealtimeService;
   bool _wasOffline = false;
   bool _isReauthSheetOpen = false;
 
@@ -152,12 +157,17 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
     if (widget.sessionController == null || widget.ownsControllers) {
       _sessionController.setProfileSynchronizer(_fetchCurrentUserProfile);
     }
+    _ownsRealtimeService = widget.realtimeService == null;
+    _realtimeService = widget.realtimeService ??
+        PortalRealtimeService(sessionController: _sessionController);
+
     _wasOffline = _connectivityService.isOffline;
     _connectivityService.addListener(_onConnectivityChanged);
     if (_sessionController.authStatus == SessionAuthStatus.authenticated &&
         _sessionController.currentTokens != null &&
         !_connectivityService.isOffline) {
       unawaited(_sessionController.syncCurrentUserProfile());
+      unawaited(_realtimeService.start());
     }
 
     final verificationRepository =
@@ -172,6 +182,7 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
       _authRepository,
       verificationRepository: verificationRepository,
       photoCaptureService: photoCaptureService,
+      realtimeService: _realtimeService,
       loadRemoteVerificationOnInit: widget.verificationRepository != null,
       initialLocation: widget.initialLocation,
       navigatorKey: _rootNavigatorKey,
@@ -304,15 +315,8 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       unawaited(_connectivityService.refreshNow());
       if (!_connectivityService.isOffline) {
-        unawaited(_refreshAndSyncOnResume());
+        unawaited(_realtimeService.syncOnResume());
       }
-    }
-  }
-
-  Future<void> _refreshAndSyncOnResume() async {
-    await _sessionController.refreshIfExpiringOnResume();
-    if (!_sessionController.hasActiveWork) {
-      await _sessionController.syncCurrentUserProfile();
     }
   }
 
@@ -320,6 +324,7 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
     if (!mounted) return;
     final pendingBlock = _sessionController.consumePendingSecurityBlock();
     if (pendingBlock != null) {
+      unawaited(_realtimeService.stop());
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final uri = Uri(
@@ -332,6 +337,14 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
         _router.go(uri.toString());
       });
       return;
+    }
+    if (_sessionController.authStatus == SessionAuthStatus.authenticated &&
+        _sessionController.currentTokens != null &&
+        !_connectivityService.isOffline) {
+      _realtimeService.resetAuthStop();
+      unawaited(_realtimeService.start());
+    } else if (_sessionController.authStatus != SessionAuthStatus.authenticated) {
+      unawaited(_realtimeService.stop());
     }
     if (_sessionController.authStatus == SessionAuthStatus.reauthRequired &&
         !_isReauthSheetOpen) {
@@ -366,6 +379,9 @@ class _ShipperAppState extends State<ShipperApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _connectivityService.removeListener(_onConnectivityChanged);
     _sessionController.removeListener(_onSessionStateChanged);
+    if (_ownsRealtimeService || widget.ownsControllers) {
+      unawaited(_realtimeService.dispose());
+    }
     _authHttpClient.close();
     if (_ownsAuthRepository || widget.ownsControllers) {
       _authRepository.close();

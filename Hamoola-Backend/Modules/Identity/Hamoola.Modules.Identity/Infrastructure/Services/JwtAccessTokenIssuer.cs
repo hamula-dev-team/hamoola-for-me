@@ -12,7 +12,12 @@ namespace Hamoola.Modules.Identity.Infrastructure.Services;
 /// </summary>
 internal sealed class JwtAccessTokenIssuer(IHamoolaJwtIssuer jwtIssuer) : IAccessTokenIssuer
 {
-    public AccessTokenResult IssueAccessToken(User user, UserPortalAccount account, int lifetimeMinutes)
+    public AccessTokenResult IssueAccessToken(
+        User user,
+        UserPortalAccount account,
+        int lifetimeMinutes,
+        Guid? tokenFamilyId = null,
+        Guid? trustedDeviceId = null)
     {
         var dbAccountType = IdentityEnumCodec.ToDatabaseValue(account.AccountType);
         var dbPrimaryRole = IdentityEnumCodec.ToDatabaseValue(user.PrimaryRole);
@@ -29,8 +34,19 @@ internal sealed class JwtAccessTokenIssuer(IHamoolaJwtIssuer jwtIssuer) : IAcces
             [JwtTokenHelper.CustomerCodeClaim] = user.CustomerCode,
             [JwtTokenHelper.AccountTypeClaim] = dbAccountType,
             [JwtTokenHelper.VerificationStatusClaim] = dbVerificationStatus,
-            [JwtTokenHelper.TokenPurposeClaim] = JwtTokenHelper.AccessTokenPurpose
+            [JwtTokenHelper.TokenPurposeClaim] = JwtTokenHelper.AccessTokenPurpose,
+            [HamoolaAuthConstants.TokenVersionClaim] = user.TokenVersion
         };
+
+        if (tokenFamilyId.HasValue && tokenFamilyId.Value != Guid.Empty)
+        {
+            claims[HamoolaAuthConstants.TokenFamilyIdClaim] = tokenFamilyId.Value.ToString("D");
+        }
+
+        if (trustedDeviceId.HasValue && trustedDeviceId.Value != Guid.Empty)
+        {
+            claims[HamoolaAuthConstants.TrustedDeviceIdClaim] = trustedDeviceId.Value.ToString("D");
+        }
 
         var issued = jwtIssuer.IssueToken(claims, lifetimeMinutes);
         return new AccessTokenResult(issued.Token, issued.ExpiresAt);

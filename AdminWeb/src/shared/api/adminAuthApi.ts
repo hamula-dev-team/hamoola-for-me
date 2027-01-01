@@ -55,5 +55,6 @@ export function logoutAdminStaffApi(
     language,
     token,
     skipAuthRetry: true,
+    keepalive: true,
   });
 }

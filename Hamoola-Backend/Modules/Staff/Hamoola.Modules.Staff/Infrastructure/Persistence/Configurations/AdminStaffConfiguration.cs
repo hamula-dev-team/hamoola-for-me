@@ -48,6 +48,7 @@ internal sealed class AdminStaffConfiguration : IEntityTypeConfiguration<AdminSt
             t.HasCheckConstraint(
                 "chk_admin_staff_termination_lifecycle",
                 "(employment_status = 'TERMINATED' AND terminated_by_staff_id IS NOT NULL AND terminated_at IS NOT NULL AND terminated_at >= created_at) OR (employment_status IN ('ACTIVE', 'ON_LEAVE', 'SUSPENDED') AND terminated_by_staff_id IS NULL AND terminated_at IS NULL)");
+            t.HasCheckConstraint("chk_staff_employees_token_version_positive", "token_version >= 1");
             t.HasCheckConstraint("chk_admin_staff_updated_after_created", "updated_at >= created_at");
         });
 
@@ -79,6 +80,7 @@ internal sealed class AdminStaffConfiguration : IEntityTypeConfiguration<AdminSt
         builder.Property(x => x.LockedUntil).HasColumnType("timestamp with time zone");
         builder.Property(x => x.PasswordUpdatedAt).HasColumnType("timestamp with time zone");
         builder.Property(x => x.PasswordUpdatedByStaffId);
+        builder.Property(x => x.TokenVersion).HasColumnName("token_version").HasDefaultValue(1L).IsRequired();
         builder.Property(x => x.RowVersion).HasColumnName("xmin").HasColumnType("xid").IsRowVersion();
 
         builder.HasIndex(x => x.Email).IsUnique().HasDatabaseName("uq_admin_staff_email");

@@ -532,13 +532,13 @@
     <value>تم إلغاء اعتماد الجهاز وإسقاط جميع جلساته النشطة.</value>
   </data>
   <data name="Identity.Admin.Devices.CannotRevokePrimary" xml:space="preserve">
-    <value>لا يمكن إلغاء اعتماد الجهاز الرئيسي مباشرة؛ استخدم إعادة تعيين الجهاز الرئيسي أو إلغاء جميع الأجهزة.</value>
+    <value>لا يمكن إلغاء اعتماد الجهاز الرئيسي مباشرة؛ استخدم إلغاء جميع الأجهزة.</value>
   </data>
   <data name="Identity.Admin.Devices.NotFound" xml:space="preserve">
     <value>الجهاز المعتمد المطلوب غير موجود.</value>
   </data>
   <data name="Identity.Admin.Devices.ResetPrimary.Success" xml:space="preserve">
-    <value>تمت إعادة تعيين الجهاز الرئيسي بنجاح؛ سيصبح الجهاز التالي عند التحقق هو الرئيسي.</value>
+    <value>تمت إعادة تعيين الجهاز الرئيسي بنجاح؛ يمكن اعتماد الجهاز التالي عند التحقق كجهاز رئيسي.</value>
   </data>
   <data name="Identity.Admin.Devices.RevokeAll.Success" xml:space="preserve">
     <value>تم إلغاء اعتماد جميع الأجهزة وإسقاط جميع الجلسات النشطة.</value>

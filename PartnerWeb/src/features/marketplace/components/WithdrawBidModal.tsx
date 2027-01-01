@@ -9,6 +9,7 @@ import {
   useEscapeLayer,
   useFocusRestore,
 } from '../../../shared/keyboard/useEscapeLayer.ts';
+import { useActiveWorkScope } from '../../../shared/session/sessionManager.ts';
 import { withdrawMarketplaceBid } from '../api/marketplaceApi.ts';
 import type { BidDto } from '../types/marketplace.types.ts';
 import { formatMoneyAmount, type UiLang } from '../utils/marketplaceFormatting.ts';
@@ -36,6 +37,7 @@ export function WithdrawBidModal({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const open = Boolean(bid);
+  useActiveWorkScope(open, 'partner-withdraw-bid');
   useEscapeLayer({
     active: open,
     canDismiss: !submitting,

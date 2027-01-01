@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Domain;
@@ -67,6 +68,15 @@ internal sealed class AccountDeletionRepository(IdentityDbContext dbContext) : I
             var request = AccountDeletionRequest.CreatePending(userId, userReason, nowUtc);
             dbContext.Set<AccountDeletionRequest>().Add(request);
             user.MarkPendingDeletion();
+            var nextVersion = user.IncrementTokenVersion();
+            dbContext.Set<IdentityOutboxMessage>().Add(
+                IdentityOutboxMessage.CreatePending(
+                    "identity.account.deletion_requested",
+                    "Portal",
+                    "ACCOUNT_DELETION_REQUESTED",
+                    user.Id,
+                    JsonSerializer.Serialize(new { userId = user.Id, tokenVersion = nextVersion }),
+                    nowUtc));
 
             await dbContext.SaveChangesAsync(cancellationToken);
 

@@ -29,7 +29,7 @@ internal sealed class IdentityRefreshTokenConfiguration : IEntityTypeConfigurati
 
         builder.HasKey(x => x.Id).HasName("pk_identity_refresh_tokens");
 
-        builder.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()").IsRequired();
+        builder.Property(x => x.Id).ValueGeneratedNever().IsRequired();
         builder.Property(x => x.UserId).IsRequired();
         builder.Property(x => x.PortalAccountId).IsRequired();
         builder.Property(x => x.TokenFamilyId).IsRequired();
@@ -57,6 +57,14 @@ internal sealed class IdentityRefreshTokenConfiguration : IEntityTypeConfigurati
             .HasDatabaseName("idx_identity_refresh_tokens_family");
         builder.HasIndex(x => new { x.TrustedDeviceId, x.RevokedAt, x.ExpiresAt })
             .HasDatabaseName("idx_identity_refresh_tokens_trusted_device");
+        builder.HasIndex(x => new { x.UserId, x.PortalAccountId, x.TrustedDeviceId })
+            .IsUnique()
+            .HasFilter("revoked_at IS NULL AND trusted_device_id IS NOT NULL")
+            .HasDatabaseName("uq_identity_refresh_tokens_one_active_per_trusted_device");
+        builder.HasIndex(x => new { x.UserId, x.PortalAccountId, x.DeviceId })
+            .IsUnique()
+            .HasFilter("revoked_at IS NULL AND trusted_device_id IS NULL AND device_id IS NOT NULL")
+            .HasDatabaseName("uq_identity_refresh_tokens_one_active_per_untrusted_device");
 
         builder.HasOne<User>()
             .WithMany()

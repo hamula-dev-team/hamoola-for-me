@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useActiveWorkScope } from '../../../shared/auth/sessionManager.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { useEscapeLayer } from '../../../shared/keyboard/useEscapeLayer.ts';
 
@@ -37,6 +38,7 @@ export function QueueActionModal({
     canDismiss: !isSubmitting,
     onDismiss: onCancel,
   });
+  useActiveWorkScope(true);
 
   const isReturn = mode === 'return';
 

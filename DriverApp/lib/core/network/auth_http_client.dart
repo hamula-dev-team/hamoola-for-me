@@ -18,12 +18,32 @@ class RevokeTokenException implements Exception {
   String toString() => 'RevokeTokenException: $message';
 }
 
-/// Exception indicating the user/account is security-blocked (403: locked, banned, suspended, revoked, deleted).
-class SecurityBlockException extends RevokeTokenException {
-  const SecurityBlockException([super.message = 'Account access blocked.']);
+/// Exception indicating an operation was aborted because interactive re-auth is required
+/// or the user explicitly chose to sign out from SessionExpiredReauthSheet.
+class SessionReauthRequiredException implements Exception {
+  const SessionReauthRequiredException([
+    this.message = 'Session re-authentication required.',
+    this.code,
+  ]);
+  final String message;
+  final String? code;
 
   @override
-  String toString() => 'SecurityBlockException: $message';
+  String toString() => 'SessionReauthRequiredException($code): $message';
+}
+
+/// Exception indicating the user/account is security-blocked (403: locked, banned, suspended, revoked, deleted).
+class SecurityBlockException extends RevokeTokenException {
+  const SecurityBlockException([
+    super.message = 'Account access blocked.',
+    this.reason = 'locked',
+    this.minutes = 0,
+  ]);
+  final String reason;
+  final int minutes;
+
+  @override
+  String toString() => 'SecurityBlockException($reason, $minutes): $message';
 }
 
 /// Exception indicating a transient network, timeout, or gateway unavailability (never clears session).
@@ -34,6 +54,49 @@ class TransientNetworkException implements Exception {
 
   @override
   String toString() => 'TransientNetworkException($statusCode): $message';
+}
+
+/// Per-attempt HTTP timeout client so queued requests waiting on interactive re-auth
+/// in SessionExpiredReauthSheet never time out while awaiting user input.
+class TimeoutClient extends http.BaseClient {
+  TimeoutClient({
+    http.Client? inner,
+    this.timeout = const Duration(seconds: 20),
+  }) : _inner = inner ?? http.Client();
+
+  final http.Client _inner;
+  final Duration timeout;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final abortCompleter = Completer<void>();
+    final cloned = await _cloneHttpRequest(
+      request,
+      abortTrigger: abortCompleter.future,
+    );
+    final timer = Timer(timeout, () {
+      if (!abortCompleter.isCompleted) {
+        abortCompleter.complete();
+      }
+    });
+    try {
+      return await _inner.send(cloned).timeout(timeout);
+    } on SocketException catch (error) {
+      throw TransientNetworkException(error.message);
+    } on TimeoutException catch (error) {
+      throw TransientNetworkException(error.message ?? 'Request timed out');
+    } on http.ClientException catch (error) {
+      throw TransientNetworkException(error.message);
+    } finally {
+      timer.cancel();
+    }
+  }
+
+  @override
+  void close() {
+    _inner.close();
+    super.close();
+  }
 }
 
 /// Lightweight token snapshot exposed to AuthHttpClient without tight UI coupling.
@@ -57,8 +120,14 @@ abstract interface class SessionTokenDelegate {
   AuthTokenSnapshot? get currentTokens;
   int get tokenSessionGeneration;
   String? get deviceId;
+  bool get isReauthRequired;
   Future<String?> refreshAccessTokenSingleFlight({String? failedWithToken});
-  void handleTerminalUnauthorized();
+  Future<bool> waitForReauthCompletion();
+  void handleTerminalUnauthorized({
+    String? code,
+    bool requiresDeviceOtp = false,
+  });
+  void handleSecurityBlock({required String reason, int minutes = 0});
 }
 
 /// Serializes HTTP requests cleanly while supporting Single-Flight 401 refresh,
@@ -75,8 +144,12 @@ class AuthHttpClient extends http.BaseClient {
           tokenDelegate: tokenDelegate,
           languageCodeProvider: languageCodeProvider,
           deviceInfoService: deviceInfoService ?? DeviceInfoService.instance,
-          innerClient: innerClient ?? http.Client(),
-          requestTimeout: requestTimeout,
+          innerClient: innerClient is TimeoutClient
+              ? innerClient
+              : TimeoutClient(
+                  inner: innerClient ?? http.Client(),
+                  timeout: requestTimeout,
+                ),
           nowUtc: nowUtc ?? (() => DateTime.now().toUtc()),
         );
 
@@ -85,7 +158,6 @@ class AuthHttpClient extends http.BaseClient {
     required this._languageCodeProvider,
     required this._deviceInfoService,
     required this._innerClient,
-    required this._requestTimeout,
     required this._nowUtc,
   });
 
@@ -94,8 +166,7 @@ class AuthHttpClient extends http.BaseClient {
   final SessionTokenDelegate _tokenDelegate;
   final String Function() _languageCodeProvider;
   final DeviceInfoService _deviceInfoService;
-  final http.Client _innerClient;
-  final Duration _requestTimeout;
+  final TimeoutClient _innerClient;
   final DateTime Function() _nowUtc;
 
   String get languageCode => _languageCodeProvider();
@@ -104,8 +175,7 @@ class AuthHttpClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     return _sendWithRetry(
-      buildRequest: ({Future<void>? abortTrigger}) =>
-          _cloneRequest(request, abortTrigger: abortTrigger),
+      buildRequest: () => _cloneHttpRequest(request),
     );
   }
 
@@ -114,8 +184,7 @@ class AuthHttpClient extends http.BaseClient {
     MultipartRequestFactory requestFactory,
   ) async {
     return _sendWithRetry(
-      buildRequest: ({Future<void>? abortTrigger}) async =>
-          await requestFactory(),
+      buildRequest: () async => await requestFactory(),
     );
   }
 
@@ -123,14 +192,19 @@ class AuthHttpClient extends http.BaseClient {
   Future<http.Response> getBytes(Uri url) => get(url);
 
   Future<http.StreamedResponse> _sendWithRetry({
-    required Future<http.BaseRequest> Function({Future<void>? abortTrigger})
-        buildRequest,
+    required Future<http.BaseRequest> Function() buildRequest,
   }) async {
+    if (_tokenDelegate.isReauthRequired) {
+      final restored = await _tokenDelegate.waitForReauthCompletion();
+      if (!restored) {
+        throw const SessionReauthRequiredException();
+      }
+    }
+
     await _ensureFreshTokenIfExpiring();
 
     final deviceMetadata = await _deviceInfoService.getMetadata();
-    final attemptAbort = Completer<void>();
-    final attemptRequest = await buildRequest(abortTrigger: attemptAbort.future);
+    final attemptRequest = await buildRequest();
     final sentTokens = _tokenDelegate.currentTokens;
     final sentGeneration = _tokenDelegate.tokenSessionGeneration;
     _attachStandardHeaders(
@@ -139,20 +213,68 @@ class AuthHttpClient extends http.BaseClient {
       deviceMetadata,
     );
 
-    final response =
-        await _sendSafely(attemptRequest, abortCompleter: attemptAbort);
+    final response = await _innerClient.send(attemptRequest);
+    if (response.statusCode == HttpStatus.forbidden) {
+      return _handleForbiddenResponse(
+        response: response,
+        buildRequest: buildRequest,
+        deviceMetadata: deviceMetadata,
+      );
+    }
+
     if (response.statusCode != HttpStatus.unauthorized) {
       return response;
     }
 
-    // Drain failed response stream before retrying.
-    await response.stream.drain<void>();
+    final bodyBytes = await response.stream.toBytes();
+    final body = utf8.decode(bodyBytes, allowMalformed: true);
+    final code = _extractApiCode(body);
+
+    if (_isTerminalSessionCode(code)) {
+      if (_tokenDelegate.tokenSessionGeneration == sentGeneration) {
+        _tokenDelegate.handleTerminalUnauthorized(
+          code: code,
+          requiresDeviceOtp: false,
+        );
+      }
+      if (_tokenDelegate.isReauthRequired) {
+        final restored = await _tokenDelegate.waitForReauthCompletion();
+        if (restored) {
+          final retryRequest = await buildRequest();
+          _attachStandardHeaders(
+            retryRequest,
+            _tokenDelegate.currentTokens?.accessToken,
+            deviceMetadata,
+          );
+          return _innerClient.send(retryRequest);
+        }
+      }
+      throw SessionReauthRequiredException(
+        extractApiMessage(body) ?? 'Session revoked.',
+        code,
+      );
+    }
 
     if (sentTokens == null || sentTokens.refreshToken.isEmpty) {
       if (_tokenDelegate.tokenSessionGeneration == sentGeneration) {
-        _tokenDelegate.handleTerminalUnauthorized();
+        _tokenDelegate.handleTerminalUnauthorized(code: code);
       }
-      return response;
+      if (_tokenDelegate.isReauthRequired) {
+        final restored = await _tokenDelegate.waitForReauthCompletion();
+        if (restored) {
+          final retryRequest = await buildRequest();
+          _attachStandardHeaders(
+            retryRequest,
+            _tokenDelegate.currentTokens?.accessToken,
+            deviceMetadata,
+          );
+          return _innerClient.send(retryRequest);
+        }
+      }
+      throw SessionReauthRequiredException(
+        extractApiMessage(body) ?? 'Unauthorized.',
+        code,
+      );
     }
 
     try {
@@ -162,23 +284,110 @@ class AuthHttpClient extends http.BaseClient {
       );
       if (refreshedToken == null ||
           refreshedToken.isEmpty ||
-          _tokenDelegate.tokenSessionGeneration != sentGeneration &&
-              _tokenDelegate.currentTokens == null) {
-        return response;
+          (_tokenDelegate.tokenSessionGeneration != sentGeneration &&
+              _tokenDelegate.currentTokens == null)) {
+        if (_tokenDelegate.isReauthRequired) {
+          final restored = await _tokenDelegate.waitForReauthCompletion();
+          if (restored) {
+            final retryRequest = await buildRequest();
+            _attachStandardHeaders(
+              retryRequest,
+              _tokenDelegate.currentTokens?.accessToken,
+              deviceMetadata,
+            );
+            return await _innerClient.send(retryRequest);
+          }
+        }
+        throw SessionReauthRequiredException(
+          extractApiMessage(body) ?? 'Unauthorized.',
+          code,
+        );
       }
 
-      final retryAbort = Completer<void>();
-      final retryRequest = await buildRequest(abortTrigger: retryAbort.future);
+      final retryRequest = await buildRequest();
       _attachStandardHeaders(retryRequest, refreshedToken, deviceMetadata);
-      return await _sendSafely(retryRequest, abortCompleter: retryAbort);
+      return await _innerClient.send(retryRequest);
     } on SecurityBlockException {
-      return response;
+      rethrow;
     } on RevokeTokenException {
       if (_tokenDelegate.tokenSessionGeneration == sentGeneration) {
-        _tokenDelegate.handleTerminalUnauthorized();
+        _tokenDelegate.handleTerminalUnauthorized(code: code);
       }
-      return response;
+      if (_tokenDelegate.isReauthRequired) {
+        final restored = await _tokenDelegate.waitForReauthCompletion();
+        if (restored) {
+          final retryRequest = await buildRequest();
+          _attachStandardHeaders(
+            retryRequest,
+            _tokenDelegate.currentTokens?.accessToken,
+            deviceMetadata,
+          );
+          return _innerClient.send(retryRequest);
+        }
+      }
+      throw SessionReauthRequiredException(
+        extractApiMessage(body) ?? 'Session revoked.',
+        code,
+      );
     }
+  }
+
+  Future<http.StreamedResponse> _handleForbiddenResponse({
+    required http.StreamedResponse response,
+    required Future<http.BaseRequest> Function() buildRequest,
+    required DeviceMetadata deviceMetadata,
+  }) async {
+    final bodyBytes = await response.stream.toBytes();
+    final body = utf8.decode(bodyBytes, allowMalformed: true);
+    final decoded = _tryDecodeJson(body);
+    final code = decoded?['code']?.toString();
+
+    if (_isDeviceUntrustedCode(code)) {
+      _tokenDelegate.handleTerminalUnauthorized(
+        code: code,
+        requiresDeviceOtp: true,
+      );
+      if (_tokenDelegate.isReauthRequired) {
+        final restored = await _tokenDelegate.waitForReauthCompletion();
+        if (restored) {
+          final retryRequest = await buildRequest();
+          _attachStandardHeaders(
+            retryRequest,
+            _tokenDelegate.currentTokens?.accessToken,
+            deviceMetadata,
+          );
+          return _innerClient.send(retryRequest);
+        }
+      }
+      throw SessionReauthRequiredException(
+        extractApiMessage(body) ?? 'Device untrusted.',
+        code,
+      );
+    }
+
+    final securityBlock = _tryParseSecurityBlock(code, decoded?['data']);
+    if (securityBlock != null) {
+      _tokenDelegate.handleSecurityBlock(
+        reason: securityBlock.reason,
+        minutes: securityBlock.minutes,
+      );
+      throw SecurityBlockException(
+        extractApiMessage(body) ?? 'Account access blocked.',
+        securityBlock.reason,
+        securityBlock.minutes,
+      );
+    }
+
+    return http.StreamedResponse(
+      Stream<List<int>>.value(bodyBytes),
+      response.statusCode,
+      contentLength: bodyBytes.length,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
   }
 
   Future<void> _ensureFreshTokenIfExpiring() async {
@@ -195,34 +404,15 @@ class AuthHttpClient extends http.BaseClient {
         // Security block transition already cleared session.
       } on RevokeTokenException {
         _tokenDelegate.handleTerminalUnauthorized();
+        if (_tokenDelegate.isReauthRequired) {
+          final restored = await _tokenDelegate.waitForReauthCompletion();
+          if (!restored) {
+            throw const SessionReauthRequiredException();
+          }
+        }
       } on TransientNetworkException {
         // Offline or temporary outage: let the request run/fail without logging out.
       }
-    }
-  }
-
-  Future<http.StreamedResponse> _sendSafely(
-    http.BaseRequest request, {
-    Completer<void>? abortCompleter,
-  }) async {
-    Timer? timer;
-    if (abortCompleter != null && !abortCompleter.isCompleted) {
-      timer = Timer(_requestTimeout, () {
-        if (!abortCompleter.isCompleted) {
-          abortCompleter.complete();
-        }
-      });
-    }
-    try {
-      return await _innerClient.send(request).timeout(_requestTimeout);
-    } on SocketException catch (error) {
-      throw TransientNetworkException(error.message);
-    } on TimeoutException catch (error) {
-      throw TransientNetworkException(error.message ?? 'Request timed out');
-    } on http.ClientException catch (error) {
-      throw TransientNetworkException(error.message);
-    } finally {
-      timer?.cancel();
     }
   }
 
@@ -243,26 +433,100 @@ class AuthHttpClient extends http.BaseClient {
     }
   }
 
-  Future<http.BaseRequest> _cloneRequest(
-    http.BaseRequest original, {
-    Future<void>? abortTrigger,
-  }) async {
-    if (original is http.Request) {
-      final copy = http.AbortableRequest(
-        original.method,
-        original.url,
-        abortTrigger: abortTrigger,
-      )
-        ..followRedirects = original.followRedirects
-        ..maxRedirects = original.maxRedirects
-        ..persistentConnection = original.persistentConnection
-        ..headers.addAll(original.headers)
-        ..encoding = original.encoding
-        ..bodyBytes = original.bodyBytes;
-      return copy;
+  static Map<String, dynamic>? _tryDecodeJson(String body) {
+    if (body.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(body);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
     }
+  }
 
-    final bytes = await original.finalize().toBytes();
+  static String? _extractApiCode(String body) =>
+      _tryDecodeJson(body)?['code']?.toString();
+
+  static bool _isTerminalSessionCode(String? code) {
+    final upper = (code ?? '').trim().toUpperCase();
+    return upper == 'SESSION_REVOKED' ||
+        upper == 'REFRESH_FAILED' ||
+        upper == 'IDENTITY.AUTH.SESSIONREVOKED' ||
+        upper == 'IDENTITY.AUTH.SESSION_REVOKED' ||
+        upper == 'IDENTITY.AUTH.REFRESHFAILED' ||
+        upper == 'IDENTITY.AUTH.REFRESH_FAILED';
+  }
+
+  static bool _isDeviceUntrustedCode(String? code) {
+    final upper = (code ?? '').trim().toUpperCase();
+    return upper == 'DEVICE_UNTRUSTED' ||
+        upper == 'DEVICE_REVOKED' ||
+        upper == 'IDENTITY.AUTH.DEVICEUNTRUSTED' ||
+        upper == 'IDENTITY.AUTH.DEVICE_UNTRUSTED' ||
+        upper == 'IDENTITY.AUTH.DEVICEREVOKED' ||
+        upper == 'IDENTITY.AUTH.DEVICE_REVOKED';
+  }
+
+  static ({String reason, int minutes})? _tryParseSecurityBlock(
+    String? code,
+    dynamic data,
+  ) {
+    final upper = (code ?? '').trim().toUpperCase();
+    final reason = switch (upper) {
+      'ACCOUNT_LOCKED' ||
+      'IDENTITY.AUTH.ACCOUNTLOCKED' ||
+      'IDENTITY.AUTH.ACCOUNT_LOCKED' ||
+      'LOCKED' =>
+        'locked',
+      'ACCOUNTBANNED' ||
+      'ACCOUNT_BANNED' ||
+      'IDENTITY.AUTH.ACCOUNTBANNED' ||
+      'BANNED' =>
+        'banned',
+      'PORTAL_SUSPENDED' ||
+      'ACCOUNTSUSPENDED' ||
+      'ACCOUNT_SUSPENDED' ||
+      'IDENTITY.AUTH.PORTALSUSPENDED' ||
+      'IDENTITY.AUTH.ACCOUNTSUSPENDED' ||
+      'SUSPENDED' =>
+        'suspended',
+      'ACCOUNTDELETED' ||
+      'ACCOUNT_DELETED' ||
+      'IDENTITY.AUTH.ACCOUNTDELETED' ||
+      'DELETED' =>
+        'deleted',
+      'PORTAL_REVOKED' ||
+      'ACCOUNT_REVOKED' ||
+      'REVOKED' =>
+        'revoked',
+      _ => null,
+    };
+    if (reason == null) return null;
+    var minutes = 0;
+    if (data is Map<String, dynamic>) {
+      minutes = int.tryParse(
+            (data['minutes'] ??
+                    data['lockoutMinutes'] ??
+                    data['remainingMinutes'] ??
+                    '')
+                .toString(),
+          ) ??
+          0;
+    }
+    return (reason: reason, minutes: minutes);
+  }
+
+  @override
+  void close() {
+    _innerClient.close();
+    super.close();
+  }
+}
+
+Future<http.BaseRequest> _cloneHttpRequest(
+  http.BaseRequest original, {
+  Future<void>? abortTrigger,
+}) async {
+  if (original is http.Request) {
     final copy = http.AbortableRequest(
       original.method,
       original.url,
@@ -272,15 +536,23 @@ class AuthHttpClient extends http.BaseClient {
       ..maxRedirects = original.maxRedirects
       ..persistentConnection = original.persistentConnection
       ..headers.addAll(original.headers)
-      ..bodyBytes = bytes;
+      ..encoding = original.encoding
+      ..bodyBytes = original.bodyBytes;
     return copy;
   }
 
-  @override
-  void close() {
-    _innerClient.close();
-    super.close();
-  }
+  final bytes = await original.finalize().toBytes();
+  final copy = http.AbortableRequest(
+    original.method,
+    original.url,
+    abortTrigger: abortTrigger,
+  )
+    ..followRedirects = original.followRedirects
+    ..maxRedirects = original.maxRedirects
+    ..persistentConnection = original.persistentConnection
+    ..headers.addAll(original.headers)
+    ..bodyBytes = bytes;
+  return copy;
 }
 
 /// Pure JSON payload parser helper for Identity /login and /refresh envelopes.

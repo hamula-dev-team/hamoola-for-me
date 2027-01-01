@@ -1,36 +1,91 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { loginPartnerApi } from '../api/identityAuthApi.ts';
+import { OtpBoxesInput } from '../../features/auth/components/OtpBoxesInput.tsx';
+import {
+  fetchPublicAuthPolicyApi,
+  loginPartnerApi,
+  resendPartnerOtpApi,
+  verifyDeviceOtpApi,
+} from '../api/identityAuthApi.ts';
 import { AppIcon } from '../components/icons/AppIcon.tsx';
 import { useSequentialFormError } from '../validation/useSequentialFormError.ts';
 import { usePartnerSession } from './partnerSession.ts';
+import {
+  handlePartnerSecurityBlock,
+  type SecurityBlockReason,
+} from './sessionManager.ts';
+
+const BLOCK_REASON_MAP: Record<string, SecurityBlockReason> = {
+  'Identity.Auth.Login.AccountLocked': 'locked',
+  'Identity.Auth.Login.AccountBanned': 'banned',
+  'Identity.Auth.Login.AccountSuspended': 'suspended',
+  'Identity.Auth.Login.AccountRevoked': 'revoked',
+  'Identity.Auth.Login.AccountDeleted': 'deleted',
+};
 
 export function SessionExpiredReauthModal() {
-  const { t, i18n } = useTranslation('common');
-  const { user, reauthRequired, applySession, signOut, dismissReauthModal } =
-    usePartnerSession();
+  const { user, reauthRequired } = usePartnerSession();
+  if (!reauthRequired || !user) return null;
+  return <SessionExpiredReauthDialog />;
+}
+
+function SessionExpiredReauthDialog() {
+  const { t, i18n } = useTranslation(['common', 'auth']);
+  const {
+    user,
+    reauthRequiresDeviceOtp,
+    applySession,
+    signOut,
+  } = usePartnerSession();
+
+  const [step, setStep] = useState<'password' | 'otp'>('password');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [otpLength, setOtpLength] = useState(6);
+  const [otpCode, setOtpCode] = useState('');
+  const [cooldown, setCooldown] = useState(0);
+  const [devPreviewCode, setDevPreviewCode] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
   const { activeError, showError, showApiError, clearError, dismissFieldError } =
-    useSequentialFormError<'password'>();
+    useSequentialFormError<'password' | 'otp'>();
 
   const locale = i18n.language.toLowerCase().startsWith('en') ? 'en' : 'ar';
 
+  // Non-dismissible: block Escape in capture phase so underlying modals/drawers stay open
   useEffect(() => {
-    if (!reauthRequired) return;
-    const onKeyDown = (e: KeyboardEvent) => {
+    const blockEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        dismissReauthModal();
+        e.preventDefault();
+        e.stopPropagation();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [reauthRequired, dismissReauthModal]);
+    window.addEventListener('keydown', blockEscape, true);
+    return () => window.removeEventListener('keydown', blockEscape, true);
+  }, []);
 
-  if (!reauthRequired || !user) return null;
+  useEffect(() => {
+    if (step !== 'otp') return;
+    void fetchPublicAuthPolicyApi(locale).then((res) => {
+      if (res.ok && res.data?.otpLength) {
+        setOtpLength(res.data.otpLength);
+      }
+    });
+  }, [step, locale]);
 
-  const handleSubmit = async (e: FormEvent) => {
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = window.setInterval(() => {
+      setCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [cooldown]);
+
+  if (!user) return null;
+
+  const handlePasswordSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (!password) {
       showError('password', 'validation.password.required');
       return;
@@ -47,69 +102,226 @@ export function SessionExpiredReauthModal() {
       return;
     }
 
+    if (res.code === 'Identity.Auth.Login.DeviceOtpRequired') {
+      clearError();
+      setOtpCode('');
+      setCooldown(60);
+      setStep('otp');
+      return;
+    }
+
+    const blockReason = res.code ? BLOCK_REASON_MAP[res.code] : undefined;
+    if (blockReason) {
+      handlePartnerSecurityBlock(blockReason);
+      return;
+    }
+
     showApiError('password', res.message, res.fallbackKey);
   };
 
+  const handleOtpSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    if (otpCode.length < otpLength) {
+      showError('otp', 'validation.otp.required');
+      return;
+    }
+
+    setSubmitting(true);
+    const res = await verifyDeviceOtpApi(user.countryCode, user.phoneNumber, otpCode, locale);
+    setSubmitting(false);
+
+    if (res.ok && res.data) {
+      setPassword('');
+      setOtpCode('');
+      clearError();
+      applySession(res.data);
+      return;
+    }
+
+    showApiError('otp', res.message, res.fallbackKey);
+  };
+
+  const handleResendOtp = async () => {
+    if (cooldown > 0 || submitting) return;
+    const res = await resendPartnerOtpApi(
+      user.countryCode,
+      user.phoneNumber,
+      'DEVICE_VERIFICATION',
+      locale,
+    );
+    if (res.ok && res.data) {
+      setCooldown(res.data.resendCooldownSeconds || 60);
+      setDevPreviewCode(res.data.devPreviewCode ?? null);
+    } else {
+      showApiError('otp', res.message, res.fallbackKey);
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+    <div
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-scrim p-4 backdrop-blur-xs"
+      onClick={(e) => e.stopPropagation()}
+    >
       <div
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-2xl dark:border-[#293548] dark:bg-[#131C31]"
+        aria-labelledby="partner-reauth-title"
+        className="w-full max-w-md rounded-2xl border border-line-subtle bg-surface p-6 shadow-2xl"
       >
         <div className="mb-4 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#0F4C81] dark:bg-[#172554] dark:text-[#38BDF8]">
-            <AppIcon name="lock" size="md" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary-border bg-primary-soft text-primary-text">
+            <AppIcon
+              name={step === 'otp' || reauthRequiresDeviceOtp ? 'shield-alert' : 'lock'}
+              size="md"
+            />
           </div>
-          <div>
-            <h2 className="text-[17px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
-              {t('session.reauthTitle')}
+          <div className="min-w-0 flex-1">
+            <h2
+              id="partner-reauth-title"
+              className="text-[17px] font-extrabold text-ink"
+            >
+              {step === 'otp'
+                ? t('common:session.reauthDeviceOtpTitle')
+                : reauthRequiresDeviceOtp
+                  ? t('common:session.reauthDeviceUntrustedTitle')
+                  : t('common:session.reauthTitle')}
             </h2>
-            <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
-              {t('session.reauthSubtitle')}
+            <p className="text-[13px] text-ink-muted">
+              {step === 'otp'
+                ? t('common:session.reauthDeviceOtpSubtitle', {
+                    count: otpLength,
+                    phone: `${user.countryCode} ${user.phoneNumber}`,
+                  })
+                : reauthRequiresDeviceOtp
+                  ? t('common:session.reauthDeviceUntrustedSubtitle')
+                  : t('common:session.reauthSubtitle')}
             </p>
           </div>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-          <div>
-            <label className="mb-1.5 block text-[13px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-              {t('session.reauthPasswordLabel')}
-            </label>
-            <input
-              type="password"
-              value={password}
-              onFocus={() => dismissFieldError('password')}
-              onChange={(e) => {
-                dismissFieldError('password');
-                setPassword(e.target.value);
-              }}
-              className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-[14px] text-[#0F172A] outline-none focus:border-[#0F4C81] dark:border-[#334155] dark:bg-[#0B1120] dark:text-[#F1F5F9]"
+        {step === 'password' ? (
+          <form onSubmit={(e) => void handlePasswordSubmit(e)} className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-[12px] font-bold text-ink-muted">
+                {t('common:session.reauthPhoneLabel')}
+              </label>
+              <div className="flex items-center gap-2 rounded-xl border border-line-subtle bg-surface-subtle px-3.5 py-2.5 text-[13px] font-semibold text-ink-body">
+                <AppIcon name="phone" size="sm" className="shrink-0 text-ink-faint" />
+                <span dir="ltr" className="tabular-nums">
+                  {user.countryCode} {user.phoneNumber}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="partner-reauth-password"
+                className="mb-1.5 block text-[13px] font-bold text-ink"
+              >
+                {t('common:session.reauthPasswordLabel')}
+              </label>
+              <div className="relative flex items-center">
+                <input
+                  id="partner-reauth-password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  autoFocus
+                  onFocus={() => dismissFieldError('password')}
+                  onChange={(e) => {
+                    dismissFieldError('password');
+                    setPassword(e.target.value);
+                  }}
+                  className="h-11 w-full rounded-xl border border-line bg-surface ps-3.5 pe-11 text-[14px] text-ink outline-none focus:border-primary"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute end-2 flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-hover hover:text-ink"
+                  aria-label={t('common:actions.open')}
+                >
+                  <AppIcon name={showPassword ? 'eye-off' : 'eye'} size="sm" />
+                </button>
+              </div>
+              {activeError?.field === 'password' && (
+                <p className="mt-1.5 text-[12px] font-bold text-danger">
+                  {activeError.message}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={signOut}
+                disabled={submitting}
+                className="h-10 rounded-xl border border-line-subtle px-4 text-[13px] font-bold text-ink-secondary hover:bg-surface-hover disabled:opacity-60"
+              >
+                {t('common:session.reauthSignOutBtn')}
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="h-10 rounded-xl bg-primary px-5 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60"
+              >
+                {t('common:session.reauthSubmitBtn')}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={(e) => void handleOtpSubmit(e)} className="space-y-4">
+            <OtpBoxesInput
+              length={otpLength}
+              value={otpCode}
+              errorMessage={
+                activeError?.field === 'otp' ? activeError.message : undefined
+              }
+              onChange={setOtpCode}
+              onFocusField={() => dismissFieldError('otp')}
             />
-            {activeError?.field === 'password' && (
-              <p className="mt-1.5 text-[12px] font-bold text-rose-600 dark:text-rose-400">
-                {activeError.message}
+
+            {devPreviewCode && (
+              <p className="rounded-xl border border-info-border bg-info-soft px-3 py-2 text-[12px] font-bold text-info-strong">
+                {t('auth:screens.RegisterScreen.devPreviewHint', {
+                  code: devPreviewCode,
+                })}
               </p>
             )}
-          </div>
 
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={signOut}
-              className="h-10 rounded-xl border border-[#E2E8F0] px-4 text-[13px] font-bold text-[#475569] hover:bg-[#F8FAFC] dark:border-[#293548] dark:text-[#CBD5E1]"
-            >
-              {t('session.reauthSignOutBtn')}
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="h-10 rounded-xl bg-[#0F4C81] px-5 text-[13px] font-bold text-white hover:bg-[#0B3B64] disabled:opacity-60"
-            >
-              {t('session.reauthSubmitBtn')}
-            </button>
-          </div>
-        </form>
+            <div className="flex items-center justify-between text-[12.5px]">
+              <button
+                type="button"
+                onClick={() => void handleResendOtp()}
+                disabled={cooldown > 0 || submitting}
+                className="font-bold text-primary-text hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {cooldown > 0
+                  ? t('auth:screens.LoginScreen.resendOtpCountdown', {
+                      seconds: cooldown,
+                    })
+                  : t('auth:screens.LoginScreen.resendOtpBtn')}
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={signOut}
+                disabled={submitting}
+                className="h-10 rounded-xl border border-line-subtle px-4 text-[13px] font-bold text-ink-secondary hover:bg-surface-hover disabled:opacity-60"
+              >
+                {t('common:session.reauthSignOutBtn')}
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="h-10 rounded-xl bg-primary px-5 text-[13px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60"
+              >
+                {t('common:session.reauthVerifyOtpBtn')}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

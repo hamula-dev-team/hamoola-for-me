@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:shipper_app/core/l10n/locale_controller.dart';
+import 'package:shipper_app/core/realtime/portal_realtime_service.dart';
 import 'package:shipper_app/core/session/shipper_session_controller.dart';
 import 'package:shipper_app/features/auth/data/auth_repository.dart';
 import 'package:shipper_app/features/auth/domain/otp_verification_args.dart';
@@ -44,6 +45,7 @@ GoRouter createAppRouter(
   AuthRepository authRepository, {
   VerificationRepository? verificationRepository,
   IdentityPhotoCaptureService? photoCaptureService,
+  PortalRealtimeService? realtimeService,
   bool loadRemoteVerificationOnInit = false,
   String initialLocation = '/login',
   GlobalKey<NavigatorState>? navigatorKey,
@@ -241,6 +243,7 @@ GoRouter createAppRouter(
           localeController: localeController,
           sessionController: sessionController,
           authRepository: authRepository,
+          realtimeService: realtimeService,
         ),
       ),
       GoRoute(

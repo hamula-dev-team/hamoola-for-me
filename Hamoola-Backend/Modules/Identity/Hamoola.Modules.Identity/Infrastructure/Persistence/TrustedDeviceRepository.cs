@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Domain;
@@ -145,6 +146,14 @@ internal sealed class TrustedDeviceRepository(IdentityDbContext dbContext) : ITr
             await dbContext.SaveChangesAsync(cancellationToken);
 
             target.PromoteToPrimary(nowUtc);
+            dbContext.Set<IdentityOutboxMessage>().Add(
+                IdentityOutboxMessage.CreatePending(
+                    "identity.device.promoted",
+                    "Portal",
+                    "DEVICE_PROMOTED_PRIMARY",
+                    userId,
+                    JsonSerializer.Serialize(new { userId, trustedDeviceId = target.Id }),
+                    nowUtc));
             await dbContext.SaveChangesAsync(cancellationToken);
 
             if (ownedTx is not null)
@@ -201,6 +210,14 @@ internal sealed class TrustedDeviceRepository(IdentityDbContext dbContext) : ITr
             }
 
             device.Revoke(reason, nowUtc);
+            dbContext.Set<IdentityOutboxMessage>().Add(
+                IdentityOutboxMessage.CreatePending(
+                    "identity.device.removed",
+                    "Portal",
+                    reason,
+                    userId,
+                    JsonSerializer.Serialize(new { userId, trustedDeviceId = device.Id, reason }),
+                    nowUtc));
             await dbContext.SaveChangesAsync(cancellationToken);
 
             await RevokeRefreshTokensForDeviceSqlAsync(device.Id, nowUtc, cancellationToken);
@@ -260,64 +277,6 @@ internal sealed class TrustedDeviceRepository(IdentityDbContext dbContext) : ITr
             {
                 await ownedTx.CommitAsync(cancellationToken);
             }
-        }
-        catch
-        {
-            if (ownedTx is not null) await ownedTx.RollbackAsync(cancellationToken);
-            throw;
-        }
-    }
-
-    public async Task<Result> ResetPrimaryDeviceAsync(
-        Guid userId,
-        string reason,
-        DateTimeOffset nowUtc,
-        CancellationToken cancellationToken)
-    {
-        var userStatus = await dbContext.Set<User>()
-            .AsNoTracking()
-            .Where(x => x.Id == userId)
-            .Select(x => (UserGlobalStatus?)x.GlobalStatus)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (userStatus is null)
-        {
-            return Result.Failure(DomainError.NotFound(IdentityErrors.AdminUsersNotFound));
-        }
-
-        if (userStatus == UserGlobalStatus.Deleted)
-        {
-            return Result.Failure(DomainError.Conflict(IdentityErrors.AdminUsersInvalidStateTransition));
-        }
-
-        await using var ownedTx = dbContext.Database.CurrentTransaction is null
-            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
-            : null;
-
-        try
-        {
-            var primaries = await dbContext.TrustedDevices
-                .Where(x => x.UserId == userId && x.IsPrimary && x.RevokedAt == null)
-                .ToListAsync(cancellationToken);
-
-            foreach (var primary in primaries)
-            {
-                primary.Revoke(reason, nowUtc);
-            }
-
-            await dbContext.SaveChangesAsync(cancellationToken);
-
-            foreach (var primary in primaries)
-            {
-                await RevokeRefreshTokensForDeviceSqlAsync(primary.Id, nowUtc, cancellationToken);
-            }
-
-            if (ownedTx is not null)
-            {
-                await ownedTx.CommitAsync(cancellationToken);
-            }
-
-            return Result.Success();
         }
         catch
         {

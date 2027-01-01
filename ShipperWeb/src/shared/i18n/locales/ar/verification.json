@@ -5,8 +5,8 @@
         "unverifiedText": "حسابك غير موثق بعد — قم بتوثيق هويتك لبدء إرسال طلبات الشحن",
         "unverifiedAction": "توثيق الهوية الآن",
         "pendingText": "طلب توثيق الهوية قيد المراجعة من قبل فريق حمولة",
-        "rejectedText": "تم رفض طلب توثيق الهوية — {{reason}}",
-        "rejectedAction": "مراجعة وتحديث الطلب",
+        "rejectedText": "تم رفض طلب التوثيق — راجع مركز الإشعارات للتفاصيل",
+        "rejectedAction": "عرض الإشعارات",
         "createShipmentButton": "إنشاء شحنة جديدة",
         "upgradePromptTitle": "هل تمثل شركة أو مؤسسة؟",
         "upgradePromptSubtitle": "رقِّ حسابك إلى شاحن تجاري",
@@ -169,7 +169,8 @@
           "hint": "اضغط لإرفاق البطاقة الضريبية (إلزامي)"
         }
       },
-      "submitButton": "إرسال طلب الترقية للمراجعة"
+      "submitButton": "إرسال طلب الترقية للمراجعة",
+      "submittingButton": "جاري إرسال الطلب..."
     },
     "ProfileDocumentsScreen": {
       "breadcrumbParent": "بوابة الشاحن",
@@ -213,10 +214,13 @@
       "statuses": {
         "NOT_SUBMITTED": "لم تُرفع بعد",
         "UNDER_REVIEW": "قيد المراجعة",
-        "APPROVED": "معتمدة",
-        "REJECTED": "مرفوضة",
-        "EXPIRED": "منتهية الصلاحية"
+        "APPROVED": "معتمد",
+        "EXPIRING_SOON": "تنتهي قريباً",
+        "EXPIRED": "منتهي",
+        "REJECTED": "مرفوض"
       },
+      "finalRejectionNote": "تم رفض الطلب نهائياً ولا يمكن إعادة التقديم.",
+      "underReviewLockedNote": "الوثائق قيد المراجعة الإدارية ولا يمكن تعديلها حالياً.",
       "identityCard": {
         "title": "الهوية الوطنية",
         "fullNameLabel": "الاسم الرباعي",

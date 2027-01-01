@@ -43,6 +43,11 @@
     "offlineToast": "You are currently offline.",
     "restoredToast": "Internet connection restored."
   },
+  "liveUpdate": {
+    "banner": "New live updates are available — your unsaved edits are preserved.",
+    "refreshButton": "Refresh now",
+    "dismissAria": "Dismiss live update notice"
+  },
   "session": {
     "expiredRedirectNotice": "Your session has expired. Please sign in to continue.",
     "reauth": {

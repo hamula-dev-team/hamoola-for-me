@@ -5,8 +5,8 @@
         "unverifiedText": "Your account is not verified yet — verify your identity to start creating shipment requests",
         "unverifiedAction": "Verify Identity Now",
         "pendingText": "Your identity verification request is currently under review by Hamoola",
-        "rejectedText": "Identity verification was rejected — {{reason}}",
-        "rejectedAction": "Review & Update Request",
+        "rejectedText": "Verification request was rejected — check Notifications for details",
+        "rejectedAction": "View Notifications",
         "createShipmentButton": "Create New Shipment",
         "upgradePromptTitle": "Representing a company or establishment?",
         "upgradePromptSubtitle": "Upgrade to a Commercial Shipper",
@@ -169,7 +169,8 @@
           "hint": "Click to upload Tax Card (Required)"
         }
       },
-      "submitButton": "Submit Upgrade for Review"
+      "submitButton": "Submit Upgrade for Review",
+      "submittingButton": "Submitting request..."
     },
     "ProfileDocumentsScreen": {
       "breadcrumbParent": "Shipper Portal",
@@ -213,10 +214,13 @@
       "statuses": {
         "NOT_SUBMITTED": "Not Submitted",
         "UNDER_REVIEW": "Under Review",
-        "APPROVED": "Verified",
-        "REJECTED": "Rejected",
-        "EXPIRED": "Expired"
+        "APPROVED": "Approved",
+        "EXPIRING_SOON": "Expiring Soon",
+        "EXPIRED": "Expired",
+        "REJECTED": "Rejected"
       },
+      "finalRejectionNote": "This request was permanently rejected and cannot be resubmitted.",
+      "underReviewLockedNote": "Documents are currently under administrative review and cannot be edited.",
       "identityCard": {
         "title": "National ID",
         "fullNameLabel": "Full Name",

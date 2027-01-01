@@ -1,9 +1,11 @@
 import { type ReactNode } from 'react';
+import { useActiveWorkScope, useDirtyWorkScope } from '../../auth/sessionManager.ts';
 import { useEscapeLayer, useFocusRestore } from '../../keyboard/useEscapeLayer.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
 
 export interface SlideOverDrawerProps {
   open: boolean;
+  isDirty?: boolean;
   title: string;
   subtitle?: string;
   closeAriaLabel: string;
@@ -16,6 +18,7 @@ export interface SlideOverDrawerProps {
 /** End-side slide-over drawer for Create/Edit forms without losing table context. */
 export function SlideOverDrawer({
   open,
+  isDirty = false,
   title,
   subtitle,
   closeAriaLabel,
@@ -26,6 +29,8 @@ export function SlideOverDrawer({
 }: SlideOverDrawerProps) {
   useEscapeLayer({ active: open, onDismiss: onClose });
   useFocusRestore(open);
+  useActiveWorkScope(open);
+  useDirtyWorkScope(open && isDirty);
 
   if (!open) return null;
 

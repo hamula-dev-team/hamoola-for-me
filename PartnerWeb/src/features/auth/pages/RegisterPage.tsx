@@ -133,6 +133,22 @@ export function RegisterPage() {
       showError('phone', 'validation.phone.required');
       return;
     }
+    const digitsOnly = phoneNumber.trim().replace(/\D/g, '');
+    const selectedCountry = countries.find((c) => c.dialCode === countryCode);
+    if (
+      selectedCountry &&
+      (digitsOnly.length < selectedCountry.phoneMinLength ||
+        digitsOnly.length > selectedCountry.phoneMaxLength)
+    ) {
+      showApiError(
+        'phone',
+        t('common:validation.phone.lengthRange', {
+          min: selectedCountry.phoneMinLength,
+          max: selectedCountry.phoneMaxLength,
+        }),
+      );
+      return;
+    }
     if (!termsAccepted) {
       showError('terms', 'validation.terms.required');
       return;
@@ -161,6 +177,7 @@ export function RegisterPage() {
 
     if (res.ok && res.data) {
       clearError();
+      setOtpCode('');
       setOtpLength(res.data.otpLength);
       setDevPreviewCode(res.data.devPreviewCode);
       setCooldown(res.data.resendCooldownSeconds);
@@ -168,10 +185,7 @@ export function RegisterPage() {
       return;
     }
 
-    showToast(
-      res.message || (res.fallbackKey ? t(`common:${res.fallbackKey}`) : t('common:errors.unknown')),
-      'error',
-    );
+    showApiError('phone', res.message, res.fallbackKey);
   };
 
   const handleOtpSubmit = async (e: FormEvent) => {
@@ -200,6 +214,9 @@ export function RegisterPage() {
       return;
     }
 
+    if (res.status === 429) {
+      setOtpCode('');
+    }
     showApiError('otp', res.message, res.fallbackKey);
   };
 
@@ -212,9 +229,13 @@ export function RegisterPage() {
       locale,
     );
     if (res.ok && res.data) {
+      clearError();
+      setOtpCode('');
       setCooldown(res.data.resendCooldownSeconds);
       setDevPreviewCode(res.data.devPreviewCode);
+      return;
     }
+    showApiError('otp', res.message, res.fallbackKey);
   };
 
   const handlePasswordSubmit = async (e: FormEvent) => {
@@ -228,6 +249,10 @@ export function RegisterPage() {
         'password',
         t('common:validation.password.minLength', { min: passwordMinLength }),
       );
+      return;
+    }
+    if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
+      showError('password', 'validation.password.strength');
       return;
     }
     if (password !== confirmPassword) {
@@ -255,7 +280,7 @@ export function RegisterPage() {
     onChange: (val: string) => void,
   ) => (
     <div>
-      <label className="mb-1 block text-[12px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+      <label className="mb-1 block text-[12px] font-bold text-ink">
         {label}
       </label>
       <input
@@ -266,12 +291,12 @@ export function RegisterPage() {
           dismissFieldError(field);
           onChange(e.target.value);
         }}
-        className={`h-10 w-full rounded-xl border bg-white px-3 text-[13px] text-[#0F172A] outline-none focus:border-[#0F4C81] dark:bg-[#0B1120] dark:text-[#F1F5F9] ${
-          activeError?.field === field ? 'border-rose-500' : 'border-[#CBD5E1] dark:border-[#334155]'
+        className={`h-10 w-full rounded-xl border bg-surface px-3 text-[13px] text-ink outline-none focus:border-primary ${
+          activeError?.field === field ? 'border-danger' : 'border-line'
         }`}
       />
       {activeError?.field === field && (
-        <p className="mt-1 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+        <p className="mt-1 text-[11px] font-bold text-danger-strong">
           {activeError.message}
         </p>
       )}
@@ -280,7 +305,7 @@ export function RegisterPage() {
 
   return (
     <AuthSplitShell>
-      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-sm sm:p-8 dark:border-[#293548] dark:bg-[#131C31]">
+      <div className="rounded-2xl border border-line-subtle bg-surface p-6 shadow-sm sm:p-8">
         <AuthStepProgress
           currentStep={step}
           steps={[
@@ -292,10 +317,10 @@ export function RegisterPage() {
 
         {step === 0 && (
           <>
-            <h2 className="text-[20px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+            <h2 className="text-[20px] font-extrabold text-ink">
               {t('auth:screens.RegisterScreen.title')}
             </h2>
-            <p className="mt-1 text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+            <p className="mt-1 text-[13px] text-ink-muted">
               {t('auth:screens.RegisterScreen.subtitle')}
             </p>
 
@@ -328,7 +353,7 @@ export function RegisterPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-[13px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+                <label className="mb-1 block text-[13px] font-bold text-ink">
                   {t('auth:screens.RegisterScreen.nationalityLabel')}
                 </label>
                 <select
@@ -338,7 +363,7 @@ export function RegisterPage() {
                     dismissFieldError('nationality');
                     setNationalityCode(e.target.value);
                   }}
-                  className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-[13px] font-semibold text-[#0F172A] outline-none focus:border-[#0F4C81] dark:border-[#334155] dark:bg-[#0B1120] dark:text-[#F1F5F9]"
+                  className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-[13px] font-semibold text-ink outline-none focus:border-primary"
                 >
                   {nationalities.length === 0 ? (
                     <option value="YE">YE</option>
@@ -351,7 +376,7 @@ export function RegisterPage() {
                   )}
                 </select>
                 {activeError?.field === 'nationality' && (
-                  <p className="mt-1 text-[12px] font-bold text-rose-600 dark:text-rose-400">
+                  <p className="mt-1 text-[12px] font-bold text-danger-strong">
                     {activeError.message}
                   </p>
                 )}
@@ -371,7 +396,7 @@ export function RegisterPage() {
               />
 
               <div>
-                <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-[#475569] dark:text-[#CBD5E1]">
+                <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-ink-secondary">
                   <input
                     type="checkbox"
                     checked={termsAccepted}
@@ -379,21 +404,21 @@ export function RegisterPage() {
                       dismissFieldError('terms');
                       setTermsAccepted(e.target.checked);
                     }}
-                    className="h-4 w-4 rounded border-[#CBD5E1] accent-[#0F4C81]"
+                    className="h-4 w-4 rounded border-line accent-primary"
                   />
                   <span>
                     {t('auth:screens.RegisterScreen.termsPrefix')}{' '}
                     <button
                       type="button"
                       onClick={() => setTermsOpen(true)}
-                      className="font-bold text-[#0F4C81] underline dark:text-[#38BDF8]"
+                      className="font-bold text-primary-text underline"
                     >
                       {t('auth:screens.RegisterScreen.termsLink')}
                     </button>
                   </span>
                 </label>
                 {activeError?.field === 'terms' && (
-                  <p className="mt-1 text-[12px] font-bold text-rose-600 dark:text-rose-400">
+                  <p className="mt-1 text-[12px] font-bold text-danger-strong">
                     {activeError.message}
                   </p>
                 )}
@@ -402,17 +427,17 @@ export function RegisterPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="h-11 w-full rounded-xl bg-[#0F4C81] text-[14px] font-bold text-white hover:bg-[#0B3B64] disabled:opacity-60"
+                className="h-11 w-full rounded-xl bg-primary text-[14px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60"
               >
                 {t('auth:screens.RegisterScreen.submitBtn')}
               </button>
             </form>
 
-            <p className="mt-5 text-center text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+            <p className="mt-5 text-center text-[13px] text-ink-muted">
               {t('auth:screens.RegisterScreen.haveAccountPrompt')}{' '}
               <Link
                 to="/login"
-                className="font-bold text-[#0F4C81] hover:underline dark:text-[#38BDF8]"
+                className="font-bold text-primary-text hover:underline"
               >
                 {t('auth:screens.RegisterScreen.loginLink')}
               </Link>
@@ -422,10 +447,10 @@ export function RegisterPage() {
 
         {step === 1 && (
           <form onSubmit={(e) => void handleOtpSubmit(e)} className="space-y-4">
-            <h2 className="text-[20px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+            <h2 className="text-[20px] font-extrabold text-ink">
               {t('auth:screens.RegisterScreen.otpTitle')}
             </h2>
-            <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+            <p className="text-[13px] text-ink-muted">
               {t('auth:screens.RegisterScreen.otpSubtitle', {
                 count: otpLength,
                 phone: `${countryCode} ${phoneNumber}`,
@@ -433,7 +458,7 @@ export function RegisterPage() {
             </p>
 
             {devPreviewCode && (
-              <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[12px] font-bold text-sky-900 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-200">
+              <div className="rounded-xl border border-info-border bg-info-soft px-3 py-2 text-[12px] font-bold text-info-strong">
                 {t('auth:screens.RegisterScreen.devPreviewHint', { code: devPreviewCode })}
               </div>
             )}
@@ -449,30 +474,43 @@ export function RegisterPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="h-11 w-full rounded-xl bg-[#0F4C81] text-[14px] font-bold text-white hover:bg-[#0B3B64] disabled:opacity-60"
+              className="h-11 w-full rounded-xl bg-primary text-[14px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60"
             >
               {t('auth:screens.RegisterScreen.otpSubmitBtn')}
             </button>
 
-            <button
-              type="button"
-              disabled={cooldown > 0}
-              onClick={() => void handleResend()}
-              className="text-[13px] font-bold text-[#0F4C81] disabled:text-[#94A3B8] dark:text-[#38BDF8]"
-            >
-              {cooldown > 0
-                ? t('auth:screens.LoginScreen.resendCountdown', { seconds: cooldown })
-                : t('auth:screens.LoginScreen.resendOtpBtn')}
-            </button>
+            <div className="flex items-center justify-between text-[13px]">
+              <button
+                type="button"
+                disabled={cooldown > 0}
+                onClick={() => void handleResend()}
+                className="font-bold text-primary-text disabled:text-ink-faint"
+              >
+                {cooldown > 0
+                  ? t('auth:screens.RegisterScreen.resendCountdown', { seconds: cooldown })
+                  : t('auth:screens.RegisterScreen.resendOtpBtn')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearError();
+                  setOtpCode('');
+                  setStep(0);
+                }}
+                className="font-bold text-ink-muted hover:text-ink"
+              >
+                {t('auth:screens.RegisterScreen.backToDetailsBtn')}
+              </button>
+            </div>
           </form>
         )}
 
         {step === 2 && (
           <form onSubmit={(e) => void handlePasswordSubmit(e)} className="space-y-4">
-            <h2 className="text-[20px] font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+            <h2 className="text-[20px] font-extrabold text-ink">
               {t('auth:screens.RegisterScreen.passwordTitle')}
             </h2>
-            <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+            <p className="text-[13px] text-ink-muted">
               {t('auth:screens.RegisterScreen.passwordSubtitle')}
             </p>
 
@@ -494,7 +532,7 @@ export function RegisterPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="h-11 w-full rounded-xl bg-[#0F4C81] text-[14px] font-bold text-white hover:bg-[#0B3B64] disabled:opacity-60"
+              className="h-11 w-full rounded-xl bg-primary text-[14px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-60"
             >
               {t('auth:screens.RegisterScreen.createAccountBtn')}
             </button>

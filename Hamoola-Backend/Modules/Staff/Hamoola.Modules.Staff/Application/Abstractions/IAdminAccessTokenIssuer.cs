@@ -9,5 +9,6 @@ public interface IAdminAccessTokenIssuer
     AdminAccessTokenResult IssueAccessToken(
         AdminStaff staff,
         IReadOnlyList<string> roles,
-        int lifetimeMinutes);
+        int lifetimeMinutes,
+        Guid? tokenFamilyId = null);
 }

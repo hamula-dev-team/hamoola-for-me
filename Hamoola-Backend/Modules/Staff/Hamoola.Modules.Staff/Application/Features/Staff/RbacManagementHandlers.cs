@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Staff.Application.Abstractions;
 using Hamoola.Modules.Staff.Domain;
@@ -115,7 +116,9 @@ public sealed partial class CreateDepartmentHandler(
     }
 }
 
-public sealed class UpdateDepartmentHandler(IRbacManagementRepository repository)
+public sealed class UpdateDepartmentHandler(
+    IRbacManagementRepository repository,
+    IRealtimeEventPublisher? realtimePublisher = null)
 {
     public async Task<Result<AdminDepartmentSummaryDto>> HandleAsync(
         UpdateDepartmentCommand command,
@@ -147,7 +150,7 @@ public sealed class UpdateDepartmentHandler(IRbacManagementRepository repository
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        return await repository.UpdateDepartmentAsync(
+        var result = await repository.UpdateDepartmentAsync(
             new UpdateDepartmentPersistenceRequest(
                 deptCode,
                 nameAr,
@@ -159,10 +162,19 @@ public sealed class UpdateDepartmentHandler(IRbacManagementRepository repository
                 command.ActorStaffId,
                 command.RowVersion),
             cancellationToken);
+
+        if (result.IsSuccess && realtimePublisher is not null)
+        {
+            await realtimePublisher.SignalOutboxWakeupAsync("staff", cancellationToken);
+        }
+
+        return result;
     }
 }
 
-public sealed class UpdatePermissionHandler(IRbacManagementRepository repository)
+public sealed class UpdatePermissionHandler(
+    IRbacManagementRepository repository,
+    IRealtimeEventPublisher? realtimePublisher = null)
 {
     public async Task<Result<AdminPermissionCatalogDto>> HandleAsync(
         UpdatePermissionCommand command,
@@ -191,7 +203,7 @@ public sealed class UpdatePermissionHandler(IRbacManagementRepository repository
             return Result.Failure<AdminPermissionCatalogDto>(DomainError.Conflict("Common.Concurrency.InvalidToken"));
         }
 
-        return await repository.UpdatePermissionAsync(
+        var result = await repository.UpdatePermissionAsync(
             new UpdatePermissionPersistenceRequest(
                 permCode,
                 nameAr,
@@ -201,6 +213,13 @@ public sealed class UpdatePermissionHandler(IRbacManagementRepository repository
                 command.ActorStaffId,
                 RowVersionToken.Format(expectedXmin)),
             cancellationToken);
+
+        if (result.IsSuccess && realtimePublisher is not null)
+        {
+            await realtimePublisher.SignalOutboxWakeupAsync("staff", cancellationToken);
+        }
+
+        return result;
     }
 }
 
@@ -254,7 +273,9 @@ public sealed partial class CreateRoleHandler(
     }
 }
 
-public sealed class UpdateRoleHandler(IRbacManagementRepository repository)
+public sealed class UpdateRoleHandler(
+    IRbacManagementRepository repository,
+    IRealtimeEventPublisher? realtimePublisher = null)
 {
     public async Task<Result<AdminRoleCatalogDto>> HandleAsync(
         UpdateRoleCommand command,
@@ -282,8 +303,15 @@ public sealed class UpdateRoleHandler(IRbacManagementRepository repository)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        return await repository.UpdateRoleAsync(
+        var result = await repository.UpdateRoleAsync(
             new UpdateRolePersistenceRequest(roleCode, nameAr, nameEn, command.IsActive, perms, command.ActorStaffId, command.RowVersion),
             cancellationToken);
+
+        if (result.IsSuccess && realtimePublisher is not null)
+        {
+            await realtimePublisher.SignalOutboxWakeupAsync("staff", cancellationToken);
+        }
+
+        return result;
     }
 }

@@ -6,11 +6,11 @@ import { PARTNER_NAVIGATION_GROUPS } from '../../config/navigationMap.ts';
 import { ConnectivityBanner } from '../../connectivity/ConnectivityBanner.tsx';
 import { useEscapeLayer } from '../../keyboard/useEscapeLayer.ts';
 import { usePortalShortcuts } from '../../keyboard/usePortalShortcuts.ts';
+import { useOptionalPartnerNotifications } from '../../notifications/notificationsContext.ts';
 import { PartnerSessionContext } from '../../session/partnerSession.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
 import { LanguageSwitcherPill } from '../LanguageSwitcherPill.tsx';
 import { ThemeSwitcherPill } from '../ThemeSwitcherPill.tsx';
-import { NotificationBellMenu } from '../../../features/notifications/index.ts';
 import { KeyboardShortcutsModal } from './KeyboardShortcutsModal.tsx';
 import {
   PartnerSidebar,
@@ -42,6 +42,8 @@ export function PartnerShell({
   const { t } = useTranslation('common');
   const { accountKey, setAccountKey } = usePartnerDevSession();
   const authSession = useContext(PartnerSessionContext);
+  const notificationsCtx = useOptionalPartnerNotifications();
+  const unreadCount = notificationsCtx?.unreadCount ?? 0;
   const navigate = useNavigate();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -248,7 +250,19 @@ export function PartnerShell({
                 ? `${t('accounts.roleBadge')} • ${authenticatedUserCard.fullName}`
                 : `${t('accounts.roleBadge')} • ${t(`accounts.${accountKey}`)}`}
             </span>
-            <NotificationBellMenu />
+            <button
+              type="button"
+              onClick={() => navigate('/notifications')}
+              aria-label={t('nav.items.notifications')}
+              className="relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-line-subtle bg-surface text-ink hover:bg-surface-hover"
+            >
+              <AppIcon name="bell" size="sm" />
+              {unreadCount > 0 && (
+                <span className="absolute -end-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-extrabold text-white">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+            </button>
             <ThemeSwitcherPill />
             <LanguageSwitcherPill />
           </div>

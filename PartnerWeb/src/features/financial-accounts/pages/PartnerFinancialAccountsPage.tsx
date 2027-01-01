@@ -16,6 +16,7 @@ import { StatusBadge, type StatusBadgeTone } from '../../../shared/components/ui
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { useToastNotifications } from '../../../shared/hooks/useToastNotifications.ts';
 import { useEscapeLayer } from '../../../shared/keyboard/useEscapeLayer.ts';
+import { useActiveWorkScope } from '../../../shared/session/sessionManager.ts';
 import { partnerWalletApi } from '../../wallet/api/walletApi.ts';
 import type {
   FinancialProviderDto,
@@ -116,6 +117,11 @@ export function PartnerFinancialAccountsPage() {
   // Deactivate modal state
   const [deactivateTarget, setDeactivateTarget] = useState<UserFinancialAccountDto | null>(null);
   const [deactivating, setDeactivating] = useState(false);
+
+  useActiveWorkScope(
+    drawerMode !== 'closed' || Boolean(deactivateTarget),
+    'partner-financial-accounts',
+  );
 
   const abortRef = useRef<AbortController | null>(null);
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =

@@ -50,7 +50,19 @@ class _StubTokenDelegate implements SessionTokenDelegate {
   String? get deviceId => 'test-device';
 
   @override
-  void handleTerminalUnauthorized() {}
+  bool get isReauthRequired => false;
+
+  @override
+  Future<bool> waitForReauthCompletion() async => false;
+
+  @override
+  void handleTerminalUnauthorized({
+    String? code,
+    bool requiresDeviceOtp = false,
+  }) {}
+
+  @override
+  void handleSecurityBlock({required String reason, int minutes = 0}) {}
 
   @override
   Future<String?> refreshAccessTokenSingleFlight({

@@ -1,9 +1,11 @@
 import { type ReactNode, useEffect } from 'react';
+import { useActiveWorkScope, useDirtyWorkScope } from '../../auth/sessionManager.ts';
 import { useEscapeLayer, useFocusRestore } from '../../keyboard/useEscapeLayer.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
 
 export interface CenteredModalProps {
   open: boolean;
+  isDirty?: boolean;
   title: string;
   subtitle?: string;
   closeAriaLabel: string;
@@ -23,6 +25,7 @@ const SIZE_CLASSES: Record<NonNullable<CenteredModalProps['size']>, string> = {
 /** Centered wide rectangular modal dialog for balanced, low-scroll desktop forms. */
 export function CenteredModal({
   open,
+  isDirty = false,
   title,
   subtitle,
   closeAriaLabel,
@@ -33,6 +36,8 @@ export function CenteredModal({
 }: CenteredModalProps) {
   useEscapeLayer({ active: open, onDismiss: onClose });
   useFocusRestore(open);
+  useActiveWorkScope(open);
+  useDirtyWorkScope(open && isDirty);
 
   useEffect(() => {
     if (!open) return;

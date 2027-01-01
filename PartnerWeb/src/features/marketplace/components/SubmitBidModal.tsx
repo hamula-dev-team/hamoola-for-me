@@ -11,6 +11,7 @@ import {
   useEscapeLayer,
   useFocusRestore,
 } from '../../../shared/keyboard/useEscapeLayer.ts';
+import { useActiveWorkScope } from '../../../shared/session/sessionManager.ts';
 import { submitMarketplaceBid } from '../api/marketplaceApi.ts';
 import { fetchPartnerCatalogBundle } from '../api/publicCatalogsApi.ts';
 import type { PartnerCatalogBundle } from '../types/catalogs.types.ts';
@@ -100,6 +101,7 @@ export function SubmitBidModal({
   const [retryingCommission, setRetryingCommission] = useState(false);
 
   const open = Boolean(load);
+  useActiveWorkScope(open, 'partner-submit-bid');
   const commissionRate =
     typeof retriedCommissionRate === 'number' && Number.isFinite(retriedCommissionRate)
       ? retriedCommissionRate

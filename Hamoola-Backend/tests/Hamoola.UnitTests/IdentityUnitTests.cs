@@ -631,6 +631,11 @@ public sealed class IdentityUnitTests
 
     private sealed class FakeTrustedDeviceRepository : ITrustedDeviceRepository
     {
+        public TrustedDevice? ActivePrimary { get; init; }
+        public Guid? LastRevokedDeviceId { get; private set; }
+        public bool LastAllowRevokePrimary { get; private set; }
+        public string? LastRevokeReason { get; private set; }
+
         public Task<TrustedDevice?> GetActiveByUserAndDeviceIdAsync(Guid userId, string deviceId, CancellationToken cancellationToken)
             => Task.FromResult<TrustedDevice?>(null);
 
@@ -644,7 +649,7 @@ public sealed class IdentityUnitTests
             => Task.FromResult(0);
 
         public Task<TrustedDevice?> GetActivePrimaryByUserAsync(Guid userId, CancellationToken cancellationToken)
-            => Task.FromResult<TrustedDevice?>(null);
+            => Task.FromResult(ActivePrimary);
 
         public Task<TrustedDevice> AddAsync(TrustedDevice device, CancellationToken cancellationToken)
             => Task.FromResult(device);
@@ -656,13 +661,15 @@ public sealed class IdentityUnitTests
             => Task.FromResult(Result.Success());
 
         public Task<Result> RevokeDeviceAsync(Guid userId, Guid deviceRecordId, bool allowRevokePrimary, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
-            => Task.FromResult(Result.Success());
+        {
+            LastRevokedDeviceId = deviceRecordId;
+            LastAllowRevokePrimary = allowRevokePrimary;
+            LastRevokeReason = reason;
+            return Task.FromResult(Result.Success());
+        }
 
         public Task RevokeSecondaryDevicesAsync(Guid userId, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
             => Task.CompletedTask;
-
-        public Task<Result> ResetPrimaryDeviceAsync(Guid userId, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
-            => Task.FromResult(Result.Success());
 
         public Task<Result<int>> RevokeAllDevicesAsync(Guid userId, string reason, DateTimeOffset nowUtc, CancellationToken cancellationToken)
             => Task.FromResult(Result.Success(0));
@@ -690,19 +697,19 @@ public sealed class IdentityUnitTests
             CancellationToken cancellationToken)
             => Task.FromResult(new IdentityRefreshRotationResult(IdentityRefreshRotationStatus.InvalidOrExpired));
 
-        public Task RevokeByTokenHashAsync(
+        public Task<Guid?> RevokeByTokenHashAsync(
             string tokenHash,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => Task.FromResult<Guid?>(null);
 
-        public Task RevokeAllForUserAsync(
+        public Task<IReadOnlyList<Guid>> RevokeAllForUserAsync(
             Guid userId,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
 
         public Task<IssuedIdentityRefreshToken> CreateWithCapAsync(
             Guid userId,
@@ -736,29 +743,30 @@ public sealed class IdentityUnitTests
             CancellationToken cancellationToken)
             => Task.FromResult(RevokeSecondarySessionStatus.Succeeded);
 
-        public Task RevokeAllSecondarySessionsAsync(
+        public Task<IReadOnlyList<Guid>> RevokeAllSecondarySessionsAsync(
             Guid userId,
             Guid? exceptFamilyId,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
 
-        public Task RevokeByTrustedDeviceAsync(
+        public Task<IReadOnlyList<Guid>> RevokeByTrustedDeviceAsync(
             Guid trustedDeviceId,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
 
-        public Task RevokeOtherDevicesSessionsAsync(
+        public Task<IReadOnlyList<Guid>> RevokeOtherDevicesSessionsAsync(
             Guid userId,
+            Guid? currentTokenFamilyId,
             Guid? currentTrustedDeviceId,
             string? currentDeviceId,
             string reason,
             DateTimeOffset nowUtc,
             CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
 
         public Task<HashSet<Guid>> GetActiveTrustedDeviceIdsAsync(
             Guid userId,
@@ -877,6 +885,45 @@ public sealed class IdentityUnitTests
             Assert.Equal(ErrorKind.Validation, r.Error.Kind);
             Assert.Equal(IdentityErrors.AdminUsersReasonRequired, r.Error.Code);
         });
+    }
+
+    [Fact]
+    public async Task AdminSessionAndSupportHandler_ResetPrimaryDevice_RevokesPrimaryAndWritesAudit()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var userId = Guid.NewGuid();
+        var primary = TrustedDevice.Create(
+            userId,
+            "device-primary",
+            "Primary device",
+            null,
+            null,
+            "WEB",
+            true,
+            "DEVICE_OTP",
+            null,
+            null,
+            now);
+        var devices = new FakeTrustedDeviceRepository { ActivePrimary = primary };
+        var audit = new FakeStaffAuditWriter();
+        var handler = new AdminSessionAndSupportHandler(
+            new FakeIdentitySessionAdminRepository(),
+            audit,
+            TimeProvider.System,
+            devices);
+
+        var result = await handler.ResetPrimaryDeviceAsync(
+            Guid.NewGuid(),
+            userId,
+            "Support reset requested",
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(primary.Id, devices.LastRevokedDeviceId);
+        Assert.True(devices.LastAllowRevokePrimary);
+        Assert.Equal("ADMIN_RESET", devices.LastRevokeReason);
+        Assert.NotNull(audit.LastEntry);
+        Assert.Contains("Support reset requested", audit.LastEntry!.Reason);
     }
 
     [Theory]

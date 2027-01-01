@@ -11,6 +11,7 @@ import 'package:shipper_app/core/device/device_info_service.dart';
 import 'package:shipper_app/core/network/auth_http_client.dart';
 import 'package:shipper_app/core/session/secure_token_storage.dart';
 import 'package:shipper_app/features/verification/domain/verification_models.dart';
+import 'package:shipper_app/shared/widgets/system_message_dialog.dart';
 
 /// Account verification lifecycle states for a Shipper account.
 enum ShipperAccountStatus {
@@ -56,6 +57,22 @@ abstract interface class IdentityAuthTransport {
     required String countryCode,
     required String phoneNumber,
     required String password,
+    required String languageCode,
+    String? deviceId,
+  });
+
+  Future<IdentityAuthEnvelope> verifyDeviceOtp({
+    required String portalCode,
+    required String countryCode,
+    required String phoneNumber,
+    required String code,
+    required String languageCode,
+    String? deviceId,
+  });
+
+  Future<int> resendDeviceOtp({
+    required String countryCode,
+    required String phoneNumber,
     required String languageCode,
     String? deviceId,
   });
@@ -221,6 +238,102 @@ class HttpIdentityAuthTransport implements IdentityAuthTransport {
   }
 
   @override
+  Future<IdentityAuthEnvelope> verifyDeviceOtp({
+    required String portalCode,
+    required String countryCode,
+    required String phoneNumber,
+    required String code,
+    required String languageCode,
+    String? deviceId,
+  }) async {
+    late http.Response response;
+    try {
+      response = await _client
+          .post(
+            AppApiConfig.verifyDeviceOtpUri(),
+            headers: await _headers(languageCode, deviceId),
+            body: jsonEncode(<String, dynamic>{
+              'portalCode': portalCode,
+              'countryCode': countryCode,
+              'phoneNumber': phoneNumber,
+              'code': code,
+            }),
+          )
+          .timeout(_timeout);
+    } on SocketException catch (error) {
+      throw AuthSubmissionException(error.message, isNetworkError: true);
+    } on TimeoutException catch (error) {
+      throw AuthSubmissionException(
+        error.message ?? 'Request timed out',
+        isNetworkError: true,
+      );
+    } on http.ClientException catch (error) {
+      throw AuthSubmissionException(error.message, isNetworkError: true);
+    }
+
+    final envelope = IdentityAuthEnvelope.tryParseResponseBody(response.body);
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        envelope == null) {
+      throw AuthSubmissionException(
+        extractApiMessage(response.body) ?? 'Device OTP verification failed',
+        errorCode: extractApiErrorCode(response.body),
+      );
+    }
+    return envelope;
+  }
+
+  @override
+  Future<int> resendDeviceOtp({
+    required String countryCode,
+    required String phoneNumber,
+    required String languageCode,
+    String? deviceId,
+  }) async {
+    late http.Response response;
+    try {
+      response = await _client
+          .post(
+            AppApiConfig.resendOtpUri(),
+            headers: await _headers(languageCode, deviceId),
+            body: jsonEncode(<String, dynamic>{
+              'countryCode': countryCode,
+              'phoneNumber': phoneNumber,
+              'purpose': 'DEVICE_VERIFICATION',
+            }),
+          )
+          .timeout(_timeout);
+    } on SocketException catch (error) {
+      throw AuthSubmissionException(error.message, isNetworkError: true);
+    } on TimeoutException catch (error) {
+      throw AuthSubmissionException(
+        error.message ?? 'Request timed out',
+        isNetworkError: true,
+      );
+    } on http.ClientException catch (error) {
+      throw AuthSubmissionException(error.message, isNetworkError: true);
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AuthSubmissionException(
+        extractApiMessage(response.body) ?? 'Resend OTP failed',
+        errorCode: extractApiErrorCode(response.body),
+      );
+    }
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        final data = decoded['data'];
+        if (data is Map<String, dynamic> &&
+            data['resendCooldownSeconds'] is num) {
+          return (data['resendCooldownSeconds'] as num).toInt();
+        }
+      }
+    } catch (_) {}
+    return 60;
+  }
+
+  @override
   Future<void> logout({
     required String refreshToken,
     required String languageCode,
@@ -315,6 +428,8 @@ class ShipperSessionController extends ChangeNotifier
   int _activeWorkScopes = 0;
   bool _hadAuthenticatedSession = false;
   bool _sessionExpiredRedirect = false;
+  bool _reauthRequiresDeviceOtp = false;
+  Completer<bool>? _reauthCompleter;
   Future<String?>? _inFlightRefresh;
   Future<void>? _inFlightProfileSync;
 
@@ -415,6 +530,34 @@ class ShipperSessionController extends ChangeNotifier
 
   @override
   String? get deviceId => _deviceId;
+
+  @override
+  bool get isReauthRequired => _authStatus == SessionAuthStatus.reauthRequired;
+
+  bool get reauthRequiresDeviceOtp => _reauthRequiresDeviceOtp;
+
+  void markReauthRequiresDeviceOtp() {
+    if (_reauthRequiresDeviceOtp) return;
+    _reauthRequiresDeviceOtp = true;
+    notifyListeners();
+  }
+
+  @override
+  Future<bool> waitForReauthResolution() {
+    if (!isReauthRequired) {
+      return Future<bool>.value(_authStatus == SessionAuthStatus.authenticated);
+    }
+    _reauthCompleter ??= Completer<bool>();
+    return _reauthCompleter!.future;
+  }
+
+  void _resolveReauthCompleter(bool recovered) {
+    final completer = _reauthCompleter;
+    _reauthCompleter = null;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete(recovered);
+    }
+  }
 
   /// Restores encrypted tokens and local Drift profile cache on app launch.
   Future<void> restoreSession({bool awaitRemoteSync = true}) async {
@@ -624,12 +767,23 @@ class ShipperSessionController extends ChangeNotifier
   Future<void> handleSecurityBlock(String reason, {int minutes = 0}) async {
     _pendingSecurityBlockReason = reason;
     _pendingSecurityBlockMinutes = minutes;
+    _reauthRequiresDeviceOtp = false;
+    _resolveReauthCompleter(false);
+    setShipperSystemDialogSuppressed(true);
     _tokens = null;
     _refreshExpiresAt = null;
     _sessionExpiredRedirect = false;
     _authStatus = SessionAuthStatus.unauthenticated;
     await _tokenStorage.clearSession();
     notifyListeners();
+  }
+
+  @override
+  Future<void> handleSecurityBlockFromCode(String? code, {int minutes = 0}) {
+    return handleSecurityBlock(
+      mapSecurityBlockReasonFromCode(code),
+      minutes: minutes,
+    );
   }
 
   Future<void> syncCurrentUserProfile({bool rethrowNetworkError = false}) {
@@ -722,6 +876,9 @@ class ShipperSessionController extends ChangeNotifier
     );
     _authStatus = SessionAuthStatus.authenticated;
     _sessionExpiredRedirect = false;
+    _reauthRequiresDeviceOtp = false;
+    _resolveReauthCompleter(true);
+    setShipperSystemDialogSuppressed(false);
     if (markHadAuthenticated) {
       _hadAuthenticatedSession = true;
     }
@@ -897,14 +1054,25 @@ class ShipperSessionController extends ChangeNotifier
   }
 
   @override
-  void handleTerminalUnauthorized() {
+  void handleTerminalUnauthorized({bool requiresDeviceOtp = false}) {
     _tokens = null;
     unawaited(_tokenStorage.clearSession());
     final nextState = (_activeWorkScopes > 0 || _hadAuthenticatedSession)
         ? SessionAuthStatus.reauthRequired
         : SessionAuthStatus.unauthenticated;
     _sessionExpiredRedirect = nextState == SessionAuthStatus.unauthenticated;
-    if (_authStatus != nextState) {
+    if (nextState == SessionAuthStatus.reauthRequired) {
+      if (requiresDeviceOtp) {
+        _reauthRequiresDeviceOtp = true;
+      }
+      _reauthCompleter ??= Completer<bool>();
+      setShipperSystemDialogSuppressed(true);
+    } else {
+      _reauthRequiresDeviceOtp = false;
+      _resolveReauthCompleter(false);
+    }
+    if (_authStatus != nextState ||
+        (requiresDeviceOtp && nextState == SessionAuthStatus.reauthRequired)) {
       _authStatus = nextState;
       notifyListeners();
     }
@@ -927,6 +1095,40 @@ class ShipperSessionController extends ChangeNotifier
       deviceId: _deviceId,
     );
     await applyAuthenticatedEnvelope(envelope);
+  }
+
+  /// Verifies Device OTP in place from SessionExpiredReauthSheet when DEVICE_UNTRUSTED occurs.
+  Future<void> verifyDeviceOtp({
+    required String code,
+    String? countryCodeOverride,
+    String? phoneNumberOverride,
+  }) async {
+    final dialCode = (countryCodeOverride ?? _countryCode ?? '+967').trim();
+    final phone = (phoneNumberOverride ?? _phoneNumber ?? '').trim();
+    final envelope = await _transport.verifyDeviceOtp(
+      portalCode: AppApiConfig.portalCode,
+      countryCode: dialCode,
+      phoneNumber: phone,
+      code: code,
+      languageCode: _languageCodeProvider(),
+      deviceId: _deviceId,
+    );
+    await applyAuthenticatedEnvelope(envelope);
+  }
+
+  /// Resends Device OTP from SessionExpiredReauthSheet.
+  Future<int> resendDeviceOtp({
+    String? countryCodeOverride,
+    String? phoneNumberOverride,
+  }) {
+    final dialCode = (countryCodeOverride ?? _countryCode ?? '+967').trim();
+    final phone = (phoneNumberOverride ?? _phoneNumber ?? '').trim();
+    return _transport.resendDeviceOtp(
+      countryCode: dialCode,
+      phoneNumber: phone,
+      languageCode: _languageCodeProvider(),
+      deviceId: _deviceId,
+    );
   }
 
   /// Non-blocking sign-out: clears local tokens immediately and revokes refresh token in background.
@@ -959,6 +1161,11 @@ class ShipperSessionController extends ChangeNotifier
     _activeWorkScopes = 0;
     _hadAuthenticatedSession = false;
     _sessionExpiredRedirect = false;
+    _reauthRequiresDeviceOtp = false;
+    _resolveReauthCompleter(false);
+    if (_pendingSecurityBlockReason == null) {
+      setShipperSystemDialogSuppressed(false);
+    }
     _accountStatus = ShipperAccountStatus.unverified;
     _authStatus = SessionAuthStatus.unauthenticated;
     _userId = null;

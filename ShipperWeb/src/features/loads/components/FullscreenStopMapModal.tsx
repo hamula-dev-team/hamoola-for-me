@@ -9,6 +9,7 @@ import {
   useEscapeLayer,
   useFocusRestore,
 } from '../../../shared/keyboard/useEscapeLayer.ts';
+import { useActiveWorkScope } from '../../../shared/session/sessionManager.ts';
 import type {
   ExternalMapCandidate,
   PublicSpatialResolveDto,
@@ -85,6 +86,7 @@ export function FullscreenStopMapModal({
 
   useEscapeLayer({ active: open, onDismiss: onClose });
   useFocusRestore(open);
+  useActiveWorkScope(open);
 
   useEscapeLayer({
     active: Boolean(open && !readOnly && hasMatches && onDismissMatches),

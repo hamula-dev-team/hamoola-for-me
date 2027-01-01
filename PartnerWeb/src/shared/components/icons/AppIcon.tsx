@@ -117,14 +117,6 @@ const ICON_PATHS: Partial<Record<AppIconName, readonly string[]>> = {
     'M16 17H8',
     'M10 9H8',
   ],
-  bell: [
-    'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9',
-    'M13.73 21a2 2 0 0 1-3.46 0',
-  ],
-  checkDouble: [
-    'M18 6 7 17l-5-5',
-    'm22 10-7.5 7.5L13 16',
-  ],
   'wifi-off': [
     'M2 2l20 20',
     'M8.5 16.5a5 5 0 0 1 7 0',
@@ -134,11 +126,47 @@ const ICON_PATHS: Partial<Record<AppIconName, readonly string[]>> = {
     'M22 8.82a15 15 0 0 0-11.288-3.764',
     'M12 20h.01',
   ],
+  'more-vertical': [
+    'M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
+    'M12 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
+    'M12 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
+  ],
+  bell: [
+    'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9',
+    'M10.3 21a1.94 1.94 0 0 0 3.4 0',
+  ],
+  checkDouble: [
+    'M18 6 7 17l-5-5',
+    'm22 10-7.5 7.5L13 16',
+  ],
+  copy: [
+    'M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z',
+    'M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2',
+  ],
+  download: [
+    'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4',
+    'M7 10l5 5 5-5',
+    'M12 15V3',
+  ],
+  'external-link': [
+    'M15 3h6v6',
+    'M10 14L21 3',
+    'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
+  ],
+  'message-circle': [
+    'M7.9 20A9 9 0 1 0 4 16.1L2 22Z',
+  ],
   'arrow-left-right': [
     'M8 3L4 7l4 4',
     'M4 7h16',
     'M16 21l4-4-4-4',
     'M20 17H4',
+  ],
+  upload: [
+    'M12 16V4',
+    'M12 4L7.5 8.5',
+    'M12 4L16.5 8.5',
+    'M4 17V19C4 20.1 4.9 21 6 21H18C19.1 21 20 20.1 20 19V17',
   ],
 };
 
@@ -427,22 +455,6 @@ function renderIconPaths(name: AppIconName) {
             strokeLinejoin="round"
           />
           <path d="M14 3.5V8H18.5M8.5 12H15.5M8.5 15.6H13.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-        </>
-      );
-
-    case 'copy':
-      return (
-        <>
-          <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" strokeWidth="1.75" />
-          <path d="M5 15H4C2.9 15 2 14.1 2 13V4C2 2.9 2.9 2 4 2H13C14.1 2 15 2.9 15 4V5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-        </>
-      );
-
-    case 'upload':
-      return (
-        <>
-          <path d="M12 16V4M12 4L7.5 8.5M12 4L16.5 8.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M4 17V19C4 20.1 4.9 21 6 21H18C19.1 21 20 20.1 20 19V17" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
         </>
       );
 

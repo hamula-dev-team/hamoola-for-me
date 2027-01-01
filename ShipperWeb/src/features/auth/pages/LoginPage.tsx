@@ -1,10 +1,9 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { getOrCreateShipperDeviceId } from '../../../shared/api/httpClient.ts';
 import {
+  fetchPublicAuthPolicyApi,
   resendDeviceOtpApi,
-  setPrimaryDeviceApi,
   verifyDeviceOtpApi,
 } from '../../../shared/api/identityAuthApi.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -17,14 +16,23 @@ import { useToast } from '../../../shared/toast/toastContext.ts';
 import { useSequentialFormError } from '../../../shared/validation/useSequentialFormError.ts';
 import {
   type CountryOption,
-  SUPPORTED_COUNTRIES,
+  formatPhoneDisplay,
+  normalizePhoneDigits,
   validatePhoneNumber,
 } from '../../../shared/validation/validators.ts';
 import { AuthSplitShell } from '../components/AuthSplitShell.tsx';
 import { CountryPhoneField } from '../components/CountryPhoneField.tsx';
 import { OtpBoxesInput } from '../components/OtpBoxesInput.tsx';
+import { useCountriesCatalog } from '../hooks/useCountriesCatalog.ts';
+import {
+  resolveSecurityBlockRedirect,
+  shouldClearOtpOnError,
+} from '../utils/authHelpers.ts';
 
 type LoginField = 'phone' | 'password' | 'deviceOtp';
+
+const DEFAULT_OTP_LENGTH = 6;
+const DEFAULT_RESEND_SECONDS = 60;
 
 export function LoginPage() {
   const { t, i18n } = useTranslation(['auth', 'common']);
@@ -32,22 +40,39 @@ export function LoginPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { showToast } = useToast();
   const { loginWithPhone, establishSessionFromAuth } = useShipperSession();
+  const countries = useCountriesCatalog(i18n.language);
+
   const [deviceOtpStep, setDeviceOtpStep] = useState(false);
-  const [trustThisDevice, setTrustThisDevice] = useState(true);
-  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
-  const [verifyingDeviceOtp, setVerifyingDeviceOtp] = useState(false);
-  const [resendingDeviceOtp, setResendingDeviceOtp] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
+  const [otpLength, setOtpLength] = useState(DEFAULT_OTP_LENGTH);
+  const [otpDigits, setOtpDigits] = useState<string[]>(
+    Array.from({ length: DEFAULT_OTP_LENGTH }, () => ''),
+  );
+  const [secondsLeft, setSecondsLeft] = useState(DEFAULT_RESEND_SECONDS);
   const [devPreviewCode, setDevPreviewCode] = useState<string | null>(null);
+  const [isResendingOtp, setIsResendingOtp] = useState(false);
+  const [verifyingDeviceOtp, setVerifyingDeviceOtp] = useState(false);
   const expiredToastShownRef = useRef(false);
 
   useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const id = window.setInterval(() => {
-      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    let active = true;
+    void fetchPublicAuthPolicyApi(i18n.language).then((res) => {
+      if (!active || !res.ok || !res.data) return;
+      const nextOtpLen = Math.max(4, res.data.otpLength || DEFAULT_OTP_LENGTH);
+      setOtpLength(nextOtpLen);
+      setOtpDigits(Array.from({ length: nextOtpLen }, () => ''));
+    });
+    return () => {
+      active = false;
+    };
+  }, [i18n.language]);
+
+  useEffect(() => {
+    if (!deviceOtpStep || secondsLeft <= 0) return;
+    const timer = window.setInterval(() => {
+      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
-    return () => window.clearInterval(id);
-  }, [resendCooldown]);
+    return () => window.clearInterval(timer);
+  }, [deviceOtpStep, secondsLeft]);
 
   useEffect(() => {
     if (expiredToastShownRef.current) return;
@@ -70,8 +95,15 @@ export function LoginPage() {
   }, [searchParams, setSearchParams, showToast, t]);
 
   const [selectedCountry, setSelectedCountry] = useState<CountryOption>(
-    SUPPORTED_COUNTRIES[0],
+    countries[0],
   );
+  useEffect(() => {
+    setSelectedCountry((prev) => {
+      const matched = countries.find((c) => c.isoCode === prev.isoCode);
+      return matched ?? countries[0];
+    });
+  }, [countries]);
+
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -82,17 +114,35 @@ export function LoginPage() {
 
   const resetSuccess = searchParams.get('reset') === 'success';
 
+  const resolveReturnTarget = useCallback((): string => {
+    const queryReturn = searchParams.get('returnTo');
+    let storedReturn: string | null = null;
+    try {
+      storedReturn = window.sessionStorage.getItem(SHIPPER_RETURN_TO_STORAGE_KEY);
+      window.sessionStorage.removeItem(SHIPPER_RETURN_TO_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    const candidate = queryReturn || storedReturn;
+    if (candidate && candidate.startsWith('/') && !candidate.startsWith('/login')) {
+      return candidate;
+    }
+    return '/dashboard';
+  }, [searchParams]);
+
   const resolveErrorText = (field: LoginField): string | null => {
     if (activeError?.field !== field) return null;
     if (activeError.directMessage) return activeError.directMessage;
     if (activeError.messageKey) {
-      return t(activeError.messageKey, { ns: 'common' });
+      return t(activeError.messageKey, { ns: 'common', count: otpLength });
     }
     return null;
   };
 
   const phoneErrorText = resolveErrorText('phone');
   const passwordErrorText = resolveErrorText('password');
+  const deviceOtpErrorText = resolveErrorText('deviceOtp');
+  const formattedCountdown = `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`;
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -124,57 +174,58 @@ export function LoginPage() {
       );
       if (!result.ok) {
         if (result.errorCode === 'Identity.Auth.Login.DeviceOtpRequired') {
-          const challenge =
-            result.meta && typeof result.meta === 'object'
-              ? (result.meta as {
-                  otpLength?: number;
-                  resendCooldownSeconds?: number;
-                  devPreviewCode?: string | null;
-                })
-              : null;
           showToast(result.errorMessage || t('screens.VerifyDeviceOtpScreen.subtitle'), 'info');
-          setOtpDigits(Array.from({ length: challenge?.otpLength || 6 }, () => ''));
-          setDevPreviewCode(challenge?.devPreviewCode ?? null);
-          setResendCooldown(challenge?.resendCooldownSeconds || 60);
+          setOtpDigits(Array.from({ length: otpLength }, () => ''));
+          setSecondsLeft(DEFAULT_RESEND_SECONDS);
+          setDevPreviewCode(null);
           setDeviceOtpStep(true);
           return;
         }
-        const blockMap: Record<string, string> = {
-          'Identity.Auth.Login.AccountLocked': 'locked',
-          'Identity.Auth.Login.AccountBanned': 'banned',
-          'Identity.Auth.Login.AccountSuspended': 'suspended',
-          'Identity.Auth.Login.AccountRevoked': 'revoked',
-          'Identity.Auth.Login.AccountDeleted': 'deleted',
-        };
-        const blockReason = result.errorCode ? blockMap[result.errorCode] : undefined;
-        if (blockReason) {
+        const blockRedirect = resolveSecurityBlockRedirect(
+          result.errorCode,
+          result.errorMessage,
+        );
+        if (blockRedirect) {
           showToast(
             result.errorMessage || (result.errorKey ? t(result.errorKey, { ns: 'common' }) : t('errors.unknown', { ns: 'common' })),
             'error',
           );
-          navigate(`/security-block?reason=${blockReason}`, { replace: true });
+          navigate(blockRedirect, { replace: true });
           return;
         }
         showApiError('password', result.errorMessage, result.errorKey);
         return;
       }
 
-      let targetPath = '/dashboard';
-      const queryReturn = searchParams.get('returnTo');
-      let storedReturn: string | null = null;
-      try {
-        storedReturn = window.sessionStorage.getItem(SHIPPER_RETURN_TO_STORAGE_KEY);
-        window.sessionStorage.removeItem(SHIPPER_RETURN_TO_STORAGE_KEY);
-      } catch {
-        // ignore storage errors
-      }
-      const candidate = queryReturn || storedReturn;
-      if (candidate && candidate.startsWith('/') && !candidate.startsWith('/login')) {
-        targetPath = candidate;
-      }
-      navigate(targetPath, { replace: true });
+      navigate(resolveReturnTarget(), { replace: true });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleResendDeviceOtp = async () => {
+    if (isResendingOtp || verifyingDeviceOtp) return;
+    clearError();
+    setIsResendingOtp(true);
+    try {
+      const res = await resendDeviceOtpApi(
+        selectedCountry.dialCode,
+        normalizePhoneDigits(phoneNumber),
+        i18n.language,
+      );
+      if (!res.ok || !res.data) {
+        showApiError('deviceOtp', res.message, res.fallbackKey);
+        return;
+      }
+      const nextOtpLen = Math.max(4, res.data.otpLength || otpLength);
+      setOtpLength(nextOtpLen);
+      setOtpDigits(Array.from({ length: nextOtpLen }, () => ''));
+      setSecondsLeft(
+        Math.max(0, res.data.resendCooldownSeconds ?? DEFAULT_RESEND_SECONDS),
+      );
+      setDevPreviewCode(res.data.devPreviewCode ?? null);
+    } finally {
+      setIsResendingOtp(false);
     }
   };
 
@@ -182,75 +233,34 @@ export function LoginPage() {
     event.preventDefault();
     if (verifyingDeviceOtp) return;
     const code = otpDigits.join('');
-    if (code.length < 6) {
-      showError('deviceOtp', 'validation.otp.incomplete');
+    if (code.length < otpLength) {
+      showError('deviceOtp', 'validation.otp.incompleteDynamic');
       return;
     }
+    clearError();
     setVerifyingDeviceOtp(true);
     try {
       const res = await verifyDeviceOtpApi(
         selectedCountry.dialCode,
-        phoneNumber,
+        normalizePhoneDigits(phoneNumber),
         code,
         i18n.language,
       );
       if (!res.ok || !res.data) {
-        showToast(
-          res.message || (res.fallbackKey ? t(res.fallbackKey, { ns: 'common' }) : t('errors.unknown', { ns: 'common' })),
-          'error',
-        );
+        if (shouldClearOtpOnError(res.code, res.status)) {
+          setOtpDigits(Array.from({ length: otpLength }, () => ''));
+        }
+        showApiError('deviceOtp', res.message, res.fallbackKey);
         return;
       }
       establishSessionFromAuth(res.data);
-      if (trustThisDevice && password) {
-        try {
-          const trustRes = await setPrimaryDeviceApi(
-            password,
-            getOrCreateShipperDeviceId(),
-            i18n.language,
-            res.data.accessToken,
-          );
-          if (trustRes.ok) {
-            showToast(t('screens.VerifyDeviceOtpScreen.deviceTrustedToast'), 'success');
-          }
-        } catch {
-          // Non-blocking: login already succeeded cleanly.
-        }
-      }
-      navigate('/dashboard', { replace: true });
+      navigate(resolveReturnTarget(), { replace: true });
     } finally {
       setVerifyingDeviceOtp(false);
     }
   };
 
-  const handleResendDeviceOtp = async () => {
-    if (resendingDeviceOtp || resendCooldown > 0) return;
-    setResendingDeviceOtp(true);
-    try {
-      const res = await resendDeviceOtpApi(
-        selectedCountry.dialCode,
-        phoneNumber,
-        i18n.language,
-      );
-      if (res.ok && res.data) {
-        setResendCooldown(res.data.resendCooldownSeconds || 60);
-        if (res.data.devPreviewCode) {
-          setDevPreviewCode(res.data.devPreviewCode);
-        }
-        showToast(t('screens.VerifyDeviceOtpScreen.resendSuccessToast'), 'success');
-      } else {
-        showToast(
-          res.message || (res.fallbackKey ? t(res.fallbackKey, { ns: 'common' }) : t('errors.unknown', { ns: 'common' })),
-          'error',
-        );
-      }
-    } finally {
-      setResendingDeviceOtp(false);
-    }
-  };
-
   if (deviceOtpStep) {
-    const formattedPhone = `${selectedCountry.dialCode} ${phoneNumber.trim()}`;
     return (
       <AuthSplitShell>
         <div className="space-y-6">
@@ -259,64 +269,67 @@ export function LoginPage() {
               {t('screens.VerifyDeviceOtpScreen.title')}
             </h1>
             <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8]">
-              {t('screens.VerifyDeviceOtpScreen.subtitleWithPhone', {
-                phone: formattedPhone,
-              })}
+              {t('screens.VerifyDeviceOtpScreen.subtitle')}
             </p>
           </header>
 
-          {devPreviewCode && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-info-border bg-info-bg px-3.5 py-2.5 text-start">
-              <div className="space-y-0.5 text-[12.5px]">
-                <p className="font-bold text-info-strong">
-                  {t('screens.VerifyDeviceOtpScreen.devPreviewLabel')}
-                </p>
-                <p dir="ltr" className="font-mono text-[16px] font-extrabold tracking-[0.2em] text-ink tabular-nums">
-                  {devPreviewCode}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const chars = devPreviewCode.slice(0, 6).split('');
-                  setOtpDigits(Array.from({ length: 6 }, (_, i) => chars[i] ?? ''));
-                  clearError();
-                }}
-                className="min-h-[34px] cursor-pointer rounded-lg border border-info-border bg-surface px-3 text-[12px] font-bold text-info-strong hover:bg-surface-hover"
-              >
-                {t('screens.VerifyDeviceOtpScreen.fillDevCodeButton')}
-              </button>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3 dark:border-[#1E40AF] dark:bg-[#172554]/50">
+            <span
+              dir="ltr"
+              className="text-[15px] font-bold tracking-wide text-[#0F172A] tabular-nums dark:text-[#F1F5F9]"
+            >
+              {formatPhoneDisplay(selectedCountry.dialCode, phoneNumber)}
+            </span>
+          </div>
+
+          {import.meta.env.DEV && devPreviewCode && (
+            <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 text-center text-[12px] font-bold text-[#B45309] dark:border-[#F59E0B]/35 dark:bg-[#2B200B] dark:text-[#FCD34D]">
+              {t('screens.RegisterScreen.step2.devPreviewHint', {
+                code: devPreviewCode,
+              })}
             </div>
           )}
 
           <form onSubmit={handleVerifyDeviceOtp} noValidate className="space-y-5">
-            <div data-field-id="deviceOtp">
+            <div data-field-id="deviceOtp" className="space-y-2 text-center">
               <OtpBoxesInput
                 digits={otpDigits}
-                hasError={activeError?.field === 'deviceOtp'}
+                length={otpLength}
+                hasError={Boolean(deviceOtpErrorText)}
                 onChangeDigits={setOtpDigits}
                 onInteract={clearError}
               />
+              {deviceOtpErrorText && (
+                <p
+                  role="alert"
+                  className="text-[12px] font-semibold text-[#DC2626] dark:text-[#F87171]"
+                >
+                  {deviceOtpErrorText}
+                </p>
+              )}
             </div>
 
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line-subtle bg-surface-subtle p-3 text-start">
-              <input
-                id="shipper-trust-device"
-                name="trustThisDevice"
-                type="checkbox"
-                checked={trustThisDevice}
-                onChange={(e) => setTrustThisDevice(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
-              />
-              <span className="space-y-0.5 text-[12.5px]">
-                <span className="block font-bold text-ink">
-                  {t('screens.VerifyDeviceOtpScreen.trustDeviceLabel')}
+            <div className="flex items-center justify-center gap-1.5 text-[13px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+              <AppIcon name="clock" size="xs" />
+              {secondsLeft > 0 ? (
+                <span className="tabular-nums">
+                  {t('screens.RegisterScreen.step2.resendCountdown', {
+                    time: formattedCountdown,
+                  })}
                 </span>
-                <span className="block text-[11.5px] text-ink-muted">
-                  {t('screens.VerifyDeviceOtpScreen.trustDeviceHint')}
-                </span>
-              </span>
-            </label>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isResendingOtp || verifyingDeviceOtp}
+                  onClick={() => void handleResendDeviceOtp()}
+                  className="cursor-pointer font-bold text-[#0F4C81] hover:underline disabled:opacity-50 dark:text-[#60A5FA]"
+                >
+                  {isResendingOtp
+                    ? t('screens.RegisterScreen.step2.resendingAction')
+                    : t('screens.RegisterScreen.step2.resendAction')}
+                </button>
+              )}
+            </div>
 
             <button
               type="submit"
@@ -328,32 +341,17 @@ export function LoginPage() {
                 : t('screens.VerifyDeviceOtpScreen.submitButton')}
             </button>
 
-            <div className="flex items-center justify-between gap-2 text-[13px]">
-              <button
-                type="button"
-                disabled={resendingDeviceOtp || resendCooldown > 0}
-                onClick={() => void handleResendDeviceOtp()}
-                className="cursor-pointer font-bold text-[#0F4C81] hover:underline disabled:cursor-not-allowed disabled:text-[#94A3B8] dark:text-[#60A5FA]"
-              >
-                {resendCooldown > 0
-                  ? t('screens.VerifyDeviceOtpScreen.resendCountdown', {
-                      seconds: resendCooldown,
-                    })
-                  : t('screens.VerifyDeviceOtpScreen.resendButton')}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  clearError();
-                  setDevPreviewCode(null);
-                  setDeviceOtpStep(false);
-                }}
-                className="cursor-pointer font-bold text-[#64748B] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9]"
-              >
-                {t('screens.VerifyDeviceOtpScreen.backToLogin')}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                clearError();
+                setDevPreviewCode(null);
+                setDeviceOtpStep(false);
+              }}
+              className="flex h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-[#CBD5E1] text-[13px] font-bold text-[#0F172A] dark:border-[#334155] dark:text-[#F1F5F9]"
+            >
+              {t('screens.VerifyDeviceOtpScreen.backToLogin')}
+            </button>
           </form>
         </div>
       </AuthSplitShell>
@@ -416,8 +414,6 @@ export function LoginPage() {
             >
               <input
                 id="login-password"
-                name="password"
-                autoComplete="current-password"
                 dir="ltr"
                 type={showPassword ? 'text' : 'password'}
                 value={password}

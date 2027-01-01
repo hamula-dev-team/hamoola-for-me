@@ -8,6 +8,7 @@ import {
   tryRefreshAdminSession,
 } from '../shared/auth/sessionManager.ts';
 import { ConnectivityBanner } from '../shared/connectivity/ConnectivityBanner.tsx';
+import { LiveUpdateBanner } from '../shared/connectivity/LiveUpdateBanner.tsx';
 import { ThemeProvider } from '../shared/theme/ThemeProvider.tsx';
 import { ToastProvider } from '../shared/toast/ToastProvider.tsx';
 import { AppRouter } from './router.tsx';
@@ -15,6 +16,9 @@ import { AppRouter } from './router.tsx';
 function AdminSessionAndOverlaysBridge() {
   const {
     reauthRequired,
+    hasPendingLiveUpdate,
+    applyPendingLiveUpdate,
+    dismissPendingLiveUpdate,
     currentStaff,
     reauthenticateSession,
     signOut,
@@ -40,6 +44,11 @@ function AdminSessionAndOverlaysBridge() {
   return (
     <>
       <ConnectivityBanner />
+      <LiveUpdateBanner
+        visible={Boolean(hasPendingLiveUpdate)}
+        onRefresh={() => void applyPendingLiveUpdate?.()}
+        onDismiss={() => dismissPendingLiveUpdate?.()}
+      />
       <SessionExpiredReauthModal
         isOpen={reauthRequired}
         email={currentStaff.email}

@@ -30,6 +30,7 @@ public sealed class AdminStaff
     public DateTimeOffset? LockedUntil { get; private set; }
     public DateTimeOffset? PasswordUpdatedAt { get; private set; }
     public Guid? PasswordUpdatedByStaffId { get; private set; }
+    public long TokenVersion { get; private set; } = 1;
     public uint RowVersion { get; private set; }
 
     public static string FormatEmployeeCode(long sequenceNumber)
@@ -108,4 +109,6 @@ public sealed class AdminStaff
         LockedUntil = null;
         LastLoginAt = effectiveNow;
     }
+
+    public long IncrementTokenVersion() => ++TokenVersion;
 }

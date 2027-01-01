@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { AuthSessionPayload } from '../api/identityAuthApi.ts';
+import type { VerificationSectionStatusDto } from '../api/verificationApi.ts';
 import type { CountryOption } from '../validation/validators.ts';
 
 export type DocumentLifecycleStatus =
@@ -9,6 +10,9 @@ export type DocumentLifecycleStatus =
   | 'REJECTED'
   | 'EXPIRED';
 
+export type DocumentExpiryStatus = 'VALID' | 'EXPIRING_SOON' | 'EXPIRED';
+export type VerificationRejectType = 'RETRY' | 'FINAL';
+
 export type AccountVerificationStatus =
   | 'UNVERIFIED'
   | 'UNDER_REVIEW'
@@ -16,11 +20,13 @@ export type AccountVerificationStatus =
   | 'REJECTED';
 
 export interface UploadedDocMeta {
+  id?: string;
   docType: string;
   fileName: string;
   mimeType: string;
   sizeBytes: number;
   previewUrl?: string;
+  downloadUrl?: string;
   file?: File;
   requestId?: string;
   isPreserved?: boolean;
@@ -32,6 +38,10 @@ export interface IdentityRecordState {
   verifiedAt: string | null;
   isLockedForReview: boolean;
   canEdit: boolean;
+  rejectType: VerificationRejectType | null;
+  expiryStatus: DocumentExpiryStatus;
+  canUpdate: boolean;
+  sections: VerificationSectionStatusDto[];
   firstName: string;
   secondName: string;
   thirdName: string;
@@ -47,9 +57,20 @@ export interface IdentityRecordState {
 }
 
 export interface CompanyRecordState {
+  requestId: string | null;
+  attemptNumber: number;
+  submittedAt: string | null;
+  reviewedAt: string | null;
   status: DocumentLifecycleStatus;
   rejectionReason: string | null;
   verifiedAt: string | null;
+  isLockedForReview: boolean;
+  canEdit: boolean;
+  isPersonalIdVerified: boolean;
+  rejectType: VerificationRejectType | null;
+  expiryStatus: DocumentExpiryStatus;
+  canUpdate: boolean;
+  sections: VerificationSectionStatusDto[];
   enterpriseName: string;
   commercialRegistrationNumber: string;
   crExpiryDate: string;
@@ -115,6 +136,10 @@ export interface ShipperSessionContextValue {
   isBootstrapping: boolean;
   isAuthenticated: boolean;
   reauthRequired: boolean;
+  reauthRequiresDeviceOtp: boolean;
+  hasPendingRealtimeUpdate: boolean;
+  dismissRealtimeUpdateBanner: () => void;
+  applyRealtimeUpdateNow: () => Promise<void>;
   loginWithPhone: (
     countryCode: CountryOption['dialCode'],
     phoneNumber: string,
@@ -124,7 +149,7 @@ export interface ShipperSessionContextValue {
   establishSessionFromAuth: (payload: AuthSessionPayload) => void;
   refreshSession: () => Promise<boolean>;
   submitIdentityVerification: (input: SubmitIdentityInput) => Promise<LoginActionResult>;
-  submitCompanyUpgrade: (input: SubmitCompanyInput) => void;
+  submitCompanyUpgrade: (input: SubmitCompanyInput) => Promise<LoginActionResult>;
   signOut: () => void;
 }
 

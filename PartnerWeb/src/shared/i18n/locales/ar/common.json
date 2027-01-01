@@ -18,7 +18,10 @@
     "toggleLanguage": "English",
     "open": "فتح",
     "retry": "إعادة المحاولة",
-    "refresh": "تحديث"
+    "refresh": "تحديث",
+    "copy": "نسخ",
+    "copied": "تم النسخ",
+    "preview": "معاينة"
   },
   "session": {
     "loading": "جارٍ التحقق من الجلسة...",
@@ -26,9 +29,16 @@
     "reconnected": "عاد الاتصال بالإنترنت.",
     "reauthTitle": "انتهت صلاحية الجلسة",
     "reauthSubtitle": "أدخل كلمة المرور لتجديد جلستك دون فقدان مدخلاتك الحالية.",
+    "reauthDeviceUntrustedTitle": "جهاز غير موثوق",
+    "reauthDeviceUntrustedSubtitle": "تم إلغاء الثقة بهذا الجهاز. أدخل كلمة المرور ثم أكمل رمز التحقق لمتابعة عملك دون فقدان مدخلاتك.",
+    "reauthDeviceOtpTitle": "تحقق من الجهاز",
+    "reauthDeviceOtpSubtitle": "أدخل رمز التحقق المكوّن من {{count}} أرقام المرسل إلى {{phone}}.",
+    "reauthPhoneLabel": "رقم الجوال",
     "reauthPasswordLabel": "كلمة المرور",
     "reauthSubmitBtn": "تأكيد ومتابعة",
-    "reauthSignOutBtn": "تسجيل الخروج"
+    "reauthVerifyOtpBtn": "تحقق ومتابعة",
+    "reauthSignOutBtn": "تسجيل الخروج",
+    "reloadNoticeMessage": "تم تحديث حالة الحساب من الخادم. حدّث الصفحة عند الانتهاء من تعديلاتك الحالية."
   },
   "validation": {
     "common": {
@@ -45,11 +55,13 @@
     },
     "phone": {
       "required": "يرجى إدخال رقم الجوال",
-      "invalidFormat": "صيغة رقم الجوال غير صحيحة"
+      "invalidFormat": "صيغة رقم الجوال غير صحيحة",
+      "lengthRange": "يجب أن يتكون رقم الجوال من {{min}} إلى {{max}} أرقام"
     },
     "password": {
       "required": "يرجى إدخال كلمة المرور",
       "minLength": "كلمة المرور يجب أن لا تقل عن {{min}} أحرف",
+      "strength": "يجب أن تحتوي كلمة المرور على حرف كبير وحرف صغير ورقم واحد على الأقل",
       "mismatch": "كلمتا المرور غير متطابقتين"
     },
     "otp": {
@@ -147,13 +159,16 @@
       "wallet": "المحفظة والأرصدة",
       "financialAccounts": "الحسابات المالية",
       "dashboard": "لوحة الحساب",
-      "accountSecurity": "الأمان والجلسات"
+      "profile": "ملفي والمنشأة",
+      "verification": "توثيق الشريك",
+      "notifications": "الإشعارات",
+      "accountSecurity": "الأمان وإدارة الأجهزة"
     }
   },
-  "unsavedChanges": {
-    "title": "تغييرات غير محفوظة",
-    "description": "لديك تعديلات لم تُحفظ بعد. هل تريد تجاهلها وإغلاق النافذة؟",
-    "discard": "تجاهل التغييرات",
-    "keepEditing": "متابعة التعديل"
+  "support": {
+    "title": "الدعم الفني وخدمة الشركاء",
+    "subtitle": "تواصل مع فريق الدعم على مدار الساعة لأي استفسار أو مساعدة.",
+    "whatsappBtn": "واتساب الدعم",
+    "tollFreeBtn": "الرقم المجاني {{number}}"
   }
 }

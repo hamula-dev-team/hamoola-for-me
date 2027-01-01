@@ -333,7 +333,7 @@ internal static class AdminIdentityEndpoints
             return result.ToHttpResult(IdentityErrors.AdminDevicesResetPrimarySuccess, localizer, sharedLocalizer, httpContext);
         })
         .RequireAuthorization(Perm("identity.sessions.manage"))
-        .WithSummary("Revokes the user's primary device so the next verified device becomes primary.");
+        .WithSummary("Revokes the user's primary device so the next verified device can become primary.");
 
         group.MapPost("/users/{userId:guid}/devices/revoke-all", async (
             Guid userId,

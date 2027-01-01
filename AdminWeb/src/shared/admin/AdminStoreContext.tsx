@@ -14,6 +14,7 @@ import {
   logoutAdminStaffApi,
 } from '../api/adminAuthApi.ts';
 import {
+  AdminSseForbiddenError,
   AdminSseUnauthorizedError,
   type AdminApiResult,
   consumeAdminSseStream,
@@ -39,14 +40,19 @@ import {
 } from '../api/verificationAdminApi.ts';
 import {
   ADMIN_TOKEN_STORAGE_KEY,
-  type RefreshAttemptResult,
   broadcastAdminSessionRefreshed,
   broadcastAdminSignedOut,
   configureAdminSessionHandlers,
   getActiveAdminToken,
+  hasDirtyAdminWorkScope,
+  notifyAdminPermissionSync,
+  notifyTerminalAdminUnauthorized,
   setActiveAdminToken,
+  setReauthSuppressed,
+  subscribeDirtyWorkScope,
   tryRefreshAdminSession,
 } from '../auth/sessionManager.ts';
+import { adminRealtimeBus } from '../realtime/realtimeBus.ts';
 import {
   getConnectivityOnline,
   subscribeConnectivity,
@@ -106,10 +112,11 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(() => getActiveAdminToken());
   const [authProfile, setAuthProfile] = useState<ServerAdminStaffProfile | null>(null);
   const [reauthRequired, setReauthRequired] = useState<boolean>(false);
+  const [hasPendingLiveUpdate, setHasPendingLiveUpdate] = useState<boolean>(false);
   const [isOnline, setIsOnline] = useState<boolean>(() => getConnectivityOnline());
   const wasOnlineRef = useRef<boolean>(isOnline);
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(() => !getActiveAdminToken());
-  const bootstrapPromiseRef = useRef<Promise<RefreshAttemptResult> | null>(null);
+  const bootstrapAttemptedRef = useRef(false);
 
   const [requests, setRequests] = useState<VerificationRequestItem[]>([]);
   const [verificationRevision, setVerificationRevision] = useState(0);
@@ -140,10 +147,6 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     hasNextPage: false,
   });
   const auditQueryRef = useRef<AdminAuditLogsQueryParams>({ page: 1, pageSize: 20 });
-  const inFlightVerificationRef = useRef<Promise<void> | null>(null);
-  const inFlightAuditRef = useRef<Promise<void> | null>(null);
-  const lastVerificationSyncRef = useRef<number>(0);
-  const lastAuditSyncRef = useRef<number>(0);
 
   const isAuthenticated = Boolean(accessToken && authProfile);
 
@@ -183,6 +186,8 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     setAccessToken(null);
     setAuthProfile(null);
     setReauthRequired(false);
+    setReauthSuppressed(false);
+    setHasPendingLiveUpdate(false);
     setRequests([]);
     setQueueSummary(null);
     setEntities([]);
@@ -199,6 +204,28 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    setReauthSuppressed(reauthRequired);
+  }, [reauthRequired]);
+
+  const syncCurrentStaffProfile = useCallback(async () => {
+    const token = getActiveAdminToken();
+    if (!token || !getConnectivityOnline()) {
+      return;
+    }
+    const res = await fetchCurrentAdminStaffApi(token, i18n.language);
+    if (res.ok && res.data) {
+      setAuthProfile(res.data);
+    } else if (res.status === 401) {
+      notifyTerminalAdminUnauthorized();
+    } else if (
+      res.status === 403 &&
+      (res.code === 'ACCOUNT_LOCKED' || res.code === 'PORTAL_SUSPENDED')
+    ) {
+      resetLocalSessionState();
+    }
+  }, [i18n.language, resetLocalSessionState]);
+
+  useEffect(() => {
     return subscribeConnectivity(setIsOnline);
   }, []);
 
@@ -209,22 +236,33 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
         setAccessToken(payload.accessToken);
         setAuthProfile(payload.staff);
         setReauthRequired(false);
+        setReauthSuppressed(false);
         setIsAuthChecking(false);
       },
       onRemoteSignOut: () => {
         resetLocalSessionState();
       },
       onRequireReauthModal: () => {
+        setReauthSuppressed(true);
         setReauthRequired(true);
       },
       onRedirectToLogin: () => {
         resetLocalSessionState();
       },
+      onAccountBlocked: () => {
+        resetLocalSessionState();
+      },
+      onSyncStaffProfile: syncCurrentStaffProfile,
     });
     return () => configureAdminSessionHandlers(null);
-  }, [resetLocalSessionState]);
+  }, [resetLocalSessionState, syncCurrentStaffProfile]);
 
   useEffect(() => {
+    if (bootstrapAttemptedRef.current) {
+      return;
+    }
+    bootstrapAttemptedRef.current = true;
+
     try {
       window.localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
     } catch {
@@ -232,18 +270,13 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     }
 
     if (getActiveAdminToken()) {
-      setIsAuthChecking(false);
       return;
     }
 
-    if (!bootstrapPromiseRef.current) {
-      bootstrapPromiseRef.current = tryRefreshAdminSession(i18n.language, null, {
-        silentOnUnauthorized: true,
-      });
-    }
-
     let cancelled = false;
-    void bootstrapPromiseRef.current.then((result) => {
+    void tryRefreshAdminSession(i18n.language, null, {
+      silentOnUnauthorized: true,
+    }).then((result) => {
       if (cancelled) return;
       if (result.outcome !== 'refreshed') {
         setIsAuthChecking(false);
@@ -290,78 +323,61 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      if (inFlightVerificationRef.current) {
-        await inFlightVerificationRef.current;
-        return;
+      const [sumRes, reqRes, shpRes, drvRes, prtRes] = await Promise.all([
+        canViewRequests
+          ? fetchAdminVerificationQueueSummaryApi(accessToken, i18n.language)
+          : Promise.resolve({ ok: false, data: null }),
+        canViewRequests
+          ? fetchAdminVerificationRequestsApi(accessToken, i18n.language)
+          : Promise.resolve({ ok: false, data: null }),
+        canViewProfiles
+          ? fetchAdminShippersPagedApi(accessToken, i18n.language, { page: 1, pageSize: 100 })
+          : Promise.resolve({ ok: false, data: null }),
+        canViewProfiles
+          ? fetchAdminDriversPagedApi(accessToken, i18n.language, { page: 1, pageSize: 100 })
+          : Promise.resolve({ ok: false, data: null }),
+        canViewProfiles
+          ? fetchAdminPartnersPagedApi(accessToken, i18n.language, { page: 1, pageSize: 100 })
+          : Promise.resolve({ ok: false, data: null }),
+      ]);
+
+      if (isCancelled?.()) return;
+
+      if (sumRes.ok && sumRes.data) {
+        setQueueSummary(sumRes.data);
       }
+      if (reqRes.ok && reqRes.data) {
+        setRequests(reqRes.data.items.map(mapServerRequestToItem));
+      }
+      setVerificationRevision((prev) => prev + 1);
 
-      const task = (async () => {
-        const [sumRes, reqRes, shpRes, drvRes, prtRes] = await Promise.all([
-          canViewRequests
-            ? fetchAdminVerificationQueueSummaryApi(accessToken, i18n.language)
-            : Promise.resolve({ ok: false, data: null }),
-          canViewRequests
-            ? fetchAdminVerificationRequestsApi(accessToken, i18n.language)
-            : Promise.resolve({ ok: false, data: null }),
-          canViewProfiles
-            ? fetchAdminShippersPagedApi(accessToken, i18n.language, { page: 1, pageSize: 100 })
-            : Promise.resolve({ ok: false, data: null }),
-          canViewProfiles
-            ? fetchAdminDriversPagedApi(accessToken, i18n.language, { page: 1, pageSize: 100 })
-            : Promise.resolve({ ok: false, data: null }),
-          canViewProfiles
-            ? fetchAdminPartnersPagedApi(accessToken, i18n.language, { page: 1, pageSize: 100 })
-            : Promise.resolve({ ok: false, data: null }),
-        ]);
+      if (canViewProfiles) {
+        const mappedShippers =
+          shpRes.ok && shpRes.data ? mapServerShippers(shpRes.data.items) : null;
+        const mappedDrivers =
+          drvRes.ok && drvRes.data ? mapServerDrivers(drvRes.data.items) : null;
+        const mappedPartners =
+          prtRes.ok && prtRes.data ? mapServerPartners(prtRes.data.items) : null;
 
-        if (isCancelled?.()) return;
+        if (mappedShippers) setShippers(mappedShippers.shippers);
+        if (mappedDrivers) setDrivers(mappedDrivers.drivers);
+        if (mappedPartners) setPartners(mappedPartners.partners);
 
-        lastVerificationSyncRef.current = Date.now();
-        if (sumRes.ok && sumRes.data) {
-          setQueueSummary(sumRes.data);
-        }
-        if (reqRes.ok && reqRes.data) {
-          setRequests(reqRes.data.items.map(mapServerRequestToItem));
-        }
-        setVerificationRevision((prev) => prev + 1);
-
-        if (canViewProfiles) {
-          const mappedShippers =
-            shpRes.ok && shpRes.data ? mapServerShippers(shpRes.data.items) : null;
-          const mappedDrivers =
-            drvRes.ok && drvRes.data ? mapServerDrivers(drvRes.data.items) : null;
-          const mappedPartners =
-            prtRes.ok && prtRes.data ? mapServerPartners(prtRes.data.items) : null;
-
-          if (mappedShippers) setShippers(mappedShippers.shippers);
-          if (mappedDrivers) setDrivers(mappedDrivers.drivers);
-          if (mappedPartners) setPartners(mappedPartners.partners);
-
-          if (mappedShippers || mappedDrivers || mappedPartners) {
-            setIdentities([
-              ...(mappedShippers?.identities ?? []),
-              ...(mappedDrivers?.identities ?? []),
-              ...(mappedPartners?.identities ?? []),
-            ]);
-            setCompanies([
-              ...(mappedShippers?.companies ?? []),
-              ...(mappedPartners?.companies ?? []),
-            ]);
-            setEntities([
-              ...(mappedShippers?.entities ?? []),
-              ...(mappedDrivers?.entities ?? []),
-              ...(mappedPartners?.entities ?? []),
-            ]);
-          }
-        }
-      })();
-
-      inFlightVerificationRef.current = task;
-      try {
-        await task;
-      } finally {
-        if (inFlightVerificationRef.current === task) {
-          inFlightVerificationRef.current = null;
+        if (mappedShippers || mappedDrivers || mappedPartners) {
+          setIdentities([
+            ...(mappedShippers?.identities ?? []),
+            ...(mappedDrivers?.identities ?? []),
+            ...(mappedPartners?.identities ?? []),
+          ]);
+          setCompanies([
+            ...(mappedShippers?.companies ?? []),
+            ...(mappedPartners?.companies ?? []),
+          ]);
+          setEntities([
+            ...(mappedShippers?.entities ?? []),
+            ...(mappedDrivers?.entities ?? []),
+            ...(mappedPartners?.entities ?? []),
+          ]);
         }
       }
     },
@@ -378,42 +394,22 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const isImplicitBackground = !query && !signal;
-      if (isImplicitBackground && inFlightAuditRef.current) {
-        await inFlightAuditRef.current;
-        return;
-      }
-
       const effectiveQuery = query ?? auditQueryRef.current;
-      const task = (async () => {
-        const res = await fetchAdminAuditLogsApi(
-          accessToken,
-          i18n.language,
-          effectiveQuery,
-          signal,
+      const res = await fetchAdminAuditLogsApi(
+        accessToken,
+        i18n.language,
+        effectiveQuery,
+        signal,
+      );
+      if (isCancelled?.() || signal?.aborted) return;
+      if (res.ok && res.data) {
+        setAuditLogs(
+          mapServerAuditLogs(res.data.items, i18n.language.toLowerCase().startsWith('en')),
         );
-        if (isCancelled?.() || signal?.aborted) return;
-        lastAuditSyncRef.current = Date.now();
-        if (res.ok && res.data) {
-          setAuditLogs(
-            mapServerAuditLogs(res.data.items, i18n.language.toLowerCase().startsWith('en')),
-          );
-          setAuditLogsPagination(res.data.pagination);
-          setAuditLogsAvailableActionCodes(res.data.availableActionCodes ?? []);
-          setAuditLogsAvailableActions(res.data.availableActions ?? []);
-          setAuditLogsKpis(res.data.kpis ?? null);
-        }
-      })();
-
-      if (isImplicitBackground) {
-        inFlightAuditRef.current = task;
-      }
-      try {
-        await task;
-      } finally {
-        if (isImplicitBackground && inFlightAuditRef.current === task) {
-          inFlightAuditRef.current = null;
-        }
+        setAuditLogsPagination(res.data.pagination);
+        setAuditLogsAvailableActionCodes(res.data.availableActionCodes ?? []);
+        setAuditLogsAvailableActions(res.data.availableActions ?? []);
+        setAuditLogsKpis(res.data.kpis ?? null);
       }
     },
     [accessToken, hasPermission, i18n.language],
@@ -455,180 +451,182 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     };
   }, [accessToken, applyAuditSnapshot, applyVerificationSnapshot, authProfile]);
 
+  const applyPendingLiveUpdate = useCallback(async () => {
+    setHasPendingLiveUpdate(false);
+    await Promise.all([refreshVerificationData(), refreshAuditLogs()]);
+  }, [refreshAuditLogs, refreshVerificationData]);
+
+  const dismissPendingLiveUpdate = useCallback(() => {
+    setHasPendingLiveUpdate(false);
+  }, []);
+
+  useEffect(() => {
+    return subscribeDirtyWorkScope(() => {
+      if (!hasDirtyAdminWorkScope() && hasPendingLiveUpdate) {
+        void applyPendingLiveUpdate();
+      }
+    });
+  }, [applyPendingLiveUpdate, hasPendingLiveUpdate]);
+
   useEffect(() => {
     const previouslyOnline = wasOnlineRef.current;
     wasOnlineRef.current = isOnline;
     if (!previouslyOnline && isOnline && accessToken && authProfile && !reauthRequired) {
-      void Promise.all([refreshVerificationData(), refreshAuditLogs()]);
+      void Promise.all([
+        notifyAdminPermissionSync(),
+        refreshVerificationData(),
+        refreshAuditLogs(),
+      ]);
     }
   }, [accessToken, authProfile, isOnline, reauthRequired, refreshAuditLogs, refreshVerificationData]);
 
   useEffect(() => {
-    const FOCUS_COOLDOWN_MS = 30_000;
-    const STALE_BACKGROUND_MS = 60_000;
-    let debounceTimer: number | null = null;
-
-    const runFocusSync = () => {
-      if (document.visibilityState === 'hidden') return;
-      if (!getConnectivityOnline() || reauthRequired || !accessToken || !authProfile) return;
-
-      const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
-      const onVerificationArea =
-        pathname.startsWith('/verification-queue') ||
-        pathname.startsWith('/users') ||
-        pathname === '/' ||
-        pathname.startsWith('/dashboard');
-      const onAuditArea = pathname.startsWith('/audit-logs');
-      const now = Date.now();
-
-      const tasks: Promise<void>[] = [];
-      const verificationElapsed = now - lastVerificationSyncRef.current;
-      if (
-        (onVerificationArea && verificationElapsed >= FOCUS_COOLDOWN_MS) ||
-        verificationElapsed >= STALE_BACKGROUND_MS
-      ) {
-        tasks.push(refreshVerificationData());
-      }
-
-      const auditElapsed = now - lastAuditSyncRef.current;
-      if (
-        (onAuditArea && auditElapsed >= FOCUS_COOLDOWN_MS) ||
-        auditElapsed >= STALE_BACKGROUND_MS
-      ) {
-        tasks.push(refreshAuditLogs());
-      }
-
-      if (tasks.length > 0) {
-        void Promise.all(tasks);
-      }
-    };
-
+    let lastSync = Date.now();
     const onFocusOrShow = () => {
       if (document.visibilityState === 'hidden') return;
-      if (debounceTimer !== null) {
-        window.clearTimeout(debounceTimer);
-      }
-      debounceTimer = window.setTimeout(() => {
-        debounceTimer = null;
-        runFocusSync();
-      }, 250);
+      if (!getConnectivityOnline() || reauthRequired || !accessToken) return;
+      const now = Date.now();
+      if (now - lastSync < 2500) return;
+      lastSync = now;
+      void Promise.all([
+        notifyAdminPermissionSync(),
+        refreshVerificationData(),
+        refreshAuditLogs(),
+      ]);
     };
-
     window.addEventListener('focus', onFocusOrShow);
     document.addEventListener('visibilitychange', onFocusOrShow);
     return () => {
-      if (debounceTimer !== null) {
-        window.clearTimeout(debounceTimer);
-      }
       window.removeEventListener('focus', onFocusOrShow);
       document.removeEventListener('visibilitychange', onFocusOrShow);
     };
-  }, [accessToken, authProfile, reauthRequired, refreshAuditLogs, refreshVerificationData]);
+  }, [accessToken, reauthRequired, refreshAuditLogs, refreshVerificationData]);
+
+  useEffect(() => {
+    if (!accessToken || !authProfile || !isOnline || reauthRequired) {
+      void adminRealtimeBus.stop();
+      return;
+    }
+
+    const unsubscribe = adminRealtimeBus.subscribe((events) => {
+      let shouldRefreshQueue = false;
+      for (const evt of events) {
+        if (
+          evt.eventType === 'SessionRevoked' ||
+          evt.eventType === 'ForceLogout' ||
+          evt.eventType === 'session.revoked' ||
+          evt.eventType === 'staff.session.revoked' ||
+          evt.eventType === 'force_logout'
+        ) {
+          notifyTerminalAdminUnauthorized();
+          return;
+        }
+        if (
+          evt.eventType === 'staff.access.changed' ||
+          evt.eventType === 'staff.permissions.changed' ||
+          evt.eventType === 'staff.role.changed' ||
+          evt.eventType === 'PermissionsUpdated' ||
+          evt.eventType === 'StaffAccessUpdated'
+        ) {
+          void notifyAdminPermissionSync(true);
+        }
+        if (
+          evt.eventType === 'verification.queue.changed' ||
+          evt.eventType === 'queue_changed'
+        ) {
+          shouldRefreshQueue = true;
+        }
+      }
+
+      if (shouldRefreshQueue) {
+        if (hasDirtyAdminWorkScope()) {
+          setHasPendingLiveUpdate(true);
+        } else {
+          void refreshVerificationData();
+        }
+      }
+    });
+
+    void adminRealtimeBus.start(i18n.language);
+
+    return () => {
+      unsubscribe();
+      void adminRealtimeBus.stop();
+    };
+  }, [accessToken, authProfile, i18n.language, isOnline, reauthRequired, refreshVerificationData]);
 
   useEffect(() => {
     if (!accessToken || !authProfile || !hasPermission('verification.view') || !isOnline || reauthRequired) {
       return;
     }
 
-    const isVerificationRoute = () =>
-      typeof window !== 'undefined' &&
-      window.location.pathname.startsWith('/verification-queue');
-    const isTabVisible = () => document.visibilityState !== 'hidden';
-
     let disposed = false;
     let activeController: AbortController | null = null;
     let reconnectTimer: number | null = null;
     let attempt = 0;
-    let streamRunning = false;
 
-    const stopStream = () => {
-      activeController?.abort();
-      activeController = null;
-      if (reconnectTimer !== null) {
-        window.clearTimeout(reconnectTimer);
-        reconnectTimer = null;
-      }
-      streamRunning = false;
-    };
-
-    const startStreamIfEligible = () => {
-      if (disposed || streamRunning) return;
-      if (!isVerificationRoute() || !isTabVisible()) return;
-      streamRunning = true;
-
-      const connectSse = async () => {
-        while (!disposed && isVerificationRoute() && isTabVisible()) {
-          activeController = new AbortController();
-          try {
-            await consumeAdminSseStream('/api/v1/verification/admin/requests/stream', {
-              token: accessToken,
-              language: i18n.language,
-              signal: activeController.signal,
-              onConnected: () => {
-                attempt = 0;
-              },
-              onEvent: (msg) => {
-                if (msg.event === 'queue_changed') {
+    const connectSse = async () => {
+      while (!disposed) {
+        activeController = new AbortController();
+        try {
+          await consumeAdminSseStream('/api/v1/verification/admin/requests/stream', {
+            token: accessToken,
+            language: i18n.language,
+            signal: activeController.signal,
+            onConnected: () => {
+              attempt = 0;
+            },
+            onEvent: (msg) => {
+              if (msg.event === 'queue_changed') {
+                if (hasDirtyAdminWorkScope()) {
+                  setHasPendingLiveUpdate(true);
+                } else {
                   void refreshVerificationData();
                 }
-              },
-            });
-          } catch (err) {
-            if (err instanceof AdminSseUnauthorizedError) {
-              disposed = true;
-              break;
-            }
-          }
-
-          if (disposed || !isVerificationRoute() || !isTabVisible()) {
+              }
+            },
+          });
+        } catch (err) {
+          if (
+            err instanceof AdminSseUnauthorizedError ||
+            err instanceof AdminSseForbiddenError
+          ) {
+            disposed = true;
             break;
           }
-
-          const delayMs = Math.min(1000 * Math.pow(2, attempt), 10000);
-          attempt += 1;
-          await new Promise<void>((resolve) => {
-            reconnectTimer = window.setTimeout(() => {
-              reconnectTimer = null;
-              resolve();
-            }, delayMs);
-          });
+          // Retry with bounded backoff while online and mounted.
         }
-        streamRunning = false;
-      };
 
-      void connectSse();
-    };
+        if (disposed) {
+          break;
+        }
 
-    const syncStreamState = () => {
-      if (isVerificationRoute() && document.visibilityState !== 'hidden') {
-        startStreamIfEligible();
-      } else {
-        stopStream();
+        const delayMs = Math.min(1000 * Math.pow(2, attempt), 10000);
+        attempt += 1;
+        await new Promise<void>((resolve) => {
+          reconnectTimer = window.setTimeout(() => {
+            reconnectTimer = null;
+            resolve();
+          }, delayMs);
+        });
       }
     };
 
-    syncStreamState();
-    const routeCheckTimer = window.setInterval(syncStreamState, 1000);
-    window.addEventListener('popstate', syncStreamState);
-    document.addEventListener('visibilitychange', syncStreamState);
+    void connectSse();
 
     const fallbackTimer = window.setInterval(() => {
-      if (
-        isVerificationRoute() &&
-        document.visibilityState === 'visible' &&
-        getConnectivityOnline()
-      ) {
+      if (document.visibilityState === 'visible' && getConnectivityOnline()) {
         void refreshVerificationData();
       }
     }, 30000);
 
     return () => {
       disposed = true;
-      stopStream();
-      window.clearInterval(routeCheckTimer);
+      activeController?.abort();
+      if (reconnectTimer !== null) {
+        window.clearTimeout(reconnectTimer);
+      }
       window.clearInterval(fallbackTimer);
-      window.removeEventListener('popstate', syncStreamState);
-      document.removeEventListener('visibilitychange', syncStreamState);
     };
   }, [accessToken, authProfile, hasPermission, i18n.language, isOnline, reauthRequired, refreshVerificationData]);
 
@@ -956,6 +954,9 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
     isAuthenticated,
     isAuthChecking,
     reauthRequired,
+    hasPendingLiveUpdate,
+    applyPendingLiveUpdate,
+    dismissPendingLiveUpdate,
     accessToken,
     effectivePermissions,
     hasPermission,

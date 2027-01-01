@@ -1,4 +1,6 @@
+using Hamoola.BuildingBlocks.Realtime;
 using Hamoola.BuildingBlocks.Results;
+using Hamoola.BuildingBlocks.Security;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Domain;
 
@@ -35,7 +37,10 @@ public sealed class UserDevicesHandler(
     IAuthPolicyProvider authPolicyProvider,
     IPasswordHashingService passwordHashingService,
     IDeviceMetadataResolver deviceMetadataResolver,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IRealtimeTokenSecurityCache? securityCache = null,
+    IRealtimeEventPublisher? realtimePublisher = null,
+    IRealtimeHubConnectionRegistry? hubConnectionRegistry = null)
 {
     public async Task<Result<IReadOnlyList<UserTrustedDeviceDto>>> ListAsync(
         Guid userId,
@@ -147,12 +152,19 @@ public sealed class UserDevicesHandler(
         var policy = await authPolicyProvider.GetPolicyAsync(cancellationToken);
         var demotedExpiry = now.AddDays(policy.DeviceTrustTtlDays);
 
-        return await trustedDeviceRepository.PromoteToPrimaryAsync(
+        var result = await trustedDeviceRepository.PromoteToPrimaryAsync(
             command.UserId,
             command.DeviceRecordId,
             demotedExpiry,
             now,
             cancellationToken);
+
+        if (result.IsSuccess && realtimePublisher is not null)
+        {
+            await realtimePublisher.SignalOutboxWakeupAsync("identity", cancellationToken);
+        }
+
+        return result;
     }
 
     public async Task<Result> RemoveSecondaryAsync(
@@ -193,19 +205,38 @@ public sealed class UserDevicesHandler(
             return passwordCheck;
         }
 
-        return await trustedDeviceRepository.RevokeDeviceAsync(
+        var result = await trustedDeviceRepository.RevokeDeviceAsync(
             command.UserId,
             command.DeviceRecordId,
             allowRevokePrimary: false,
             "USER_REMOVED",
             now,
             cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            securityCache?.EvictDevice(command.DeviceRecordId);
+            if (realtimePublisher is not null)
+            {
+                await realtimePublisher.SignalOutboxWakeupAsync("identity", cancellationToken);
+            }
+            if (hubConnectionRegistry is not null)
+            {
+                await hubConnectionRegistry.AbortDeviceConnectionsAsync(
+                    command.DeviceRecordId,
+                    HamoolaAuthConstants.ErrorCodeDeviceUntrusted,
+                    cancellationToken);
+            }
+        }
+
+        return result;
     }
 
     public async Task<Result> LogoutOthersAsync(
         Guid userId,
         string? currentDeviceId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? currentTokenFamilyId = null)
     {
         if (userId == Guid.Empty)
         {
@@ -232,13 +263,31 @@ public sealed class UserDevicesHandler(
             currentTrustedDeviceId = current?.Id;
         }
 
-        await refreshTokenRepository.RevokeOtherDevicesSessionsAsync(
+        if (!currentTokenFamilyId.HasValue && !currentTrustedDeviceId.HasValue && string.IsNullOrWhiteSpace(currentDeviceId))
+        {
+            return Result.Failure(DomainError.Validation(IdentityErrors.AuthSessionNotFound));
+        }
+
+        var revokedFamilies = await refreshTokenRepository.RevokeOtherDevicesSessionsAsync(
             userId,
+            currentTokenFamilyId,
             currentTrustedDeviceId,
             currentDeviceId,
             "USER_LOGOUT_OTHERS",
             now,
             cancellationToken);
+
+        foreach (var familyId in revokedFamilies)
+        {
+            securityCache?.EvictFamily(familyId);
+            if (hubConnectionRegistry is not null)
+            {
+                await hubConnectionRegistry.AbortFamilyConnectionsAsync(
+                    familyId,
+                    HamoolaAuthConstants.ErrorCodeSessionRevoked,
+                    cancellationToken);
+            }
+        }
 
         return Result.Success();
     }

@@ -122,17 +122,18 @@ export interface AuthSessionPayload {
   user: ServerAuthenticatedPartnerDto;
 }
 
-export interface UserSessionItemPayload {
-  tokenFamilyId: string;
-  deviceId: string | null;
+export interface UserTrustedDeviceDto {
+  deviceRecordId: string;
+  deviceName: string;
+  deviceModel: string | null;
+  osName: string | null;
   clientPlatform: string;
-  clientIp: string | null;
-  userAgent: string | null;
-  isPrimaryDevice: boolean;
-  isCurrentSession: boolean;
-  createdAt: string;
-  expiresAt: string;
-  absoluteExpiresAt: string;
+  isPrimary: boolean;
+  isCurrentDevice: boolean;
+  hasActiveSession: boolean;
+  firstTrustedAt: string;
+  lastLoginAt: string;
+  trustExpiresAt: string | null;
 }
 
 export function fetchPublicAuthPolicyApi(
@@ -344,6 +345,7 @@ export function logoutPartnerApi(language: string): Promise<PartnerApiResult<unk
     method: 'POST',
     language,
     skipAuthRetry: true,
+    keepalive: true,
     body: {},
   });
 }
@@ -422,48 +424,55 @@ export function changePasswordApi(
   });
 }
 
-export function listMySessionsApi(
+export function listTrustedDevicesApi(
   language: string,
-): Promise<PartnerApiResult<UserSessionItemPayload[]>> {
-  return requestPartnerApi<UserSessionItemPayload[]>('/api/v1/identity/auth/sessions', {
+): Promise<PartnerApiResult<UserTrustedDeviceDto[]>> {
+  return requestPartnerApi<UserTrustedDeviceDto[]>('/api/v1/identity/devices', {
     method: 'GET',
     language,
   });
 }
 
-export function revokeMySessionApi(
-  tokenFamilyId: string,
-  language: string,
-): Promise<PartnerApiResult<unknown>> {
-  return requestPartnerApi<unknown>(`/api/v1/identity/auth/sessions/${tokenFamilyId}`, {
-    method: 'DELETE',
-    language,
-  });
-}
-
-export function revokeAllOtherSessionsApi(
-  language: string,
-): Promise<PartnerApiResult<unknown>> {
-  return requestPartnerApi<unknown>('/api/v1/identity/auth/sessions/others', {
-    method: 'DELETE',
-    language,
-  });
-}
-
-export function setPrimaryDeviceApi(
+export function promotePrimaryDeviceApi(
+  deviceRecordId: string,
   currentPassword: string,
-  deviceId: string | null,
+  language: string,
+): Promise<PartnerApiResult<unknown>> {
+  return requestPartnerApi<unknown>(
+    `/api/v1/identity/devices/${deviceRecordId}/promote-primary`,
+    {
+      method: 'POST',
+      language,
+      body: {
+        currentPassword,
+      },
+    },
+  );
+}
+
+export function removeTrustedDeviceApi(
+  deviceRecordId: string,
+  currentPassword: string,
   language: string,
   accessToken?: string | null,
 ): Promise<PartnerApiResult<unknown>> {
-  return requestPartnerApi<unknown>('/api/v1/identity/auth/sessions/set-primary', {
-    method: 'POST',
+  return requestPartnerApi<unknown>(`/api/v1/identity/devices/${deviceRecordId}`, {
+    method: 'DELETE',
     language,
     token: accessToken,
     body: {
       currentPassword,
-      deviceId,
     },
+  });
+}
+
+export function logoutOtherDevicesApi(
+  language: string,
+): Promise<PartnerApiResult<unknown>> {
+  return requestPartnerApi<unknown>('/api/v1/identity/devices/logout-others', {
+    method: 'POST',
+    language,
+    body: {},
   });
 }
 

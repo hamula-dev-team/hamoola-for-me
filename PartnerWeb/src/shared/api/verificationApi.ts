@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from '../config/portalConfig.ts';
 import { requestPartnerApi, type PartnerApiResult } from './httpClient.ts';
 
 export interface NationalityCatalogDto {
@@ -31,6 +32,28 @@ export interface CompanyDraftDto {
   transportLicenseExpiryDate: string | null;
 }
 
+export interface VerificationSectionDto {
+  sectionType: 'PERSONAL_ID' | 'COMPANY' | 'FINAL' | string;
+  status: 'NOT_SUBMITTED' | 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | string;
+  rejectionReason: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  canEdit: boolean;
+  rejectType?: string | null;
+  rejectionCode?: string | null;
+}
+
+export interface VerificationDocumentDto {
+  id: string;
+  documentType: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  updatedAt: string;
+  sectionType?: string | null;
+  downloadUrl?: string | null;
+  checksumSha256?: string | null;
+}
+
 export interface MyPartnerVerificationDto {
   requestId: string | null;
   personalIdRequestId: string | null;
@@ -45,6 +68,10 @@ export interface MyPartnerVerificationDto {
   isAlreadyVerified: boolean;
   personalIdDraft: PersonalIdDraftDto | null;
   companyDraft: CompanyDraftDto | null;
+  documents?: VerificationDocumentDto[];
+  sections?: VerificationSectionDto[] | null;
+  expiryStatus?: 'VALID' | 'EXPIRING_SOON' | 'EXPIRED' | string;
+  nextDocumentExpiry?: string | null;
 }
 
 export function fetchActiveNationalitiesApi(
@@ -78,4 +105,28 @@ export function submitPartnerVerificationApi(
     token,
     body: formData,
   });
+}
+
+export async function fetchVerificationDocumentBlobApi(
+  attachmentId: string,
+  token: string,
+): Promise<{ ok: boolean; blobUrl?: string; mimeType?: string }> {
+  try {
+    const response = await fetch(
+      `${getApiBaseUrl()}/api/v1/verification/documents/${encodeURIComponent(attachmentId)}/stream`,
+      {
+        method: 'GET',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'include',
+      },
+    );
+    if (!response.ok) {
+      return { ok: false };
+    }
+    const blob = await response.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    return { ok: true, blobUrl, mimeType: blob.type };
+  } catch {
+    return { ok: false };
+  }
 }

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Identity.Application.Abstractions;
 using Hamoola.Modules.Identity.Domain;
@@ -112,6 +113,18 @@ internal sealed class AuthRepository(IdentityDbContext dbContext) : IAuthReposit
             if (expectedPurpose == OtpPurpose.Registration)
             {
                 user.RecordSuccessfulLogin(nowUtc);
+            }
+            else if (expectedPurpose == OtpPurpose.PasswordReset)
+            {
+                var nextVersion = user.IncrementTokenVersion();
+                dbContext.Set<IdentityOutboxMessage>().Add(
+                    IdentityOutboxMessage.CreatePending(
+                        "identity.password.reset",
+                        "Portal",
+                        "PASSWORD_RESET",
+                        user.Id,
+                        JsonSerializer.Serialize(new { userId = user.Id, tokenVersion = nextVersion }),
+                        nowUtc));
             }
 
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -264,6 +277,15 @@ internal sealed class AuthRepository(IdentityDbContext dbContext) : IAuthReposit
             }
 
             user.SetPasswordHash(hashNewPassword(user));
+            var nextVersion = user.IncrementTokenVersion();
+            dbContext.Set<IdentityOutboxMessage>().Add(
+                IdentityOutboxMessage.CreatePending(
+                    "identity.password.changed",
+                    "Portal",
+                    "PASSWORD_CHANGED",
+                    user.Id,
+                    JsonSerializer.Serialize(new { userId = user.Id, tokenVersion = nextVersion }),
+                    nowUtc));
             await dbContext.SaveChangesAsync(cancellationToken);
 
             if (ownedTx is not null)
