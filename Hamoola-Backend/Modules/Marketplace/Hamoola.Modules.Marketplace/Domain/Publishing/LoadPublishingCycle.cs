@@ -361,4 +361,12 @@ public sealed class LoadPublishingCycle
             UpdatedAtUtc = nowUtc,
         };
     }
+
+    internal void AttachPreHold(Guid preHoldOperationId)
+    {
+        if (PricingMode == "FixedPriceInstantBook")
+        {
+            PreHoldOperationId = preHoldOperationId;
+        }
+    }
 }

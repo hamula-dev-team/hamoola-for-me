@@ -273,6 +273,7 @@ export function payloadFromLoadDetail(detail: LoadDetailDto): LocalDraftPayload 
     declaredCargoCurrencyCode: detail.declaredCargoCurrencyCode,
     isNegotiable: detail.isNegotiable,
     freightPriceAmount: detail.freightPriceAmount,
+    draftAudience: detail.draftAudience ?? null,
     loadCurrency: detail.loadCurrency ?? 'YER',
     locations: stops,
     items,
@@ -288,6 +289,7 @@ export function payloadToUpsertRequest(
   payload: LocalDraftPayload,
   idempotencyKey: string | null,
   rowVersion: string | null,
+  draftAudience: LocalDraftPayload['draftAudience'] = payload.draftAudience,
 ): UpsertLoadDraftRequest {
   const validLocations = payload.locations.filter((s) => {
     const hasExactPin = s.latitude !== null && s.longitude !== null;
@@ -375,6 +377,7 @@ export function payloadToUpsertRequest(
     declaredCargoCurrencyCode: payload.declaredCargoCurrencyCode,
     isNegotiable: payload.isNegotiable,
     freightPriceAmount: payload.freightPriceAmount,
+    draftAudience,
     loadCurrency: payload.loadCurrency,
     locations: validLocations.length > 0 ? validLocations : null,
     items: normalizedItems,

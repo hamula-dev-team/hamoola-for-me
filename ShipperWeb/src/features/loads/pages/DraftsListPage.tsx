@@ -1,5 +1,7 @@
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { useShipperSession } from '../../../shared/auth/shipperSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { ShipperShell } from '../../../shared/components/layout/ShipperShell.tsx';
 import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
@@ -11,10 +13,12 @@ import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { ToastBanner } from '../../../shared/components/ui/ToastBanner.tsx';
 import { shipperIndexedDb } from '../../../shared/storage/shipperIndexedDb.ts';
 import { LocalDraftsSection } from '../components/LocalDraftsSection.tsx';
+import { SequentialMultiPublishModal } from '../components/SequentialMultiPublishModal.tsx';
 import {
   type DraftSortOption,
   useDraftsList,
 } from '../hooks/useDraftsList.ts';
+import type { LoadListItemDto } from '../types/loads.types.ts';
 import { formatCompactDateTime } from '../utils/draftFormatting.ts';
 import { resolveStopDisplayLabel } from '../utils/draftMappers.ts';
 
@@ -22,8 +26,89 @@ export function DraftsListPage() {
   const { i18n, t } = useTranslation(['loads', 'common']);
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const navigate = useNavigate();
+  const { actorUserId, ownerAccountId, profileType, isCommercial } = useShipperSession();
 
   const state = useDraftsList();
+  const [selectedItemsByIdState, setSelectedItemsByIdState] =
+    useState<Record<string, LoadListItemDto>>({});
+  const [multiPublishItems, setMultiPublishItems] = useState<LoadListItemDto[] | null>(null);
+  const [multiPublishOpen, setMultiPublishOpen] = useState(false);
+  const [multiPublishRunning, setMultiPublishRunning] = useState(false);
+  const [multiPublishResult, setMultiPublishResult] = useState<{
+    succeeded: number;
+    failed: number;
+    total: number;
+  } | null>(null);
+  const [loadingAllReady, setLoadingAllReady] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const selectedItemsById = useMemo(() => {
+    const next = { ...selectedItemsByIdState };
+    for (const current of state.officialItems) {
+      if (!Object.hasOwn(next, current.loadId)) continue;
+      if (current.isReadyToPublish) next[current.loadId] = current;
+      else delete next[current.loadId];
+    }
+    return next;
+  }, [selectedItemsByIdState, state.officialItems]);
+  const selectedIds = useMemo(() => Object.keys(selectedItemsById), [selectedItemsById]);
+
+  const visibleReadyItems = useMemo(
+    () => state.visibleOfficialItems.filter((item) => item.isReadyToPublish),
+    [state.visibleOfficialItems],
+  );
+  const selectedReadyItems = useMemo(
+    () => Object.values(selectedItemsById).filter((item) => item.isReadyToPublish),
+    [selectedItemsById],
+  );
+  const allReadySelected =
+    visibleReadyItems.length > 0 && visibleReadyItems.every((item) => selectedIds.includes(item.loadId));
+
+  const toggleRowSelection = (item: LoadListItemDto) => {
+    setSelectedItemsByIdState((previous) => {
+      if (Object.hasOwn(previous, item.loadId)) {
+        const next = { ...previous };
+        delete next[item.loadId];
+        return next;
+      }
+      return { ...previous, [item.loadId]: item };
+    });
+  };
+
+  const toggleSelectAllReady = () => {
+    if (allReadySelected) {
+      setSelectedItemsByIdState((previous) => {
+        const next = { ...previous };
+        for (const item of visibleReadyItems) delete next[item.loadId];
+        return next;
+      });
+    } else {
+      setSelectedItemsByIdState((previous) => ({
+        ...previous,
+        ...Object.fromEntries(visibleReadyItems.map((item) => [item.loadId, item])),
+      }));
+    }
+  };
+
+  const openMultiPublish = (items: LoadListItemDto[]) => {
+    setMultiPublishItems(items);
+    setMultiPublishResult(null);
+    setMultiPublishOpen(true);
+  };
+
+  const publishAllReady = async () => {
+    if (loadingAllReady || multiPublishRunning) return;
+    setLoadingAllReady(true);
+    try {
+      const items = await state.getAllReadyOfficialItems();
+      if (items.length > 0) openMultiPublish(items);
+      else setToastMsg(t('loads:multiPublish.noReadyLoadsToast'));
+    } catch {
+      setToastMsg(t('common:errors.serverError'));
+    } finally {
+      setLoadingAllReady(false);
+    }
+  };
   const hasFilterQuery =
     Boolean(state.deferredSearch) ||
     state.readinessFilter !== 'all' ||
@@ -52,6 +137,38 @@ export function DraftsListPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {selectedReadyItems.length > 0 && (
+              <button
+                type="button"
+                disabled={multiPublishRunning || loadingAllReady}
+                onClick={() => openMultiPublish(selectedReadyItems)}
+                className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-success px-4 text-[13.5px] font-bold text-on-accent hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <AppIcon name="checkDouble" size="sm" />
+                <span>
+                  {t('loads:multiPublish.publishSelectedBtn', {
+                    count: selectedReadyItems.length,
+                  })}
+                </span>
+              </button>
+            )}
+            {state.totalCount > 0 &&
+              state.readinessFilter !== 'incomplete' &&
+              selectedReadyItems.length === 0 && (
+              <button
+                type="button"
+                disabled={loadingAllReady || multiPublishRunning}
+                onClick={() => void publishAllReady()}
+                className="shipper-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] border border-success-border bg-success-soft px-4 text-[13.5px] font-bold text-success-strong hover:bg-success-soft/80 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <AppIcon name="checkDouble" size="sm" />
+                <span>
+                  {loadingAllReady
+                    ? t('loads:multiPublish.publishAllReadyLoading')
+                    : t('loads:multiPublish.publishAllReadyBtn')}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={state.refresh}
@@ -78,6 +195,38 @@ export function DraftsListPage() {
             </button>
           </div>
         </div>
+
+        {multiPublishItems && !multiPublishOpen && (multiPublishRunning || multiPublishResult) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-[12px] border px-4 py-3 text-[13px] font-semibold ${
+              multiPublishRunning
+                ? 'border-info-border bg-info-soft text-info-strong'
+                : multiPublishResult && multiPublishResult.failed > 0
+                  ? 'border-warning-border bg-warning-soft text-warning-strong'
+                  : 'border-success-border bg-success-soft text-success-strong'
+            }`}
+          >
+            <span>
+              {multiPublishRunning
+                ? t('loads:multiPublish.backgroundPublishing')
+                : multiPublishResult && multiPublishResult.failed > 0
+                  ? t('loads:multiPublish.resultSummaryPartial', multiPublishResult)
+                  : t('loads:multiPublish.resultSummarySuccess', {
+                      succeeded: multiPublishResult?.succeeded ?? 0,
+                      total: multiPublishResult?.total ?? 0,
+                    })}
+            </span>
+            <button
+              type="button"
+              onClick={() => setMultiPublishOpen(true)}
+              className="shipper-btn-press min-h-[34px] cursor-pointer rounded-[9px] border border-current px-3 text-[12px] font-bold"
+            >
+              {t('loads:multiPublish.reopenReviewBtn')}
+            </button>
+          </div>
+        )}
 
         {/* Interactive Draft KPIs (Clean, Zero Filler Subtitles) */}
         <div className="grid gap-3.5 sm:grid-cols-3">
@@ -223,6 +372,16 @@ export function DraftsListPage() {
               <table className="w-full min-w-[780px] border-collapse text-start">
                 <thead>
                   <tr className="border-b border-line-subtle bg-surface-subtle text-[12px] font-bold text-ink-muted">
+                    <th className="w-10 px-3 py-3 text-center">
+                      <input
+                        type="checkbox"
+                        aria-label={t('loads:multiPublish.selectAllReadyAria')}
+                        checked={allReadySelected}
+                        disabled={visibleReadyItems.length === 0}
+                        onChange={toggleSelectAllReady}
+                        className="h-4 w-4 cursor-pointer accent-primary disabled:opacity-40"
+                      />
+                    </th>
                     <th className="px-4 py-3 text-start">{t('loads:table.loadNumber')}</th>
                     <th className="px-4 py-3 text-start">{t('loads:table.route')}</th>
                     <th className="px-4 py-3 text-start">{t('loads:table.cargo')}</th>
@@ -267,6 +426,18 @@ export function DraftsListPage() {
 
                     return (
                       <tr key={item.loadId} className="hover:bg-surface-subtle/60">
+                        <td className="px-3 py-3.5 text-center align-middle">
+                          <input
+                            type="checkbox"
+                            aria-label={t('loads:multiPublish.selectRowAria', {
+                              number: item.publicLoadNumber || item.loadId.slice(0, 8),
+                            })}
+                            disabled={!item.isReadyToPublish}
+                            checked={selectedIds.includes(item.loadId)}
+                            onChange={() => toggleRowSelection(item)}
+                            className="h-4 w-4 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-30"
+                          />
+                        </td>
                         <td className="px-4 py-3.5 align-middle">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-bold text-ink" dir="ltr">
@@ -439,6 +610,55 @@ export function DraftsListPage() {
         onConfirm={() => void state.handleConfirmDiscardLocal()}
         onCancel={() => state.setDiscardLocalTarget(null)}
       />
+
+      <SequentialMultiPublishModal
+        open={multiPublishOpen}
+        items={multiPublishItems ?? []}
+        catalogs={state.catalogs}
+        isCommercial={isCommercial}
+        actor={{ actorUserId, ownerAccountId, profileType }}
+        lang={lang}
+        onClose={(didPublishAny) => {
+          setMultiPublishOpen(false);
+          if (didPublishAny) {
+            state.refresh();
+          }
+        }}
+        onRunningChange={setMultiPublishRunning}
+        onRunFinished={(result) => {
+          setMultiPublishRunning(false);
+          setMultiPublishResult(result);
+          setSelectedItemsByIdState((previous) => {
+            const next = { ...previous };
+            for (const loadId of result.succeededLoadIds) delete next[loadId];
+            return next;
+          });
+          state.refresh();
+          setToastMsg(
+            result.failed > 0
+              ? t('loads:multiPublish.resultSummaryPartial', result)
+              : t('loads:multiPublish.allPublishedToast', { count: result.succeeded }),
+          );
+        }}
+      />
+
+      {toastMsg && (
+        <div
+          role="status"
+          className="fixed bottom-4 start-4 z-40 flex items-center gap-2 rounded-[12px] border border-success-border bg-success-soft px-4 py-2.5 text-[13px] font-bold text-success-strong shadow-md"
+        >
+          <AppIcon name="check" size="xs" />
+          <span>{toastMsg}</span>
+          <button
+            type="button"
+            onClick={() => setToastMsg(null)}
+            aria-label={t('common:actions.close')}
+            className="cursor-pointer rounded p-0.5 hover:bg-surface/60"
+          >
+            <AppIcon name="close" size="xs" />
+          </button>
+        </div>
+      )}
 
       <ToastBanner
         toasts={state.toasts}

@@ -12,6 +12,7 @@ import {
   useFocusRestore,
 } from '../../../shared/keyboard/useEscapeLayer.ts';
 import { submitMarketplaceBid } from '../api/marketplaceApi.ts';
+import { fetchPartnerCatalogBundle } from '../api/publicCatalogsApi.ts';
 import type { PartnerCatalogBundle } from '../types/catalogs.types.ts';
 import type {
   BidDto,
@@ -95,18 +96,50 @@ export function SubmitBidModal({
   const [reviewStep, setReviewStep] = useState(false);
   const [disclosureAck, setDisclosureAck] = useState(false);
   const [formError, setFormError] = useState<BidFormError>(null);
+  const [retriedCommissionRate, setRetriedCommissionRate] = useState<number | null>(null);
+  const [retryingCommission, setRetryingCommission] = useState(false);
 
   const open = Boolean(load);
-  const commissionRate = catalogs?.providerCommissionRate ?? 0;
+  const commissionRate =
+    typeof retriedCommissionRate === 'number' && Number.isFinite(retriedCommissionRate)
+      ? retriedCommissionRate
+      : typeof catalogs?.providerCommissionRate === 'number' &&
+          Number.isFinite(catalogs.providerCommissionRate)
+        ? catalogs.providerCommissionRate
+        : null;
+  const hasCommissionRate = commissionRate !== null;
   const parsedAmount = Number(offeredAmount.trim());
   const hasValidAmount = Number.isFinite(parsedAmount) && parsedAmount > 0;
-  const estimatedCommission = hasValidAmount
-    ? Math.round(parsedAmount * commissionRate * 100) / 100
-    : 0;
-  const estimatedNetPayout = hasValidAmount
-    ? Math.max(0, Math.round((parsedAmount - estimatedCommission) * 100) / 100)
-    : 0;
-  const ratePctLabel = `${Number((commissionRate * 100).toFixed(2))}%`;
+  const estimatedCommission =
+    hasValidAmount && commissionRate !== null
+      ? Math.round(parsedAmount * commissionRate * 100) / 100
+      : null;
+  const estimatedNetPayout =
+    hasValidAmount && estimatedCommission !== null
+      ? Math.max(0, Math.round((parsedAmount - estimatedCommission) * 100) / 100)
+      : null;
+  const ratePctLabel =
+    commissionRate !== null
+      ? `${Number((commissionRate * 100).toFixed(2))}%`
+      : null;
+
+  const handleRetryCommission = async () => {
+    setRetryingCommission(true);
+    try {
+      const refreshed = await fetchPartnerCatalogBundle(actor, undefined, true);
+      if (
+        typeof refreshed.providerCommissionRate === 'number' &&
+        Number.isFinite(refreshed.providerCommissionRate)
+      ) {
+        setRetriedCommissionRate(refreshed.providerCommissionRate);
+      }
+      onRefreshTerms?.();
+    } catch {
+      // Keep unavailable state visible; never fall back to 0%.
+    } finally {
+      setRetryingCommission(false);
+    }
+  };
   useEscapeLayer({
     active: open,
     canDismiss: !submitting,
@@ -357,22 +390,41 @@ export function SubmitBidModal({
                   {formatMoneyAmount(parsedAmount, load.loadCurrency, lang)}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[12px] font-semibold text-ink-muted">
-                  {t('marketplace:bidding.commissionPreviewLabel', { rate: ratePctLabel })}
-                </span>
-                <span dir="ltr" className="font-mono text-[13px] font-bold text-ink-secondary tabular-nums">
-                  − {estimatedCommission.toLocaleString()} {load.loadCurrency}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-3 rounded-[10px] border border-success-border bg-success-soft/50 px-3 py-2">
-                <span className="text-[12.5px] font-bold text-success-strong">
-                  {t('marketplace:bidding.netPayoutPreviewLabel')}
-                </span>
-                <span dir="ltr" className="font-mono text-[14.5px] font-extrabold text-success-strong tabular-nums">
-                  {estimatedNetPayout.toLocaleString()} {load.loadCurrency}
-                </span>
-              </div>
+              {hasCommissionRate && estimatedCommission !== null && estimatedNetPayout !== null && ratePctLabel !== null ? (
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[12px] font-semibold text-ink-muted">
+                      {t('marketplace:bidding.commissionPreviewLabel', { rate: ratePctLabel })}
+                    </span>
+                    <span dir="ltr" className="font-mono text-[13px] font-bold text-ink-secondary tabular-nums">
+                      − {estimatedCommission.toLocaleString()} {load.loadCurrency}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 rounded-[10px] border border-success-border bg-success-soft/50 px-3 py-2">
+                    <span className="text-[12.5px] font-bold text-success-strong">
+                      {t('marketplace:bidding.netPayoutPreviewLabel')}
+                    </span>
+                    <span dir="ltr" className="font-mono text-[14.5px] font-extrabold text-success-strong tabular-nums">
+                      {estimatedNetPayout.toLocaleString()} {load.loadCurrency}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-warning-border bg-warning-soft px-3 py-2 text-[12px] font-semibold text-warning-strong"
+                >
+                  <span>{t('marketplace:bidding.commissionUnavailable')}</span>
+                  <button
+                    type="button"
+                    disabled={retryingCommission}
+                    onClick={() => void handleRetryCommission()}
+                    className="cursor-pointer rounded-[8px] border border-warning-border bg-surface px-2.5 py-1 text-[11.5px] font-bold text-warning-strong hover:bg-surface-subtle disabled:opacity-50"
+                  >
+                    {t(retryingCommission ? 'marketplace:bidding.commissionRetrying' : 'marketplace:bidding.commissionRetry')}
+                  </button>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[12px] font-semibold text-ink-muted">{t('marketplace:bidding.truckType')}</span>
                 <span className="text-[13px] font-semibold text-ink">{catalogs?.trucks.find((item) => item.truckTypeId === proposedTruckTypeId)?.[lang === 'en' ? 'nameEn' : 'nameAr'] ?? t('marketplace:bidding.keepUnspecified')}</span>
@@ -439,7 +491,19 @@ export function SubmitBidModal({
               </p>
             )}
             <div className="mt-2 rounded-[10px] border border-line-subtle bg-surface-subtle px-3 py-2 text-[12px]">
-              {hasValidAmount ? (
+              {!hasCommissionRate || ratePctLabel === null ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-warning-strong">
+                  <span className="font-semibold">{t('marketplace:bidding.commissionUnavailable')}</span>
+                  <button
+                    type="button"
+                    disabled={retryingCommission}
+                    onClick={() => void handleRetryCommission()}
+                    className="cursor-pointer rounded-[8px] border border-warning-border bg-surface px-2.5 py-1 text-[11.5px] font-bold text-warning-strong hover:bg-surface-subtle disabled:opacity-50"
+                  >
+                    {t(retryingCommission ? 'marketplace:bidding.commissionRetrying' : 'marketplace:bidding.commissionRetry')}
+                  </button>
+                </div>
+              ) : hasValidAmount && estimatedCommission !== null && estimatedNetPayout !== null ? (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-ink-muted">
                     {t('marketplace:bidding.commissionPreviewInline', {
@@ -616,7 +680,7 @@ export function SubmitBidModal({
 
             <button
               type="submit"
-              disabled={submitting || Boolean(formError?.securityDepositBlocked)}
+              disabled={submitting || Boolean(formError?.securityDepositBlocked) || (reviewStep && !hasCommissionRate)}
               className="partner-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-5 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-55"
             >
               <AppIcon name="coins" size="sm" />

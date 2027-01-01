@@ -64,6 +64,50 @@ export function useLoadDraftWorkspace(
   const [audience, setAudience] = useState<
     'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly' | null
   >(null);
+  const [retryingCommission, setRetryingCommission] = useState(false);
+
+  const persistUiPrefsKey = useMemo(
+    () =>
+      `hamoola_draft_ui_prefs:${ownerAccountId}:${loadId ?? initialLocalId ?? 'new'}`,
+    [initialLocalId, loadId, ownerAccountId],
+  );
+
+  const readPersistedUiPrefs = useCallback((): {
+    pricingMode?: 'OpenBidding' | 'FixedPriceInstantBook' | null;
+    audience?: 'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly' | null;
+    selectedPickupFacilitySummary?: LocalDraftPayload['selectedPickupFacilitySummary'];
+  } | null => {
+    try {
+      const raw = window.sessionStorage.getItem(persistUiPrefsKey);
+      if (!raw) return null;
+      return JSON.parse(raw) as {
+        pricingMode?: 'OpenBidding' | 'FixedPriceInstantBook' | null;
+        audience?: 'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly' | null;
+        selectedPickupFacilitySummary?: LocalDraftPayload['selectedPickupFacilitySummary'];
+      };
+    } catch {
+      return null;
+    }
+  }, [persistUiPrefsKey]);
+
+  const writePersistedUiPrefs = useCallback(
+    (patch: {
+      pricingMode?: 'OpenBidding' | 'FixedPriceInstantBook' | null;
+      audience?: 'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly' | null;
+      selectedPickupFacilitySummary?: LocalDraftPayload['selectedPickupFacilitySummary'];
+    }) => {
+      try {
+        const current = readPersistedUiPrefs() ?? {};
+        window.sessionStorage.setItem(
+          persistUiPrefsKey,
+          JSON.stringify({ ...current, ...patch }),
+        );
+      } catch {
+        // Ignore storage quota / privacy mode errors.
+      }
+    },
+    [persistUiPrefsKey, readPersistedUiPrefs],
+  );
 
   const { toasts, pushToast, dismissToast, pauseToast, resumeToast } =
     useToastNotifications();
@@ -108,6 +152,7 @@ export function useLoadDraftWorkspace(
           'YER';
 
         if (!loadId) {
+          const prefs = readPersistedUiPrefs();
           if (initialLocalId) {
             const local = await shipperIndexedDb.getByLocalDraftId(initialLocalId);
             if (local && local.ownerAccountId === ownerAccountId && !cancelled) {
@@ -118,7 +163,15 @@ export function useLoadDraftWorkspace(
                 items: local.payload.items ?? [],
                 preferredWeightUnitId:
                   local.payload.preferredWeightUnitId ?? defaultUnitId,
+                selectedPickupFacilitySummary:
+                  local.payload.selectedPickupFacilitySummary ??
+                  prefs?.selectedPickupFacilitySummary ??
+                  null,
               });
+              const restoredMode = local.payload.draftPricingMode ?? prefs?.pricingMode ?? null;
+              const restoredAudience = local.payload.draftAudience ?? prefs?.audience ?? null;
+              if (restoredMode) setPricingMode(restoredMode);
+              if (restoredAudience) setAudience(restoredAudience);
               setIsEditing(true);
               setHasUnsentLocal(true);
               dirtyFlagRef.current = true;
@@ -127,7 +180,12 @@ export function useLoadDraftWorkspace(
           }
 
           if (!cancelled) {
-            setPayload(createEmptyDraftPayload(defaultCurrency, defaultUnitId));
+            setPayload({
+              ...createEmptyDraftPayload(defaultCurrency, defaultUnitId),
+              selectedPickupFacilitySummary: prefs?.selectedPickupFacilitySummary ?? null,
+            });
+            if (prefs?.pricingMode) setPricingMode(prefs.pricingMode);
+            if (prefs?.audience) setAudience(prefs.audience);
             setIsEditing(true);
           }
           return;
@@ -146,12 +204,28 @@ export function useLoadDraftWorkspace(
           );
           if (cancelled) return;
 
+          const prefs = readPersistedUiPrefs();
           setOfficialDetail(official);
           setAttachments(official.attachments ?? []);
           setIsEditing(false);
           setPricingMode(
-            official.isNegotiable ? 'OpenBidding' : 'FixedPriceInstantBook',
+            existingLocal?.payload.draftPricingMode ??
+              prefs?.pricingMode ??
+              (official.isNegotiable ? 'OpenBidding' : 'FixedPriceInstantBook'),
           );
+          const restoredAudience =
+            existingLocal?.payload.draftAudience ??
+            official.draftAudience ??
+            prefs?.audience ??
+            null;
+          if (restoredAudience) {
+            setAudience(restoredAudience);
+          }
+
+          const facilitySummary =
+            existingLocal?.payload.selectedPickupFacilitySummary ??
+            prefs?.selectedPickupFacilitySummary ??
+            null;
 
           if (
             existingLocal &&
@@ -161,11 +235,17 @@ export function useLoadDraftWorkspace(
           ) {
             localIdRef.current = existingLocal.localDraftId;
             setLocalRecord(existingLocal);
-            setPayload(payloadFromLoadDetail(official));
+            setPayload({
+              ...payloadFromLoadDetail(official),
+              selectedPickupFacilitySummary: facilitySummary,
+            });
             setPendingLocalPrompt(existingLocal);
           } else {
             localIdRef.current = existingLocal?.localDraftId;
-            setPayload(payloadFromLoadDetail(official));
+            setPayload({
+              ...payloadFromLoadDetail(official),
+              selectedPickupFacilitySummary: facilitySummary,
+            });
           }
         } catch (err) {
           if (cancelled) return;
@@ -204,7 +284,7 @@ export function useLoadDraftWorkspace(
     return () => {
       cancelled = true;
     };
-  }, [actorUserId, initialLocalId, loadId, ownerAccountId, profileType, setErrorWithField, t]);
+  }, [actorUserId, initialLocalId, loadId, ownerAccountId, profileType, readPersistedUiPrefs, setErrorWithField, t]);
 
   useEffect(() => {
     if (!isEditing || !dirtyFlagRef.current) return;
@@ -365,19 +445,18 @@ export function useLoadDraftWorkspace(
   }, [allowedPricingModes, isCommercial, pricingMode]);
 
   const effectiveAudience = useMemo<
-    'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly'
+    'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly' | null
   >(() => {
     if (
       audience &&
-      (allowedAudiences.length === 0 ||
-        allowedAudiences.some((p) => p.code === audience))
+      allowedAudiences.some((p) => p.code === audience)
     ) {
       return audience;
     }
     const serverDefault = allowedAudiences.find((p) =>
       isCommercial ? p.isDefaultForCommercialShipper : p.isDefaultForIndividualShipper,
     );
-    const chosen = serverDefault?.code ?? allowedAudiences[0]?.code;
+    const chosen = serverDefault?.code ?? (allowedAudiences.length === 1 ? allowedAudiences[0]?.code : null);
     if (
       chosen === 'AllProviders' ||
       chosen === 'IndependentDriversOnly' ||
@@ -385,7 +464,7 @@ export function useLoadDraftWorkspace(
     ) {
       return chosen;
     }
-    return 'AllProviders';
+    return null;
   }, [allowedAudiences, audience, isCommercial]);
 
   const canAddStops =
@@ -453,6 +532,80 @@ export function useLoadDraftWorkspace(
     [catalogs?.vehicles.handling, updatePayload, vehiclePresets],
   );
 
+  const ownerCommissionRate = useMemo<number | null>(() => {
+    const matched = catalogs?.governance?.commissionRates?.find(
+      (r) =>
+        r.actorRoleCode ===
+        (isCommercial ? 'CommercialShipper' : 'IndividualShipper'),
+    );
+    return typeof matched?.ownerCommissionRate === 'number' &&
+      Number.isFinite(matched.ownerCommissionRate)
+      ? matched.ownerCommissionRate
+      : null;
+  }, [catalogs, isCommercial]);
+
+  const commissionStatus: 'loading' | 'ready' | 'unavailable' =
+    loading || retryingCommission
+      ? 'loading'
+      : ownerCommissionRate !== null
+        ? 'ready'
+        : 'unavailable';
+
+  const audienceStatus: 'loading' | 'ready' | 'unavailable' =
+    loading || retryingCommission
+      ? 'loading'
+      : allowedAudiences.length > 0 && effectiveAudience !== null
+        ? 'ready'
+        : 'unavailable';
+
+  const handleRetryCommission = useCallback(async () => {
+    setRetryingCommission(true);
+    try {
+      const refreshed = await loadShipperCatalogBundle(true);
+      setCatalogs(refreshed);
+    } catch {
+      // Keep unavailable state visible; never fall back to 0%.
+    } finally {
+      setRetryingCommission(false);
+    }
+  }, []);
+
+  const handleChangePricingMode = useCallback(
+    (nextMode: 'OpenBidding' | 'FixedPriceInstantBook') => {
+      setPricingMode(nextMode);
+      writePersistedUiPrefs({ pricingMode: nextMode });
+      updatePayload((prev) => ({
+        ...prev,
+        draftPricingMode: nextMode,
+        isNegotiable: nextMode === 'OpenBidding',
+      }));
+    },
+    [updatePayload, writePersistedUiPrefs],
+  );
+
+  const handleChangeAudience = useCallback(
+    (nextAudience: 'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly') => {
+      setAudience(nextAudience);
+      writePersistedUiPrefs({ audience: nextAudience });
+      updatePayload((prev) => ({
+        ...prev,
+        draftAudience: nextAudience,
+      }));
+    },
+    [updatePayload, writePersistedUiPrefs],
+  );
+
+  const handlePersistPickupFacility = useCallback(
+    (summary: LocalDraftPayload['selectedPickupFacilitySummary']) => {
+      writePersistedUiPrefs({ selectedPickupFacilitySummary: summary ?? null });
+      updatePayload((prev) => ({
+        ...prev,
+        selectedPickupFacilitySummary: summary ?? null,
+      }));
+    },
+    [updatePayload, writePersistedUiPrefs],
+  );
+
   const handleSaveOfficial = async (options?: {
     preserveEditing?: boolean;
   }): Promise<LoadDetailDto | null> => {
@@ -477,6 +630,7 @@ export function useLoadDraftWorkspace(
         payload,
         idempKey,
         officialDetail?.rowVersion ?? null,
+        effectiveAudience,
       );
 
       const saved = officialDetail
@@ -487,7 +641,24 @@ export function useLoadDraftWorkspace(
       setHasUnsentLocal(false);
       setOfficialDetail(saved);
       setAttachments(saved.attachments ?? []);
-      setPayload(payloadFromLoadDetail(saved));
+      setPayload((prev) => ({
+        ...payloadFromLoadDetail(saved),
+        draftPricingMode: prev.draftPricingMode ?? pricingMode,
+        draftAudience: saved.draftAudience ?? effectiveAudience ?? prev.draftAudience ?? null,
+        selectedPickupFacilitySummary: prev.selectedPickupFacilitySummary ?? null,
+      }));
+      try {
+        window.sessionStorage.setItem(
+          `hamoola_draft_ui_prefs:${ownerAccountId}:${saved.loadId}`,
+          JSON.stringify({
+            pricingMode: effectivePricingMode,
+            audience: effectiveAudience,
+            selectedPickupFacilitySummary: payload.selectedPickupFacilitySummary ?? null,
+          }),
+        );
+      } catch {
+        // Ignore storage errors.
+      }
 
       if (localIdRef.current) {
         await shipperIndexedDb.deleteLocalDraft(localIdRef.current);
@@ -540,6 +711,16 @@ export function useLoadDraftWorkspace(
 
   const handlePublish = async () => {
     setErrorWithField(null, null);
+    if (commissionStatus !== 'ready' || ownerCommissionRate === null) {
+      setErrorWithField(t('loads:editor.pricing.commissionUnavailable'), null);
+      setActiveStep(3);
+      return;
+    }
+    if (audienceStatus !== 'ready' || effectiveAudience === null) {
+      setErrorWithField(t('loads:editor.pricing.audienceUnavailable'), null);
+      setActiveStep(3);
+      return;
+    }
     const publishErr = validateDraftForPublish(payload, {
       cargoPhotoRequired: selectedCategoryPhotoRequired,
       cargoPhotosCount,
@@ -693,9 +874,14 @@ export function useLoadDraftWorkspace(
     confirmDeleteOpen,
     setConfirmDeleteOpen,
     pricingMode: effectivePricingMode,
-    setPricingMode,
+    setPricingMode: handleChangePricingMode,
     audience: effectiveAudience,
-    setAudience,
+    audienceStatus,
+    setAudience: handleChangeAudience,
+    ownerCommissionRate,
+    commissionStatus,
+    handleRetryCommission,
+    handlePersistPickupFacility,
     allowedPricingModes,
     allowedAudiences,
     canAddStops,

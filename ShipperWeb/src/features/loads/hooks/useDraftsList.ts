@@ -9,6 +9,7 @@ import {
 } from '../../../shared/storage/shipperIndexedDb.ts';
 import { loadShipperCatalogBundle } from '../api/publicCatalogsApi.ts';
 import { shipperLoadsApi } from '../api/shipperLoadsApi.ts';
+import { fetchAllReadyDraftItems } from '../utils/sequentialMultiPublish.ts';
 import type {
   BulkBatchSummaryDto,
   LoadListItemDto,
@@ -53,6 +54,24 @@ export function useDraftsList() {
     setApiUnavailable(false);
     setReloadTick((tick) => tick + 1);
   }, []);
+
+  const getAllReadyOfficialItems = useCallback(
+    () =>
+      fetchAllReadyDraftItems((requestedPage, pageSize) =>
+        shipperLoadsApi.list(
+          {
+            status: 'Draft',
+            search: deferredSearch,
+            sortBy,
+            page: requestedPage,
+            pageSize,
+            batchId: batchFilter || undefined,
+          },
+          { actorUserId, ownerAccountId },
+        ),
+      ),
+    [actorUserId, batchFilter, deferredSearch, ownerAccountId, sortBy],
+  );
 
   useEffect(() => {
     let active = true;
@@ -220,6 +239,7 @@ export function useDraftsList() {
     pauseToast,
     resumeToast,
     refresh,
+    getAllReadyOfficialItems,
     duplicatingId,
     handleDuplicateDraft,
     handleConfirmDelete,

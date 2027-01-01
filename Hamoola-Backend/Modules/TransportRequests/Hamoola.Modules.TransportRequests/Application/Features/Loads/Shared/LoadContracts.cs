@@ -39,7 +39,8 @@ public sealed record UpsertLoadDraftRequest(
     IReadOnlyList<UpsertLoadLocationItem>? Locations = null,
     IReadOnlyList<UpsertLoadItemRequest>? Items = null,
     IReadOnlyList<UpsertLoadHandlingRequirementItem>? HandlingRequirements = null,
-    string? RowVersion = null);
+    string? RowVersion = null,
+    string? DraftAudience = null);
 
 /// <summary>Structured handling requirement linked to a Load draft.</summary>
 public sealed record UpsertLoadHandlingRequirementItem(
@@ -124,7 +125,7 @@ public sealed record DeleteLoadDraftRequest(
 /// <summary>Request payload to publish a verified load into the Marketplace.</summary>
 public sealed record PublishLoadRequest(
     string PricingMode = "OpenBidding",
-    string Audience = "AllProviders",
+    string? Audience = null,
     string DistributionScope = "OpenMarketplaceOnly",
     DateTimeOffset? BiddingDeadlineUtc = null,
     string? IdempotencyKey = null,
@@ -218,7 +219,8 @@ public sealed record LoadDetailDto(
     IReadOnlyList<LoadItemDto>? Items = null,
     IReadOnlyList<LoadAttachmentDto>? Attachments = null,
     IReadOnlyList<LoadHandlingRequirementDto>? HandlingRequirements = null,
-    IReadOnlyList<string>? ReadinessIssues = null);
+    IReadOnlyList<string>? ReadinessIssues = null,
+    string? DraftAudience = null);
 
 public sealed record LoadAttachmentDto(
     Guid AttachmentId,
@@ -335,7 +337,8 @@ public sealed record LoadListItemDto(
     Guid? CreationBatchId = null,
     int? BatchSequenceNumber = null,
     string? ExternalClientName = null,
-    string? ExternalClientReference = null);
+    string? ExternalClientReference = null,
+    string? DraftAudience = null);
 
 public sealed record PagedLoadsDto(
     IReadOnlyList<LoadListItemDto> Items,
@@ -399,7 +402,8 @@ public sealed record BulkCreateDraftsRequest(
     IReadOnlyList<UpsertLoadLocationItem>? Locations = null,
     IReadOnlyList<UpsertLoadItemRequest>? Items = null,
     IReadOnlyList<UpsertLoadHandlingRequirementItem>? HandlingRequirements = null,
-    decimal? TotalPlannedWeightKg = null);
+    decimal? TotalPlannedWeightKg = null,
+    string? DraftAudience = null);
 
 public sealed record BulkCreatedLoadItemDto(
     Guid LoadId,

@@ -89,6 +89,12 @@ export function LoadDraftWorkspacePage() {
       contactPhone: saved.contactPhone,
     });
     setSelectedPickupFacility(defaultPair.pickup);
+    ws.handlePersistPickupFacility({
+      savedLocationId: defaultPair.pickup.savedLocationId,
+      label: defaultPair.pickup.label,
+      operatingHoursSummary: defaultPair.pickup.operatingHoursSummary ?? null,
+      is24Hours: defaultPair.pickup.is24Hours,
+    });
     ws.updatePayload((prev) => {
       const nextPickup = mapToStop(defaultPair.pickup, 'Pickup', 1);
       if (prev.locations.length <= 2) {
@@ -119,16 +125,19 @@ export function LoadDraftWorkspacePage() {
     [savedLocations, ws.payload.locations],
   );
 
+  const activePickupFacilitySummary =
+    selectedPickupFacility ?? ws.payload.selectedPickupFacilitySummary ?? null;
+
   const pickupOffHours = useMemo(
     () =>
-      selectedPickupFacility
+      activePickupFacilitySummary
         ? isOutsideOperatingHours(
             ws.payload.pickupWindowStartUtc,
-            selectedPickupFacility.operatingHoursSummary,
-            selectedPickupFacility.is24Hours,
+            activePickupFacilitySummary.operatingHoursSummary,
+            activePickupFacilitySummary.is24Hours,
           )
         : false,
-    [selectedPickupFacility, ws.payload.pickupWindowStartUtc],
+    [activePickupFacilitySummary, ws.payload.pickupWindowStartUtc],
   );
 
   const suggestedDocs = useMemo(() => {
@@ -509,6 +518,12 @@ export function LoadDraftWorkspacePage() {
                 onPickSavedLocation={(picked) => {
                   if (stop.locationType === 'Pickup') {
                     setSelectedPickupFacility(picked);
+                    ws.handlePersistPickupFacility({
+                      savedLocationId: picked.savedLocationId,
+                      label: picked.label,
+                      operatingHoursSummary: picked.operatingHoursSummary ?? null,
+                      is24Hours: picked.is24Hours,
+                    });
                   }
                   void savedLocationsApi.recordUse(picked.savedLocationId, savedActor).catch(() => undefined);
                 }}
@@ -624,7 +639,7 @@ export function LoadDraftWorkspacePage() {
         {/* STEP 4: Schedule & Pricing */}
         {ws.activeStep === 3 && (
           <div className="space-y-3">
-            {pickupOffHours && selectedPickupFacility?.operatingHoursSummary && (
+            {pickupOffHours && activePickupFacilitySummary?.operatingHoursSummary && (
               <div
                 role="status"
                 className="flex items-center gap-2 rounded-[12px] border border-warning-border bg-warning-soft px-4 py-2.5 text-[12.5px] font-bold text-warning-strong"
@@ -632,7 +647,7 @@ export function LoadDraftWorkspacePage() {
                 <AppIcon name="clock" size="sm" className="shrink-0" />
                 <span>
                   {t('savedLocations:picker.offHoursWarning', {
-                    hours: selectedPickupFacility.operatingHoursSummary,
+                    hours: activePickupFacilitySummary.operatingHoursSummary,
                   })}
                 </span>
               </div>
@@ -650,13 +665,10 @@ export function LoadDraftWorkspacePage() {
             cargoPhotoRequired={ws.selectedCategoryPhotoRequired}
             missingDispatchDocNames={missingDispatchDocNames}
             onJumpToAttachments={() => ws.setActiveStep(4)}
-            ownerCommissionRate={
-              ws.catalogs?.governance?.commissionRates?.find(
-                (r) =>
-                  r.actorRoleCode ===
-                  (ws.isCommercial ? 'CommercialShipper' : 'IndividualShipper'),
-              )?.ownerCommissionRate ?? 0
-            }
+            ownerCommissionRate={ws.ownerCommissionRate}
+            commissionStatus={ws.commissionStatus}
+            audienceStatus={ws.audienceStatus}
+            onRetryCommission={() => void ws.handleRetryCommission()}
             onChangePricingMode={ws.setPricingMode}
             onChangeAudience={ws.setAudience}
             onUpdatePayload={ws.updatePayload}

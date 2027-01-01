@@ -190,15 +190,24 @@ export function MarketplaceLoadDetailsPage() {
       typeof load.freightPriceAmount === 'number' &&
       load.freightPriceAmount > 0,
   );
-  const providerCommissionRate = catalogs?.providerCommissionRate ?? 0;
+  const providerCommissionRate =
+    typeof catalogs?.providerCommissionRate === 'number' &&
+    Number.isFinite(catalogs.providerCommissionRate)
+      ? catalogs.providerCommissionRate
+      : null;
   const instantBookGross = load?.freightPriceAmount ?? 0;
   const instantBookCommission =
-    Math.round(instantBookGross * providerCommissionRate * 100) / 100;
-  const instantBookNet = Math.max(
-    0,
-    Math.round((instantBookGross - instantBookCommission) * 100) / 100,
-  );
-  const commissionRatePct = `${Number((providerCommissionRate * 100).toFixed(2))}%`;
+    providerCommissionRate !== null
+      ? Math.round(instantBookGross * providerCommissionRate * 100) / 100
+      : null;
+  const instantBookNet =
+    instantBookCommission !== null
+      ? Math.max(0, Math.round((instantBookGross - instantBookCommission) * 100) / 100)
+      : null;
+  const commissionRatePct =
+    providerCommissionRate !== null
+      ? `${Number((providerCommissionRate * 100).toFixed(2))}%`
+      : null;
 
   const handleInstantBookConfirm = async () => {
     if (!load || bookingBusy) return;
@@ -864,22 +873,40 @@ export function MarketplaceLoadDetailsPage() {
                   {formatMoneyAmount(instantBookGross, load.loadCurrency, lang)}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-muted">
-                  {t('marketplace:bidding.commissionPreviewLabel', { rate: commissionRatePct })}
-                </span>
-                <span dir="ltr" className="font-mono font-bold text-ink-secondary tabular-nums">
-                  − {formatMoneyAmount(instantBookCommission, load.loadCurrency, lang)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2 border-t border-line-subtle pt-2">
-                <span className="font-bold text-success-strong">
-                  {t('marketplace:bidding.netPayoutPreviewLabel')}
-                </span>
-                <span dir="ltr" className="font-mono font-extrabold text-success-strong tabular-nums">
-                  {formatMoneyAmount(instantBookNet, load.loadCurrency, lang)}
-                </span>
-              </div>
+              {providerCommissionRate !== null && instantBookCommission !== null && instantBookNet !== null && commissionRatePct !== null ? (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-ink-muted">
+                      {t('marketplace:bidding.commissionPreviewLabel', { rate: commissionRatePct })}
+                    </span>
+                    <span dir="ltr" className="font-mono font-bold text-ink-secondary tabular-nums">
+                      − {formatMoneyAmount(instantBookCommission, load.loadCurrency, lang)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-line-subtle pt-2">
+                    <span className="font-bold text-success-strong">
+                      {t('marketplace:bidding.netPayoutPreviewLabel')}
+                    </span>
+                    <span dir="ltr" className="font-mono font-extrabold text-success-strong tabular-nums">
+                      {formatMoneyAmount(instantBookNet, load.loadCurrency, lang)}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-warning-border bg-warning-soft px-3 py-2 text-[12px] font-semibold text-warning-strong"
+                >
+                  <span>{t('marketplace:bidding.commissionUnavailable')}</span>
+                  <button
+                    type="button"
+                    onClick={() => triggerReload()}
+                    className="cursor-pointer rounded-[8px] border border-warning-border bg-surface px-2.5 py-1 text-[11.5px] font-bold text-warning-strong hover:bg-surface-subtle"
+                  >
+                    {t('marketplace:bidding.commissionRetry')}
+                  </button>
+                </div>
+              )}
             </div>
             {load.requiresDisclosureAcknowledgement && (
               <label className="mt-3.5 flex cursor-pointer items-start gap-2.5 rounded-[12px] border border-danger-border bg-danger-subtle p-3 text-[12.5px] font-semibold text-danger-strong">
@@ -905,7 +932,11 @@ export function MarketplaceLoadDetailsPage() {
               <button
                 type="button"
                 onClick={() => void handleInstantBookConfirm()}
-                disabled={bookingBusy || (Boolean(load.requiresDisclosureAcknowledgement) && !instantBookDisclosureAck)}
+                disabled={
+                  bookingBusy ||
+                  providerCommissionRate === null ||
+                  (Boolean(load.requiresDisclosureAcknowledgement) && !instantBookDisclosureAck)
+                }
                 className="partner-btn-press min-h-[42px] cursor-pointer rounded-[12px] bg-primary px-4 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover disabled:opacity-50"
               >
                 {t('marketplace:awards.instantBookConfirmAction')}

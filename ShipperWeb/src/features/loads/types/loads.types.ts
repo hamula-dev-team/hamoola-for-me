@@ -534,6 +534,7 @@ export interface UpsertLoadDraftRequest {
   isNegotiable: boolean;
   freightPriceAmount: number | null;
   loadCurrency: string | null;
+  draftAudience?: 'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly' | null;
   locations: UpsertLoadLocationItem[] | null;
   items?: UpsertLoadItemRequest[] | null;
   handlingRequirements?: UpsertLoadHandlingRequirementItem[] | null;
@@ -616,6 +617,7 @@ export interface LoadDetailDto {
   isNegotiable: boolean;
   freightPriceAmount: number | null;
   loadCurrency: string | null;
+  draftAudience?: 'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly' | null;
   isReadyToPublish: boolean;
   readinessIssues?: string[];
   items?: LoadItemDto[];
@@ -666,6 +668,7 @@ export interface LoadListItemDto {
   isNegotiable: boolean;
   freightPriceAmount: number | null;
   loadCurrency: string | null;
+  draftAudience?: 'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly' | null;
   estimatedDistanceKm: number | null;
   stopCount: number;
   originRegionId: string | null;
@@ -967,6 +970,7 @@ export interface BulkCreateDraftsRequest {
   isNegotiable: boolean;
   freightPriceAmount?: number | null;
   loadCurrency: string;
+  draftAudience?: 'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly' | null;
   locations: UpsertLoadLocationItem[];
 }
 

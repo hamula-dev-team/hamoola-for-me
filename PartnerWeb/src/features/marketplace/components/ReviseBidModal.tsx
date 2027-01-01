@@ -12,6 +12,7 @@ import {
   useFocusRestore,
 } from '../../../shared/keyboard/useEscapeLayer.ts';
 import { reviseMarketplaceBid } from '../api/marketplaceApi.ts';
+import { fetchPartnerCatalogBundle } from '../api/publicCatalogsApi.ts';
 import type { PartnerCatalogBundle } from '../types/catalogs.types.ts';
 import type { BidDto } from '../types/marketplace.types.ts';
 import type { UiLang } from '../utils/marketplaceFormatting.ts';
@@ -68,18 +69,50 @@ export function ReviseBidModal({
   const [changeReason, setChangeReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<ReviseFormError>(null);
+  const [retriedCommissionRate, setRetriedCommissionRate] = useState<number | null>(null);
+  const [retryingCommission, setRetryingCommission] = useState(false);
 
   const open = Boolean(bid);
-  const commissionRate = catalogs?.providerCommissionRate ?? 0;
+  const commissionRate =
+    typeof retriedCommissionRate === 'number' && Number.isFinite(retriedCommissionRate)
+      ? retriedCommissionRate
+      : typeof catalogs?.providerCommissionRate === 'number' &&
+          Number.isFinite(catalogs.providerCommissionRate)
+        ? catalogs.providerCommissionRate
+        : null;
+  const hasCommissionRate = commissionRate !== null;
   const parsedAmount = Number(offeredAmount.trim());
   const hasValidAmount = Number.isFinite(parsedAmount) && parsedAmount > 0;
-  const estimatedCommission = hasValidAmount
-    ? Math.round(parsedAmount * commissionRate * 100) / 100
-    : 0;
-  const estimatedNetPayout = hasValidAmount
-    ? Math.max(0, Math.round((parsedAmount - estimatedCommission) * 100) / 100)
-    : 0;
-  const ratePctLabel = `${Number((commissionRate * 100).toFixed(2))}%`;
+  const estimatedCommission =
+    hasValidAmount && commissionRate !== null
+      ? Math.round(parsedAmount * commissionRate * 100) / 100
+      : null;
+  const estimatedNetPayout =
+    hasValidAmount && estimatedCommission !== null
+      ? Math.max(0, Math.round((parsedAmount - estimatedCommission) * 100) / 100)
+      : null;
+  const ratePctLabel =
+    commissionRate !== null
+      ? `${Number((commissionRate * 100).toFixed(2))}%`
+      : null;
+
+  const handleRetryCommission = async () => {
+    setRetryingCommission(true);
+    try {
+      const refreshed = await fetchPartnerCatalogBundle(actor, undefined, true);
+      if (
+        typeof refreshed.providerCommissionRate === 'number' &&
+        Number.isFinite(refreshed.providerCommissionRate)
+      ) {
+        setRetriedCommissionRate(refreshed.providerCommissionRate);
+      }
+      onConflictRefresh?.();
+    } catch {
+      // Keep unavailable state visible; never fall back to 0%.
+    } finally {
+      setRetryingCommission(false);
+    }
+  };
   useEscapeLayer({
     active: open,
     canDismiss: !submitting,
@@ -275,7 +308,19 @@ export function ReviseBidModal({
               </p>
             )}
             <div className="mt-2 rounded-[10px] border border-line-subtle bg-surface-subtle px-3 py-2 text-[12px]">
-              {hasValidAmount ? (
+              {!hasCommissionRate || ratePctLabel === null ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-warning-strong">
+                  <span className="font-semibold">{t('marketplace:bidding.commissionUnavailable')}</span>
+                  <button
+                    type="button"
+                    disabled={retryingCommission}
+                    onClick={() => void handleRetryCommission()}
+                    className="cursor-pointer rounded-[8px] border border-warning-border bg-surface px-2.5 py-1 text-[11.5px] font-bold text-warning-strong hover:bg-surface-subtle disabled:opacity-50"
+                  >
+                    {t(retryingCommission ? 'marketplace:bidding.commissionRetrying' : 'marketplace:bidding.commissionRetry')}
+                  </button>
+                </div>
+              ) : hasValidAmount && estimatedCommission !== null && estimatedNetPayout !== null ? (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-ink-muted">
                     {t('marketplace:bidding.commissionPreviewInline', {
@@ -464,7 +509,7 @@ export function ReviseBidModal({
 
             <button
               type="submit"
-              disabled={submitting || Boolean(formError?.securityDepositBlocked)}
+              disabled={submitting || Boolean(formError?.securityDepositBlocked) || !hasCommissionRate}
               className="partner-btn-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-5 text-[13.5px] font-bold text-on-accent hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-55"
             >
               <AppIcon name="edit" size="sm" />

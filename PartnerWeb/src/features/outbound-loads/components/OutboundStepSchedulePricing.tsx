@@ -39,6 +39,12 @@ export function OutboundStepSchedulePricing({
   onChangeHandlingNotes,
 }: OutboundStepSchedulePricingProps) {
   const { t } = useTranslation('outboundLoads');
+  const independentDriverAudience = catalogs.audiencePolicies?.find(
+    (policy) => policy.code === 'IndependentDriversOnly',
+  );
+  const canPublishToIndependentDrivers = Boolean(
+    independentDriverAudience?.isActive && independentDriverAudience.allowedForOutboundPartner,
+  );
 
   return (
     <div className="space-y-5">
@@ -71,6 +77,26 @@ export function OutboundStepSchedulePricing({
             <p className="text-[14px] font-extrabold text-ink">{t('editor.instantBook')}</p>
             <p className="mt-1 text-[12px] text-ink-secondary">{t('editor.instantBookDesc')}</p>
           </button>
+        </div>
+
+        <div
+          role={canPublishToIndependentDrivers ? 'status' : 'alert'}
+          className={`rounded-[10px] border px-3.5 py-2.5 ${
+            canPublishToIndependentDrivers
+              ? 'border-primary-border bg-primary-soft'
+              : 'border-warning-border bg-warning-soft'
+          }`}
+        >
+          <p className={`text-[12px] font-bold ${canPublishToIndependentDrivers ? 'text-primary-text' : 'text-warning-strong'}`}>
+            {t('editor.publishAudienceLabel')}
+          </p>
+          <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-secondary">
+            {t(
+              canPublishToIndependentDrivers
+                ? 'editor.publishAudienceIndependentDriversOnly'
+                : 'editor.publishAudienceUnavailable',
+            )}
+          </p>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">

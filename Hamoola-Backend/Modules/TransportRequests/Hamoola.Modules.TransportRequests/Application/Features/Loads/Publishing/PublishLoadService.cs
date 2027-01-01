@@ -128,6 +128,7 @@ internal sealed class PublishLoadService(
         // Enqueue custom location suggestion events strictly upon Publish in the same transaction
         var outboxQueuedCount = QueueCustomLocationOutboxEvents(load.LoadId, storedStops, bundles, nowUtc);
         var previousStatus = load.LoadStatus;
+        load.SetDraftAudience(publishCmd.Audience);
         load.MarkPublished(nowUtc);
         db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
             load.LoadId,
@@ -207,6 +208,7 @@ internal sealed class PublishLoadService(
         var existingKeys = await LoadExistingSuggestionKeysAsync(load.LoadId, ct);
         var outboxQueuedCount = QueueCustomLocationOutboxEvents(load.LoadId, storedStops, bundles, nowUtc, existingKeys);
 
+        load.SetDraftAudience(publishCmd.Audience);
         db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
             load.LoadId,
             fromStatus: load.LoadStatus,
@@ -437,10 +439,16 @@ internal sealed class PublishLoadService(
         }
 
         var pricingPolicy = gov.PricingModePolicies.FirstOrDefault(p => p.Code == request.PricingMode);
-        var audiencePolicy = gov.AudiencePolicies.FirstOrDefault(p => p.Code == request.Audience);
+        var requestedAudience = string.IsNullOrWhiteSpace(request.Audience) ? null : request.Audience.Trim();
+        var audiencePolicy = ResolveAudiencePolicy(
+            gov,
+            roleCode,
+            requestedAudience,
+            load.DraftAudience,
+            isOutbound: string.Equals(load.LoadSource, "Outbound", StringComparison.Ordinal));
         var distributionPolicy = gov.DistributionPolicies.FirstOrDefault(p => p.Code == request.DistributionScope);
         if (pricingPolicy is null || !GovernancePolicyEnforcement.IsAllowedForRole(pricingPolicy, roleCode)
-            || audiencePolicy is null || !GovernancePolicyEnforcement.IsAllowedForRole(audiencePolicy, roleCode)
+            || audiencePolicy is null
             || distributionPolicy is null || !GovernancePolicyEnforcement.IsAllowedForRole(distributionPolicy, roleCode))
         {
             return Result<PreparedPublishContext>.Failure(
@@ -603,7 +611,7 @@ internal sealed class PublishLoadService(
             PricingMode: request.PricingMode,
             FreightPriceAmount: load.FreightPriceAmount,
             LoadCurrency: load.LoadCurrency!,
-            Audience: request.Audience,
+            Audience: audiencePolicy.Code,
             DistributionScope: request.DistributionScope,
             BiddingDeadlineUtc: deadline,
             PickupWindowStartUtc: load.PickupWindowStartUtc!.Value,
@@ -634,6 +642,51 @@ internal sealed class PublishLoadService(
             evaluatedDocs.MatchedRules,
             nowUtc));
     }
+
+    private static GovernanceMatrixPolicyDto? ResolveAudiencePolicy(
+        GovernancePublishingContextDto governance,
+        string roleCode,
+        string? requestedAudience,
+        string? savedAudience,
+        bool isOutbound)
+    {
+        var allowed = governance.AudiencePolicies
+            .Where(policy => GovernancePolicyEnforcement.IsAllowedForRole(policy, roleCode))
+            .ToArray();
+
+        if (isOutbound)
+        {
+            if (requestedAudience is not null && requestedAudience != "IndependentDriversOnly")
+            {
+                return null;
+            }
+
+            return allowed.FirstOrDefault(policy => policy.Code == "IndependentDriversOnly");
+        }
+
+        if (requestedAudience is not null)
+        {
+            return allowed.FirstOrDefault(policy => policy.Code == requestedAudience);
+        }
+
+        var saved = string.IsNullOrWhiteSpace(savedAudience)
+            ? null
+            : allowed.FirstOrDefault(policy => policy.Code == savedAudience.Trim());
+        if (saved is not null)
+        {
+            return saved;
+        }
+
+        return allowed.FirstOrDefault(policy => IsDefaultForRole(policy, roleCode));
+    }
+
+    private static bool IsDefaultForRole(GovernanceMatrixPolicyDto policy, string roleCode) => roleCode switch
+    {
+        GovernancePolicyEnforcement.IndividualShipper => policy.IsDefaultForIndividualShipper,
+        GovernancePolicyEnforcement.CommercialShipper => policy.IsDefaultForCommercialShipper,
+        GovernancePolicyEnforcement.TransportPartner => policy.IsDefaultForOutboundPartner,
+        _ => false,
+    };
 
     private void CaptureDocumentRuleSnapshots(
         Load load,

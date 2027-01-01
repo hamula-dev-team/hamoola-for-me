@@ -141,7 +141,12 @@ export async function fetchPartnerCatalogBundle(
       currencies: (currenciesRes.currencies ?? []).filter(
         (c) => c.isActive && c.isAllowedForFreight,
       ),
-      providerCommissionRate: matchedRate?.providerCommissionRate ?? 0,
+      audiencePolicies: governanceRes?.audiencePolicies ?? [],
+      providerCommissionRate:
+        typeof matchedRate?.providerCommissionRate === 'number' &&
+        Number.isFinite(matchedRate.providerCommissionRate)
+          ? matchedRate.providerCommissionRate
+          : null,
       attachmentLimits: {
         maxPhotos: governanceRes?.limits?.maxCargoPhotosPerLoad ?? 6,
         maxDocs: governanceRes?.limits?.maxSupportingDocsPerLoad ?? 5,

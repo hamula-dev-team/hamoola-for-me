@@ -207,7 +207,8 @@ export interface PublicCurrenciesSyncResponse {
 export interface PublicCommissionRateDto {
   actorRoleCode: string;
   ownerCommissionRate: number;
-  providerCommissionRate: number;
+  /** Null when governance commission policy could not be fetched (never silently default to 0). */
+  providerCommissionRate: number | null;
 }
 
 export interface PublicGovernanceLimitsDto {
@@ -217,10 +218,20 @@ export interface PublicGovernanceLimitsDto {
   maxSupportingDocSizeMb: number;
 }
 
+export interface PublicAudiencePolicyDto {
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  allowedForOutboundPartner: boolean;
+  isDefaultForOutboundPartner: boolean;
+  isActive: boolean;
+}
+
 export interface PublicGovernanceSyncResponse {
   settingsVersion: number;
   commissionRates?: PublicCommissionRateDto[] | null;
   limits?: PublicGovernanceLimitsDto | null;
+  audiencePolicies?: PublicAudiencePolicyDto[] | null;
 }
 
 export interface CargoCategoryDto {
@@ -292,7 +303,9 @@ export interface PartnerCatalogBundle {
   trailers: TrailerTypeDto[];
   handling?: HandlingRequirementDto[];
   currencies: CurrencyDto[];
-  providerCommissionRate?: number;
+  audiencePolicies?: PublicAudiencePolicyDto[];
+  /** Null when governance commission policy could not be fetched (never silently default to 0). */
+  providerCommissionRate?: number | null;
   attachmentLimits?: {
     maxPhotos: number;
     maxDocs: number;

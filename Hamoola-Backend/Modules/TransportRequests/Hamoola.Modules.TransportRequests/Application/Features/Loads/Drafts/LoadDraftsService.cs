@@ -266,7 +266,8 @@ internal sealed class LoadDraftsService(
                 load.CreationBatchId,
                 load.BatchSequenceNumber,
                 load.LoadSource == "Outbound" ? load.ExternalClientName : null,
-                load.LoadSource == "Outbound" ? load.ExternalClientReference : null);
+                load.LoadSource == "Outbound" ? load.ExternalClientReference : null,
+                load.DraftAudience);
         }).ToList();
 
         var hasNextPage = (normalizedPage * normalizedSize) < totalCount;
@@ -284,7 +285,7 @@ internal sealed class LoadDraftsService(
             return Result<LoadDetailDto>.Failure(authErr);
         }
 
-        if (ValidateDraftConstraints(request) is { } constraintErr)
+        if (ValidateDraftConstraints(request, request.LoadSource) is { } constraintErr)
         {
             return Result<LoadDetailDto>.Failure(constraintErr);
         }
@@ -404,7 +405,8 @@ internal sealed class LoadDraftsService(
                     request.FreightPriceAmount,
                     request.LoadCurrency,
                     nowUtc,
-                    isInitialCreate: true);
+                    isInitialCreate: true,
+                    draftAudience: request.DraftAudience);
 
                 var (itemWeightKg, itemVolumeCbm) = LoadItemsProcessor.ComputeAggregates(resolvedItems);
                 load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
@@ -569,7 +571,8 @@ internal sealed class LoadDraftsService(
                     source.FreightPriceAmount,
                     source.LoadCurrency,
                     nowUtc,
-                    isInitialCreate: true);
+                    isInitialCreate: true,
+                    draftAudience: source.DraftAudience);
 
                 var locIdMap = new Dictionary<Guid, Guid>(sourceLocations.Count);
                 var clonedLocations = new List<LoadLocation>(sourceLocations.Count);
@@ -731,7 +734,7 @@ internal sealed class LoadDraftsService(
                 new DomainError("TransportRequests.Loads.DraftNotAvailable", ErrorKind.Conflict));
         }
 
-        if (ValidateDraftConstraints(request) is { } constraintErr)
+        if (ValidateDraftConstraints(request, load.LoadSource) is { } constraintErr)
         {
             return Result<LoadDetailDto>.Failure(constraintErr);
         }
@@ -863,7 +866,8 @@ internal sealed class LoadDraftsService(
             request.FreightPriceAmount,
             request.LoadCurrency,
             nowUtc,
-            isInitialCreate: false);
+            isInitialCreate: false,
+            draftAudience: request.DraftAudience);
 
         var (itemWeightKg, itemVolumeCbm) = LoadItemsProcessor.ComputeAggregates(currentItems);
         load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
@@ -1329,8 +1333,21 @@ internal sealed class LoadDraftsService(
         return EnsureOwnerAuthorized(load);
     }
 
-    private static DomainError? ValidateDraftConstraints(UpsertLoadDraftRequest request)
+    private static DomainError? ValidateDraftConstraints(UpsertLoadDraftRequest request, string? loadSource)
     {
+        if (!string.IsNullOrWhiteSpace(request.DraftAudience)
+            && request.DraftAudience.Trim() is not ("AllProviders" or "IndependentDriversOnly" or "TransportPartnersOnly"))
+        {
+            return new DomainError("TransportRequests.Loads.PolicyOptionNotAllowed", ErrorKind.Unprocessable);
+        }
+
+        if (string.Equals(loadSource?.Trim(), "Outbound", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(request.DraftAudience)
+            && !string.Equals(request.DraftAudience.Trim(), "IndependentDriversOnly", StringComparison.Ordinal))
+        {
+            return new DomainError("TransportRequests.Loads.PolicyOptionNotAllowed", ErrorKind.Unprocessable);
+        }
+
         if ((request.PickupWindowStartUtc.HasValue && request.PickupWindowEndUtc.HasValue
                 && request.PickupWindowEndUtc.Value < request.PickupWindowStartUtc.Value)
             || (request.PickupWindowStartUtc.HasValue && request.DeliveryDeadlineUtc.HasValue
@@ -1689,6 +1706,7 @@ internal sealed class LoadDraftsService(
         IsNegotiable: load.IsNegotiable,
         FreightPriceAmount: load.FreightPriceAmount,
         LoadCurrency: load.LoadCurrency,
+        DraftAudience: load.DraftAudience,
         IsReadyToPublish: readinessIssues is not null
             ? readinessIssues.All(i => i.StartsWith("MissingDispatchDoc:", StringComparison.Ordinal))
             : IsReadyToPublish(load, stops, items, attachments, isPhotoRequired),

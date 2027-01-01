@@ -89,6 +89,15 @@ export interface LocalDraftPayload {
   isNegotiable: boolean;
   freightPriceAmount: number | null;
   loadCurrency: string | null;
+  /** Local-only draft UI prefs persisted in IndexedDB across reloads (never sent to upsert API). */
+  draftPricingMode?: 'OpenBidding' | 'FixedPriceInstantBook' | null;
+  draftAudience?: 'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly' | null;
+  selectedPickupFacilitySummary?: {
+    savedLocationId: string;
+    label: string;
+    operatingHoursSummary: string | null;
+    is24Hours: boolean;
+  } | null;
   locations: LocalDraftStopPayload[];
   items: LocalDraftItemPayload[];
   handlingRequirements?: Array<{

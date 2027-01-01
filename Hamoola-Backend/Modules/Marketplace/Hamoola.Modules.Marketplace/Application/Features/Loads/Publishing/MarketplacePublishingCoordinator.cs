@@ -174,22 +174,7 @@ internal sealed class MarketplacePublishingCoordinator(
             }
 
             createdPreHoldId = preHoldRes.Value!.EscrowOperationId;
-            cycle = LoadPublishingCycle.CreateOpenMarket(
-                command.LoadId,
-                command.OwnerAccountId,
-                command.PublishedByActorUserId,
-                cycleNumber,
-                command.PricingMode,
-                command.Audience,
-                command.DistributionScope,
-                deadline,
-                preHoldOperationId: createdPreHoldId,
-                command.IdempotencyKey,
-                nowUtc,
-                command.SettingsVersionSnapshot,
-                command.OwnerCommissionRateSnapshot,
-                command.ProviderCommissionRateSnapshot,
-                command.DefaultNetworkPhaseMinutes);
+            cycle.AttachPreHold(createdPreHoldId.Value);
         }
 
         var snapshotPayloadJson = BuildSnapshotPayloadJson(command, cycle.PublishedAtUtc);

@@ -293,6 +293,18 @@ export function OutboundLoadEditorPage() {
       setActiveStep('vehicle');
       return t('outboundLoads:editor.validationTruck');
     }
+    if (
+      requirePriceIfFixed &&
+      !catalogs?.audiencePolicies?.some(
+        (policy) =>
+          policy.code === 'IndependentDriversOnly' &&
+          policy.isActive &&
+          policy.allowedForOutboundPartner,
+      )
+    ) {
+      setActiveStep('pricing');
+      return t('outboundLoads:editor.publishAudienceUnavailable');
+    }
     const priceNum = Number(freightPrice);
     if (requirePriceIfFixed && !isNegotiable && (!Number.isFinite(priceNum) || priceNum <= 0)) {
       setActiveStep('pricing');
@@ -333,6 +345,7 @@ export function OutboundLoadEditorPage() {
       isNegotiable,
       freightPriceAmount: priceAmount,
       loadCurrency: currency,
+      draftAudience: 'IndependentDriversOnly',
       locations: [
         {
           locationType: 'Pickup',
@@ -438,6 +451,7 @@ export function OutboundLoadEditorPage() {
             isNegotiable: payload.isNegotiable,
             freightPriceAmount: payload.freightPriceAmount,
             loadCurrency: payload.loadCurrency,
+            draftAudience: 'IndependentDriversOnly',
             locations: payload.locations,
             handlingRequirements: payload.handlingRequirements,
           },

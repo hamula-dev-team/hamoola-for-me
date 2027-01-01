@@ -215,6 +215,7 @@ export interface UpsertOutboundDraftRequest {
   isNegotiable: boolean;
   freightPriceAmount: number | null;
   loadCurrency: string;
+  draftAudience: 'IndependentDriversOnly';
   locations: UpsertOutboundLocationInput[];
   items?: OutboundLoadItemDto[] | null;
   handlingRequirements?: OutboundHandlingRequirementInput[] | null;
@@ -264,6 +265,7 @@ export interface BulkCreateOutboundDraftsRequest {
   isNegotiable: boolean;
   freightPriceAmount: number | null;
   loadCurrency: string;
+  draftAudience: 'IndependentDriversOnly';
   locations: UpsertOutboundLocationInput[];
   handlingRequirements?: OutboundHandlingRequirementInput[] | null;
 }

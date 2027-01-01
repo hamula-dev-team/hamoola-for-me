@@ -101,4 +101,41 @@ describe('Wave 2A PartnerWeb Hardening', () => {
     expect(formatMoneyAmount(450000, 'YER', 'ar')).toContain('ريال يمني');
     expect(formatMoneyAmount(450000, 'YER', 'en')).toContain('YER');
   });
+
+  it('returns null providerCommissionRate when governance sync fails (never silently defaults to 0)', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes('/governance/sync')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ success: false, error: { code: 'ERR', message: 'down' } }), {
+            status: 503,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              countries: [],
+              regions: [],
+              cities: [],
+              districts: [],
+              logisticsHubs: [],
+              cargoCategories: [],
+              trucks: [],
+              bodies: [],
+              trailers: [],
+              currencies: [{ currencyCode: 'YER', isActive: true, isAllowedForFreight: true }],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const bundle = await fetchPartnerCatalogBundle(undefined, undefined, true);
+    expect(bundle.providerCommissionRate).toBeNull();
+  });
 });

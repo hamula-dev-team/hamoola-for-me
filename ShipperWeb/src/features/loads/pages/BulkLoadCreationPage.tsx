@@ -54,7 +54,7 @@ export function BulkLoadCreationPage() {
   const { t, i18n } = useTranslation(['loads', 'savedLocations', 'common']);
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const navigate = useNavigate();
-  const { actorUserId, ownerAccountId, profileType } = useShipperProfileSession();
+  const { actorUserId, ownerAccountId, profileType, isCommercial } = useShipperProfileSession();
   const { items: savedLocations } = useSavedLocations();
   const [selectedOriginSaved, setSelectedOriginSaved] = useState<SavedLocationDto | null>(null);
   const [selectedDestSaved, setSelectedDestSaved] = useState<SavedLocationDto | null>(null);
@@ -84,6 +84,9 @@ export function BulkLoadCreationPage() {
   // Step 3: Schedule & Pricing
   const [isNegotiable, setIsNegotiable] = useState(true);
   const [defaultTripPrice, setDefaultTripPrice] = useState('340000');
+  const [audience, setAudience] = useState<
+    'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly' | null
+  >(null);
   const [scheduleMode, setScheduleMode] = useState<ScheduleMode>('dailyStagger');
   const [firstPickupDate, setFirstPickupDate] = useState<string>(defaultTomorrowDate);
 
@@ -154,6 +157,41 @@ export function BulkLoadCreationPage() {
       )?.unitId ?? null,
     [catalogs],
   );
+
+  const allowedAudiences = useMemo(() => {
+    const policies = catalogs?.governance?.audiencePolicies ?? [];
+    return policies.filter(
+      (policy) =>
+        policy.isActive &&
+        (isCommercial ? policy.allowedForCommercialShipper : policy.allowedForIndividualShipper),
+    );
+  }, [catalogs, isCommercial]);
+
+  const effectiveAudience = useMemo<
+    'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly' | null
+  >(() => {
+    if (audience && allowedAudiences.some((policy) => policy.code === audience)) return audience;
+    const roleDefault = allowedAudiences.find((policy) =>
+      isCommercial ? policy.isDefaultForCommercialShipper : policy.isDefaultForIndividualShipper,
+    )?.code;
+    const chosen = roleDefault ?? (allowedAudiences.length === 1 ? allowedAudiences[0].code : null);
+    return chosen === 'AllProviders' ||
+      chosen === 'IndependentDriversOnly' ||
+      chosen === 'TransportPartnersOnly'
+      ? chosen
+      : null;
+  }, [allowedAudiences, audience, isCommercial]);
+
+  const ownerCommissionRate = useMemo<number | null>(() => {
+    const matched = catalogs?.governance?.commissionRates?.find(
+      (policy) =>
+        policy.actorRoleCode === (isCommercial ? 'CommercialShipper' : 'IndividualShipper'),
+    );
+    return typeof matched?.ownerCommissionRate === 'number' &&
+      Number.isFinite(matched.ownerCommissionRate)
+      ? matched.ownerCommissionRate
+      : null;
+  }, [catalogs, isCommercial]);
 
   // Derive planned trips deterministically from splitMode + scheduleMode
   const plannedTrips = useMemo<PlannedTripRow[]>(() => {
@@ -232,6 +270,26 @@ export function BulkLoadCreationPage() {
     totalWeightTons,
     tripCountInput,
   ]);
+
+  const financialPreview = useMemo(() => {
+    const tripFreights = plannedTrips.map((trip) => {
+      const amount = Number(trip.priceAmount);
+      return Number.isFinite(amount) && amount > 0 ? amount : null;
+    });
+    const totalFreight = tripFreights.every((amount) => amount !== null)
+      ? tripFreights.reduce((sum, amount) => sum + (amount ?? 0), 0)
+      : null;
+    const totalServiceFees =
+      ownerCommissionRate !== null && totalFreight !== null
+        ? Math.round(totalFreight * ownerCommissionRate * 100) / 100
+        : null;
+    const totalRequiredHold = isNegotiable
+      ? 0
+      : totalFreight !== null && totalServiceFees !== null
+        ? Math.round((totalFreight + totalServiceFees) * 100) / 100
+        : null;
+    return { totalFreight, totalServiceFees, totalRequiredHold };
+  }, [isNegotiable, ownerCommissionRate, plannedTrips]);
 
   const plannedTotalTons = useMemo(
     () =>
@@ -347,6 +405,7 @@ export function BulkLoadCreationPage() {
           isNegotiable,
           freightPriceAmount: validPrice,
           loadCurrency: currencyCode || 'YER',
+          draftAudience: effectiveAudience,
           totalPlannedWeightKg:
             Number(totalWeightTons) > 0 ? Math.round(Number(totalWeightTons) * 1000) : null,
           locations: [
@@ -1035,6 +1094,52 @@ export function BulkLoadCreationPage() {
                         <span>{t('loads:bulk.preHoldNotice')}</span>
                       </div>
                     )}
+
+                    <section className="rounded-[12px] border border-line-subtle bg-surface-subtle/50 px-4 py-3">
+                      <label
+                        htmlFor="bulk-publish-audience"
+                        className="mb-1 block text-[12.5px] font-bold text-ink-secondary"
+                      >
+                        {t('loads:multiPublish.audienceLabel')}
+                      </label>
+                      {allowedAudiences.length === 0 ? (
+                        <p role="alert" className="text-[12.5px] font-semibold text-warning-strong">
+                          {t('loads:multiPublish.audienceUnavailable')}
+                        </p>
+                      ) : allowedAudiences.length === 1 ? (
+                        <div role="status" className="rounded-[10px] border border-primary-border bg-primary-soft px-3 py-2 text-[12.5px] font-semibold text-primary-text">
+                          {t('loads:multiPublish.audienceOnlyAllowed', {
+                            audience: lang === 'en' ? allowedAudiences[0].nameEn : allowedAudiences[0].nameAr,
+                          })}
+                        </div>
+                      ) : (
+                        <SearchableSelect
+                          id="bulk-publish-audience"
+                          value={effectiveAudience ?? ''}
+                          onValueChange={(value) =>
+                            setAudience(
+                              value as 'AllProviders' | 'IndependentDriversOnly' | 'TransportPartnersOnly',
+                            )
+                          }
+                          className="shipper-input px-3 text-[13px]"
+                        >
+                          <option value="">{t('loads:multiPublish.audienceChoose')}</option>
+                          {allowedAudiences.map((policy) => (
+                            <option key={policy.code} value={policy.code}>
+                              {lang === 'en' ? policy.nameEn : policy.nameAr}
+                            </option>
+                          ))}
+                        </SearchableSelect>
+                      )}
+                      <p className="mt-1.5 text-[12px] leading-relaxed text-ink-muted">
+                        {t('loads:multiPublish.audienceApplyCount', { count: plannedTrips.length })}
+                      </p>
+                      {effectiveAudience === null && allowedAudiences.length > 1 && (
+                        <p className="mt-1 text-[12px] font-semibold text-warning-strong">
+                          {t('loads:multiPublish.audienceChoose')}
+                        </p>
+                      )}
+                    </section>
                   </div>
                 )}
 
@@ -1046,10 +1151,10 @@ export function BulkLoadCreationPage() {
                     maxPayload > 0
                       ? plannedTrips.filter((tr) => Number(tr.weightTons) > maxPayload)
                       : [];
-                  const totalBatchPreHold = !isNegotiable
-                    ? plannedTrips.reduce((sum, tr) => sum + (Number(tr.priceAmount) || 0), 0)
-                    : 0;
                   const routeArrow = lang === 'en' ? '→' : '←';
+                  const audiencePolicy = allowedAudiences.find(
+                    (policy) => policy.code === effectiveAudience,
+                  );
                   return (
                   <div className="space-y-4">
                     {overloadedTrips.length > 0 && selectedTruck && (
@@ -1089,24 +1194,78 @@ export function BulkLoadCreationPage() {
                         </p>
                       </div>
                       <div>
-                        <p className="text-[11.5px] font-semibold text-ink-muted">
-                          {!isNegotiable && totalBatchPreHold > 0
-                            ? t('loads:bulk.summaryTotalPreHold')
-                            : t('loads:table.pricing')}
+                        <p className="text-[11.5px] font-semibold text-ink-muted">{t('loads:table.pricing')}</p>
+                        <p className="mt-0.5 text-[13px] font-bold text-ink">
+                          {isNegotiable
+                            ? t('loads:bulk.pricingModes.openBidding')
+                            : t('loads:bulk.pricingModes.instantBook')}
                         </p>
-                        {!isNegotiable && totalBatchPreHold > 0 ? (
-                          <p dir="ltr" className="mt-0.5 text-[14.5px] font-extrabold text-primary-text tabular-nums">
-                            {totalBatchPreHold.toLocaleString()} {currencyCode}
-                          </p>
-                        ) : (
-                          <p className="mt-0.5 text-[13px] font-bold text-ink">
-                            {isNegotiable
-                              ? t('loads:bulk.pricingModes.openBidding')
-                              : t('loads:bulk.pricingModes.instantBook')}
-                          </p>
-                        )}
                       </div>
                     </div>
+
+                    <section className="rounded-[12px] border border-line-subtle bg-surface-subtle/50 px-4 py-3">
+                      <p className="text-[12px] font-bold text-ink-muted">
+                        {t('loads:multiPublish.audienceLabel')}
+                      </p>
+                      <p className="mt-1 text-[13px] font-bold text-ink">
+                        {audiencePolicy
+                          ? lang === 'en'
+                            ? audiencePolicy.nameEn
+                            : audiencePolicy.nameAr
+                          : t('loads:multiPublish.audienceUnselected')}
+                      </p>
+                      <p className="mt-1 text-[12px] text-ink-muted">
+                        {t('loads:multiPublish.audienceApplyCount', { count: plannedTrips.length })}
+                      </p>
+                    </section>
+
+                    <section className="space-y-2 rounded-[12px] border border-primary-border bg-primary-soft/25 p-3.5">
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        <div className="rounded-[10px] border border-line-subtle bg-surface px-3 py-2">
+                          <p className="text-[11.5px] text-ink-muted">{t('loads:multiPublish.totalFreightLabel')}</p>
+                          <p dir="ltr" className="mt-0.5 font-mono text-[13px] font-bold text-ink tabular-nums">
+                            {financialPreview.totalFreight === null
+                              ? '—'
+                              : `${financialPreview.totalFreight.toLocaleString()} ${currencyCode}`}
+                          </p>
+                        </div>
+                        <div className="rounded-[10px] border border-line-subtle bg-surface px-3 py-2">
+                          <p className="text-[11.5px] text-ink-muted">
+                            {t('loads:multiPublish.totalFeesLabel')}
+                            {ownerCommissionRate !== null
+                              ? ` (${Number((ownerCommissionRate * 100).toFixed(2))}%)`
+                              : ''}
+                          </p>
+                          <p dir="ltr" className="mt-0.5 font-mono text-[13px] font-bold text-ink-secondary tabular-nums">
+                            {financialPreview.totalServiceFees === null
+                              ? '—'
+                              : `${financialPreview.totalServiceFees.toLocaleString()} ${currencyCode}`}
+                          </p>
+                        </div>
+                        <div className="rounded-[10px] border border-primary-border bg-surface px-3 py-2">
+                          <p className="text-[11.5px] font-semibold text-primary-text">
+                            {t('loads:multiPublish.totalHoldLabel')}
+                          </p>
+                          <p dir="ltr" className="mt-0.5 font-mono text-[13px] font-extrabold text-primary-text tabular-nums">
+                            {financialPreview.totalRequiredHold === null
+                              ? '—'
+                              : `${financialPreview.totalRequiredHold.toLocaleString()} ${currencyCode}`}
+                          </p>
+                        </div>
+                      </div>
+                      {isNegotiable && ownerCommissionRate !== null && (
+                        <p className="text-[12px] leading-relaxed text-info-strong">
+                          {t('loads:editor.pricing.commissionOpenBiddingHint', {
+                            rate: `${Number((ownerCommissionRate * 100).toFixed(2))}%`,
+                          })}
+                        </p>
+                      )}
+                      {ownerCommissionRate === null && (
+                        <p role="alert" className="text-[12px] font-semibold text-warning-strong">
+                          {t('loads:multiPublish.commissionUnavailable')}
+                        </p>
+                      )}
+                    </section>
 
                     <div className="max-h-72 overflow-auto rounded-[12px] border border-line-subtle">
                       <table className="w-full min-w-[540px] border-collapse text-start text-[12.5px]">

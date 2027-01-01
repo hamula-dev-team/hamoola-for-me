@@ -59,6 +59,7 @@ public sealed class Load
     public bool IsNegotiable { get; private set; }
     public decimal? FreightPriceAmount { get; private set; }
     public string? LoadCurrency { get; private set; }
+    public string? DraftAudience { get; private set; }
     public bool HasDocRulesSnapshot { get; private set; }
     public int? LatestDocSnapshotCycle { get; private set; }
 
@@ -119,7 +120,8 @@ public sealed class Load
         decimal? freightPriceAmount,
         string? loadCurrency,
         DateTimeOffset nowUtc,
-        bool isInitialCreate = false)
+        bool isInitialCreate = false,
+        string? draftAudience = null)
     {
         ShipperReferenceNumber = LoadSource == "ShipperLoad" ? TrimOrNull(shipperReferenceNumber) : null;
         ExternalClientName = LoadSource == "Outbound" ? TrimOrNull(externalClientName) : null;
@@ -154,11 +156,27 @@ public sealed class Load
         IsNegotiable = isNegotiable;
         FreightPriceAmount = freightPriceAmount;
         LoadCurrency = TrimOrNull(loadCurrency)?.ToUpperInvariant();
+        if (string.Equals(LoadSource, "Outbound", StringComparison.OrdinalIgnoreCase))
+        {
+            DraftAudience = "IndependentDriversOnly";
+        }
+        else if (!string.IsNullOrWhiteSpace(draftAudience))
+        {
+            DraftAudience = draftAudience.Trim();
+        }
         if (!isInitialCreate)
         {
             DraftVersion++;
         }
         UpdatedAtUtc = nowUtc;
+    }
+
+    public void SetDraftAudience(string audience)
+    {
+        if (!string.IsNullOrWhiteSpace(audience))
+        {
+            DraftAudience = audience.Trim();
+        }
     }
 
     public void SoftDeleteDraft(Guid actorUserId, string? reason, DateTimeOffset nowUtc)

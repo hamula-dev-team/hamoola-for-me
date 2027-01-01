@@ -141,17 +141,22 @@ public sealed class GovernancePoliciesAndSettingsTests
 
         var currentRes = await settingsSvc.GetCurrentAsync(CancellationToken.None);
         Assert.True(currentRes.IsSuccess);
-        Assert.True(currentRes.Value!.SettingsVersion >= 1);
+        Assert.True(currentRes.Value!.SettingsVersion >= 2);
+        Assert.True(currentRes.Value.RequirePreHoldOnInstantBookPublish);
 
         var auditRes = await settingsSvc.ListAuditLogAsync(CancellationToken.None);
         Assert.True(auditRes.IsSuccess);
-        var auditEntry = Assert.Single(auditRes.Value!);
+        Assert.True(auditRes.Value!.Count >= 2);
+        var baselineEntry = Assert.Single(auditRes.Value, e => e.SettingsVersion == 1);
         Assert.True(
-            auditEntry.NewSnapshotJson.TryGetProperty("minPickupLeadMinutes", out _)
-            || auditEntry.NewSnapshotJson.TryGetProperty("min_pickup_lead_minutes", out _));
+            baselineEntry.NewSnapshotJson.TryGetProperty("minPickupLeadMinutes", out _)
+            || baselineEntry.NewSnapshotJson.TryGetProperty("min_pickup_lead_minutes", out _));
         Assert.True(
-            auditEntry.NewSnapshotJson.TryGetProperty("sagaMaxAutoRetries", out _)
-            || auditEntry.NewSnapshotJson.TryGetProperty("saga_max_auto_retries", out _));
+            baselineEntry.NewSnapshotJson.TryGetProperty("sagaMaxAutoRetries", out _)
+            || baselineEntry.NewSnapshotJson.TryGetProperty("saga_max_auto_retries", out _));
+        var task2cEntry = Assert.Single(auditRes.Value, e => e.SettingsVersion == 2);
+        Assert.Contains("requirePreHoldOnInstantBookPublish", task2cEntry.ChangedFields);
+        Assert.True(task2cEntry.NewSnapshotJson.GetProperty("requirePreHoldOnInstantBookPublish").GetBoolean());
 
         var syncSvc = new PublicGovernanceSyncService(db);
         var syncRes = await syncSvc.GetSyncAsync(CancellationToken.None);

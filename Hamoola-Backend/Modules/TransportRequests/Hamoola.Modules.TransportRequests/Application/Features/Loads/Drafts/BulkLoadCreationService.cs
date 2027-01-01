@@ -79,6 +79,21 @@ internal sealed class BulkLoadCreationService(
                 new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
         }
 
+        if (!string.IsNullOrWhiteSpace(request.DraftAudience)
+            && request.DraftAudience.Trim() is not ("AllProviders" or "IndependentDriversOnly" or "TransportPartnersOnly"))
+        {
+            return Result<BulkCreateDraftsResultDto>.Failure(
+                new DomainError("TransportRequests.Loads.PolicyOptionNotAllowed", ErrorKind.Unprocessable));
+        }
+
+        if (loadSource == "Outbound"
+            && !string.IsNullOrWhiteSpace(request.DraftAudience)
+            && !string.Equals(request.DraftAudience.Trim(), "IndependentDriversOnly", StringComparison.Ordinal))
+        {
+            return Result<BulkCreateDraftsResultDto>.Failure(
+                new DomainError("TransportRequests.Loads.PolicyOptionNotAllowed", ErrorKind.Unprocessable));
+        }
+
         if (string.Equals(actor.AccountType, "SHIPPER_INDIVIDUAL", StringComparison.OrdinalIgnoreCase)
             || string.Equals(actor.AccountType, "Individual", StringComparison.OrdinalIgnoreCase)
             || string.Equals(actor.AccountType, GovernancePolicyEnforcement.IndividualShipper, StringComparison.OrdinalIgnoreCase))
@@ -264,7 +279,10 @@ internal sealed class BulkLoadCreationService(
                             freightPriceAmount: trip.FreightPriceAmount ?? request.FreightPriceAmount,
                             loadCurrency: request.LoadCurrency,
                             nowUtc: nowUtc,
-                            isInitialCreate: true);
+                            isInitialCreate: true,
+                            draftAudience: loadSource == "Outbound"
+                                ? "IndependentDriversOnly"
+                                : request.DraftAudience);
 
                         var effectiveTripItems = request.Trips.Count == 1
                             ? (trip.Items ?? request.Items)
