@@ -199,7 +199,8 @@ public sealed record TripExecutionDetailDto(
     string? CargoCategoryEn = null,
     decimal? EstimatedTotalWeightKg = null,
     string? TruckSpecAr = null,
-    string? TruckSpecEn = null);
+    string? TruckSpecEn = null,
+    Hamoola.BuildingBlocks.TransportRequests.DispatchDocumentsReadinessDto? DispatchDocuments = null);
 
 public sealed record AssignDriverVehicleRequest(
     Guid? DriverId,

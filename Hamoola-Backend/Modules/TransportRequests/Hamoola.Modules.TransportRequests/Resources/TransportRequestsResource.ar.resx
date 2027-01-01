@@ -228,6 +228,18 @@
   <data name="TransportRequests.Loads.CorruptedImagePayload" xml:space="preserve">
     <value>ملف الصورة تالف أو غير صالح للمعالجة الآمنة؛ يرجى إعادة حفظ الصورة أو اختيار صورة أخرى.</value>
   </data>
+  <data name="TransportRequests.Loads.PostPublishAttachmentNotAllowed" xml:space="preserve">
+    <value>بعد نشر الحمولة لا يُسمح إلا برفع أو استبدال الوثائق المطلوبة قبل الانطلاق فقط من قِبل مالك الحمولة.</value>
+  </data>
+  <data name="TransportRequests.Loads.PostPublishUseReplaceInstead" xml:space="preserve">
+    <value>لا يمكن حذف وثيقة بعد نشر الحمولة حفاظاً على سجل التدقيق. استخدم خيار «استبدال» لرفع نسخة محدّثة بأمان.</value>
+  </data>
+  <data name="TransportRequests.Loads.ReplaceRequiresSupportingDoc" xml:space="preserve">
+    <value>يدعم الاستبدال الآمن الوثائق الداعمة فقط.</value>
+  </data>
+  <data name="TransportRequests.Loads.DispatchDocumentsIncomplete" xml:space="preserve">
+    <value>لا يمكن بدء الرحلة قبل استكمال الوثائق الإلزامية قبل الانطلاق وفحصها أمنياً: {0}.</value>
+  </data>
   <data name="TransportRequests.Loads.BulkIdempotencyRequired" xml:space="preserve">
     <value>معرّف عدم التكرار مطلوب لإنشاء دفعة الحمولات المتعددة بأمان.</value>
   </data>

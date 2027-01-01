@@ -268,6 +268,19 @@ internal static class TransportRequestsEndpoints
             .Produces<ApiResponse<PublishLoadResponseDto>>(StatusCodes.Status409Conflict)
             .Produces<ApiResponse<PublishLoadResponseDto>>(StatusCodes.Status422UnprocessableEntity);
 
+        group.MapGet("/{loadId:guid}/dispatch-documents", async (
+            Guid loadId,
+            LoadAttachmentsService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.GetDispatchDocumentsAsync(loadId, ct), http, loc, shared))
+            .WithName("GetLoadDispatchDocuments")
+            .WithSummary("Returns dispatch document requirements (from immutable publish snapshot or safe legacy mode) and upload/replace eligibility.")
+            .Produces<ApiResponse<LoadDispatchDocumentsDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<LoadDispatchDocumentsDto>>(StatusCodes.Status403Forbidden);
+
         group.MapGet("/{loadId:guid}/attachments", async (
             Guid loadId,
             LoadAttachmentsService svc,
@@ -335,6 +348,64 @@ internal static class TransportRequestsEndpoints
         .WithName("UploadLoadAttachment")
         .WithSummary("Uploads a CargoPhoto or SupportingDocument with magic-byte verification, SHA-256 deduplication, and governance limits.")
         .Produces<ApiResponse<LoadAttachmentDto>>(StatusCodes.Status201Created)
+        .Produces<ApiResponse<LoadAttachmentDto>>(StatusCodes.Status409Conflict)
+        .Produces<ApiResponse<LoadAttachmentDto>>(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapPost("/{loadId:guid}/attachments/{attachmentId:guid}/replace", async (
+            Guid loadId,
+            Guid attachmentId,
+            HttpRequest httpReq,
+            LoadAttachmentsService svc,
+            HttpContext http,
+            IStringLocalizer<TransportRequestsResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+        {
+            if (!httpReq.HasFormContentType)
+            {
+                return EndpointResultMapper.ToOk(
+                    Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.AttachmentMultipartRequired", ErrorKind.Validation)),
+                    http, loc, shared);
+            }
+
+            var form = await httpReq.ReadFormAsync(ct);
+            var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
+            if (file is null || file.Length <= 0)
+            {
+                return EndpointResultMapper.ToOk(
+                    Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.AttachmentEmptyOrInvalidName", ErrorKind.Validation)),
+                    http, loc, shared);
+            }
+
+            if (file.Length > 26_214_400)
+            {
+                return EndpointResultMapper.ToOk(
+                    Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.AttachmentSizeExceeded", ErrorKind.Unprocessable)),
+                    http, loc, shared);
+            }
+
+            await using var ms = new MemoryStream((int)file.Length);
+            await file.CopyToAsync(ms, ct);
+            var customDocName = form["customDocumentTypeName"].ToString();
+            var expectedRowVersion = form["expectedLoadRowVersion"].ToString();
+
+            var res = await svc.ReplaceAsync(
+                loadId,
+                attachmentId,
+                new UploadLoadAttachmentCommand("SupportingDocument", null, customDocName, file.FileName, ms.ToArray()),
+                string.IsNullOrWhiteSpace(expectedRowVersion) ? null : expectedRowVersion,
+                ct);
+
+            return EndpointResultMapper.ToOk(res, http, loc, shared);
+        })
+        .DisableAntiforgery()
+        .WithName("ReplaceLoadAttachment")
+        .WithSummary("Safely replaces an existing SupportingDocument atomically without losing the previous file on failure; respects LegalHold and row lock.")
+        .Produces<ApiResponse<LoadAttachmentDto>>(StatusCodes.Status200OK)
+        .Produces<ApiResponse<LoadAttachmentDto>>(StatusCodes.Status403Forbidden)
         .Produces<ApiResponse<LoadAttachmentDto>>(StatusCodes.Status409Conflict)
         .Produces<ApiResponse<LoadAttachmentDto>>(StatusCodes.Status422UnprocessableEntity);
 

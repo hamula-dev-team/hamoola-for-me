@@ -248,6 +248,37 @@ public sealed record UpdateLoadAttachmentRequest(
     string? CustomDocumentTypeName = null,
     int? DisplayOrder = null);
 
+public sealed record LoadDispatchDocumentItemDto(
+    Guid DocumentTypeId,
+    string DocumentTypeCode,
+    string DocumentTypeNameAr,
+    string DocumentTypeNameEn,
+    string RequirementStage,
+    string TriggerKind,
+    string? NotesAr,
+    string? NotesEn,
+    string Status,
+    string ResponsibleParty,
+    bool VisibleToIndividualShipper,
+    Guid? AttachmentId,
+    string? OriginalFileName,
+    string? CustomDocumentTypeName,
+    string? ScanStatus,
+    bool LegalHoldActive,
+    string? QuarantinedReason,
+    bool CanUpload,
+    bool CanReplace);
+
+public sealed record LoadDispatchDocumentsDto(
+    Guid LoadId,
+    string LoadStatus,
+    string LoadRowVersion,
+    bool IsReadyForDispatch,
+    string EvaluationSource,
+    int? SnapshotCycleNumber,
+    bool CanUploadOrReplace,
+    IReadOnlyList<LoadDispatchDocumentItemDto> Items);
+
 public sealed record LoadItemDto(
     Guid LoadItemId,
     int ItemOrder,

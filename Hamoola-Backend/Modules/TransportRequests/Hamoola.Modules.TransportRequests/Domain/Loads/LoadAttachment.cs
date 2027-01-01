@@ -40,6 +40,7 @@ public sealed class LoadAttachment
     public DateTimeOffset UpdatedAtUtc { get; private set; }
     public bool IsDeleted { get; private set; }
     public DateTimeOffset? DeletedAtUtc { get; private set; }
+    public Guid? ReplacedByAttachmentId { get; private set; }
 
     public static LoadAttachment CreateUploadedClean(
         Guid attachmentId,
@@ -107,6 +108,20 @@ public sealed class LoadAttachment
     {
         IsDeleted = true;
         DeletedAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    public void MarkReplacedBy(Guid replacementAttachmentId, DateTimeOffset nowUtc)
+    {
+        ReplacedByAttachmentId = replacementAttachmentId;
+        IsDeleted = true;
+        DeletedAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    public void SetReplacedBy(Guid replacementAttachmentId, DateTimeOffset nowUtc)
+    {
+        ReplacedByAttachmentId = replacementAttachmentId;
         UpdatedAtUtc = nowUtc;
     }
 

@@ -100,6 +100,82 @@ internal sealed class LoadAttachmentsService(
         return Result<IReadOnlyList<LoadAttachmentDto>>.Success(rows.Select(ToDto).ToList());
     }
 
+    public async Task<Result<LoadDispatchDocumentsDto>> GetDispatchDocumentsAsync(Guid loadId, CancellationToken ct)
+    {
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
+        {
+            return Result<LoadDispatchDocumentsDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var load = await db.Loads.AsNoTracking().FirstOrDefaultAsync(x => x.LoadId == loadId && !x.IsDeleted, ct);
+        if (load is null)
+        {
+            return Result<LoadDispatchDocumentsDto>.Failure(
+                new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+        }
+
+        var isOwnerOrAdmin = IsOwnerOrAdmin(load);
+        var actorAccount = actor.AccountId ?? actor.ActorUserId.Value;
+        var isOwner = load.OwnerAccountId == actorAccount;
+        var isFundedWinner = !isOwnerOrAdmin
+            && activeAwardAccess is not null
+            && await activeAwardAccess.HasFundedAwardAccessAsync(loadId, actorAccount, ct);
+
+        if (!isOwnerOrAdmin && !isFundedWinner)
+        {
+            return Result<LoadDispatchDocumentsDto>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        var readiness = await DispatchDocumentsEvaluator.EvaluateAsync(db, geoReader, load, ct);
+        var canMutateStatus = isOwner && DispatchDocumentsEvaluator.CanOwnerMutateDispatchDocsInStatus(load.LoadStatus);
+
+        var items = readiness.Items.Select(item =>
+        {
+            var canUploadThis = canMutateStatus
+                && item.RequirementStage == "RequiredBeforeDispatch"
+                && item.AttachmentId is null;
+            var canReplaceThis = canMutateStatus
+                && item.RequirementStage == "RequiredBeforeDispatch"
+                && item.AttachmentId.HasValue
+                && !item.LegalHoldActive;
+
+            // Never expose raw quarantine details or blocked internal attachment IDs to non-owner/non-admin viewers.
+            var hideAttachmentDetails = !isOwnerOrAdmin && item.Status is "Quarantined" or "PendingScan";
+            return new LoadDispatchDocumentItemDto(
+                DocumentTypeId: item.DocumentTypeId,
+                DocumentTypeCode: item.DocumentTypeCode,
+                DocumentTypeNameAr: item.DocumentTypeNameAr,
+                DocumentTypeNameEn: item.DocumentTypeNameEn,
+                RequirementStage: item.RequirementStage,
+                TriggerKind: item.TriggerKind,
+                NotesAr: item.NotesAr,
+                NotesEn: item.NotesEn,
+                Status: item.Status,
+                ResponsibleParty: item.ResponsibleParty,
+                VisibleToIndividualShipper: item.VisibleToIndividualShipper,
+                AttachmentId: hideAttachmentDetails ? null : item.AttachmentId,
+                OriginalFileName: hideAttachmentDetails ? null : item.OriginalFileName,
+                CustomDocumentTypeName: hideAttachmentDetails ? null : item.CustomDocumentTypeName,
+                ScanStatus: item.ScanStatus,
+                LegalHoldActive: item.LegalHoldActive,
+                QuarantinedReason: isOwnerOrAdmin ? item.QuarantinedReason : null,
+                CanUpload: canUploadThis,
+                CanReplace: canReplaceThis);
+        }).ToList();
+
+        return Result<LoadDispatchDocumentsDto>.Success(new LoadDispatchDocumentsDto(
+            LoadId: load.LoadId,
+            LoadStatus: load.LoadStatus,
+            LoadRowVersion: load.RowVersion.ToString(),
+            IsReadyForDispatch: readiness.IsReadyForDispatch,
+            EvaluationSource: readiness.EvaluationSource,
+            SnapshotCycleNumber: readiness.SnapshotCycleNumber,
+            CanUploadOrReplace: canMutateStatus,
+            Items: items));
+    }
+
     public async Task<Result<LoadAttachmentDto>> UploadAsync(
         Guid loadId,
         UploadLoadAttachmentCommand command,
@@ -111,21 +187,23 @@ internal sealed class LoadAttachmentsService(
                 new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
         }
 
-        var load = await db.Loads.FirstOrDefaultAsync(x => x.LoadId == loadId && !x.IsDeleted, ct);
-        if (load is null)
+        var loadCheck = await db.Loads.AsNoTracking().FirstOrDefaultAsync(x => x.LoadId == loadId && !x.IsDeleted, ct);
+        if (loadCheck is null)
         {
             return Result<LoadAttachmentDto>.Failure(
                 new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
         }
 
         var actorAccount = actor.AccountId ?? actor.ActorUserId.Value;
-        if (load.OwnerAccountId != actorAccount)
+        if (loadCheck.OwnerAccountId != actorAccount)
         {
             return Result<LoadAttachmentDto>.Failure(
                 new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
         }
 
-        if (load.LoadStatus != "Draft")
+        var isDraft = loadCheck.LoadStatus == "Draft";
+        var isPostPublish = DispatchDocumentsEvaluator.CanOwnerMutateDispatchDocsInStatus(loadCheck.LoadStatus);
+        if (!isDraft && !isPostPublish)
         {
             return Result<LoadAttachmentDto>.Failure(
                 new DomainError("TransportRequests.Loads.DraftNotAvailable", ErrorKind.Conflict));
@@ -138,6 +216,23 @@ internal sealed class LoadAttachmentsService(
                 new DomainError("TransportRequests.Loads.InvalidAttachmentCategory", ErrorKind.Validation));
         }
 
+        if (!isDraft)
+        {
+            if (category != "SupportingDocument" || !command.DocumentTypeId.HasValue)
+            {
+                return Result<LoadAttachmentDto>.Failure(
+                    new DomainError("TransportRequests.Loads.PostPublishAttachmentNotAllowed", ErrorKind.Unprocessable));
+            }
+
+            var allowed = await DispatchDocumentsEvaluator.IsAllowedPostPublishDocumentTypeAsync(
+                db, geoReader, loadCheck, command.DocumentTypeId.Value, ct);
+            if (!allowed)
+            {
+                return Result<LoadAttachmentDto>.Failure(
+                    new DomainError("TransportRequests.Loads.PostPublishAttachmentNotAllowed", ErrorKind.Unprocessable));
+            }
+        }
+
         var formatRes = FileSignatureValidator.Validate(category, command.OriginalFileName, command.Content);
         if (!formatRes.IsSuccess)
         {
@@ -148,18 +243,6 @@ internal sealed class LoadAttachmentsService(
         var maxCount = category == "CargoPhoto"
             ? gov.SystemSettings.MaxCargoPhotosPerLoad
             : gov.SystemSettings.MaxSupportingDocsPerLoad;
-
-        var existingActive = await db.LoadAttachments
-            .AsNoTracking()
-            .Where(a => a.LoadId == loadId && !a.IsDeleted)
-            .ToListAsync(ct);
-
-        var sameCategory = existingActive.Where(a => a.AttachmentCategory == category).ToList();
-        if (sameCategory.Count >= maxCount)
-        {
-            return Result<LoadAttachmentDto>.Failure(
-                new DomainError("TransportRequests.Loads.MaxAttachmentsExceeded", ErrorKind.Unprocessable));
-        }
 
         var configuredMaxBytes = category == "CargoPhoto"
             ? Math.Min(HardMaxPhotoBytes, gov.SystemSettings.MaxCargoPhotoSizeMb * 1_048_576L)
@@ -188,7 +271,7 @@ internal sealed class LoadAttachmentsService(
                     new DomainError("TransportRequests.Loads.DocumentTypeNotActive", ErrorKind.Unprocessable));
             }
 
-            if (!docType.VisibleToIndividualShipper && !IsCommercialShipperEligible(actor, load.LoadSource))
+            if (!docType.VisibleToIndividualShipper && !IsCommercialShipperEligible(actor, loadCheck.LoadSource))
             {
                 return Result<LoadAttachmentDto>.Failure(
                     new DomainError("TransportRequests.Loads.DocumentTypeCommercialOnly", ErrorKind.Forbidden));
@@ -228,49 +311,393 @@ internal sealed class LoadAttachmentsService(
         }
 
         var hashHex = Convert.ToHexStringLower(SHA256.HashData(payloadBytes));
-        if (existingActive.Any(a => string.Equals(a.FileHashSha256, hashHex, StringComparison.OrdinalIgnoreCase)))
-        {
-            return Result<LoadAttachmentDto>.Failure(
-                new DomainError("TransportRequests.Loads.DuplicateAttachmentFile", ErrorKind.Conflict));
-        }
-
-        var nextOrder = sameCategory.Count > 0 ? sameCategory.Max(a => a.DisplayOrder) + 1 : 1;
         var attachmentId = Guid.CreateVersion7();
-
-        var stored = await storage.SaveAsync(loadId, attachmentId, format.FileExtension, payloadBytes, ct);
-        var nowUtc = timeProvider.GetUtcNow();
-
-        var entity = LoadAttachment.CreateUploadedClean(
-            attachmentId: attachmentId,
-            loadId: loadId,
-            uploadedByAccountId: actorAccount,
-            attachmentCategory: category,
-            documentTypeId: docTypeId,
-            customDocumentTypeName: customDocName,
-            displayOrder: nextOrder,
-            originalFileName: format.SafeFileName,
-            mimeType: format.MimeType,
-            fileExtension: format.FileExtension,
-            fileSizeBytes: stored.SizeBytes,
-            fileHashSha256: stored.Sha256Hex,
-            storageBucket: stored.Bucket,
-            storageObjectKey: stored.ObjectKey,
-            nowUtc: nowUtc);
-
-        db.LoadAttachments.Add(entity);
-        load.BumpDraftUpdated(nowUtc);
+        StoredAttachmentObject? stored = null;
+        Result<LoadAttachmentDto> result = Result<LoadAttachmentDto>.Failure(
+            new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
 
         try
         {
-            await db.SaveChangesAsync(ct);
+            await db.ExecuteInTransactionAsync(async token =>
+            {
+                await db.LockLoadRowForUpdateAsync(loadId, token);
+                var load = await db.Loads.FirstOrDefaultAsync(x => x.LoadId == loadId && !x.IsDeleted, token);
+                if (load is null)
+                {
+                    result = Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+                    return;
+                }
+
+                var stillDraft = load.LoadStatus == "Draft";
+                var stillPostPublish = DispatchDocumentsEvaluator.CanOwnerMutateDispatchDocsInStatus(load.LoadStatus);
+                if (!stillDraft && !stillPostPublish)
+                {
+                    result = Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.DraftNotAvailable", ErrorKind.Conflict));
+                    return;
+                }
+
+                var existingActive = await db.LoadAttachments
+                    .AsNoTracking()
+                    .Where(a => a.LoadId == loadId && !a.IsDeleted)
+                    .ToListAsync(token);
+
+                var sameCategory = existingActive.Where(a => a.AttachmentCategory == category).ToList();
+                if (sameCategory.Count >= maxCount)
+                {
+                    result = Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.MaxAttachmentsExceeded", ErrorKind.Unprocessable));
+                    return;
+                }
+
+                if (existingActive.Any(a => string.Equals(a.FileHashSha256, hashHex, StringComparison.OrdinalIgnoreCase)))
+                {
+                    result = Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.DuplicateAttachmentFile", ErrorKind.Conflict));
+                    return;
+                }
+
+                var nextOrder = sameCategory.Count > 0 ? sameCategory.Max(a => a.DisplayOrder) + 1 : 1;
+                stored = await storage.SaveAsync(loadId, attachmentId, format.FileExtension, payloadBytes, token);
+                var nowUtc = timeProvider.GetUtcNow();
+
+                var entity = LoadAttachment.CreateUploadedClean(
+                    attachmentId: attachmentId,
+                    loadId: loadId,
+                    uploadedByAccountId: actorAccount,
+                    attachmentCategory: category,
+                    documentTypeId: docTypeId,
+                    customDocumentTypeName: customDocName,
+                    displayOrder: nextOrder,
+                    originalFileName: format.SafeFileName,
+                    mimeType: format.MimeType,
+                    fileExtension: format.FileExtension,
+                    fileSizeBytes: stored.SizeBytes,
+                    fileHashSha256: stored.Sha256Hex,
+                    storageBucket: stored.Bucket,
+                    storageObjectKey: stored.ObjectKey,
+                    nowUtc: nowUtc);
+
+                db.LoadAttachments.Add(entity);
+                load.BumpDraftUpdated(nowUtc);
+
+                if (!stillDraft)
+                {
+                    db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+                        load.LoadId,
+                        fromStatus: load.LoadStatus,
+                        toStatus: load.LoadStatus,
+                        changedByAccountId: actorAccount,
+                        changedByActorUserId: actor.ActorUserId,
+                        actorRole: actor.ActorRole ?? string.Empty,
+                        reasonCode: "ATTACHMENT_UPLOADED_POST_PUBLISH",
+                        reasonNotes: $"Uploaded {format.SafeFileName} ({entity.AttachmentId})",
+                        occurredAtUtc: nowUtc));
+                }
+
+                await db.SaveChangesAsync(token);
+                result = Result<LoadAttachmentDto>.Success(ToDto(entity, load));
+            }, ct);
         }
         catch
         {
-            await storage.DeleteIfExistsAsync(stored.Bucket, stored.ObjectKey, CancellationToken.None);
+            if (stored is not null)
+            {
+                await storage.DeleteIfExistsAsync(stored.Bucket, stored.ObjectKey, CancellationToken.None);
+            }
             throw;
         }
 
-        return Result<LoadAttachmentDto>.Success(ToDto(entity, load));
+        if (!result.IsSuccess && stored is not null)
+        {
+            await storage.DeleteIfExistsAsync(stored.Bucket, stored.ObjectKey, CancellationToken.None);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Safely replaces an existing SupportingDocument atomically without ever losing the previous file on failure.
+    /// Respects LegalHold, owner-only permissions, EXIF stripping (fail-closed), and row-level concurrency lock (1C.1).
+    /// </summary>
+    public async Task<Result<LoadAttachmentDto>> ReplaceAsync(
+        Guid loadId,
+        Guid attachmentId,
+        UploadLoadAttachmentCommand command,
+        string? expectedLoadRowVersion,
+        CancellationToken ct)
+    {
+        if (!actor.IsAuthenticated || actor.ActorUserId is null)
+        {
+            return Result<LoadAttachmentDto>.Failure(
+                new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
+        }
+
+        var loadCheck = await db.Loads.AsNoTracking().FirstOrDefaultAsync(x => x.LoadId == loadId && !x.IsDeleted, ct);
+        if (loadCheck is null)
+        {
+            return Result<LoadAttachmentDto>.Failure(
+                new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+        }
+
+        var actorAccount = actor.AccountId ?? actor.ActorUserId.Value;
+        if (loadCheck.OwnerAccountId != actorAccount)
+        {
+            return Result<LoadAttachmentDto>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        var isDraft = loadCheck.LoadStatus == "Draft";
+        var isPostPublish = DispatchDocumentsEvaluator.CanOwnerMutateDispatchDocsInStatus(loadCheck.LoadStatus);
+        if (!isDraft && !isPostPublish)
+        {
+            return Result<LoadAttachmentDto>.Failure(
+                new DomainError("TransportRequests.Loads.DraftNotAvailable", ErrorKind.Conflict));
+        }
+
+        var targetCheck = await db.LoadAttachments.AsNoTracking().FirstOrDefaultAsync(
+            a => a.AttachmentId == attachmentId && a.LoadId == loadId && !a.IsDeleted,
+            ct);
+        if (targetCheck is null)
+        {
+            return Result<LoadAttachmentDto>.Failure(
+                new DomainError("TransportRequests.Loads.AttachmentNotFound", ErrorKind.NotFound));
+        }
+
+        if (targetCheck.LegalHoldActive)
+        {
+            return Result<LoadAttachmentDto>.Failure(
+                new DomainError("TransportRequests.Loads.AttachmentUnderLegalHold", ErrorKind.Conflict));
+        }
+
+        if (targetCheck.AttachmentCategory != "SupportingDocument" || !targetCheck.DocumentTypeId.HasValue)
+        {
+            return Result<LoadAttachmentDto>.Failure(
+                new DomainError("TransportRequests.Loads.ReplaceRequiresSupportingDoc", ErrorKind.Unprocessable));
+        }
+
+        if (!isDraft)
+        {
+            var allowed = await DispatchDocumentsEvaluator.IsAllowedPostPublishDocumentTypeAsync(
+                db, geoReader, loadCheck, targetCheck.DocumentTypeId.Value, ct);
+            if (!allowed)
+            {
+                return Result<LoadAttachmentDto>.Failure(
+                    new DomainError("TransportRequests.Loads.PostPublishAttachmentNotAllowed", ErrorKind.Unprocessable));
+            }
+        }
+
+        var formatRes = FileSignatureValidator.Validate("SupportingDocument", command.OriginalFileName, command.Content);
+        if (!formatRes.IsSuccess)
+        {
+            return Result<LoadAttachmentDto>.Failure(formatRes.Error!);
+        }
+
+        var gov = await governanceReader.GetPublishingContextAsync(ct);
+        var configuredMaxBytes = Math.Min(HardMaxDocBytes, gov.SystemSettings.MaxSupportingDocSizeMb * 1_048_576L);
+        if (command.Content.LongLength <= 0 || command.Content.LongLength > configuredMaxBytes)
+        {
+            return Result<LoadAttachmentDto>.Failure(
+                new DomainError("TransportRequests.Loads.AttachmentSizeExceeded", ErrorKind.Unprocessable));
+        }
+
+        var docType = await geoReader.GetActiveDocumentTypeAsync(targetCheck.DocumentTypeId.Value, ct);
+        if (docType is null)
+        {
+            return Result<LoadAttachmentDto>.Failure(
+                new DomainError("TransportRequests.Loads.DocumentTypeNotActive", ErrorKind.Unprocessable));
+        }
+
+        if (!docType.VisibleToIndividualShipper && !IsCommercialShipperEligible(actor, loadCheck.LoadSource))
+        {
+            return Result<LoadAttachmentDto>.Failure(
+                new DomainError("TransportRequests.Loads.DocumentTypeCommercialOnly", ErrorKind.Forbidden));
+        }
+
+        var customDocName = targetCheck.CustomDocumentTypeName;
+        if (!string.IsNullOrWhiteSpace(command.CustomDocumentTypeName))
+        {
+            customDocName = command.CustomDocumentTypeName.Trim();
+        }
+        if (docType.RequiresCustomDescription && string.IsNullOrWhiteSpace(customDocName))
+        {
+            return Result<LoadAttachmentDto>.Failure(
+                new DomainError("TransportRequests.Loads.CustomDocumentTypeNameRequired", ErrorKind.Validation));
+        }
+
+        var format = formatRes.Value!;
+        byte[] payloadBytes;
+        if (format.MimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!ImageMetadataStripper.TryStripLossless(command.Content, format.MimeType, out var strippedImage))
+            {
+                return Result<LoadAttachmentDto>.Failure(
+                    new DomainError("TransportRequests.Loads.CorruptedImagePayload", ErrorKind.Validation));
+            }
+            payloadBytes = strippedImage.ToArray();
+        }
+        else
+        {
+            payloadBytes = command.Content;
+        }
+
+        var hashHex = Convert.ToHexStringLower(SHA256.HashData(payloadBytes));
+        var newAttachmentId = Guid.CreateVersion7();
+        StoredAttachmentObject? stored = null;
+        string? oldDraftBucket = null;
+        string? oldDraftKey = null;
+        Result<LoadAttachmentDto> result = Result<LoadAttachmentDto>.Failure(
+            new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+
+        try
+        {
+            // Persist replacement bytes to disk BEFORE touching the database record.
+            stored = await storage.SaveAsync(loadId, newAttachmentId, format.FileExtension, payloadBytes, ct);
+
+            await db.ExecuteInTransactionAsync(async token =>
+            {
+                await db.LockLoadRowForUpdateAsync(loadId, token);
+                var load = await db.Loads.FirstOrDefaultAsync(x => x.LoadId == loadId && !x.IsDeleted, token);
+                if (load is null)
+                {
+                    result = Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+                    return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(expectedLoadRowVersion)
+                    && (!uint.TryParse(expectedLoadRowVersion.Trim(), out var expectedVer) || load.RowVersion != expectedVer))
+                {
+                    result = Result<LoadAttachmentDto>.Failure(
+                        new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+                    return;
+                }
+
+                var stillDraft = load.LoadStatus == "Draft";
+                var stillPostPublish = DispatchDocumentsEvaluator.CanOwnerMutateDispatchDocsInStatus(load.LoadStatus);
+                if (!stillDraft && !stillPostPublish)
+                {
+                    result = Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.DraftNotAvailable", ErrorKind.Conflict));
+                    return;
+                }
+
+                var oldAttachment = await db.LoadAttachments.FirstOrDefaultAsync(
+                    a => a.AttachmentId == attachmentId && a.LoadId == loadId && !a.IsDeleted,
+                    token);
+                if (oldAttachment is null)
+                {
+                    result = Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.AttachmentNotFound", ErrorKind.NotFound));
+                    return;
+                }
+
+                if (oldAttachment.LegalHoldActive)
+                {
+                    result = Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.AttachmentUnderLegalHold", ErrorKind.Conflict));
+                    return;
+                }
+
+                var duplicateOther = await db.LoadAttachments
+                    .AsNoTracking()
+                    .AnyAsync(a => a.LoadId == loadId
+                                && !a.IsDeleted
+                                && a.AttachmentId != oldAttachment.AttachmentId
+                                && a.FileHashSha256 == hashHex, token);
+                if (duplicateOther)
+                {
+                    result = Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.DuplicateAttachmentFile", ErrorKind.Conflict));
+                    return;
+                }
+
+                if (string.Equals(oldAttachment.FileHashSha256, hashHex, StringComparison.OrdinalIgnoreCase))
+                {
+                    result = Result<LoadAttachmentDto>.Failure(
+                        new DomainError("TransportRequests.Loads.DuplicateAttachmentFile", ErrorKind.Conflict));
+                    return;
+                }
+
+                var nowUtc = timeProvider.GetUtcNow();
+                var preservedOrder = oldAttachment.DisplayOrder;
+                var oldFileName = oldAttachment.OriginalFileName;
+                var preserveOldDiskFile = !stillDraft || oldAttachment.ScanStatus == "Quarantined";
+                if (!preserveOldDiskFile)
+                {
+                    oldDraftBucket = oldAttachment.StorageBucket;
+                    oldDraftKey = oldAttachment.StorageObjectKey;
+                }
+
+                // 1) Soft-delete previous record first inside this transaction so unique active indexes stay satisfied
+                //    without referencing newAttachmentId before it is inserted (fk_load_attachments_replaced_by).
+                oldAttachment.MarkSoftDeleted(nowUtc);
+                await db.SaveChangesAsync(token);
+
+                var newEntity = LoadAttachment.CreateUploadedClean(
+                    attachmentId: newAttachmentId,
+                    loadId: loadId,
+                    uploadedByAccountId: actorAccount,
+                    attachmentCategory: "SupportingDocument",
+                    documentTypeId: oldAttachment.DocumentTypeId,
+                    customDocumentTypeName: docType.RequiresCustomDescription ? customDocName : null,
+                    displayOrder: preservedOrder,
+                    originalFileName: format.SafeFileName,
+                    mimeType: format.MimeType,
+                    fileExtension: format.FileExtension,
+                    fileSizeBytes: stored.SizeBytes,
+                    fileHashSha256: stored.Sha256Hex,
+                    storageBucket: stored.Bucket,
+                    storageObjectKey: stored.ObjectKey,
+                    nowUtc: nowUtc);
+
+                db.LoadAttachments.Add(newEntity);
+                await db.SaveChangesAsync(token);
+
+                // 2) Link audit trail reference now that newAttachmentId exists in load_attachments.
+                oldAttachment.SetReplacedBy(newAttachmentId, nowUtc);
+                load.BumpDraftUpdated(nowUtc);
+
+                if (!stillDraft)
+                {
+                    db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+                        load.LoadId,
+                        fromStatus: load.LoadStatus,
+                        toStatus: load.LoadStatus,
+                        changedByAccountId: actorAccount,
+                        changedByActorUserId: actor.ActorUserId,
+                        actorRole: actor.ActorRole ?? string.Empty,
+                        reasonCode: "ATTACHMENT_REPLACED",
+                        reasonNotes: $"Replaced {oldFileName} ({oldAttachment.AttachmentId}) -> {format.SafeFileName} ({newAttachmentId})",
+                        occurredAtUtc: nowUtc));
+                }
+
+                await db.SaveChangesAsync(token);
+                result = Result<LoadAttachmentDto>.Success(ToDto(newEntity, load));
+            }, ct);
+        }
+        catch
+        {
+            if (stored is not null)
+            {
+                await storage.DeleteIfExistsAsync(stored.Bucket, stored.ObjectKey, CancellationToken.None);
+            }
+            throw;
+        }
+
+        if (!result.IsSuccess && stored is not null)
+        {
+            await storage.DeleteIfExistsAsync(stored.Bucket, stored.ObjectKey, CancellationToken.None);
+            return result;
+        }
+
+        if (oldDraftBucket is not null && oldDraftKey is not null)
+        {
+            await storage.DeleteIfExistsAsync(oldDraftBucket, oldDraftKey, CancellationToken.None);
+        }
+
+        return result;
     }
 
     public async Task<Result<LoadAttachmentDto>> UpdateMetadataAsync(
@@ -368,7 +795,7 @@ internal sealed class LoadAttachmentsService(
         if (load.LoadStatus != "Draft")
         {
             return Result<AttachmentDeletionResultDto>.Failure(
-                new DomainError("TransportRequests.Loads.DraftNotAvailable", ErrorKind.Conflict));
+                new DomainError("TransportRequests.Loads.PostPublishUseReplaceInstead", ErrorKind.Conflict));
         }
 
         var attachment = await db.LoadAttachments.FirstOrDefaultAsync(

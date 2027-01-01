@@ -135,6 +135,9 @@
   <data name="Administration.CargoCatalogs.InvalidRule" xml:space="preserve">
     <value>بيانات قاعدة إلزامية الوثيقة غير مكتملة أو غير صالحة.</value>
   </data>
+  <data name="Administration.CargoCatalogs.RuleArchived" xml:space="preserve">
+    <value>لا يمكن تعديل أو تفعيل قاعدة مؤرشفة. يمكنك إنشاء قاعدة جديدة عند الحاجة.</value>
+  </data>
   <data name="Administration.Vehicles.InvalidImageUrl" xml:space="preserve">
     <value>رابط صورة المركبة يجب أن يكون رابط HTTP/HTTPS صحيحاً أو مسار ملف محلياً.</value>
   </data>

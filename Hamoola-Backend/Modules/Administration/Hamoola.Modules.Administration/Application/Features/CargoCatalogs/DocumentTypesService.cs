@@ -22,14 +22,53 @@ internal sealed class DocumentTypesService(
             return Result<IReadOnlyList<DocumentTypeDto>>.Failure(accessErr);
         }
 
-        var items = await db.DocumentTypes
+        var activeCounts = await db.DocumentRequirementRules
+            .AsNoTracking()
+            .Where(r => r.IsActive && !r.IsArchived)
+            .GroupBy(r => r.DocumentTypeId)
+            .Select(g => new { DocumentTypeId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.DocumentTypeId, x => x.Count, ct);
+
+        var rows = await db.DocumentTypes
             .AsNoTracking()
             .OrderBy(d => d.SortOrder)
             .ThenBy(d => d.NameAr)
-            .Select(d => ToDto(d))
             .ToListAsync(ct);
 
+        var items = rows
+            .Select(d => ToDto(d, activeCounts.TryGetValue(d.DocumentTypeId, out var c) ? c : 0))
+            .ToList();
+
         return Result<IReadOnlyList<DocumentTypeDto>>.Success(items);
+    }
+
+    public async Task<Result<DocumentTypeRuleImpactDto>> GetRuleImpactAsync(Guid id, CancellationToken ct)
+    {
+        if (accessGuard.EnsureAuthorized() is { } accessErr)
+        {
+            return Result<DocumentTypeRuleImpactDto>.Failure(accessErr);
+        }
+
+        var exists = await db.DocumentTypes.AsNoTracking().AnyAsync(d => d.DocumentTypeId == id, ct);
+        if (!exists)
+        {
+            return Result<DocumentTypeRuleImpactDto>.Failure(
+                new DomainError("Administration.CargoCatalogs.DocumentNotFound", ErrorKind.NotFound));
+        }
+
+        var rules = await db.DocumentRequirementRules
+            .AsNoTracking()
+            .Where(r => r.DocumentTypeId == id && r.IsActive && !r.IsArchived)
+            .OrderBy(r => r.SortOrder)
+            .Select(r => new DocumentTypeRuleImpactItemDto(
+                r.RuleId,
+                r.TriggerKind,
+                r.TriggerRefId,
+                r.RequirementStage))
+            .ToListAsync(ct);
+
+        return Result<DocumentTypeRuleImpactDto>.Success(
+            new DocumentTypeRuleImpactDto(id, rules.Count, rules));
     }
 
     public async Task<Result<DocumentTypeDto>> CreateAsync(
@@ -198,6 +237,7 @@ internal sealed class DocumentTypesService(
             return Result<bool>.Failure(versionErr);
         }
 
+        var previous = new { entity.Code, entity.IsActive };
         var nowUtc = timeProvider.GetUtcNow();
         entity.SetActive(request.IsActive, nowUtc);
         await mutationSupport.BumpVersionAndAuditAsync(
@@ -206,7 +246,7 @@ internal sealed class DocumentTypesService(
             entity.DocumentTypeId,
             request.IsActive ? "DOCUMENT_TYPE_ACTIVATED" : "DOCUMENT_TYPE_DEACTIVATED",
             $"{(request.IsActive ? "Activated" : "Deactivated")} document type {entity.Code}",
-            null,
+            previous,
             new { entity.Code, entity.IsActive },
             nowUtc,
             ct);
@@ -248,7 +288,7 @@ internal sealed class DocumentTypesService(
         return Result<bool>.Success(true);
     }
 
-    internal static DocumentTypeDto ToDto(DocumentType d) => new(
+    internal static DocumentTypeDto ToDto(DocumentType d, int activeRulesCount = 0) => new(
         d.DocumentTypeId,
         d.Code,
         d.NameAr,
@@ -257,5 +297,6 @@ internal sealed class DocumentTypesService(
         d.VisibleToIndividualShipper,
         d.SortOrder,
         d.IsActive,
-        d.RowVersion.ToString());
+        d.RowVersion.ToString(),
+        activeRulesCount);
 }

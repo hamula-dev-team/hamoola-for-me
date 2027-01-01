@@ -362,10 +362,55 @@ internal sealed class TripExecutionService(
         var prevStatus = assignment.ExecutionStatus;
         var nowUtc = timeProvider.GetUtcNow();
 
+        // 1C.1 Server-side dispatch documents gate BEFORE transitioning to InTransit.
+        // Never trust client RouteDocumentsReady checkbox alone.
+        if (target == "InTransit" && prevStatus == "LoadingStarted")
+        {
+            var docsRes = await transportGateway.VerifyDispatchDocumentsReadinessAsync(assignment.LoadId, ct);
+            if (!docsRes.IsSuccess)
+            {
+                return Result<TripExecutionDetailDto>.Failure(docsRes.Error!);
+            }
+
+            if (!docsRes.Value!.IsReadyForDispatch)
+            {
+                var missingNames = string.Join("، ", docsRes.Value.MissingMandatoryBeforeDispatch.Select(m => m.DocumentTypeNameAr));
+                return Result<TripExecutionDetailDto>.Failure(
+                    new DomainError("Execution.Dispatch.RequiredDocumentsMissing", ErrorKind.Unprocessable, null, missingNames));
+            }
+        }
+
         var advRes = assignment.AdvanceMilestone(target, nowUtc);
         if (!advRes.IsSuccess)
         {
             return Result<TripExecutionDetailDto>.Failure(advRes.Error!);
+        }
+
+        // For InTransit, transition TransportRequests.loads FIRST under its row lock so concurrent
+        // document delete/replace cannot race past the dispatch readiness gate (1C.1).
+        AdminLoadStatusSyncResult? lockedLoadSync = null;
+        if (target == "InTransit")
+        {
+            var syncRes = await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
+                assignment.LoadId,
+                "InTransit",
+                null,
+                actor.ActorUserId,
+                "PartnerDispatcher",
+                "EXECUTION_IN_TRANSIT",
+                "Carrier confirmed cargo loaded and departed pickup.",
+                EnforceDispatchDocumentsReady: true), ct);
+
+            if (!syncRes.IsSuccess)
+            {
+                if (syncRes.Error?.Code == "TransportRequests.Loads.DispatchDocumentsIncomplete")
+                {
+                    return Result<TripExecutionDetailDto>.Failure(
+                        new DomainError("Execution.Dispatch.RequiredDocumentsMissing", ErrorKind.Unprocessable, null, syncRes.Error.Args));
+                }
+                return Result<TripExecutionDetailDto>.Failure(syncRes.Error!);
+            }
+            lockedLoadSync = syncRes.Value;
         }
 
         db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
@@ -405,37 +450,25 @@ internal sealed class TripExecutionService(
             }
         }
 
-        // Queue reliable outbox sync to TransportRequests when cargo departs pickup (InTransit).
-        if (target == "InTransit")
+        try
         {
-            db.OutboxMessages.Add(ExecutionOutboxMessage.CreatePending(
-                ExecutionOutboxDispatcher.LoadStatusSyncEventType,
-                "LoadAssignment",
-                assignment.AssignmentId,
-                JsonSerializer.Serialize(new ExecutionLoadStatusSyncPayload(
-                    assignment.LoadId,
-                    "InTransit",
-                    actor.ActorUserId,
-                    "PartnerDispatcher",
-                    "EXECUTION_IN_TRANSIT",
-                    "Carrier confirmed cargo loaded and departed pickup.")),
-                nowUtc,
-                idempotencyKey: $"exec-intransit:{assignment.AssignmentId:N}"));
+            await db.SaveChangesAsync(ct);
         }
-
-        await db.SaveChangesAsync(ct);
-
-        // Best-effort immediate status sync so Shipper/Admin dashboards reflect InTransit instantly.
-        if (target == "InTransit")
+        catch
         {
-            await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
-                assignment.LoadId,
-                "InTransit",
-                null,
-                actor.ActorUserId,
-                "PartnerDispatcher",
-                "EXECUTION_IN_TRANSIT",
-                "Carrier confirmed cargo loaded and departed pickup."), ct);
+            // Compensate TransportRequests load status back if Execution commit fails after row-locked sync.
+            if (lockedLoadSync is not null && lockedLoadSync.PreviousStatus != lockedLoadSync.CurrentStatus)
+            {
+                await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
+                    assignment.LoadId,
+                    lockedLoadSync.PreviousStatus,
+                    null,
+                    actor.ActorUserId,
+                    "System",
+                    "EXECUTION_IN_TRANSIT_ROLLBACK",
+                    "Rolled back load status because Execution milestone save failed."), CancellationToken.None);
+            }
+            throw;
         }
 
         var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, ct);
@@ -1948,6 +1981,9 @@ internal sealed class TripExecutionService(
             && IsOwner(assignment.OwnerAccountId)
             && nowUtc <= assignment.CompletedAtUtc.Value.AddDays(TripRating.RatingWindowDays);
 
+        var dispatchDocsRes = await transportGateway.VerifyDispatchDocumentsReadinessAsync(assignment.LoadId, ct);
+        var dispatchDocs = dispatchDocsRes.IsSuccess ? dispatchDocsRes.Value : null;
+
         return new TripExecutionDetailDto(
             assignment.AssignmentId,
             assignment.LoadId,
@@ -2009,7 +2045,8 @@ internal sealed class TripExecutionService(
             awardCtx?.CargoCategoryEn,
             awardCtx?.EstimatedTotalWeightKg,
             awardCtx?.TruckSpecAr,
-            awardCtx?.TruckSpecEn);
+            awardCtx?.TruckSpecEn,
+            dispatchDocs);
     }
 
     private static (string PortalScope, string ActionRoute) ResolveOwnerNotificationTarget(

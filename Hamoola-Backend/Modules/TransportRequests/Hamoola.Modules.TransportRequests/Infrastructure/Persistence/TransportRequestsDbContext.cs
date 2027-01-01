@@ -20,6 +20,7 @@ internal sealed class TransportRequestsDbContext(
     public DbSet<LoadItem> LoadItems => Set<LoadItem>();
     public DbSet<LoadHandlingRequirement> LoadHandlingRequirements => Set<LoadHandlingRequirement>();
     public DbSet<LoadAttachment> LoadAttachments => Set<LoadAttachment>();
+    public DbSet<LoadDocumentRequirementSnapshot> LoadDocumentRequirementSnapshots => Set<LoadDocumentRequirementSnapshot>();
     public DbSet<LoadStatusHistory> LoadStatusHistory => Set<LoadStatusHistory>();
     public DbSet<ShipperSavedLocation> ShipperSavedLocations => Set<ShipperSavedLocation>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
@@ -29,6 +30,13 @@ internal sealed class TransportRequestsDbContext(
 
     public async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default)
     {
+        // Reuse ambient transaction if caller already opened one (e.g., nested gateway call or rollback-isolated tests).
+        if (Database.CurrentTransaction is not null)
+        {
+            await action(cancellationToken);
+            return;
+        }
+
         var strategy = Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {
@@ -46,6 +54,11 @@ internal sealed class TransportRequestsDbContext(
             }
         });
     }
+
+    public Task LockLoadRowForUpdateAsync(Guid loadId, CancellationToken cancellationToken = default) =>
+        Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM transport_requests.loads WHERE load_id = {loadId} FOR UPDATE",
+            cancellationToken);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

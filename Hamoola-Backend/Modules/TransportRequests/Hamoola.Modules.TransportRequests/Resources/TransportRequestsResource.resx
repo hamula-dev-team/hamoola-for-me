@@ -228,6 +228,18 @@
   <data name="TransportRequests.Loads.CorruptedImagePayload" xml:space="preserve">
     <value>The image file is corrupted or cannot be safely sanitized. Please re-save or choose another image.</value>
   </data>
+  <data name="TransportRequests.Loads.PostPublishAttachmentNotAllowed" xml:space="preserve">
+    <value>After publishing, only mandatory pre-dispatch documents may be uploaded or replaced by the load owner.</value>
+  </data>
+  <data name="TransportRequests.Loads.PostPublishUseReplaceInstead" xml:space="preserve">
+    <value>Documents cannot be deleted after publishing to preserve the audit trail. Use Replace to upload an updated file safely.</value>
+  </data>
+  <data name="TransportRequests.Loads.ReplaceRequiresSupportingDoc" xml:space="preserve">
+    <value>Safe replacement is supported for supporting documents only.</value>
+  </data>
+  <data name="TransportRequests.Loads.DispatchDocumentsIncomplete" xml:space="preserve">
+    <value>The trip cannot start until mandatory pre-dispatch documents are uploaded and security-verified: {0}.</value>
+  </data>
   <data name="TransportRequests.Loads.BulkIdempotencyRequired" xml:space="preserve">
     <value>An idempotency key is required to safely create a bulk load batch.</value>
   </data>

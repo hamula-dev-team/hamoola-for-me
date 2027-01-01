@@ -14,6 +14,7 @@ internal interface ITransportRequestsDbContext
     DbSet<LoadItem> LoadItems { get; }
     DbSet<LoadHandlingRequirement> LoadHandlingRequirements { get; }
     DbSet<LoadAttachment> LoadAttachments { get; }
+    DbSet<LoadDocumentRequirementSnapshot> LoadDocumentRequirementSnapshots { get; }
     DbSet<LoadStatusHistory> LoadStatusHistory { get; }
     DbSet<ShipperSavedLocation> ShipperSavedLocations { get; }
     DbSet<OutboxMessage> OutboxMessages { get; }
@@ -25,4 +26,7 @@ internal interface ITransportRequestsDbContext
 
     async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default) =>
         await action(cancellationToken);
+
+    Task LockLoadRowForUpdateAsync(Guid loadId, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
 }

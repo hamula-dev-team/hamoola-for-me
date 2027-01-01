@@ -42,6 +42,9 @@
   <data name="Execution.Milestone.ExceptionCodeRequired" xml:space="preserve">
     <value>يرجى اختيار نوع الطارئ التشغيلي قبل إرسال البلاغ.</value>
   </data>
+  <data name="Execution.Dispatch.RequiredDocumentsMissing" xml:space="preserve">
+    <value>لا يمكن بدء الرحلة لوجود وثائق إلزامية ناقصة أو غير معتمدة أمنياً قبل الانطلاق: {0}. يجب على مالك الحمولة رفع الوثائق المطلوبة أو استبدالها ثم إعادة المحاولة.</value>
+  </data>
   <data name="Execution.Delivery.NotAtDropoff" xml:space="preserve">
     <value>لا تتاح إجراءات إثبات التسليم ورمز التأكيد إلا بعد وصول الشاحنة إلى موقع التفريغ.</value>
   </data>

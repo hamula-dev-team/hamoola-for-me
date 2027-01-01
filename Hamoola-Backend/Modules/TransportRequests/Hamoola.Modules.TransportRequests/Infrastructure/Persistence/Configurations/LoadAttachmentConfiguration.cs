@@ -43,6 +43,7 @@ internal sealed class LoadAttachmentConfiguration : IEntityTypeConfiguration<Loa
         builder.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc").IsRequired();
         builder.Property(x => x.IsDeleted).HasColumnName("is_deleted").IsRequired();
         builder.Property(x => x.DeletedAtUtc).HasColumnName("deleted_at_utc");
+        builder.Property(x => x.ReplacedByAttachmentId).HasColumnName("replaced_by_attachment_id");
 
         builder.HasOne<Load>()
             .WithMany()

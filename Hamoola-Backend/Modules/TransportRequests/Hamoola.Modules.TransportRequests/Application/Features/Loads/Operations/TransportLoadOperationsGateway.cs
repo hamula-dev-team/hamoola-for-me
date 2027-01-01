@@ -1,6 +1,7 @@
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.TransportRequests;
 using Hamoola.Modules.TransportRequests.Application.Abstractions;
+using Hamoola.Modules.TransportRequests.Application.Features.Loads.Attachments;
 using Hamoola.Modules.TransportRequests.Domain.Loads;
 using Microsoft.EntityFrameworkCore;
 
@@ -165,29 +166,27 @@ internal sealed class TransportLoadOperationsGateway(
         return projected.FirstOrDefault();
     }
 
+    public async Task<Result<DispatchDocumentsReadinessDto>> VerifyDispatchDocumentsReadinessAsync(
+        Guid loadId,
+        CancellationToken ct = default)
+    {
+        var load = await db.Loads
+            .AsNoTracking()
+            .FirstOrDefaultAsync(l => l.LoadId == loadId && !l.IsDeleted, ct);
+        if (load is null)
+        {
+            return Result<DispatchDocumentsReadinessDto>.Failure(
+                new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+        }
+
+        var readiness = await DispatchDocumentsEvaluator.EvaluateAsync(db, geoReader, load, ct);
+        return Result<DispatchDocumentsReadinessDto>.Success(readiness);
+    }
+
     public async Task<Result<AdminLoadStatusSyncResult>> SyncLoadStatusAsync(
         AdminLoadStatusSyncCommand command,
         CancellationToken ct = default)
     {
-        var load = await db.Loads.FirstOrDefaultAsync(l => l.LoadId == command.LoadId && !l.IsDeleted, ct);
-        if (load is null)
-        {
-            return Result<AdminLoadStatusSyncResult>.Failure(
-                new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
-        }
-
-        if (load.LoadStatus == "Draft")
-        {
-            return Result<AdminLoadStatusSyncResult>.Failure(
-                new DomainError("TransportRequests.Loads.DraftCannotBeModerated", ErrorKind.Conflict));
-        }
-
-        if (command.ExpectedDraftVersion.HasValue && load.DraftVersion != command.ExpectedDraftVersion.Value)
-        {
-            return Result<AdminLoadStatusSyncResult>.Failure(
-                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
-        }
-
         var target = command.TargetLoadStatus.Trim();
         if (target is not ("Published" or "Suspended" or "Draft" or "Cancelled" or "EscrowFunded" or "InTransit" or "Disputed" or "Completed"))
         {
@@ -195,43 +194,95 @@ internal sealed class TransportLoadOperationsGateway(
                 new DomainError("TransportRequests.Loads.InvalidOperationalStatus", ErrorKind.Validation));
         }
 
-        var previousStatus = load.LoadStatus;
-        var nowUtc = timeProvider.GetUtcNow();
+        Result<AdminLoadStatusSyncResult> outcome = Result<AdminLoadStatusSyncResult>.Failure(
+            new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
 
-        if (previousStatus != target)
+        await db.ExecuteInTransactionAsync(async token =>
         {
-            load.SetOperationalStatus(target, nowUtc);
-        }
+            if (command.EnforceDispatchDocumentsReady && target == "InTransit")
+            {
+                await db.LockLoadRowForUpdateAsync(command.LoadId, token);
+            }
 
-        if (previousStatus != target || command.AllowSameStatusHistoryEntry)
-        {
-            db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+            var load = await db.Loads.FirstOrDefaultAsync(l => l.LoadId == command.LoadId && !l.IsDeleted, token);
+            if (load is null)
+            {
+                outcome = Result<AdminLoadStatusSyncResult>.Failure(
+                    new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+                return;
+            }
+
+            if (load.LoadStatus == "Draft")
+            {
+                outcome = Result<AdminLoadStatusSyncResult>.Failure(
+                    new DomainError("TransportRequests.Loads.DraftCannotBeModerated", ErrorKind.Conflict));
+                return;
+            }
+
+            if (command.ExpectedDraftVersion.HasValue && load.DraftVersion != command.ExpectedDraftVersion.Value)
+            {
+                outcome = Result<AdminLoadStatusSyncResult>.Failure(
+                    new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+                return;
+            }
+
+            if (command.EnforceDispatchDocumentsReady && target == "InTransit" && load.LoadStatus != "InTransit")
+            {
+                var readiness = await DispatchDocumentsEvaluator.EvaluateAsync(db, geoReader, load, token);
+                if (!readiness.IsReadyForDispatch)
+                {
+                    var missingLabels = string.Join("، ", readiness.MissingMandatoryBeforeDispatch.Select(m => m.DocumentTypeNameAr));
+                    outcome = Result<AdminLoadStatusSyncResult>.Failure(
+                        new DomainError(
+                            "TransportRequests.Loads.DispatchDocumentsIncomplete",
+                            ErrorKind.Unprocessable,
+                            null,
+                            missingLabels));
+                    return;
+                }
+            }
+
+            var previousStatus = load.LoadStatus;
+            var nowUtc = timeProvider.GetUtcNow();
+
+            if (previousStatus != target)
+            {
+                load.SetOperationalStatus(target, nowUtc);
+            }
+
+            if (previousStatus != target || command.AllowSameStatusHistoryEntry)
+            {
+                db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+                    load.LoadId,
+                    fromStatus: previousStatus,
+                    toStatus: target,
+                    changedByAccountId: null,
+                    changedByActorUserId: command.ActorUserId,
+                    actorRole: command.ActorRole,
+                    reasonCode: command.ReasonCode,
+                    reasonNotes: command.ReasonNotes,
+                    occurredAtUtc: nowUtc));
+            }
+
+            try
+            {
+                await db.SaveChangesAsync(token);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                outcome = Result<AdminLoadStatusSyncResult>.Failure(
+                    new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+                return;
+            }
+
+            outcome = Result<AdminLoadStatusSyncResult>.Success(new AdminLoadStatusSyncResult(
                 load.LoadId,
-                fromStatus: previousStatus,
-                toStatus: target,
-                changedByAccountId: null,
-                changedByActorUserId: command.ActorUserId,
-                actorRole: command.ActorRole,
-                reasonCode: command.ReasonCode,
-                reasonNotes: command.ReasonNotes,
-                occurredAtUtc: nowUtc));
-        }
+                previousStatus,
+                load.LoadStatus,
+                load.DraftVersion));
+        }, ct);
 
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return Result<AdminLoadStatusSyncResult>.Failure(
-                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
-        }
-
-        return Result<AdminLoadStatusSyncResult>.Success(new AdminLoadStatusSyncResult(
-            load.LoadId,
-            previousStatus,
-            load.LoadStatus,
-            load.DraftVersion));
+        return outcome;
     }
 
     public async Task<Result> QuarantineAttachmentAsync(

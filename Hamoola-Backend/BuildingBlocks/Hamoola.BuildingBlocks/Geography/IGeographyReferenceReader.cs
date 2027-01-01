@@ -144,7 +144,11 @@ public sealed record CatalogDocumentRequirementRuleSummary(
     string TriggerKind,
     Guid? TriggerRefId,
     string RequirementStage,
-    bool VisibleToIndividualShipper = true);
+    bool VisibleToIndividualShipper = true,
+    string? DocumentTypeNameAr = null,
+    string? DocumentTypeNameEn = null,
+    string? NotesAr = null,
+    string? NotesEn = null);
 
 public sealed record CatalogHandlingRequirementSummary(
     Guid RequirementId,

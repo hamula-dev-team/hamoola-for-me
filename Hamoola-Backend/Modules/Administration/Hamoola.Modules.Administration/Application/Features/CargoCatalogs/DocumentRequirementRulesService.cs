@@ -1,3 +1,4 @@
+using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Administration.Application.Abstractions;
 using Hamoola.Modules.Administration.Application.Features.CargoCatalogs.Contracts;
@@ -13,6 +14,7 @@ internal sealed class DocumentRequirementRulesService(
     IAdministrationDbContext db,
     GeographyAccessGuard accessGuard,
     CatalogMutationSupport mutationSupport,
+    ICurrentActorContext actorContext,
     TimeProvider timeProvider)
 {
     public async Task<Result<IReadOnlyList<DocumentRequirementRuleDto>>> ListAsync(CancellationToken ct)
@@ -138,6 +140,12 @@ internal sealed class DocumentRequirementRulesService(
                 new DomainError("Administration.CargoCatalogs.DocumentNotFound", ErrorKind.NotFound));
         }
 
+        if (entity.IsArchived)
+        {
+            return Result<DocumentRequirementRuleDto>.Failure(
+                new DomainError("Administration.CargoCatalogs.RuleArchived", ErrorKind.Conflict));
+        }
+
         if (mutationSupport.ApplyExpectedRowVersion(entity, request.RowVersion) is { } versionErr)
         {
             return Result<DocumentRequirementRuleDto>.Failure(versionErr);
@@ -148,6 +156,7 @@ internal sealed class DocumentRequirementRulesService(
             return Result<DocumentRequirementRuleDto>.Failure(valErr);
         }
 
+        var previous = SnapshotRule(entity);
         var nowUtc = timeProvider.GetUtcNow();
         entity.Update(
             request.DocumentTypeId,
@@ -165,8 +174,8 @@ internal sealed class DocumentRequirementRulesService(
             entity.RuleId,
             "DOCUMENT_REQUIREMENT_RULE_UPDATED",
             $"Updated rule {entity.TriggerKind} -> {entity.RequirementStage}",
-            null,
-            new { entity.DocumentTypeId, entity.TriggerKind, entity.TriggerRefId, entity.RequirementStage },
+            previous,
+            SnapshotRule(entity),
             nowUtc,
             ct);
 
@@ -202,6 +211,12 @@ internal sealed class DocumentRequirementRulesService(
                 new DomainError("Administration.CargoCatalogs.DocumentNotFound", ErrorKind.NotFound));
         }
 
+        if (entity.IsArchived)
+        {
+            return Result<bool>.Failure(
+                new DomainError("Administration.CargoCatalogs.RuleArchived", ErrorKind.Conflict));
+        }
+
         if (mutationSupport.ApplyExpectedRowVersion(entity, request.RowVersion) is { } versionErr)
         {
             return Result<bool>.Failure(versionErr);
@@ -211,6 +226,7 @@ internal sealed class DocumentRequirementRulesService(
         {
             var duplicate = await db.DocumentRequirementRules.AsNoTracking().AnyAsync(
                 r => r.IsActive
+                  && !r.IsArchived
                   && r.RuleId != ruleId
                   && r.DocumentTypeId == entity.DocumentTypeId
                   && r.TriggerKind == entity.TriggerKind
@@ -223,6 +239,7 @@ internal sealed class DocumentRequirementRulesService(
             }
         }
 
+        var previous = SnapshotRule(entity);
         var nowUtc = timeProvider.GetUtcNow();
         entity.SetActive(request.IsActive, nowUtc);
         await mutationSupport.BumpVersionAndAuditAsync(
@@ -231,8 +248,8 @@ internal sealed class DocumentRequirementRulesService(
             entity.RuleId,
             request.IsActive ? "DOCUMENT_REQUIREMENT_RULE_ACTIVATED" : "DOCUMENT_REQUIREMENT_RULE_DEACTIVATED",
             $"Set rule active={request.IsActive}",
-            null,
-            new { entity.IsActive },
+            previous,
+            SnapshotRule(entity),
             nowUtc,
             ct);
 
@@ -240,7 +257,14 @@ internal sealed class DocumentRequirementRulesService(
         return Result<bool>.Success(true);
     }
 
-    public async Task<Result<bool>> DeleteAsync(Guid ruleId, CancellationToken ct)
+    /// <summary>Archives a rule instead of physically deleting it, preserving full oldValues in AdminAuditLog (1C.1).</summary>
+    public Task<Result<bool>> DeleteAsync(Guid ruleId, CancellationToken ct)
+        => ArchiveAsync(ruleId, new ArchiveDocumentRequirementRuleRequest(), ct);
+
+    public async Task<Result<bool>> ArchiveAsync(
+        Guid ruleId,
+        ArchiveDocumentRequirementRuleRequest? request,
+        CancellationToken ct)
     {
         if (accessGuard.EnsureAuthorized() is { } accessErr)
         {
@@ -254,22 +278,59 @@ internal sealed class DocumentRequirementRulesService(
                 new DomainError("Administration.CargoCatalogs.DocumentNotFound", ErrorKind.NotFound));
         }
 
+        if (entity.IsArchived)
+        {
+            return Result<bool>.Success(true);
+        }
+
+        if (mutationSupport.ApplyExpectedRowVersion(entity, request?.RowVersion) is { } versionErr)
+        {
+            return Result<bool>.Failure(versionErr);
+        }
+
+        var previous = SnapshotRule(entity);
         var nowUtc = timeProvider.GetUtcNow();
-        db.DocumentRequirementRules.Remove(entity);
+        var reason = string.IsNullOrWhiteSpace(request?.Reason) ? null : request.Reason.Trim();
+        entity.Archive(actorContext.ActorUserId ?? Guid.Empty, reason, nowUtc);
+
         await mutationSupport.BumpVersionAndAuditAsync(
             CargoCatalogSupport.DocumentsKey,
             nameof(DocumentRequirementRule),
             entity.RuleId,
-            "DOCUMENT_REQUIREMENT_RULE_DELETED",
-            $"Deleted rule {entity.TriggerKind}",
-            null,
-            null,
+            "DOCUMENT_REQUIREMENT_RULE_ARCHIVED",
+            $"Archived rule {entity.TriggerKind} -> {entity.RequirementStage}",
+            previous,
+            SnapshotRule(entity),
             nowUtc,
-            ct);
+            ct,
+            reason: reason);
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result<bool>.Failure(CatalogMutationSupport.ConcurrencyConflict());
+        }
+
         return Result<bool>.Success(true);
     }
+
+    private static object SnapshotRule(DocumentRequirementRule r) => new
+    {
+        r.DocumentTypeId,
+        r.TriggerKind,
+        r.TriggerRefId,
+        r.RequirementStage,
+        r.NotesAr,
+        r.NotesEn,
+        r.SortOrder,
+        r.IsActive,
+        r.IsArchived,
+        r.ArchivedAtUtc,
+        r.ArchiveReason,
+    };
 
     private async Task<DomainError?> ValidateRequestAsync(
         DocumentRequirementRuleUpsertRequest request,
@@ -317,6 +378,7 @@ internal sealed class DocumentRequirementRulesService(
         var normalizedRef = needsRef ? request.TriggerRefId : null;
         var duplicate = await db.DocumentRequirementRules.AsNoTracking().AnyAsync(
             r => r.IsActive
+              && !r.IsArchived
               && (!excludingRuleId.HasValue || r.RuleId != excludingRuleId.Value)
               && r.DocumentTypeId == request.DocumentTypeId
               && r.TriggerKind == triggerKind
@@ -349,5 +411,8 @@ internal sealed class DocumentRequirementRulesService(
             r.NotesEn,
             r.SortOrder,
             r.IsActive,
-            r.RowVersion.ToString());
+            r.RowVersion.ToString(),
+            r.IsArchived,
+            r.ArchivedAtUtc,
+            r.ArchiveReason);
 }

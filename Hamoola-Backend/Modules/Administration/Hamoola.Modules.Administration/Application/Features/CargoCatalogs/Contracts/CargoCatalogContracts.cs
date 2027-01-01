@@ -269,7 +269,19 @@ public sealed record DocumentTypeDto(
     bool VisibleToIndividualShipper,
     int SortOrder,
     bool IsActive,
-    string RowVersion);
+    string RowVersion,
+    int ActiveRulesCount = 0);
+
+public sealed record DocumentTypeRuleImpactItemDto(
+    Guid RuleId,
+    string TriggerKind,
+    Guid? TriggerRefId,
+    string RequirementStage);
+
+public sealed record DocumentTypeRuleImpactDto(
+    Guid DocumentTypeId,
+    int ActiveRulesCount,
+    IReadOnlyList<DocumentTypeRuleImpactItemDto> Rules);
 
 /// <summary>Request payload for creating or updating a DocumentType.</summary>
 public sealed record DocumentTypeUpsertRequest(
@@ -305,7 +317,14 @@ public sealed record DocumentRequirementRuleDto(
     string? NotesEn,
     int SortOrder,
     bool IsActive,
-    string RowVersion);
+    string RowVersion,
+    bool IsArchived = false,
+    DateTimeOffset? ArchivedAtUtc = null,
+    string? ArchiveReason = null);
+
+public sealed record ArchiveDocumentRequirementRuleRequest(
+    string? Reason = null,
+    string? RowVersion = null);
 
 /// <summary>Request payload for creating or updating a conditional document requirement rule.</summary>
 public sealed record DocumentRequirementRuleUpsertRequest(

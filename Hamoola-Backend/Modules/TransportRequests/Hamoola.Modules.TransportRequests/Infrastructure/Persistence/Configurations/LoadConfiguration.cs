@@ -68,6 +68,8 @@ internal sealed class LoadConfiguration : IEntityTypeConfiguration<Load>
         builder.Property(x => x.IsNegotiable).HasColumnName("is_negotiable").IsRequired();
         builder.Property(x => x.FreightPriceAmount).HasColumnName("freight_price_amount").HasPrecision(12, 2);
         builder.Property(x => x.LoadCurrency).HasColumnName("load_currency");
+        builder.Property(x => x.HasDocRulesSnapshot).HasColumnName("has_doc_rules_snapshot").IsRequired();
+        builder.Property(x => x.LatestDocSnapshotCycle).HasColumnName("latest_doc_snapshot_cycle");
 
         builder.Property(x => x.RowVersion)
             .HasColumnName("xmin")

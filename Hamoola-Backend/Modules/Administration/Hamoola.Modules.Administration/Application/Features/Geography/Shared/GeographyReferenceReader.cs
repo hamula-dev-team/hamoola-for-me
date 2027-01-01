@@ -419,7 +419,7 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
         return await (
             from r in db.DocumentRequirementRules.AsNoTracking()
             join d in db.DocumentTypes.AsNoTracking() on r.DocumentTypeId equals d.DocumentTypeId
-            where r.IsActive && d.IsActive
+            where r.IsActive && !r.IsArchived && d.IsActive
             orderby r.SortOrder
             select new CatalogDocumentRequirementRuleSummary(
                 r.RuleId,
@@ -428,7 +428,11 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
                 r.TriggerKind,
                 r.TriggerRefId,
                 r.RequirementStage,
-                d.VisibleToIndividualShipper)
+                d.VisibleToIndividualShipper,
+                d.NameAr,
+                d.NameEn,
+                r.NotesAr,
+                r.NotesEn)
         ).ToListAsync(ct);
     }
 

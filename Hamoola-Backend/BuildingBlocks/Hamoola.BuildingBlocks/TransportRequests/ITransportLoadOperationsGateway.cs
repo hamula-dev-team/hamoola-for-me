@@ -67,6 +67,53 @@ public interface ITransportLoadOperationsGateway
         string? reason,
         CancellationToken ct = default) =>
         Task.FromResult(Result<int>.Success(0));
+
+    /// <summary>
+    /// Verifies server-side dispatch document readiness against the load's immutable publish snapshot
+    /// (or safe legacy advisory mode when no snapshot exists yet). Used by Execution before InTransit (1C.1).
+    /// </summary>
+    Task<Result<DispatchDocumentsReadinessDto>> VerifyDispatchDocumentsReadinessAsync(
+        Guid loadId,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result<DispatchDocumentsReadinessDto>.Success(
+            new DispatchDocumentsReadinessDto(
+                LoadId: loadId,
+                IsReadyForDispatch: true,
+                EvaluationSource: "GatewayDefault",
+                SnapshotCycleNumber: null,
+                LoadStatus: string.Empty,
+                Items: [])));
+}
+
+public sealed record DispatchDocumentRequirementItemDto(
+    Guid DocumentTypeId,
+    string DocumentTypeCode,
+    string DocumentTypeNameAr,
+    string DocumentTypeNameEn,
+    string RequirementStage,
+    string TriggerKind,
+    string? NotesAr,
+    string? NotesEn,
+    string Status,
+    string ResponsibleParty,
+    bool VisibleToIndividualShipper,
+    Guid? AttachmentId,
+    string? OriginalFileName,
+    string? CustomDocumentTypeName,
+    string? ScanStatus,
+    bool LegalHoldActive,
+    string? QuarantinedReason);
+
+public sealed record DispatchDocumentsReadinessDto(
+    Guid LoadId,
+    bool IsReadyForDispatch,
+    string EvaluationSource,
+    int? SnapshotCycleNumber,
+    string LoadStatus,
+    IReadOnlyList<DispatchDocumentRequirementItemDto> Items)
+{
+    public IReadOnlyList<DispatchDocumentRequirementItemDto> MissingMandatoryBeforeDispatch =>
+        Items.Where(i => i.RequirementStage == "RequiredBeforeDispatch" && i.Status != "Satisfied").ToList();
 }
 
 public sealed record AdminOperationalLoadsFilter(
@@ -207,7 +254,8 @@ public sealed record AdminLoadStatusSyncCommand(
     string ActorRole,
     string ReasonCode,
     string? ReasonNotes,
-    bool AllowSameStatusHistoryEntry = false);
+    bool AllowSameStatusHistoryEntry = false,
+    bool EnforceDispatchDocumentsReady = false);
 
 public sealed record AdminLoadStatusSyncResult(
     Guid LoadId,

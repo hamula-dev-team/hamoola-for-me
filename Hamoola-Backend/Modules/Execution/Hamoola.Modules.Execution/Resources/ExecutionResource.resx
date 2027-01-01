@@ -42,6 +42,9 @@
   <data name="Execution.Milestone.ExceptionCodeRequired" xml:space="preserve">
     <value>Please choose a valid exception category before submitting the report.</value>
   </data>
+  <data name="Execution.Dispatch.RequiredDocumentsMissing" xml:space="preserve">
+    <value>The trip cannot start because mandatory pre-dispatch documents are missing or not security-cleared: {0}. The load owner must upload or replace them before departure.</value>
+  </data>
   <data name="Execution.Delivery.NotAtDropoff" xml:space="preserve">
     <value>Delivery proof and OTP actions are only available after arriving at the dropoff location.</value>
   </data>

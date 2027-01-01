@@ -59,6 +59,8 @@ public sealed class Load
     public bool IsNegotiable { get; private set; }
     public decimal? FreightPriceAmount { get; private set; }
     public string? LoadCurrency { get; private set; }
+    public bool HasDocRulesSnapshot { get; private set; }
+    public int? LatestDocSnapshotCycle { get; private set; }
 
     public uint RowVersion { get; private set; }
 
@@ -219,6 +221,12 @@ public sealed class Load
         LoadStatus = "Published";
         DraftVersion++;
         UpdatedAtUtc = nowUtc;
+    }
+
+    public void MarkDocRulesSnapshotCaptured(int cycleNumber)
+    {
+        HasDocRulesSnapshot = true;
+        LatestDocSnapshotCycle = Math.Max(1, cycleNumber);
     }
 
     public void SetOperationalStatus(string targetStatus, DateTimeOffset nowUtc)

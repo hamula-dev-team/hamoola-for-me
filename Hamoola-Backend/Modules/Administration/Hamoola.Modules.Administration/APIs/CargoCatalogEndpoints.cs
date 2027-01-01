@@ -276,6 +276,18 @@ internal static class CargoCatalogEndpoints
             .Produces<ApiResponse<DocumentTypeDto>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<DocumentTypeDto>>(StatusCodes.Status409Conflict);
 
+        catalogs.MapGet("/document-types/{id:guid}/rule-impact", async (
+            Guid id,
+            DocumentTypesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.GetRuleImpactAsync(id, ct), http, loc, shared))
+            .WithName("GetDocumentTypeRuleImpact")
+            .WithSummary("Returns active non-archived document requirement rules linked to this document type.")
+            .Produces<ApiResponse<DocumentTypeRuleImpactDto>>(StatusCodes.Status200OK);
+
         catalogs.MapPatch("/document-types/{id:guid}/active", async (
             Guid id,
             CatalogToggleActiveRequest request,
@@ -357,6 +369,19 @@ internal static class CargoCatalogEndpoints
             .WithSummary("Activates or deactivates a document requirement rule.")
             .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
 
+        catalogs.MapPost("/document-requirement-rules/{id:guid}/archive", async (
+            Guid id,
+            ArchiveDocumentRequirementRuleRequest? request,
+            DocumentRequirementRulesService svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+            EndpointResultMapper.ToOk(await svc.ArchiveAsync(id, request, ct), http, loc, shared))
+            .WithName("ArchiveDocumentRequirementRule")
+            .WithSummary("Archives a document requirement rule without physically deleting it, preserving oldValues in AdminAuditLog.")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
+
         catalogs.MapDelete("/document-requirement-rules/{id:guid}", async (
             Guid id,
             DocumentRequirementRulesService svc,
@@ -364,9 +389,9 @@ internal static class CargoCatalogEndpoints
             IStringLocalizer<AdministrationResource> loc,
             IStringLocalizer<SharedResource> shared,
             CancellationToken ct) =>
-            EndpointResultMapper.ToOk(await svc.DeleteAsync(id, ct), http, loc, shared))
+            EndpointResultMapper.ToOk(await svc.ArchiveAsync(id, null, ct), http, loc, shared))
             .WithName("DeleteDocumentRequirementRule")
-            .WithSummary("Deletes a document requirement rule.")
+            .WithSummary("Archives a document requirement rule (physical delete disabled for audit integrity).")
             .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
 
         // Cargo Item Types (sub-level official catalog)

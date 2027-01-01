@@ -31,6 +31,7 @@ public sealed class Task1BAttachmentSecurityTests
         public DbSet<LoadItem> LoadItems => inner.LoadItems;
         public DbSet<LoadHandlingRequirement> LoadHandlingRequirements => inner.LoadHandlingRequirements;
         public DbSet<LoadAttachment> LoadAttachments => inner.LoadAttachments;
+        public DbSet<LoadDocumentRequirementSnapshot> LoadDocumentRequirementSnapshots => inner.LoadDocumentRequirementSnapshots;
         public DbSet<LoadStatusHistory> LoadStatusHistory => inner.LoadStatusHistory;
         public DbSet<ShipperSavedLocation> ShipperSavedLocations => inner.ShipperSavedLocations;
         public DbSet<OutboxMessage> OutboxMessages => inner.OutboxMessages;

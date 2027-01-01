@@ -12,10 +12,14 @@ internal static class DocumentRequirementRuleEvaluator
     public sealed record EvaluatedDocumentRequirements(
         IReadOnlyList<CatalogDocumentRequirementRuleSummary> MissingBeforePublish,
         IReadOnlyList<CatalogDocumentRequirementRuleSummary> MissingBeforeDispatch,
-        IReadOnlyList<CatalogDocumentRequirementRuleSummary>? BlockedCommercialOnlyBeforePublish = null)
+        IReadOnlyList<CatalogDocumentRequirementRuleSummary>? BlockedCommercialOnlyBeforePublish = null,
+        IReadOnlyList<CatalogDocumentRequirementRuleSummary>? MatchedRulesList = null)
     {
         public IReadOnlyList<CatalogDocumentRequirementRuleSummary> BlockedCommercialOnly { get; } =
             BlockedCommercialOnlyBeforePublish ?? [];
+
+        public IReadOnlyList<CatalogDocumentRequirementRuleSummary> MatchedRules { get; } =
+            MatchedRulesList ?? [];
     }
 
     public static async Task<EvaluatedDocumentRequirements> EvaluateAsync(
@@ -74,14 +78,10 @@ internal static class DocumentRequirementRuleEvaluator
         var missingPublish = new List<CatalogDocumentRequirementRuleSummary>();
         var missingDispatch = new List<CatalogDocumentRequirementRuleSummary>();
         var blockedCommercialOnly = new List<CatalogDocumentRequirementRuleSummary>();
+        var matchedRules = new List<CatalogDocumentRequirementRuleSummary>();
 
         foreach (var rule in rules)
         {
-            if (rule.RequirementStage == "Recommended")
-            {
-                continue;
-            }
-
             var triggered = rule.TriggerKind switch
             {
                 "CargoCategory" => load.PrimaryCargoCategoryId.HasValue && rule.TriggerRefId == load.PrimaryCargoCategoryId.Value,
@@ -95,6 +95,14 @@ internal static class DocumentRequirementRuleEvaluator
             };
 
             if (!triggered)
+            {
+                continue;
+            }
+
+            // Record every triggered rule (including Recommended) for the immutable publish snapshot (1C.1).
+            matchedRules.Add(rule);
+
+            if (rule.RequirementStage == "Recommended")
             {
                 continue;
             }
@@ -130,6 +138,6 @@ internal static class DocumentRequirementRuleEvaluator
             }
         }
 
-        return new EvaluatedDocumentRequirements(missingPublish, missingDispatch, blockedCommercialOnly);
+        return new EvaluatedDocumentRequirements(missingPublish, missingDispatch, blockedCommercialOnly, matchedRules);
     }
 }

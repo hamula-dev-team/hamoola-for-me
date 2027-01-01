@@ -38,6 +38,10 @@ public sealed class DocumentRequirementRule
     public string? NotesAr { get; private set; }
     public string? NotesEn { get; private set; }
     public bool IsActive { get; private set; }
+    public bool IsArchived { get; private set; }
+    public DateTimeOffset? ArchivedAtUtc { get; private set; }
+    public Guid? ArchivedByActorId { get; private set; }
+    public string? ArchiveReason { get; private set; }
     public int SortOrder { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset UpdatedAtUtc { get; private set; }
@@ -92,6 +96,16 @@ public sealed class DocumentRequirementRule
     public void SetActive(bool isActive, DateTimeOffset nowUtc)
     {
         IsActive = isActive;
+        UpdatedAtUtc = nowUtc;
+    }
+
+    public void Archive(Guid actorUserId, string? reason, DateTimeOffset nowUtc)
+    {
+        IsActive = false;
+        IsArchived = true;
+        ArchivedAtUtc = nowUtc;
+        ArchivedByActorId = actorUserId;
+        ArchiveReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
         UpdatedAtUtc = nowUtc;
     }
 }

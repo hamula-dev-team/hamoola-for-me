@@ -110,12 +110,20 @@ internal sealed class PublishLoadService(
             return Result<PublishLoadResponseDto>.Failure(prepRes.Error!);
         }
 
-        var (load, storedStops, bundles, publishCmd, _, nowUtc) = prepRes.Value!;
+        var (load, storedStops, bundles, publishCmd, _, matchedRules, nowUtc) = prepRes.Value!;
         var marketResult = await marketplaceCoordinator.PublishCycleAsync(publishCmd, ct);
         if (!marketResult.IsSuccess)
         {
             return Result<PublishLoadResponseDto>.Failure(marketResult.Error!);
         }
+
+        // Capture immutable document requirement snapshot for this publishing cycle (1C.1 / DEC-PROD-026)
+        CaptureDocumentRuleSnapshots(
+            load,
+            marketResult.Value!.PublishingCycleId,
+            marketResult.Value.CycleNumber,
+            matchedRules,
+            nowUtc);
 
         // Enqueue custom location suggestion events strictly upon Publish in the same transaction
         var outboxQueuedCount = QueueCustomLocationOutboxEvents(load.LoadId, storedStops, bundles, nowUtc);
@@ -180,12 +188,20 @@ internal sealed class PublishLoadService(
             return Result<PublishLoadResponseDto>.Failure(prepRes.Error!);
         }
 
-        var (load, storedStops, bundles, publishCmd, maxCyclesPerLoad, nowUtc) = prepRes.Value!;
+        var (load, storedStops, bundles, publishCmd, maxCyclesPerLoad, matchedRules, nowUtc) = prepRes.Value!;
         var marketResult = await cycleGateway.RepublishCycleAsync(publishCmd, maxCyclesPerLoad, ct);
         if (!marketResult.IsSuccess)
         {
             return Result<PublishLoadResponseDto>.Failure(marketResult.Error!);
         }
+
+        // Capture immutable document requirement snapshot for the new publishing cycle (1C.1 / DEC-PROD-026)
+        CaptureDocumentRuleSnapshots(
+            load,
+            marketResult.Value!.PublishingCycleId,
+            marketResult.Value.CycleNumber,
+            matchedRules,
+            nowUtc);
 
         // Only enqueue new custom City/District suggestions (never private FacilityName/AddressLine).
         var existingKeys = await LoadExistingSuggestionKeysAsync(load.LoadId, ct);
@@ -270,6 +286,7 @@ internal sealed class PublishLoadService(
         IReadOnlyList<ResolvedStopBundle> Bundles,
         PublishLoadCycleCommand Command,
         int MaxPublishingCyclesPerLoad,
+        IReadOnlyList<CatalogDocumentRequirementRuleSummary> MatchedRules,
         DateTimeOffset NowUtc);
 
     private async Task<Result<PreparedPublishContext>> PreparePublishAsync(
@@ -599,7 +616,42 @@ internal sealed class PublishLoadService(
             bundles,
             publishCmd,
             gov.SystemSettings.MaxPublishingCyclesPerLoad,
+            evaluatedDocs.MatchedRules,
             nowUtc));
+    }
+
+    private void CaptureDocumentRuleSnapshots(
+        Load load,
+        Guid publishingCycleId,
+        int cycleNumber,
+        IReadOnlyList<CatalogDocumentRequirementRuleSummary> matchedRules,
+        DateTimeOffset nowUtc)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rule in matchedRules)
+        {
+            var key = $"{rule.DocumentTypeId:N}|{rule.TriggerKind}|{rule.TriggerRefId?.ToString("N") ?? "NULL"}";
+            if (!seen.Add(key)) continue;
+
+            db.LoadDocumentRequirementSnapshots.Add(LoadDocumentRequirementSnapshot.Capture(
+                loadId: load.LoadId,
+                publishingCycleId: publishingCycleId,
+                cycleNumber: cycleNumber,
+                ruleId: rule.RuleId,
+                documentTypeId: rule.DocumentTypeId,
+                documentTypeCode: rule.DocumentTypeCode,
+                documentTypeNameAr: rule.DocumentTypeNameAr,
+                documentTypeNameEn: rule.DocumentTypeNameEn,
+                triggerKind: rule.TriggerKind,
+                triggerRefId: rule.TriggerRefId,
+                requirementStage: rule.RequirementStage,
+                notesAr: rule.NotesAr,
+                notesEn: rule.NotesEn,
+                visibleToIndividualShipper: rule.VisibleToIndividualShipper,
+                capturedAtUtc: nowUtc));
+        }
+
+        load.MarkDocRulesSnapshotCaptured(cycleNumber);
     }
 
     private async Task<HashSet<string>> LoadExistingSuggestionKeysAsync(Guid loadId, CancellationToken ct)
