@@ -15,10 +15,13 @@ import {
   formatHubKindLabel,
 } from '../utils/draftFormatting.ts';
 import {
+  buildSuggestionScopeKey,
   createDefaultLoadItem,
   createEmptyDraftPayload,
+  payloadFromLoadDetail,
   payloadToUpsertRequest,
 } from '../utils/draftMappers.ts';
+import type { LoadDetailDto } from '../types/loads.types.ts';
 
 describe('ShipperWeb Core Drafts & IndexedDB Contracts', () => {
   it('isolates local drafts per owner, reuses workspace for officialLoadId, and prunes >14 day drafts', async () => {
@@ -272,5 +275,255 @@ describe('ShipperWeb Core Drafts & IndexedDB Contracts', () => {
         vi.stubGlobal('document', prevDocument);
       }
     }
+  });
+
+  it('round-trips draft locations across save and restore without losing single stops or suggestion metadata', () => {
+    const makeDetail = (locations: LoadDetailDto['locations']): LoadDetailDto => ({
+      loadId: 'cccccccc-cccc-cccc-cccc-cccccccccccc',
+      publicLoadNumber: 'HML-27-000010',
+      status: 'Draft',
+      draftVersion: 2,
+      rowVersion: '20',
+      loadSource: 'ShipperLoad',
+      bookingModel: 'Spot',
+      shipperReferenceNumber: 'REF-1',
+      primaryCargoCategoryId: null,
+      customCargoCategoryName: null,
+      weightInputMode: 'EstimatedTotalWeightAllowed',
+      enteredWeightValue: null,
+      preferredWeightUnitId: null,
+      estimatedTotalWeightKg: null,
+      estimatedTotalVolumeCbm: null,
+      pickupWindowStartUtc: null,
+      pickupWindowEndUtc: null,
+      deliveryDeadlineUtc: null,
+      truckTypeSelectionMode: 'Standard',
+      selectedPresetId: null,
+      truckTypeId: null,
+      customTruckSpecification: null,
+      bodyTypeId: null,
+      trailerTypeId: null,
+      requiredTempMinC: null,
+      requiredTempMaxC: null,
+      tempControlMode: null,
+      requiresSpecialPermit: false,
+      handlingInstructions: null,
+      declaredCargoValue: null,
+      declaredCargoCurrencyCode: null,
+      isNegotiable: true,
+      freightPriceAmount: null,
+      loadCurrency: 'YER',
+      locations,
+      items: [],
+      handlingRequirements: [],
+      attachments: [],
+      createdAtUtc: '2027-01-01T00:00:00Z',
+      updatedAtUtc: '2027-01-01T00:00:00Z',
+    } as unknown as LoadDetailDto);
+
+    const toDetailLocations = (
+      reqLocations: ReturnType<typeof payloadToUpsertRequest>['locations'],
+    ): LoadDetailDto['locations'] =>
+      (reqLocations ?? []).map((s, idx) => ({
+        loadLocationId: `loc-${idx + 1}`,
+        ...s,
+        countryId: 'ye-id',
+        regionNameAr: null,
+        regionNameEn: null,
+        cityNameAr: null,
+        cityNameEn: null,
+        hubNameAr: null,
+        hubNameEn: null,
+        districtNameAr: null,
+        districtNameEn: null,
+      })) as unknown as LoadDetailDto['locations'];
+
+    // 1. Pickup only -> survives save+restore with empty Dropoff placeholder only, no duplicates
+    const pickupOnly = createEmptyDraftPayload('YER', null);
+    pickupOnly.locations = [
+      {
+        ...pickupOnly.locations[0],
+        regionId: 'reg-sanaa',
+        cityId: 'city-sanaa',
+        latitude: 15.3694,
+        longitude: 44.191,
+        coordinatePrecision: 'CityCenterApprox',
+        facilityName: 'مستودع التحميل',
+      },
+    ];
+    const pickupSaved = payloadToUpsertRequest(pickupOnly, 'k1', null);
+    expect(pickupSaved.locations).toHaveLength(1);
+    const pickupRestored = payloadFromLoadDetail(makeDetail(toDetailLocations(pickupSaved.locations)));
+    expect(pickupRestored.locations).toHaveLength(2);
+    expect(pickupRestored.locations[0]).toMatchObject({
+      locationType: 'Pickup',
+      sequenceOrder: 1,
+      regionId: 'reg-sanaa',
+      cityId: 'city-sanaa',
+      facilityName: 'مستودع التحميل',
+    });
+    expect(pickupRestored.locations[1]).toMatchObject({
+      locationType: 'Dropoff',
+      sequenceOrder: 2,
+      regionId: '',
+      cityId: null,
+    });
+    // Re-saving still sends only the 1 populated stop
+    expect(payloadToUpsertRequest(pickupRestored, 'k1b', null).locations).toHaveLength(1);
+
+    // 2. Dropoff only (even with sequenceOrder=1) -> adds Pickup placeholder at 1, preserves Dropoff at 2
+    const dropoffOnly = createEmptyDraftPayload('YER', null);
+    dropoffOnly.locations = [
+      {
+        ...dropoffOnly.locations[1],
+        sequenceOrder: 1,
+        regionId: 'reg-aden',
+        cityId: 'city-aden',
+        facilityName: 'ساحة التفريغ',
+      },
+    ];
+    const dropoffSaved = payloadToUpsertRequest(dropoffOnly, 'k2', null);
+    expect(dropoffSaved.locations).toHaveLength(1);
+    const dropoffRestored = payloadFromLoadDetail(makeDetail(toDetailLocations(dropoffSaved.locations)));
+    expect(dropoffRestored.locations).toHaveLength(2);
+    expect(dropoffRestored.locations[0]).toMatchObject({
+      locationType: 'Pickup',
+      sequenceOrder: 1,
+      regionId: '',
+      cityId: null,
+    });
+    expect(dropoffRestored.locations[1]).toMatchObject({
+      locationType: 'Dropoff',
+      sequenceOrder: 2,
+      regionId: 'reg-aden',
+      cityId: 'city-aden',
+      facilityName: 'ساحة التفريغ',
+    });
+
+    // 3. Custom city without coordinates -> survives save+restore, still blocked from publish
+    const customCityOnly = createEmptyDraftPayload('YER', null);
+    customCityOnly.locations[0] = {
+      ...customCityOnly.locations[0],
+      regionId: 'reg-marib',
+      customCityName: 'مدينة مقترحة بلا إحداثيات',
+      citySuggestionLandmark: 'قرب المفرق',
+      citySuggestionRequestId: '11111111-1111-4111-8111-111111111111',
+      citySuggestionSent: true,
+    };
+    const ccSaved = payloadToUpsertRequest(customCityOnly, 'k3', null);
+    const ccRestored = payloadFromLoadDetail(makeDetail(toDetailLocations(ccSaved.locations)));
+    expect(ccRestored.locations[0]).toMatchObject({
+      regionId: 'reg-marib',
+      customCityName: 'مدينة مقترحة بلا إحداثيات',
+      citySuggestionLandmark: 'قرب المفرق',
+      citySuggestionRequestId: '11111111-1111-4111-8111-111111111111',
+      citySuggestionSent: true,
+      latitude: null,
+      longitude: null,
+    });
+    expect(validateDraftForPublish(ccRestored)?.field).toBe('stop-0-cityOrPin');
+
+    // 4. Independent custom city + custom district tuples -> zero cross-overwrite on save+restore
+    const independent = createEmptyDraftPayload('YER', null);
+    independent.locations[0] = {
+      ...independent.locations[0],
+      regionId: 'reg-sanaa',
+      customCityName: 'مدينة أ',
+      citySuggestionLandmark: 'معلم المدينة',
+      citySuggestionLatitude: 15.1,
+      citySuggestionLongitude: 44.1,
+      citySuggestionRequestId: '22222222-2222-4222-8222-222222222222',
+      citySuggestionSent: true,
+      customDistrictName: 'حي النور',
+      districtSuggestionLandmark: 'معلم الحي',
+      districtSuggestionLatitude: 15.2,
+      districtSuggestionLongitude: 44.2,
+      districtSuggestionRequestId: '33333333-3333-4333-8333-333333333333',
+      districtSuggestionSent: false,
+    };
+    const indSaved = payloadToUpsertRequest(independent, 'k4', null);
+    const indRestored = payloadFromLoadDetail(makeDetail(toDetailLocations(indSaved.locations)));
+    expect(indRestored.locations[0]).toMatchObject({
+      customCityName: 'مدينة أ',
+      citySuggestionLandmark: 'معلم المدينة',
+      citySuggestionLatitude: 15.1,
+      citySuggestionLongitude: 44.1,
+      citySuggestionRequestId: '22222222-2222-4222-8222-222222222222',
+      citySuggestionSent: true,
+      customDistrictName: 'حي النور',
+      districtSuggestionLandmark: 'معلم الحي',
+      districtSuggestionLatitude: 15.2,
+      districtSuggestionLongitude: 44.2,
+      districtSuggestionRequestId: '33333333-3333-4333-8333-333333333333',
+      districtSuggestionSent: false,
+    });
+
+    // 5. Two complete stops saved out of order -> restored sorted by sequenceOrder
+    const twoStops = createEmptyDraftPayload('YER', null);
+    twoStops.locations = [
+      { ...twoStops.locations[1], sequenceOrder: 2, regionId: 'reg-aden', cityId: 'city-aden' },
+      { ...twoStops.locations[0], sequenceOrder: 1, regionId: 'reg-sanaa', cityId: 'city-sanaa' },
+    ];
+    const twoSaved = payloadToUpsertRequest(twoStops, 'k5', null);
+    const twoRestored = payloadFromLoadDetail(makeDetail(toDetailLocations(twoSaved.locations)));
+    expect(twoRestored.locations).toHaveLength(2);
+    expect(twoRestored.locations[0].cityId).toBe('city-sanaa');
+    expect(twoRestored.locations[1].cityId).toBe('city-aden');
+
+    // 6. Empty draft -> returns two clean defaults
+    const emptyRestored = payloadFromLoadDetail(makeDetail([]));
+    expect(emptyRestored.locations).toHaveLength(2);
+    expect(emptyRestored.locations[0].locationType).toBe('Pickup');
+    expect(emptyRestored.locations[1].locationType).toBe('Dropoff');
+    expect(emptyRestored.locations[0].regionId).toBe('');
+    expect(emptyRestored.locations[1].regionId).toBe('');
+  });
+
+  it('scopes district suggestion identity keys by country, region, and parent city to prevent stale reuse', () => {
+    const cityAScope = buildSuggestionScopeKey({
+      stopIndex: 0,
+      countryId: 'ye',
+      regionId: 'reg-sanaa',
+      target: 'District',
+      name: 'حي النور',
+      parentCityId: 'city-a',
+    });
+    const cityBScope = buildSuggestionScopeKey({
+      stopIndex: 0,
+      countryId: 'ye',
+      regionId: 'reg-sanaa',
+      target: 'District',
+      name: 'حي النور',
+      parentCityId: 'city-b',
+    });
+    const retryCityAScope = buildSuggestionScopeKey({
+      stopIndex: 0,
+      countryId: 'ye',
+      regionId: 'reg-sanaa',
+      target: 'District',
+      name: '  حي النور  ',
+      parentCityId: 'city-a',
+    });
+    const pendingCityXScope = buildSuggestionScopeKey({
+      stopIndex: 0,
+      countryId: 'ye',
+      regionId: 'reg-sanaa',
+      target: 'District',
+      name: 'حي النور',
+      pendingParentCityName: 'مدينة أ',
+    });
+    const pendingCityYScope = buildSuggestionScopeKey({
+      stopIndex: 0,
+      countryId: 'ye',
+      regionId: 'reg-sanaa',
+      target: 'District',
+      name: 'حي النور',
+      pendingParentCityName: 'مدينة ب',
+    });
+
+    expect(cityAScope).toBe(retryCityAScope);
+    expect(cityAScope).not.toBe(cityBScope);
+    expect(pendingCityXScope).not.toBe(pendingCityYScope);
+    expect(cityAScope).not.toBe(pendingCityXScope);
   });
 });

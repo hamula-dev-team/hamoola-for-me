@@ -89,6 +89,7 @@ internal sealed class CustomLocationSuggestionIngestionService(
                 .Select(c => new { c.CityId, c.IsOtherOption, c.RegionId })
                 .FirstOrDefaultAsync(ct);
 
+            // Must match DB composite FK fk_cls_city_region (parent_city_id, parent_region_id) -> cities(city_id, region_id).
             if (parentCity is null || parentCity.RegionId != payload.ParentRegionId || parentCity.IsOtherOption)
             {
                 return Result<CustomLocationSuggestionIngestionResult>.Failure(

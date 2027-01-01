@@ -111,45 +111,93 @@ export function createEmptyDraftPayload(
   };
 }
 
+export function normalizeSuggestionScopeName(value: string | null | undefined): string {
+  return (value ?? '').trim().toLowerCase();
+}
+
+export function buildSuggestionScopeKey(params: {
+  stopIndex: number;
+  countryId: string;
+  regionId: string;
+  target: 'City' | 'District';
+  name: string;
+  parentCityId?: string | null;
+  pendingParentCityName?: string | null;
+}): string {
+  const normName = normalizeSuggestionScopeName(params.name);
+  const effCityId = params.target === 'District' ? (params.parentCityId ?? '') : '';
+  const effPendingCity =
+    params.target === 'District' && !params.parentCityId
+      ? normalizeSuggestionScopeName(params.pendingParentCityName)
+      : '';
+  return [
+    params.stopIndex,
+    params.countryId || '',
+    params.regionId || '',
+    effCityId,
+    effPendingCity,
+    params.target,
+    normName,
+  ].join('|');
+}
+
 export function payloadFromLoadDetail(detail: LoadDetailDto): LocalDraftPayload {
-  const stops: LocalDraftStopPayload[] =
-    detail.locations.length >= 2
-      ? detail.locations.map((s) => ({
-          locationType: s.locationType,
-          sequenceOrder: s.sequenceOrder,
-          regionId: s.regionId ?? '',
-          cityId: s.cityId,
-          logisticsHubId: s.logisticsHubId,
-          logisticsHubAccessPointId: (s as { logisticsHubAccessPointId?: string | null }).logisticsHubAccessPointId ?? null,
-          districtId: s.districtId,
-          customCityName: s.customCityName,
-          customDistrictName: s.customDistrictName,
-          latitude: s.latitude,
-          longitude: s.longitude,
-          coordinatePrecision: s.coordinatePrecision,
-          suggestPublicLocation: s.suggestPublicLocation ?? false,
-          publicSuggestionLandmark: s.publicSuggestionLandmark ?? null,
-          publicSuggestionLatitude: s.publicSuggestionLatitude ?? null,
-          publicSuggestionLongitude: s.publicSuggestionLongitude ?? null,
-          citySuggestionLandmark: s.citySuggestionLandmark ?? null,
-          citySuggestionLatitude: s.citySuggestionLatitude ?? null,
-          citySuggestionLongitude: s.citySuggestionLongitude ?? null,
-          citySuggestionRequestId: s.citySuggestionRequestId ?? null,
-          citySuggestionSent: s.citySuggestionSent ?? false,
-          districtSuggestionLandmark: s.districtSuggestionLandmark ?? null,
-          districtSuggestionLatitude: s.districtSuggestionLatitude ?? null,
-          districtSuggestionLongitude: s.districtSuggestionLongitude ?? null,
-          districtSuggestionRequestId: s.districtSuggestionRequestId ?? null,
-          districtSuggestionSent: s.districtSuggestionSent ?? false,
-          facilityName: s.facilityName,
-          addressLine: s.addressLine,
-          locationLandmarkNotes: s.locationLandmarkNotes,
-          windowStartUtc: s.windowStartUtc,
-          windowEndUtc: s.windowEndUtc,
-          contactName: s.contactName,
-          contactPhone: s.contactPhone,
-        }))
-      : [createDefaultStop('Pickup', 1), createDefaultStop('Dropoff', 2)];
+  const mappedStops: LocalDraftStopPayload[] = [...detail.locations]
+    .sort((a, b) => a.sequenceOrder - b.sequenceOrder)
+    .map((s) => ({
+      locationType: s.locationType,
+      sequenceOrder: s.sequenceOrder,
+      regionId: s.regionId ?? '',
+      cityId: s.cityId,
+      logisticsHubId: s.logisticsHubId,
+      logisticsHubAccessPointId: (s as { logisticsHubAccessPointId?: string | null }).logisticsHubAccessPointId ?? null,
+      districtId: s.districtId,
+      customCityName: s.customCityName,
+      customDistrictName: s.customDistrictName,
+      latitude: s.latitude,
+      longitude: s.longitude,
+      coordinatePrecision: s.coordinatePrecision,
+      suggestPublicLocation: s.suggestPublicLocation ?? false,
+      publicSuggestionLandmark: s.publicSuggestionLandmark ?? null,
+      publicSuggestionLatitude: s.publicSuggestionLatitude ?? null,
+      publicSuggestionLongitude: s.publicSuggestionLongitude ?? null,
+      citySuggestionLandmark: s.citySuggestionLandmark ?? null,
+      citySuggestionLatitude: s.citySuggestionLatitude ?? null,
+      citySuggestionLongitude: s.citySuggestionLongitude ?? null,
+      citySuggestionRequestId: s.citySuggestionRequestId ?? null,
+      citySuggestionSent: s.citySuggestionSent ?? false,
+      districtSuggestionLandmark: s.districtSuggestionLandmark ?? null,
+      districtSuggestionLatitude: s.districtSuggestionLatitude ?? null,
+      districtSuggestionLongitude: s.districtSuggestionLongitude ?? null,
+      districtSuggestionRequestId: s.districtSuggestionRequestId ?? null,
+      districtSuggestionSent: s.districtSuggestionSent ?? false,
+      facilityName: s.facilityName,
+      addressLine: s.addressLine,
+      locationLandmarkNotes: s.locationLandmarkNotes,
+      windowStartUtc: s.windowStartUtc,
+      windowEndUtc: s.windowEndUtc,
+      contactName: s.contactName,
+      contactPhone: s.contactPhone,
+    }));
+
+  let stops: LocalDraftStopPayload[];
+  if (mappedStops.length === 0) {
+    stops = [createDefaultStop('Pickup', 1), createDefaultStop('Dropoff', 2)];
+  } else if (mappedStops.length === 1) {
+    const only = mappedStops[0];
+    if (only.locationType === 'Pickup') {
+      stops = [
+        only,
+        createDefaultStop('Dropoff', Math.max(only.sequenceOrder + 1, 2)),
+      ];
+    } else {
+      const normalizedDropoff =
+        only.sequenceOrder === 1 ? { ...only, sequenceOrder: 2 } : only;
+      stops = [createDefaultStop('Pickup', 1), normalizedDropoff];
+    }
+  } else {
+    stops = mappedStops;
+  }
 
   const items: LocalDraftItemPayload[] = (detail.items ?? []).map((item) => ({
     itemOrder: item.itemOrder,

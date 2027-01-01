@@ -299,15 +299,33 @@ export function useStopLocationResolver({
     (cityId: string) => {
       const city = catalogs?.geography.cities.find((c) => c.cityId === cityId);
       if (!city) return;
+      const prev = stopRef.current;
+      const parentChanged =
+        prev.cityId !== city.cityId ||
+        prev.regionId !== city.regionId ||
+        Boolean(prev.customCityName);
       setOutsideWarning(false);
       setExternalResults([]);
       setSearchQuery('');
       onChange({
-        ...stopRef.current,
+        ...prev,
         regionId: city.regionId,
         cityId: city.cityId,
         logisticsHubId: null,
         customCityName: null,
+        citySuggestionLandmark: null,
+        citySuggestionLatitude: null,
+        citySuggestionLongitude: null,
+        citySuggestionRequestId: null,
+        citySuggestionSent: false,
+        ...(parentChanged
+          ? {
+              districtId: null,
+              districtSuggestionRequestId: null,
+              districtSuggestionSent: false,
+              suggestPublicLocation: Boolean(prev.customDistrictName),
+            }
+          : {}),
         latitude: city.centerLatitude,
         longitude: city.centerLongitude,
         coordinatePrecision: 'CityCenterApprox',
@@ -320,15 +338,33 @@ export function useStopLocationResolver({
     (hubId: string) => {
       const hub = catalogs?.geography.logisticsHubs.find((h) => h.hubId === hubId);
       if (!hub) return;
+      const prev = stopRef.current;
+      const parentChanged =
+        prev.cityId !== hub.cityId ||
+        prev.regionId !== hub.regionId ||
+        Boolean(prev.customCityName);
       setOutsideWarning(false);
       setExternalResults([]);
       setSearchQuery('');
       onChange({
-        ...stopRef.current,
+        ...prev,
         regionId: hub.regionId,
         cityId: hub.cityId,
         logisticsHubId: hub.hubId,
         customCityName: null,
+        citySuggestionLandmark: null,
+        citySuggestionLatitude: null,
+        citySuggestionLongitude: null,
+        citySuggestionRequestId: null,
+        citySuggestionSent: false,
+        ...(parentChanged
+          ? {
+              districtId: null,
+              districtSuggestionRequestId: null,
+              districtSuggestionSent: false,
+              suggestPublicLocation: Boolean(prev.customDistrictName),
+            }
+          : {}),
         latitude: hub.centerLatitude,
         longitude: hub.centerLongitude,
         coordinatePrecision: 'HubCenter',
