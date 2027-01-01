@@ -72,7 +72,10 @@ internal sealed class LocalLoadAttachmentStorage(IHostEnvironment hostEnvironmen
     {
         var normalizedKey = objectKey.Replace('/', Path.DirectorySeparatorChar);
         var combined = Path.GetFullPath(Path.Combine(BaseDirectory, normalizedKey));
-        if (!combined.StartsWith(BaseDirectory, StringComparison.OrdinalIgnoreCase))
+        var rootWithSep = BaseDirectory.EndsWith(Path.DirectorySeparatorChar)
+            ? BaseDirectory
+            : BaseDirectory + Path.DirectorySeparatorChar;
+        if (!combined.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("Attempted storage path traversal outside vault root.");
         }

@@ -24,6 +24,7 @@ export interface OutboundStepAttachmentsProps {
     file: File,
     category: 'CargoPhoto' | 'SupportingDocument',
     documentTypeId: string | null,
+    customDocumentTypeName?: string | null,
   ) => Promise<void>;
   onDelete: (attachmentId: string) => Promise<void>;
 }
@@ -41,7 +42,7 @@ function AttachmentThumb({
   const isImage = item.mimeType.startsWith('image/');
 
   useEffect(() => {
-    if (!isImage) return;
+    if (!isImage || item.scanStatus === 'Quarantined' || item.scanStatus === 'Pending') return;
     const ctrl = new AbortController();
     let objectUrl: string | null = null;
     void fetchOutboundAttachmentBlob(loadId, item.attachmentId, actor, ctrl.signal)
@@ -55,7 +56,7 @@ function AttachmentThumb({
       ctrl.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [actor, isImage, item.attachmentId, loadId]);
+  }, [actor, isImage, item.attachmentId, item.scanStatus, loadId]);
 
   if (isImage && url) {
     return (
@@ -92,23 +93,40 @@ export function OutboundStepAttachments({
   const [selectedDocType, setSelectedDocType] = useState<string>(
     documentTypes[0]?.documentTypeId ?? '',
   );
+  const [customDocName, setCustomDocName] = useState('');
+  const [customDocError, setCustomDocError] = useState<string | null>(null);
   const [previewItem, setPreviewItem] = useState<OutboundAttachmentDto | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState(false);
+
+  const activeDocType = documentTypes.find((dt) => dt.documentTypeId === selectedDocType) as
+    | (DocumentTypeDto & { requiresCustomDescription?: boolean })
+    | undefined;
+  const requiresCustomDocName = Boolean(activeDocType?.requiresCustomDescription);
 
   useEffect(() => {
     if (!previewItem || !loadId) {
       setPreviewUrl(null);
+      setPreviewError(false);
+      return;
+    }
+    if (previewItem.scanStatus === 'Quarantined' || previewItem.scanStatus === 'Pending') {
+      setPreviewUrl(null);
+      setPreviewError(true);
       return;
     }
     const ctrl = new AbortController();
     let objectUrl: string | null = null;
+    setPreviewError(false);
     void fetchOutboundAttachmentBlob(loadId, previewItem.attachmentId, actor, ctrl.signal)
       .then((blob) => {
         if (ctrl.signal.aborted) return;
         objectUrl = URL.createObjectURL(blob);
         setPreviewUrl(objectUrl);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!ctrl.signal.aborted) setPreviewError(true);
+      });
     return () => {
       ctrl.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -169,21 +187,46 @@ export function OutboundStepAttachments({
               >
                 <AttachmentThumb loadId={loadId} item={photo} actor={actor} />
                 <p className="truncate text-[12px] font-bold text-ink">{photo.originalFileName}</p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {photo.scanStatus === 'Quarantined' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-subtle px-2 py-0.5 text-[10.5px] font-bold text-danger-strong">
+                      <AppIcon name="alertTriangle" size="xs" />
+                      <span>{t('editor.quarantinedBadge')}</span>
+                    </span>
+                  )}
+                  {photo.legalHoldActive && (
+                    <span
+                      title={photo.legalHoldReason ?? undefined}
+                      className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-soft px-2 py-0.5 text-[10.5px] font-bold text-warning-strong"
+                    >
+                      <AppIcon name="lock" size="xs" />
+                      <span>{t('editor.legalHoldBadge')}</span>
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewItem(photo)}
-                    className="cursor-pointer text-[12px] font-bold text-primary-text hover:underline"
-                  >
-                    {t('editor.previewFile')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void onDelete(photo.attachmentId)}
-                    className="cursor-pointer text-[12px] font-bold text-danger-strong hover:underline"
-                  >
-                    {t('editor.deleteFile')}
-                  </button>
+                  {photo.scanStatus !== 'Quarantined' && photo.scanStatus !== 'Pending' ? (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewItem(photo)}
+                      className="cursor-pointer text-[12px] font-bold text-primary-text hover:underline"
+                    >
+                      {t('editor.previewFile')}
+                    </button>
+                  ) : (
+                    <span className="text-[11px] font-semibold text-ink-muted">
+                      {t('editor.previewUnavailable')}
+                    </span>
+                  )}
+                  {!photo.legalHoldActive && (
+                    <button
+                      type="button"
+                      onClick={() => void onDelete(photo.attachmentId)}
+                      className="cursor-pointer text-[12px] font-bold text-danger-strong hover:underline"
+                    >
+                      {t('editor.deleteFile')}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -204,7 +247,10 @@ export function OutboundStepAttachments({
                 name="documentTypeId"
                 aria-label={t('editor.docType')}
                 value={selectedDocType}
-                onChange={(e) => setSelectedDocType(e.target.value)}
+                onChange={(e) => {
+                  setSelectedDocType(e.target.value);
+                  setCustomDocError(null);
+                }}
                 className="min-h-[38px] rounded-[10px] border border-line bg-canvas px-3 text-[12.5px] text-ink outline-none focus:border-primary"
               >
                 {documentTypes.map((dt) => (
@@ -213,6 +259,21 @@ export function OutboundStepAttachments({
                   </option>
                 ))}
               </select>
+            )}
+            {requiresCustomDocName && (
+              <input
+                id="outbound-custom-doc-name"
+                name="customDocumentTypeName"
+                type="text"
+                aria-label={t('editor.customDocTypeName')}
+                placeholder={t('editor.customDocTypePlaceholder')}
+                value={customDocName}
+                onChange={(e) => {
+                  setCustomDocName(e.target.value);
+                  setCustomDocError(null);
+                }}
+                className="min-h-[38px] rounded-[10px] border border-line bg-canvas px-3 text-[12.5px] text-ink outline-none focus:border-primary"
+              />
             )}
             <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-primary-border bg-primary-soft px-3.5 text-[12.5px] font-bold text-primary-text hover:bg-primary hover:text-on-accent">
               <AppIcon name="plus" size="xs" />
@@ -226,13 +287,29 @@ export function OutboundStepAttachments({
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
-                  if (file) void onUpload(file, 'SupportingDocument', selectedDocType || null);
                   e.target.value = '';
+                  if (!file) return;
+                  if (requiresCustomDocName && !customDocName.trim()) {
+                    setCustomDocError(t('editor.customDocTypeRequired'));
+                    return;
+                  }
+                  void onUpload(
+                    file,
+                    'SupportingDocument',
+                    selectedDocType || null,
+                    requiresCustomDocName ? customDocName.trim() : null,
+                  );
+                  if (requiresCustomDocName) setCustomDocName('');
                 }}
               />
             </label>
           </div>
         </div>
+        {customDocError && (
+          <p role="alert" className="text-[12px] font-bold text-danger-strong">
+            {customDocError}
+          </p>
+        )}
 
         {docs.length === 0 ? (
           <p className="rounded-[12px] border border-dashed border-line p-6 text-center text-[13px] text-ink-muted">
@@ -247,21 +324,46 @@ export function OutboundStepAttachments({
               >
                 <AttachmentThumb loadId={loadId} item={doc} actor={actor} />
                 <p className="truncate text-[12px] font-bold text-ink">{doc.originalFileName}</p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {doc.scanStatus === 'Quarantined' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-subtle px-2 py-0.5 text-[10.5px] font-bold text-danger-strong">
+                      <AppIcon name="alertTriangle" size="xs" />
+                      <span>{t('editor.quarantinedBadge')}</span>
+                    </span>
+                  )}
+                  {doc.legalHoldActive && (
+                    <span
+                      title={doc.legalHoldReason ?? undefined}
+                      className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-soft px-2 py-0.5 text-[10.5px] font-bold text-warning-strong"
+                    >
+                      <AppIcon name="lock" size="xs" />
+                      <span>{t('editor.legalHoldBadge')}</span>
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewItem(doc)}
-                    className="cursor-pointer text-[12px] font-bold text-primary-text hover:underline"
-                  >
-                    {t('editor.previewFile')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void onDelete(doc.attachmentId)}
-                    className="cursor-pointer text-[12px] font-bold text-danger-strong hover:underline"
-                  >
-                    {t('editor.deleteFile')}
-                  </button>
+                  {doc.scanStatus !== 'Quarantined' && doc.scanStatus !== 'Pending' ? (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewItem(doc)}
+                      className="cursor-pointer text-[12px] font-bold text-primary-text hover:underline"
+                    >
+                      {t('editor.previewFile')}
+                    </button>
+                  ) : (
+                    <span className="text-[11px] font-semibold text-ink-muted">
+                      {t('editor.previewUnavailable')}
+                    </span>
+                  )}
+                  {!doc.legalHoldActive && (
+                    <button
+                      type="button"
+                      onClick={() => void onDelete(doc.attachmentId)}
+                      className="cursor-pointer text-[12px] font-bold text-danger-strong hover:underline"
+                    >
+                      {t('editor.deleteFile')}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -277,7 +379,11 @@ export function OutboundStepAttachments({
         size="lg"
         closeAriaLabel={lang === 'ar' ? 'إغلاق' : 'Close'}
       >
-        {previewUrl && previewItem ? (
+        {previewError ? (
+          <div role="alert" className="rounded-[12px] border border-danger-border bg-danger-subtle p-6 text-center text-[13px] font-bold text-danger-strong">
+            {t('editor.previewError')}
+          </div>
+        ) : previewUrl && previewItem ? (
           previewItem.mimeType === 'application/pdf' ? (
             <iframe
               src={previewUrl}

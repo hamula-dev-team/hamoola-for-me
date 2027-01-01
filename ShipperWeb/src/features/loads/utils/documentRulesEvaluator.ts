@@ -21,6 +21,7 @@ export interface EvaluatedDocumentSuggestion {
   notesAr?: string | null;
   notesEn?: string | null;
   isAttached: boolean;
+  isCommercialOnlyBlocked?: boolean;
 }
 
 const STAGE_ORDER: Record<DocumentRequirementStage, number> = {
@@ -103,10 +104,10 @@ export function evaluateDocumentSuggestions(params: {
     if (!triggered) continue;
 
     const dt = docTypeMap.get(rule.documentTypeId);
-    if (!isCommercial && (!dt || dt.visibleToIndividualShipper === false)) {
-      if (rule.requirementStage !== 'RequiredBeforePublish') {
-        continue;
-      }
+    const isCommercialOnlyBlocked =
+      !isCommercial && (!dt || dt.visibleToIndividualShipper === false);
+    if (isCommercialOnlyBlocked && rule.requirementStage !== 'RequiredBeforePublish') {
+      continue;
     }
 
     const candidate: EvaluatedDocumentSuggestion = {
@@ -120,6 +121,7 @@ export function evaluateDocumentSuggestions(params: {
       notesAr: rule.notesAr,
       notesEn: rule.notesEn,
       isAttached: attachedDocumentTypeIds.has(rule.documentTypeId),
+      isCommercialOnlyBlocked,
     };
 
     const existing = byDocId.get(rule.documentTypeId);

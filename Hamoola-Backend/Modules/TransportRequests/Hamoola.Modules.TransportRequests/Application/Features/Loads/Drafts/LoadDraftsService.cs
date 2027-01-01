@@ -358,7 +358,7 @@ internal sealed class LoadDraftsService(
                 gov.SystemSettings.MaxItemsPerLoad,
                 ct,
                 request.PrimaryCargoCategoryId,
-                IsCommercialShipperEligible());
+                IsCommercialShipperEligible(load.LoadSource));
             if (!itemsResult.IsSuccess)
             {
                 return Result<LoadDetailDto>.Failure(itemsResult.Error!);
@@ -779,7 +779,7 @@ internal sealed class LoadDraftsService(
                     gov!.SystemSettings.MaxItemsPerLoad,
                     ct,
                     request.PrimaryCargoCategoryId,
-                    IsCommercialShipperEligible());
+                    IsCommercialShipperEligible(load.LoadSource));
                 if (!itemsResult.IsSuccess)
                 {
                     return Result<LoadDetailDto>.Failure(itemsResult.Error!);
@@ -1069,7 +1069,7 @@ internal sealed class LoadDraftsService(
             gov.SystemSettings.MaxItemsPerLoad,
             ct,
             load.PrimaryCargoCategoryId,
-            IsCommercialShipperEligible());
+            IsCommercialShipperEligible(load.LoadSource));
         if (!itemsResult.IsSuccess)
         {
             return Result<LoadDetailDto>.Failure(itemsResult.Error!);
@@ -1200,8 +1200,8 @@ internal sealed class LoadDraftsService(
             ToDto(load, stops, loadItems, attachments, isPhotoRequired, handlingRows, mergedIssues));
     }
 
-    private bool IsCommercialShipperEligible() =>
-        LoadAttachmentsService.IsCommercialShipperEligible(actor, "ShipperLoad");
+    private bool IsCommercialShipperEligible(string loadSource) =>
+        LoadAttachmentsService.IsCommercialShipperEligible(actor, loadSource);
 
     private async Task<bool> IsCategoryPhotoRequiredAsync(Guid? cargoCategoryId, CancellationToken ct)
     {

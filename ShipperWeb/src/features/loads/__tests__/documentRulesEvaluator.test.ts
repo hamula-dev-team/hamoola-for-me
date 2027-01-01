@@ -195,4 +195,34 @@ describe('evaluateDocumentSuggestions', () => {
     });
     expect(res).toHaveLength(0);
   });
+
+  it('flags commercial-only RequiredBeforePublish rules as blocked for Individual shippers', () => {
+    const publishRules: DocumentRequirementRuleItem[] = [
+      {
+        ruleId: 'r-pub',
+        documentTypeId: 'doc-sds',
+        documentTypeCode: 'HAZMAT_SDS',
+        documentTypeNameAr: 'صحيفة السلامة',
+        documentTypeNameEn: 'SDS',
+        triggerKind: 'CargoHazardous',
+        requirementStage: 'RequiredBeforePublish',
+        sortOrder: 1,
+        isActive: true,
+      },
+    ];
+    const res = evaluateDocumentSuggestions({
+      rules: publishRules,
+      documentTypes: baseDocs,
+      payload: basePayload({ primaryCargoCategoryId: 'cat-chem' }),
+      cargoCategories: categories,
+      cargoItemTypes: [],
+      logisticsHubs: hubs,
+      selectedBody: null,
+      selectedTrailer: null,
+      attachedDocumentTypeIds: new Set(),
+      isCommercial: false,
+    });
+    expect(res).toHaveLength(1);
+    expect(res[0]?.isCommercialOnlyBlocked).toBe(true);
+  });
 });

@@ -71,7 +71,10 @@ internal sealed class LocalDiskFileStorageService(
             throw new InvalidOperationException("Unsupported or corrupted document payload.");
         }
 
-        var sanitizedContent = ImageMetadataStripper.StripLossless(content, normalizedMime);
+        if (!ImageMetadataStripper.TryStripLossless(content, normalizedMime, out var sanitizedContent))
+        {
+            throw new InvalidOperationException("Unsupported or corrupted document payload.");
+        }
 
         var safeDocType = SanitizeSegment(documentType);
         var fileName = $"{safeDocType}_{Guid.CreateVersion7():N}{ext}";

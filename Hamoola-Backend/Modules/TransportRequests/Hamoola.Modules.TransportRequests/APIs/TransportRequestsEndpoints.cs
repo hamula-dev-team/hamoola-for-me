@@ -384,7 +384,7 @@ internal static class TransportRequestsEndpoints
             http.Response.Headers["X-Content-Type-Options"] = "nosniff";
             http.Response.Headers["Cache-Control"] = "private, no-store";
             var disposition = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue(
-                download == true ? "attachment" : "inline");
+                download == true || content.ForceAttachment ? "attachment" : "inline");
             try
             {
                 disposition.SetHttpFileName(content.FileName);

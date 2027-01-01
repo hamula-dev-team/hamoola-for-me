@@ -450,6 +450,7 @@ export function OutboundLoadEditorPage() {
     file: File,
     category: 'CargoPhoto' | 'SupportingDocument',
     documentTypeId: string | null,
+    customDocumentTypeName?: string | null,
   ) => {
     if (!savedLoadId) return;
     setUploading(true);
@@ -460,6 +461,7 @@ export function OutboundLoadEditorPage() {
         category,
         documentTypeId,
         actor,
+        customDocumentTypeName,
       );
       setAttachments((prev) => [...prev, created]);
       if (created.loadRowVersion) setRowVersion(created.loadRowVersion);

@@ -351,6 +351,38 @@ public sealed class Task1BAttachmentSecurityTests
         Assert.False(quarantineRes.IsSuccess);
         Assert.Equal("TransportRequests.Loads.AttachmentUnderLegalHold", quarantineRes.Error!.Code);
         Assert.Equal(ErrorKind.Conflict, quarantineRes.Error.Kind);
+
+        // 5. UpdateMetadataAsync MUST block LegalHold attachments (409)
+        var metaRes = await svc.UpdateMetadataAsync(
+            load.LoadId, storedPhoto.AttachmentId, new UpdateLoadAttachmentRequest(null, 2), ct);
+        Assert.False(metaRes.IsSuccess);
+        Assert.Equal("TransportRequests.Loads.AttachmentUnderLegalHold", metaRes.Error!.Code);
+
+        // 6. Malformed JPEG MUST fail closed (422) without persisting raw bytes
+        byte[] malformedJpeg = [0xFF, 0xD8, 0xFF, 0xE1, 0x00, 0x50, 0x45, 0x78];
+        var corruptRes = await svc.UploadAsync(
+            load.LoadId,
+            new UploadLoadAttachmentCommand("CargoPhoto", null, null, "corrupt.jpg", malformedJpeg),
+            ct);
+        Assert.False(corruptRes.IsSuccess);
+        Assert.Equal("TransportRequests.Loads.CorruptedImagePayload", corruptRes.Error!.Code);
+        Assert.Equal(ErrorKind.Validation, corruptRes.Error.Kind);
+
+        // 7. Admin downloading Quarantined file gets ForceAttachment = true
+        var qPhotoRes = await svc.UploadAsync(
+            load.LoadId,
+            new UploadLoadAttachmentCommand("CargoPhoto", null, null, "q.jpg", [0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x03, 0x01, 0x11, 0xFF, 0xD9]),
+            ct);
+        Assert.True(qPhotoRes.IsSuccess);
+        var qAtt = await db.LoadAttachments.FirstAsync(a => a.AttachmentId == qPhotoRes.Value!.AttachmentId, ct);
+        qAtt.Quarantine(Guid.CreateVersion7(), "Suspect", DateTimeOffset.UtcNow);
+        await db.SaveChangesAsync(ct);
+
+        actor.ActorRole = HamoolaActorRoles.Admin;
+        var qStream = await svc.GetContentAsync(load.LoadId, qAtt.AttachmentId, ct);
+        Assert.True(qStream.IsSuccess);
+        Assert.True(qStream.Value!.ForceAttachment);
+        await qStream.Value.Stream.DisposeAsync();
     }
 
     [Fact]

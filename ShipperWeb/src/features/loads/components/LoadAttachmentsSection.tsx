@@ -121,9 +121,10 @@ export function LoadAttachmentsSection({
     .map((d) => d.attachmentId)
     .join('|');
 
-  // Auto-load authenticated Blob thumbnails for all images & revoke safely on unmount.
+  // Auto-load authenticated Blob thumbnails for clean images only & revoke safely on unmount.
   useEffect(() => {
-    const imageTargets = [...photos, ...docs.filter((d) => isImageAttachment(d))];
+    const imageTargets = [...photos, ...docs.filter((d) => isImageAttachment(d))]
+      .filter((att) => att.scanStatus !== 'Quarantined' && att.scanStatus !== 'Pending');
     if (imageTargets.length === 0) return;
 
     let cancelled = false;
@@ -421,14 +422,20 @@ export function LoadAttachmentsSection({
                       </p>
                     </div>
                     <div className="flex items-center justify-between gap-2 border-t border-line-subtle pt-2">
-                      <button
-                        type="button"
-                        onClick={() => setLightboxState({ group: 'photos', index })}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-line bg-surface px-2.5 py-1 text-[11.5px] font-bold text-ink-secondary hover:border-primary hover:text-primary-text"
-                      >
-                        <AppIcon name="eye" size="xs" />
-                        <span>{t('loads:editor.attachments.previewBtn')}</span>
-                      </button>
+                      {photo.scanStatus !== 'Quarantined' && photo.scanStatus !== 'Pending' ? (
+                        <button
+                          type="button"
+                          onClick={() => setLightboxState({ group: 'photos', index })}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-line bg-surface px-2.5 py-1 text-[11.5px] font-bold text-ink-secondary hover:border-primary hover:text-primary-text"
+                        >
+                          <AppIcon name="eye" size="xs" />
+                          <span>{t('loads:editor.attachments.previewBtn')}</span>
+                        </button>
+                      ) : (
+                        <span className="text-[11px] font-semibold text-ink-muted">
+                          {lang === 'en' ? 'Preview unavailable' : 'المعاينة غير متاحة'}
+                        </span>
+                      )}
                       {photo.scanStatus === 'Quarantined' && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-subtle px-2 py-0.5 text-[10.5px] font-bold text-danger-strong">
                           <AppIcon name="alertTriangle" size="xs" />
@@ -550,18 +557,29 @@ export function LoadAttachmentsSection({
                       )}
                     </div>
                     {isEditing && onUpload && !s.isAttached && docs.length < limits.maxDocs && (
-                      <button
-                        type="button"
-                        disabled={uploading}
-                        onClick={() => {
-                          setQuickUploadDocTypeId(s.documentTypeId);
-                          window.setTimeout(() => quickDocInputRef.current?.click(), 0);
-                        }}
-                        className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-[8px] border border-primary bg-primary-soft px-3 text-[12px] font-bold text-primary-text hover:bg-primary hover:text-on-accent disabled:opacity-50"
-                      >
-                        <AppIcon name="plus" size="xs" />
-                        <span>{lang === 'en' ? 'Upload now' : 'رفع الآن'}</span>
-                      </button>
+                      s.isCommercialOnlyBlocked ? (
+                        <span className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-[8px] border border-warning-border bg-notice-soft px-3 text-[11.5px] font-bold text-warning-strong">
+                          <AppIcon name="lock" size="xs" />
+                          <span>
+                            {lang === 'en'
+                              ? 'Commercial account required'
+                              : 'مقصور على الشاحن التجاري الموثق'}
+                          </span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={uploading}
+                          onClick={() => {
+                            setQuickUploadDocTypeId(s.documentTypeId);
+                            window.setTimeout(() => quickDocInputRef.current?.click(), 0);
+                          }}
+                          className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-[8px] border border-primary bg-primary-soft px-3 text-[12px] font-bold text-primary-text hover:bg-primary hover:text-on-accent disabled:opacity-50"
+                        >
+                          <AppIcon name="plus" size="xs" />
+                          <span>{lang === 'en' ? 'Upload now' : 'رفع الآن'}</span>
+                        </button>
+                      )
                     )}
                   </div>
                 );
@@ -776,14 +794,20 @@ export function LoadAttachmentsSection({
                   )}
 
                   <div className="flex items-center justify-between gap-2 border-t border-line-subtle pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setLightboxState({ group: 'docs', index })}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-line bg-surface px-3 py-1.5 text-[12px] font-bold text-ink hover:border-primary hover:text-primary-text"
-                    >
-                      <AppIcon name="eye" size="xs" />
-                      <span>{t('loads:editor.attachments.previewInlineBtn')}</span>
-                    </button>
+                    {doc.scanStatus !== 'Quarantined' && doc.scanStatus !== 'Pending' ? (
+                      <button
+                        type="button"
+                        onClick={() => setLightboxState({ group: 'docs', index })}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-line bg-surface px-3 py-1.5 text-[12px] font-bold text-ink hover:border-primary hover:text-primary-text"
+                      >
+                        <AppIcon name="eye" size="xs" />
+                        <span>{t('loads:editor.attachments.previewInlineBtn')}</span>
+                      </button>
+                    ) : (
+                      <span className="text-[11px] font-semibold text-ink-muted">
+                        {lang === 'en' ? 'Preview unavailable' : 'المعاينة غير متاحة'}
+                      </span>
+                    )}
                     <div className="flex items-center gap-1">
                       {isEditing && onUpdateCustomDocName && doc.customDocumentTypeName !== null && (
                         <button

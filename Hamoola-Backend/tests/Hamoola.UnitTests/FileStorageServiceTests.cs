@@ -18,7 +18,13 @@ public sealed class FileStorageServiceTests : IDisposable
         var service = CreateService();
         var userId = Guid.CreateVersion7();
         var requestId = Guid.CreateVersion7();
-        var jpegBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10 };
+        var jpegBytes = new byte[]
+        {
+            0xFF, 0xD8,
+            0xFF, 0xE0, 0x00, 0x04, 0x4A, 0x46,
+            0xFF, 0xDA, 0x00, 0x03, 0x01, 0x11, 0x22,
+            0xFF, 0xD9
+        };
 
         var saved = await service.SaveVerificationDocumentAsync(
             userId,

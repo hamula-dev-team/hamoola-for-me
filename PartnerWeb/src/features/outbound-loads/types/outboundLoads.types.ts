@@ -58,6 +58,8 @@ export interface OutboundAttachmentDto {
   fileSizeBytes: number;
   uploadStatus: string;
   scanStatus: string;
+  legalHoldActive?: boolean;
+  legalHoldReason?: string | null;
   createdAtUtc: string;
   contentUrl: string;
   loadRowVersion?: string | null;

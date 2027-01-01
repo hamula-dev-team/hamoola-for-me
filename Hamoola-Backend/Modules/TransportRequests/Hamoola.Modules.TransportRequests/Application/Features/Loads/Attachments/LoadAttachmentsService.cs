@@ -22,7 +22,8 @@ internal sealed record UploadLoadAttachmentCommand(
 internal sealed record AttachmentContentStream(
     Stream Stream,
     string MimeType,
-    string FileName);
+    string FileName,
+    bool ForceAttachment = false);
 
 /// <summary>
 /// Manages Cargo Photos (<c>CargoPhoto</c>) and Supporting Documents (<c>SupportingDocument</c>)
@@ -211,9 +212,20 @@ internal sealed class LoadAttachmentsService(
         }
 
         var format = formatRes.Value!;
-        var payloadBytes = format.MimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
-            ? ImageMetadataStripper.StripLossless(command.Content, format.MimeType).ToArray()
-            : command.Content;
+        byte[] payloadBytes;
+        if (format.MimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!ImageMetadataStripper.TryStripLossless(command.Content, format.MimeType, out var strippedImage))
+            {
+                return Result<LoadAttachmentDto>.Failure(
+                    new DomainError("TransportRequests.Loads.CorruptedImagePayload", ErrorKind.Validation));
+            }
+            payloadBytes = strippedImage.ToArray();
+        }
+        else
+        {
+            payloadBytes = command.Content;
+        }
 
         var hashHex = Convert.ToHexStringLower(SHA256.HashData(payloadBytes));
         if (existingActive.Any(a => string.Equals(a.FileHashSha256, hashHex, StringComparison.OrdinalIgnoreCase)))
@@ -300,6 +312,17 @@ internal sealed class LoadAttachmentsService(
         {
             return Result<LoadAttachmentDto>.Failure(
                 new DomainError("TransportRequests.Loads.AttachmentNotFound", ErrorKind.NotFound));
+        }
+
+        if (attachment.LegalHoldActive)
+        {
+            return Result<LoadAttachmentDto>.Failure(
+                new DomainError("TransportRequests.Loads.AttachmentUnderLegalHold", ErrorKind.Conflict));
+        }
+        if (attachment.ScanStatus == "Quarantined")
+        {
+            return Result<LoadAttachmentDto>.Failure(
+                new DomainError("TransportRequests.Loads.AttachmentAlreadyQuarantined", ErrorKind.Conflict));
         }
 
         if (attachment.AttachmentCategory == "SupportingDocument" && request.CustomDocumentTypeName is not null && attachment.DocumentTypeId.HasValue)
@@ -407,6 +430,12 @@ internal sealed class LoadAttachmentsService(
                 new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
         }
 
+        if (attachment.ScanStatus == "Pending" && !actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin))
+        {
+            return Result<AttachmentContentStream>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
         var isOwnerOrAdmin = IsOwnerOrAdmin(load);
         var actorAccount = actor.AccountId ?? actor.ActorUserId.Value;
         var isFundedWinner = !isOwnerOrAdmin
@@ -439,7 +468,11 @@ internal sealed class LoadAttachmentsService(
         }
 
         return Result<AttachmentContentStream>.Success(
-            new AttachmentContentStream(stream, attachment.MimeType, attachment.OriginalFileName));
+            new AttachmentContentStream(
+                stream,
+                attachment.MimeType,
+                attachment.OriginalFileName,
+                ForceAttachment: attachment.ScanStatus == "Quarantined"));
     }
 
     private bool IsOwnerOrAdmin(Load load)

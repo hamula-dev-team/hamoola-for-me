@@ -177,11 +177,15 @@ export async function uploadOutboundAttachment(
   category: 'CargoPhoto' | 'SupportingDocument',
   documentTypeId: string | null,
   actor: PartnerActorHeadersContext,
+  customDocumentTypeName?: string | null,
 ): Promise<OutboundAttachmentDto> {
   const form = new FormData();
   form.append('file', file);
   form.append('attachmentCategory', category);
   if (documentTypeId) form.append('documentTypeId', documentTypeId);
+  if (customDocumentTypeName?.trim()) {
+    form.append('customDocumentTypeName', customDocumentTypeName.trim());
+  }
   return await requestPartnerApi<OutboundAttachmentDto>(
     `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}/attachments`,
     { method: 'POST', body: form },
