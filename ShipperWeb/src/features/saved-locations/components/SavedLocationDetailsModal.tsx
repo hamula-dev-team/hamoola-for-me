@@ -56,7 +56,12 @@ export function SavedLocationDetailsModal({
     lang,
   );
   const contact = resolveSavedLocationContactParts(item);
-  const hasExactPin = item.latitude !== null && item.longitude !== null;
+  const hasExactPin =
+    item.latitude !== null &&
+    item.longitude !== null &&
+    (!item.coordinatePrecision || item.coordinatePrecision === 'ExactPin');
+  const hasApproxCoords =
+    item.latitude !== null && item.longitude !== null && !hasExactPin;
   const lastUsed = formatSavedLocationDate(item.lastUsedAtUtc, lang);
   const hoursText = item.is24Hours
     ? t('savedLocations:badges.hours24')
@@ -260,6 +265,25 @@ export function SavedLocationDetailsModal({
                     <span className="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-soft px-2.5 py-0.5 text-[11.5px] font-bold text-danger-strong">
                       <AppIcon name="pinLocked" size="xs" />
                       <span>{t('savedLocations:badges.exactPinPrivate')}</span>
+                    </span>
+                    <bdi
+                      dir="ltr"
+                      className="font-mono text-[12px] text-ink tabular-nums"
+                    >
+                      ({item.latitude!.toFixed(5)}, {item.longitude!.toFixed(5)})
+                    </bdi>
+                  </>
+                ) : hasApproxCoords ? (
+                  <>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-notice-soft px-2.5 py-0.5 text-[11.5px] font-bold text-warning-strong">
+                      <AppIcon name="mapPin" size="xs" />
+                      <span>
+                        {t(
+                          item.coordinatePrecision === 'HubCenter'
+                            ? 'savedLocations:badges.precision.HubCenter'
+                            : 'savedLocations:badges.precision.CityCenterApprox',
+                        )}
+                      </span>
                     </span>
                     <bdi
                       dir="ltr"

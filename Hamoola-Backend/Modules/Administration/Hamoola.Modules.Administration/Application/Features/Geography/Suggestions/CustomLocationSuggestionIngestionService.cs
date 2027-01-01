@@ -42,14 +42,6 @@ internal sealed class CustomLocationSuggestionIngestionService(
             ? null
             : SearchTextNormalizer.Normalize(cleanPendingParentCity, string.Empty);
 
-        if (payload.TargetLevel == "District"
-            && !payload.ParentCityId.HasValue
-            && cleanPendingParentCity is null)
-        {
-            return Result<CustomLocationSuggestionIngestionResult>.Failure(
-                new DomainError("Administration.Geography.Districts.CityRequired", ErrorKind.Validation));
-        }
-
         if (payload.TargetLevel == "City" && payload.ParentCityId.HasValue)
         {
             return Result<CustomLocationSuggestionIngestionResult>.Failure(

@@ -143,7 +143,24 @@ export function GeographyWorkspace({ request, exitUrl, onSaved }: Props) {
             availableCitiesInRegion={data.countryCities} countryRegions={data.countryRegions}
             countryCities={data.countryCities} countryHubs={data.countryHubs}
             prefillName={data.suggestion?.enteredName ?? null} prefillLat={data.suggestion?.sampleLatitude ?? null}
-            prefillLng={data.suggestion?.sampleLongitude ?? null} nextSortOrder={data.nextSortOrder}
+            prefillLng={data.suggestion?.sampleLongitude ?? null}
+            suggestionLandmark={data.suggestion?.sampleLandmark ?? null}
+            suggestionPendingParentCityName={data.suggestion?.pendingParentCityName ?? null}
+            neighborOverviewItems={
+              request.level === 'districts'
+                ? data.districts
+                    .filter((d) => !d.isOtherOption && d.centerLatitude !== null && d.centerLongitude !== null)
+                    .map((d) => ({
+                      id: d.districtId,
+                      nameAr: d.nameAr,
+                      nameEn: d.nameEn,
+                      lat: d.centerLatitude,
+                      lng: d.centerLongitude,
+                      radiusKm: d.geofenceRadiusKm ?? 3,
+                    }))
+                : undefined
+            }
+            nextSortOrder={data.nextSortOrder}
             submitting={submitting} serverError={serverError} onDirtyChange={(value) => { dirtyRef.current = value; setDirty(value); }}
             onClose={() => setConfirmExit(true)} onSubmit={save} />
           {request.level === 'logistics-hubs' && data.editingItem && 'hubId' in data.editingItem && (

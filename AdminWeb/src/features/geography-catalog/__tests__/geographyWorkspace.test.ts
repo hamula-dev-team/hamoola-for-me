@@ -59,4 +59,31 @@ describe('Geography workspace', () => {
     api.listCountries.mockRejectedValue(new Error('offline'));
     await expect(loadGeographyWorkspace({ level: 'cities', countryId })).rejects.toThrow('offline');
   });
+
+  it('allows promoting an orphan District suggestion with pendingParentCityName and L2 parent region match', async () => {
+    const l2RegionId = '20000000-0000-0000-0000-000000000099';
+    api.listRegions.mockResolvedValue([
+      { regionId, countryId, parentRegionId: null },
+      { regionId: l2RegionId, countryId, parentRegionId: regionId },
+    ]);
+    api.listCustomSuggestions.mockResolvedValue([
+      {
+        suggestionId,
+        parentRegionId: regionId,
+        parentCityId: null,
+        pendingParentCityName: 'مدينة مقترحة',
+        targetLevel: 'District',
+        enteredName: 'حي النور',
+      },
+    ]);
+    const orphan = await loadGeographyWorkspace({ level: 'districts', countryId, regionId, suggestionId });
+    expect(orphan.suggestion).toMatchObject({ suggestionId, parentCityId: null, targetLevel: 'District' });
+    expect(orphan.city).toBeNull();
+    expect(orphan.districts).toEqual([]);
+
+    api.listCustomSuggestions.mockResolvedValue([]);
+    const l2City = await loadGeographyWorkspace({ level: 'districts', countryId, regionId: l2RegionId, cityId });
+    expect(l2City.city).toMatchObject({ cityId, regionId });
+    expect(l2City.districts).toHaveLength(1);
+  });
 });

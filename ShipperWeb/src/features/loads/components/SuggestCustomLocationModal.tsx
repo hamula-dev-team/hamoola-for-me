@@ -10,6 +10,7 @@ export interface SuggestCustomLocationValue {
   landmark: string;
   latitude: number | null;
   longitude: number | null;
+  sentImmediately?: boolean;
 }
 
 export interface SuggestCustomLocationModalProps {
@@ -22,8 +23,10 @@ export interface SuggestCustomLocationModalProps {
   initialLandmark: string;
   initialLatitude: number | null;
   initialLongitude: number | null;
+  alreadySent?: boolean;
   onClose: () => void;
   onSave: (value: SuggestCustomLocationValue) => void;
+  onSendNow?: (value: SuggestCustomLocationValue) => Promise<void>;
   onClear?: () => void;
 }
 
@@ -41,8 +44,10 @@ export function SuggestCustomLocationModal({
   initialLandmark,
   initialLatitude,
   initialLongitude,
+  alreadySent = false,
   onClose,
   onSave,
+  onSendNow,
   onClear,
 }: SuggestCustomLocationModalProps) {
   const { t } = useTranslation(['loads', 'common']);
@@ -53,6 +58,7 @@ export function SuggestCustomLocationModal({
   const [showMap, setShowMap] = useState(initialLatitude !== null && initialLongitude !== null);
   const [mapStyleMode, setMapStyleMode] = useState<ShipperMapStyleMode>('streets');
   const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -62,6 +68,7 @@ export function SuggestCustomLocationModal({
     setLng(initialLongitude);
     setShowMap(initialLatitude !== null && initialLongitude !== null);
     setError(null);
+    setSending(false);
   }, [open, initialName, initialLandmark, initialLatitude, initialLongitude]);
 
   const handleSubmit = (e: FormEvent) => {
@@ -78,6 +85,32 @@ export function SuggestCustomLocationModal({
       longitude: lng,
     });
     onClose();
+  };
+
+  const handleSendNowClick = async () => {
+    if (!onSendNow || sending) return;
+    const trimmed = name.trim();
+    if (trimmed.length < 2) {
+      setError(t('loads:editor.locations.suggestModalNameRequired'));
+      return;
+    }
+    setError(null);
+    setSending(true);
+    try {
+      const value: SuggestCustomLocationValue = {
+        name: trimmed,
+        landmark: landmark.trim(),
+        latitude: lat,
+        longitude: lng,
+        sentImmediately: true,
+      };
+      await onSendNow(value);
+      onClose();
+    } catch {
+      setError(t('loads:editor.locations.suggestModalSendError'));
+    } finally {
+      setSending(false);
+    }
   };
 
   const scopeParts = [countryLabel, regionLabel, cityLabel].filter(Boolean);
@@ -102,18 +135,32 @@ export function SuggestCustomLocationModal({
           </button>
         )}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={onClose}
-          className="min-h-[40px] cursor-pointer rounded-[10px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:bg-surface-subtle"
+          disabled={sending}
+          className="min-h-[40px] cursor-pointer rounded-[10px] border border-line bg-surface px-4 text-[13px] font-bold text-ink hover:bg-surface-subtle disabled:opacity-60"
         >
           {t('common:actions.cancel')}
         </button>
+        {onSendNow && !alreadySent && (
+          <button
+            type="button"
+            disabled={sending}
+            onClick={() => void handleSendNowClick()}
+            className="min-h-[40px] cursor-pointer rounded-[10px] border border-primary bg-primary-soft px-4 text-[13px] font-bold text-primary-text hover:bg-primary hover:text-on-accent disabled:opacity-60"
+          >
+            {sending
+              ? t('loads:editor.locations.suggestModalSending')
+              : t('loads:editor.locations.suggestModalSendNow')}
+          </button>
+        )}
         <button
           type="submit"
           form="suggest-custom-location-form"
-          className="min-h-[40px] cursor-pointer rounded-[10px] bg-primary px-5 text-[13px] font-extrabold text-on-accent hover:bg-primary-hover"
+          disabled={sending}
+          className="min-h-[40px] cursor-pointer rounded-[10px] bg-primary px-5 text-[13px] font-extrabold text-on-accent hover:bg-primary-hover disabled:opacity-60"
         >
           {t('loads:editor.locations.suggestModalApply')}
         </button>

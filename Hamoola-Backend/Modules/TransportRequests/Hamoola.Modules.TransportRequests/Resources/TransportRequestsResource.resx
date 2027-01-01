@@ -93,6 +93,9 @@
   <data name="TransportRequests.Locations.InvalidCoordinates" xml:space="preserve">
     <value>Coordinates must be within valid latitude [-90, 90] and longitude [-180, 180] bounds.</value>
   </data>
+  <data name="TransportRequests.Locations.InvalidCoordinatePrecision" xml:space="preserve">
+    <value>Invalid coordinate precision value.</value>
+  </data>
   <data name="TransportRequests.Locations.CoordinatesMissing" xml:space="preserve">
     <value>Valid geographic coordinates could not be resolved for this stop.</value>
   </data>
@@ -220,7 +223,10 @@
     <value>This load cannot be republished in its current status.</value>
   </data>
   <data name="TransportRequests.Loads.AttachmentUnderLegalHold" xml:space="preserve">
-    <value>This attachment is under Legal Hold for dispute evidence preservation and cannot be deleted or quarantined.</value>
+    <value>This attachment is under Legal Hold for dispute evidence preservation and cannot be deleted, quarantined, or modified.</value>
+  </data>
+  <data name="TransportRequests.Loads.CorruptedImagePayload" xml:space="preserve">
+    <value>The image file is corrupted or cannot be safely sanitized. Please re-save or choose another image.</value>
   </data>
   <data name="TransportRequests.Loads.BulkIdempotencyRequired" xml:space="preserve">
     <value>An idempotency key is required to safely create a bulk load batch.</value>

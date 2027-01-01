@@ -169,7 +169,12 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
                     return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
                         new DomainError("TransportRequests.Locations.InvalidCoordinates", ErrorKind.Unprocessable));
                 }
-                precision ??= "ExactPin";
+                precision = string.IsNullOrWhiteSpace(precision) ? "ExactPin" : precision.Trim();
+                if (precision is not ("ExactPin" or "HubCenter" or "CityCenterApprox"))
+                {
+                    return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
+                        new DomainError("TransportRequests.Locations.InvalidCoordinatePrecision", ErrorKind.Unprocessable));
+                }
             }
             else if (accessPoint is not null)
             {
@@ -181,7 +186,7 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
             {
                 lat = hub.CenterLatitude;
                 lng = hub.CenterLongitude;
-                precision = "CityCenterApprox";
+                precision = "HubCenter";
             }
             else if (district?.CenterLatitude is not null && district.CenterLongitude is not null)
             {

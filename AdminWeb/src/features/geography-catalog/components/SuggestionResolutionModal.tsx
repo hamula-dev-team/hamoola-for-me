@@ -120,13 +120,46 @@ function SuggestionResolutionBody({
               lng: c.centerLongitude,
             }));
         }
-        if (suggestion.targetLevel === 'District' && suggestion.parentCityId) {
-          const list = await geographyApi.listDistricts(suggestion.parentCityId);
-          return list
-            .filter((d: DistrictDto) => !d.isOtherOption && d.isActive)
-            .map((d) => ({
+        if (suggestion.targetLevel === 'District') {
+          if (suggestion.parentCityId) {
+            const list = await geographyApi.listDistricts(suggestion.parentCityId);
+            return list
+              .filter((d: DistrictDto) => !d.isOtherOption && d.isActive)
+              .map((d) => ({
+                id: d.districtId,
+                label: isEn ? d.nameEn : d.nameAr,
+                lat: d.centerLatitude,
+                lng: d.centerLongitude,
+              }));
+          }
+          // Orphan district suggestion (no approved parent city yet): scan districts of active cities in scope — NEVER fall through to logistics hubs.
+          const cityLists = await Promise.all(
+            regionIdsToQuery.map((rid) => geographyApi.listCities(rid).catch(() => [])),
+          );
+          const uniqueCities = new Map<string, CityDto>();
+          for (const c of cityLists.flat()) {
+            if (!c.isOtherOption && c.isActive && !uniqueCities.has(c.cityId)) {
+              uniqueCities.set(c.cityId, c);
+            }
+          }
+          const districtLists = await Promise.all(
+            Array.from(uniqueCities.values()).map((c) =>
+              geographyApi.listDistricts(c.cityId)
+                .then((ds) => ds.map((d) => ({ d, cityLabel: isEn ? c.nameEn : c.nameAr })))
+                .catch(() => []),
+            ),
+          );
+          const seen = new Set<string>();
+          return districtLists
+            .flat()
+            .filter(({ d }) => {
+              if (d.isOtherOption || !d.isActive || seen.has(d.districtId)) return false;
+              seen.add(d.districtId);
+              return true;
+            })
+            .map(({ d, cityLabel }) => ({
               id: d.districtId,
-              label: isEn ? d.nameEn : d.nameAr,
+              label: `${isEn ? d.nameEn : d.nameAr} — ${cityLabel}`,
               lat: d.centerLatitude,
               lng: d.centerLongitude,
             }));

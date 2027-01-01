@@ -632,15 +632,22 @@ internal sealed class PublishLoadService(
             var sourceStop = storedStops[i];
             var resolved = bundles[i];
 
+            var hasCustomCity = !string.IsNullOrWhiteSpace(sourceStop.CustomCityName);
             var publicLat = sourceStop.SuggestPublicLocation ? sourceStop.PublicSuggestionLatitude : null;
             var publicLng = sourceStop.SuggestPublicLocation ? sourceStop.PublicSuggestionLongitude : null;
             var publicLandmark = sourceStop.SuggestPublicLocation ? sourceStop.PublicSuggestionLandmark : null;
 
-            if (!string.IsNullOrWhiteSpace(sourceStop.CustomCityName)
+            // Keep City and District public suggestion coordinates/landmarks strictly independent:
+            // when both are present on the same stop, do NOT duplicate the single legacy tuple across both events.
+            var districtLat = hasCustomCity ? null : publicLat;
+            var districtLng = hasCustomCity ? null : publicLng;
+            var districtLandmark = hasCustomCity ? null : publicLandmark;
+
+            if (hasCustomCity
                 && resolved.CountryId.HasValue
                 && resolved.Snapshot.RegionId.HasValue)
             {
-                var trimmedCity = sourceStop.CustomCityName.Trim();
+                var trimmedCity = sourceStop.CustomCityName!.Trim();
                 var cityKey = $"City|{sourceStop.LoadLocationId:N}|{trimmedCity}";
                 if (existingKeys is null || existingKeys.Add(cityKey))
                 {
@@ -681,34 +688,31 @@ internal sealed class PublishLoadService(
                         ? null
                         : sourceStop.CustomCityName.Trim();
 
-                if (realParentCityId.HasValue || pendingParentCityName is not null)
+                var trimmedDistrict = sourceStop.CustomDistrictName.Trim();
+                var districtKey = $"District|{sourceStop.LoadLocationId:N}|{trimmedDistrict}";
+                if (existingKeys is null || existingKeys.Add(districtKey))
                 {
-                    var trimmedDistrict = sourceStop.CustomDistrictName.Trim();
-                    var districtKey = $"District|{sourceStop.LoadLocationId:N}|{trimmedDistrict}";
-                    if (existingKeys is null || existingKeys.Add(districtKey))
-                    {
-                        var evt = new CustomLocationSuggestedEvent(
-                            SourceLoadLocationId: sourceStop.LoadLocationId,
-                            CountryId: resolved.CountryId.Value,
-                            ParentRegionId: resolved.Snapshot.RegionId.Value,
-                            ParentCityId: realParentCityId,
-                            TargetLevel: "District",
-                            EnteredName: trimmedDistrict,
-                            SampleLatitude: publicLat,
-                            SampleLongitude: publicLng,
-                            OccurredAtUtc: nowUtc,
-                            PendingParentCityName: pendingParentCityName,
-                            SampleLandmark: publicLandmark);
+                    var evt = new CustomLocationSuggestedEvent(
+                        SourceLoadLocationId: sourceStop.LoadLocationId,
+                        CountryId: resolved.CountryId.Value,
+                        ParentRegionId: resolved.Snapshot.RegionId.Value,
+                        ParentCityId: realParentCityId,
+                        TargetLevel: "District",
+                        EnteredName: trimmedDistrict,
+                        SampleLatitude: districtLat,
+                        SampleLongitude: districtLng,
+                        OccurredAtUtc: nowUtc,
+                        PendingParentCityName: pendingParentCityName,
+                        SampleLandmark: districtLandmark);
 
-                        db.OutboxMessages.Add(OutboxMessage.CreatePending(
-                            CustomLocationSuggestedEventType,
-                            "Administration",
-                            "LOAD_PUBLISH",
-                            loadId,
-                            JsonSerializer.Serialize(evt),
-                            nowUtc));
-                        count++;
-                    }
+                    db.OutboxMessages.Add(OutboxMessage.CreatePending(
+                        CustomLocationSuggestedEventType,
+                        "Administration",
+                        "LOAD_PUBLISH",
+                        loadId,
+                        JsonSerializer.Serialize(evt),
+                        nowUtc));
+                    count++;
                 }
             }
         }

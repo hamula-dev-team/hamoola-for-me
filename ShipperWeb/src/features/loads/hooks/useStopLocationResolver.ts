@@ -331,7 +331,7 @@ export function useStopLocationResolver({
         customCityName: null,
         latitude: hub.centerLatitude,
         longitude: hub.centerLongitude,
-        coordinatePrecision: 'ExactPin',
+        coordinatePrecision: 'HubCenter',
       });
     },
     [catalogs, onChange],

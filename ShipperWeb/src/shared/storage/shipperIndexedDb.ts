@@ -22,6 +22,17 @@ export interface LocalDraftStopPayload {
   publicSuggestionLandmark?: string | null;
   publicSuggestionLatitude?: number | null;
   publicSuggestionLongitude?: number | null;
+  // Independent per-level public suggestion tuples (so City & District never overwrite each other)
+  citySuggestionLandmark?: string | null;
+  citySuggestionLatitude?: number | null;
+  citySuggestionLongitude?: number | null;
+  citySuggestionRequestId?: string | null;
+  citySuggestionSent?: boolean;
+  districtSuggestionLandmark?: string | null;
+  districtSuggestionLatitude?: number | null;
+  districtSuggestionLongitude?: number | null;
+  districtSuggestionRequestId?: string | null;
+  districtSuggestionSent?: boolean;
   facilityName: string | null;
   addressLine: string | null;
   locationLandmarkNotes: string | null;

@@ -405,7 +405,9 @@ export function SavedLocationsPage() {
               );
               const contact = resolveSavedLocationContactParts(item);
               const hasExactPin =
-                item.latitude !== null && item.longitude !== null;
+                item.latitude !== null &&
+                item.longitude !== null &&
+                (!item.coordinatePrecision || item.coordinatePrecision === 'ExactPin');
               const hoursText = item.is24Hours
                 ? t('savedLocations:badges.hours24')
                 : item.operatingHoursSummary?.trim() || null;

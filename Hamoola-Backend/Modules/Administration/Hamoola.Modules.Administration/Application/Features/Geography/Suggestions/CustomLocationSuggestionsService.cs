@@ -168,6 +168,27 @@ internal sealed class CustomLocationSuggestionsService(
                         new DomainError("Administration.Geography.Suggestions.ParentMismatch", ErrorKind.Unprocessable));
                 }
 
+                if (request.CenterLatitude.HasValue ^ request.CenterLongitude.HasValue)
+                {
+                    return Result<CustomLocationSuggestionDto>.Failure(
+                        new DomainError("Administration.Geography.Cities.InvalidCoordinates", ErrorKind.Unprocessable));
+                }
+                if (request.CenterLatitude.HasValue && request.CenterLongitude.HasValue)
+                {
+                    if (request.CenterLatitude.Value is < -90m or > 90m || request.CenterLongitude.Value is < -180m or > 180m)
+                    {
+                        return Result<CustomLocationSuggestionDto>.Failure(
+                            new DomainError("Administration.Geography.Cities.InvalidCoordinates", ErrorKind.Unprocessable));
+                    }
+                    var districtSpatial = await spatialQuery.ValidateCoordinatesAsync(
+                        region.CountryId, city.RegionId, request.CenterLatitude.Value, request.CenterLongitude.Value, "District", ct);
+                    if (districtSpatial.IsHardBlocked)
+                    {
+                        return Result<CustomLocationSuggestionDto>.Failure(
+                            new DomainError(districtSpatial.ErrorCode!, ErrorKind.Unprocessable));
+                    }
+                }
+
                 var kind = string.IsNullOrWhiteSpace(request.LocalUnitKind) ? "Neighborhood" : request.LocalUnitKind.Trim();
                 var district = District.Create(
                     request.CityId.Value,
@@ -200,6 +221,24 @@ internal sealed class CustomLocationSuggestionsService(
                 {
                     return Result<CustomLocationSuggestionDto>.Failure(
                         new DomainError("Administration.Geography.Hubs.InvalidKind", ErrorKind.Validation));
+                }
+
+                if (request.CityId.HasValue)
+                {
+                    var hubCity = await db.Cities.AsNoTracking().FirstOrDefaultAsync(c => c.CityId == request.CityId.Value, ct);
+                    if (hubCity is null || hubCity.IsOtherOption)
+                    {
+                        return Result<CustomLocationSuggestionDto>.Failure(
+                            new DomainError("Administration.Geography.Cities.NotFound", ErrorKind.NotFound));
+                    }
+                    var hubCityMatchesScope =
+                        hubCity.RegionId == region.RegionId
+                        || (region.ParentRegionId.HasValue && hubCity.RegionId == region.ParentRegionId.Value);
+                    if (!hubCityMatchesScope)
+                    {
+                        return Result<CustomLocationSuggestionDto>.Failure(
+                            new DomainError("Administration.Geography.Suggestions.ParentMismatch", ErrorKind.Unprocessable));
+                    }
                 }
 
                 var spatial = await spatialQuery.ValidateCoordinatesAsync(

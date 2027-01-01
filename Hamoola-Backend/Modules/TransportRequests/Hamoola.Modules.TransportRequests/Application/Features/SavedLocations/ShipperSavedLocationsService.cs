@@ -540,7 +540,7 @@ internal sealed class ShipperSavedLocationsService(
                 return Result.Failure(
                     new DomainError("TransportRequests.Locations.HubNotVerified", ErrorKind.Unprocessable));
             }
-            if (region is not null && hub.RegionId != region.RegionId)
+            if (region is null || hub.RegionId != region.RegionId)
             {
                 return Result.Failure(
                     new DomainError("TransportRequests.Locations.HubNotVerifiedOrMismatch", ErrorKind.Unprocessable));
@@ -574,10 +574,15 @@ internal sealed class ShipperSavedLocationsService(
                 return Result.Failure(
                     new DomainError("TransportRequests.Locations.CityNotVerified", ErrorKind.Unprocessable));
             }
-            if (region is not null && city.RegionId != region.RegionId)
+            if (region is null || city.RegionId != region.RegionId)
             {
                 return Result.Failure(
                     new DomainError("TransportRequests.Locations.CityNotVerifiedOrMismatch", ErrorKind.Unprocessable));
+            }
+            if (hub is not null && hub.CityId.HasValue && hub.CityId.Value != city.CityId)
+            {
+                return Result.Failure(
+                    new DomainError("TransportRequests.Locations.HubNotVerifiedOrMismatch", ErrorKind.Unprocessable));
             }
         }
 

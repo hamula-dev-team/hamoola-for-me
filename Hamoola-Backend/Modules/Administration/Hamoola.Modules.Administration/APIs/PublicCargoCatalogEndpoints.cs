@@ -1,9 +1,13 @@
 using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Http;
+using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Resources;
+using Hamoola.BuildingBlocks.Results;
 using Hamoola.Modules.Administration.Application.Features.CargoCatalogs;
 using Hamoola.Modules.Administration.Application.Features.CargoCatalogs.Contracts;
 using Hamoola.Modules.Administration.Application.Features.CargoCatalogs.Sync;
+using Hamoola.Modules.Administration.Application.Features.Geography.Suggestions;
 using Hamoola.Modules.Administration.Resources;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -134,6 +138,62 @@ internal static class PublicCargoCatalogEndpoints
             .WithSummary("Hides a closed suggestion from the caller's personal list without breaking global moderation or dedupe.")
             .Produces<ApiResponse<bool>>(StatusCodes.Status200OK);
 
+        endpoints.MapPost("/api/v1/catalogs/custom-location-suggestions", async (
+            SubmitPublicLocationSuggestionRequest request,
+            ICurrentActorContext actor,
+            ICustomLocationSuggestionIngestion svc,
+            HttpContext http,
+            IStringLocalizer<AdministrationResource> loc,
+            IStringLocalizer<SharedResource> shared,
+            CancellationToken ct) =>
+        {
+            if (!actor.IsAuthenticated || actor.ActorUserId is null)
+            {
+                return EndpointResultMapper.ToOk(
+                    Result<CustomLocationSuggestionIngestionResult>.Failure(
+                        new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized)),
+                    http, loc, shared);
+            }
+
+            // Explicit independent submission: caller supplies public location data only (never private stop coordinates).
+            var sourceKey = request.ClientRequestId.HasValue && request.ClientRequestId.Value != Guid.Empty
+                ? request.ClientRequestId.Value
+                : Guid.CreateVersion7();
+
+            var evt = new CustomLocationSuggestedEvent(
+                SourceLoadLocationId: sourceKey,
+                CountryId: request.CountryId,
+                ParentRegionId: request.ParentRegionId,
+                ParentCityId: request.ParentCityId,
+                TargetLevel: request.TargetLevel,
+                EnteredName: request.EnteredName,
+                SampleLatitude: request.SampleLatitude,
+                SampleLongitude: request.SampleLongitude,
+                OccurredAtUtc: DateTimeOffset.UtcNow,
+                PendingParentCityName: request.PendingParentCityName,
+                SampleLandmark: request.SampleLandmark);
+
+            return EndpointResultMapper.ToOk(
+                await svc.IngestAsync(evt, ct),
+                http, loc, shared);
+        })
+            .WithTags("Catalogs - Custom Location Suggestions")
+            .WithName("SubmitPublicLocationSuggestion")
+            .WithSummary("Explicitly submits a missing public City or District suggestion independently from load publishing.")
+            .Produces<ApiResponse<CustomLocationSuggestionIngestionResult>>(StatusCodes.Status200OK);
+
         return endpoints;
     }
 }
+
+public sealed record SubmitPublicLocationSuggestionRequest(
+    Guid CountryId,
+    Guid ParentRegionId,
+    Guid? ParentCityId,
+    string TargetLevel,
+    string EnteredName,
+    decimal? SampleLatitude = null,
+    decimal? SampleLongitude = null,
+    string? PendingParentCityName = null,
+    string? SampleLandmark = null,
+    Guid? ClientRequestId = null);

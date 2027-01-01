@@ -365,6 +365,43 @@ public sealed class Wave3ASavedLocationsAndReliabilityTests
         Assert.False(hierarchyMismatch.IsSuccess);
         Assert.Equal("TransportRequests.Locations.CityNotVerifiedOrMismatch", hierarchyMismatch.Error!.Code);
 
+        var cityWithoutRegion = await svc.CreateAsync(new UpsertSavedLocationRequest(
+            Label: "Task1A City Without Region",
+            LocationRole: "Both",
+            RegionId: null,
+            CityId: cityId,
+            Latitude: 15.3694m,
+            Longitude: 44.1910m,
+            CoordinatePrecision: "CityCenterApprox"));
+        Assert.False(cityWithoutRegion.IsSuccess);
+        Assert.Equal("TransportRequests.Locations.CityNotVerifiedOrMismatch", cityWithoutRegion.Error!.Code);
+
+        var resolver = new Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared.LoadLocationResolver(
+            new PermissiveGeoReader(regionA));
+        var badPrecision = await resolver.ResolveStopsAsync(
+            Guid.CreateVersion7(),
+            [
+                new Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared.UpsertLoadLocationItem(
+                    LocationType: "Pickup",
+                    SequenceOrder: 1,
+                    RegionId: regionA,
+                    CityId: cityId,
+                    Latitude: 15.3694m,
+                    Longitude: 44.1910m,
+                    CoordinatePrecision: "BogusPrecision"),
+                new Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared.UpsertLoadLocationItem(
+                    LocationType: "Dropoff",
+                    SequenceOrder: 2,
+                    RegionId: regionA,
+                    CityId: cityId,
+                    Latitude: 15.3700m,
+                    Longitude: 44.2000m,
+                    CoordinatePrecision: "ExactPin")
+            ],
+            CancellationToken.None);
+        Assert.False(badPrecision.IsSuccess);
+        Assert.Equal("TransportRequests.Locations.InvalidCoordinatePrecision", badPrecision.Error!.Code);
+
         var loadLoc = Hamoola.Modules.TransportRequests.Domain.Loads.LoadLocation.Create(
             Guid.CreateVersion7(), "Pickup", 1, regionA, cityId, null, null, null, "حي النور",
             15.400000m, 44.220000m, "HubCenter", "مستودع خاص", null, null, null, null, null, null,

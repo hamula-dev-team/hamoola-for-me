@@ -9,6 +9,7 @@ import type {
   SyncLogisticsHubItem,
   SyncRegionItem,
 } from '../types/loads.types.ts';
+import { submitPublicLocationSuggestion } from '../api/publicCatalogsApi.ts';
 import { SuggestCustomLocationModal } from './SuggestCustomLocationModal.tsx';
 
 export interface StopLocationFieldsProps {
@@ -85,6 +86,33 @@ export function StopLocationFields({
     : (stop.customCityName ?? '');
   const canSuggestDistrict = Boolean(stop.cityId || stop.customCityName?.trim());
 
+  const clearSuggestionsPatch = {
+    customCityName: null,
+    customDistrictName: null,
+    suggestPublicLocation: false,
+    publicSuggestionLandmark: null,
+    publicSuggestionLatitude: null,
+    publicSuggestionLongitude: null,
+    citySuggestionLandmark: null,
+    citySuggestionLatitude: null,
+    citySuggestionLongitude: null,
+    citySuggestionRequestId: null,
+    citySuggestionSent: false,
+    districtSuggestionLandmark: null,
+    districtSuggestionLatitude: null,
+    districtSuggestionLongitude: null,
+    districtSuggestionRequestId: null,
+    districtSuggestionSent: false,
+  };
+
+  const hasPrivatePin = stop.latitude !== null && stop.longitude !== null;
+  const cityLandmark = stop.citySuggestionLandmark ?? (stop.customCityName ? stop.publicSuggestionLandmark : null) ?? null;
+  const cityLat = stop.citySuggestionLatitude ?? (stop.customCityName ? stop.publicSuggestionLatitude : null) ?? null;
+  const cityLng = stop.citySuggestionLongitude ?? (stop.customCityName ? stop.publicSuggestionLongitude : null) ?? null;
+  const districtLandmark = stop.districtSuggestionLandmark ?? (!stop.customCityName ? stop.publicSuggestionLandmark : null) ?? null;
+  const districtLat = stop.districtSuggestionLatitude ?? (!stop.customCityName ? stop.publicSuggestionLatitude : null) ?? null;
+  const districtLng = stop.districtSuggestionLongitude ?? (!stop.customCityName ? stop.publicSuggestionLongitude : null) ?? null;
+
   const showCountrySelect = (catalogs?.geography.countries ?? []).length > 1;
 
   return (
@@ -111,9 +139,11 @@ export function StopLocationFields({
               );
               onChange({
                 ...stop,
+                ...clearSuggestionsPatch,
                 regionId: firstL1?.regionId ?? '',
                 cityId: null,
                 logisticsHubId: null,
+                districtId: null,
               });
             }}
             className="shipper-input px-3 text-[13.5px]"
@@ -146,9 +176,11 @@ export function StopLocationFields({
               onClearOutsideWarning();
               onChange({
                 ...stop,
+                ...clearSuggestionsPatch,
                 regionId: selectedValue,
                 cityId: null,
                 logisticsHubId: null,
+                districtId: null,
               });
             }}
             className="shipper-input px-3 text-[13.5px]"
@@ -179,8 +211,10 @@ export function StopLocationFields({
               onValueChange={(selectedValue) =>
                 onChange({
                   ...stop,
+                  ...clearSuggestionsPatch,
                   regionId: selectedValue || currentL1RegionId,
                   cityId: null,
+                  districtId: null,
                 })
               }
               className="shipper-input px-3 text-[13.5px]"
@@ -340,22 +374,31 @@ export function StopLocationFields({
           {!stop.cityId && Boolean(stop.customCityName) && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-info-border bg-info-soft px-3 py-2 text-[12.5px]">
               <div className="space-y-0.5">
-                <p className="font-bold text-info-strong">
-                  {t('loads:editor.locations.customCityField')}: {stop.customCityName}
-                </p>
-                {stop.publicSuggestionLandmark && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-bold text-info-strong">
+                    {t('loads:editor.locations.customCityField')}: {stop.customCityName}
+                  </p>
+                  {stop.citySuggestionSent && (
+                    <span className="rounded-full bg-success-soft px-2 py-0.5 text-[10.5px] font-bold text-success-strong">
+                      {t('loads:editor.locations.suggestModalSentBadge')}
+                    </span>
+                  )}
+                </div>
+                {cityLandmark && (
                   <p className="text-[11.5px] text-ink-secondary">
-                    {t('loads:editor.locations.suggestModalLandmarkLabel')}: {stop.publicSuggestionLandmark}
+                    {t('loads:editor.locations.suggestModalLandmarkLabel')}: {cityLandmark}
                   </p>
                 )}
                 <p className="text-[11.5px] text-ink-muted">
-                  {stop.publicSuggestionLatitude !== null &&
-                  stop.publicSuggestionLatitude !== undefined &&
-                  stop.publicSuggestionLongitude !== null &&
-                  stop.publicSuggestionLongitude !== undefined
+                  {cityLat !== null && cityLng !== null
                     ? t('loads:editor.locations.suggestModalPublicPinAttached')
                     : t('loads:editor.locations.suggestModalNoPinPrivacy')}
                 </p>
+                {!hasPrivatePin && (
+                  <p className="text-[11.5px] font-semibold text-warning-strong">
+                    {t('loads:editor.locations.customCityNeedsPinForPublish')}
+                  </p>
+                )}
               </div>
               {!readOnly && (
                 <button
@@ -390,19 +433,23 @@ export function StopLocationFields({
           {Boolean(stop.customDistrictName) && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-info-border bg-info-soft px-3 py-2 text-[12.5px]">
               <div className="space-y-0.5">
-                <p className="font-bold text-info-strong">
-                  {t('loads:editor.locations.customDistrictField')}: {stop.customDistrictName}
-                </p>
-                {stop.publicSuggestionLandmark && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-bold text-info-strong">
+                    {t('loads:editor.locations.customDistrictField')}: {stop.customDistrictName}
+                  </p>
+                  {stop.districtSuggestionSent && (
+                    <span className="rounded-full bg-success-soft px-2 py-0.5 text-[10.5px] font-bold text-success-strong">
+                      {t('loads:editor.locations.suggestModalSentBadge')}
+                    </span>
+                  )}
+                </div>
+                {districtLandmark && (
                   <p className="text-[11.5px] text-ink-secondary">
-                    {t('loads:editor.locations.suggestModalLandmarkLabel')}: {stop.publicSuggestionLandmark}
+                    {t('loads:editor.locations.suggestModalLandmarkLabel')}: {districtLandmark}
                   </p>
                 )}
                 <p className="text-[11.5px] text-ink-muted">
-                  {stop.publicSuggestionLatitude !== null &&
-                  stop.publicSuggestionLatitude !== undefined &&
-                  stop.publicSuggestionLongitude !== null &&
-                  stop.publicSuggestionLongitude !== undefined
+                  {districtLat !== null && districtLng !== null
                     ? t('loads:editor.locations.suggestModalPublicPinAttached')
                     : t('loads:editor.locations.suggestModalNoPinPrivacy')}
                 </p>
@@ -433,10 +480,69 @@ export function StopLocationFields({
               ? (stop.customCityName ?? '')
               : (stop.customDistrictName ?? '')
           }
-          initialLandmark={stop.publicSuggestionLandmark ?? ''}
-          initialLatitude={stop.publicSuggestionLatitude ?? null}
-          initialLongitude={stop.publicSuggestionLongitude ?? null}
+          initialLandmark={
+            suggestModalTarget === 'City' ? (cityLandmark ?? '') : (districtLandmark ?? '')
+          }
+          initialLatitude={suggestModalTarget === 'City' ? cityLat : districtLat}
+          initialLongitude={suggestModalTarget === 'City' ? cityLng : districtLng}
+          alreadySent={
+            suggestModalTarget === 'City'
+              ? Boolean(stop.citySuggestionSent)
+              : Boolean(stop.districtSuggestionSent)
+          }
           onClose={() => setSuggestModalTarget(null)}
+          onSendNow={
+            effectiveCountryId && stop.regionId
+              ? async (val) => {
+                  const reqId =
+                    (suggestModalTarget === 'City'
+                      ? stop.citySuggestionRequestId
+                      : stop.districtSuggestionRequestId) || crypto.randomUUID();
+                  await submitPublicLocationSuggestion({
+                    countryId: effectiveCountryId,
+                    parentRegionId: stop.regionId,
+                    parentCityId:
+                      suggestModalTarget === 'District' ? stop.cityId : null,
+                    targetLevel: suggestModalTarget,
+                    enteredName: val.name,
+                    sampleLatitude: val.latitude,
+                    sampleLongitude: val.longitude,
+                    pendingParentCityName:
+                      suggestModalTarget === 'District' && !stop.cityId
+                        ? stop.customCityName
+                        : null,
+                    sampleLandmark: val.landmark || null,
+                    clientRequestId: reqId,
+                  });
+                  if (suggestModalTarget === 'City') {
+                    onChange({
+                      ...stop,
+                      cityId: null,
+                      districtId: null,
+                      customCityName: val.name,
+                      citySuggestionLandmark: val.landmark || null,
+                      citySuggestionLatitude: val.latitude,
+                      citySuggestionLongitude: val.longitude,
+                      citySuggestionRequestId: reqId,
+                      citySuggestionSent: true,
+                      suggestPublicLocation: false,
+                    });
+                  } else {
+                    onChange({
+                      ...stop,
+                      districtId: null,
+                      customDistrictName: val.name,
+                      districtSuggestionLandmark: val.landmark || null,
+                      districtSuggestionLatitude: val.latitude,
+                      districtSuggestionLongitude: val.longitude,
+                      districtSuggestionRequestId: reqId,
+                      districtSuggestionSent: true,
+                      suggestPublicLocation: false,
+                    });
+                  }
+                }
+              : undefined
+          }
           onSave={(val) => {
             if (suggestModalTarget === 'City') {
               onChange({
@@ -444,7 +550,11 @@ export function StopLocationFields({
                 cityId: null,
                 districtId: null,
                 customCityName: val.name,
-                suggestPublicLocation: true,
+                citySuggestionLandmark: val.landmark || null,
+                citySuggestionLatitude: val.latitude,
+                citySuggestionLongitude: val.longitude,
+                citySuggestionSent: val.sentImmediately ? true : stop.citySuggestionSent,
+                suggestPublicLocation: !(val.sentImmediately || stop.citySuggestionSent),
                 publicSuggestionLandmark: val.landmark || null,
                 publicSuggestionLatitude: val.latitude,
                 publicSuggestionLongitude: val.longitude,
@@ -454,10 +564,18 @@ export function StopLocationFields({
                 ...stop,
                 districtId: null,
                 customDistrictName: val.name,
-                suggestPublicLocation: true,
-                publicSuggestionLandmark: val.landmark || null,
-                publicSuggestionLatitude: val.latitude,
-                publicSuggestionLongitude: val.longitude,
+                districtSuggestionLandmark: val.landmark || null,
+                districtSuggestionLatitude: val.latitude,
+                districtSuggestionLongitude: val.longitude,
+                districtSuggestionSent: val.sentImmediately ? true : stop.districtSuggestionSent,
+                suggestPublicLocation: !(val.sentImmediately || stop.districtSuggestionSent),
+                ...(stop.customCityName
+                  ? {}
+                  : {
+                      publicSuggestionLandmark: val.landmark || null,
+                      publicSuggestionLatitude: val.latitude,
+                      publicSuggestionLongitude: val.longitude,
+                    }),
               });
             }
           }}
@@ -466,24 +584,29 @@ export function StopLocationFields({
               onChange({
                 ...stop,
                 customCityName: null,
-                customDistrictName: null,
-                suggestPublicLocation: false,
-                publicSuggestionLandmark: null,
-                publicSuggestionLatitude: null,
-                publicSuggestionLongitude: null,
+                citySuggestionLandmark: null,
+                citySuggestionLatitude: null,
+                citySuggestionLongitude: null,
+                citySuggestionRequestId: null,
+                citySuggestionSent: false,
+                suggestPublicLocation: Boolean(stop.customDistrictName && !stop.districtSuggestionSent),
+                publicSuggestionLandmark: districtLandmark,
+                publicSuggestionLatitude: districtLat,
+                publicSuggestionLongitude: districtLng,
               });
             } else {
               onChange({
                 ...stop,
                 customDistrictName: null,
-                suggestPublicLocation: Boolean(stop.customCityName),
-                ...(stop.customCityName
-                  ? {}
-                  : {
-                      publicSuggestionLandmark: null,
-                      publicSuggestionLatitude: null,
-                      publicSuggestionLongitude: null,
-                    }),
+                districtSuggestionLandmark: null,
+                districtSuggestionLatitude: null,
+                districtSuggestionLongitude: null,
+                districtSuggestionRequestId: null,
+                districtSuggestionSent: false,
+                suggestPublicLocation: Boolean(stop.customCityName && !stop.citySuggestionSent),
+                publicSuggestionLandmark: cityLandmark,
+                publicSuggestionLatitude: cityLat,
+                publicSuggestionLongitude: cityLng,
               });
             }
           }}

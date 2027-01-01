@@ -54,9 +54,12 @@ export async function loadGeographyWorkspace(request: GeographyWorkspaceRequest)
   const region = countryRegions.find((item) => item.regionId === regionId);
   const city = countryCities.find((item) => item.cityId === cityId);
   const suggestion = suggestions.find((item): item is CustomLocationSuggestionDto => item.suggestionId === suggestionId);
+  const cityMatchesRegion =
+    !city || !regionId || city.regionId === regionId || (Boolean(region?.parentRegionId) && city.regionId === region?.parentRegionId);
   if (!country || (regionId && !region) || (cityId && !city) || (suggestionId && !suggestion)
-    || (city && regionId && city.regionId !== regionId)) throw new Error('Invalid workspace');
-  const districts = level === 'districts' && city ? await geographyApi.listDistricts(city.cityId) : [];
+    || !cityMatchesRegion) throw new Error('Invalid workspace');
+  const effectiveDistrictCityId = city?.cityId ?? suggestion?.parentCityId ?? null;
+  const districts = level === 'districts' && effectiveDistrictCityId ? await geographyApi.listDistricts(effectiveDistrictCityId) : [];
   const rows: AnyGeographyRow[] = level === 'cities' ? countryCities : level === 'districts' ? districts : countryHubs;
   const editingItem = editId ? rows.find((row) =>
     ('cityId' in row && 'settlementKind' in row && row.cityId === editId)
@@ -65,12 +68,14 @@ export async function loadGeographyWorkspace(request: GeographyWorkspaceRequest)
   if (editId && !editingItem) throw new Error('Invalid workspace');
   const targetKind = level === 'cities' ? 'City' : level === 'districts' ? 'District' : 'LogisticsHub';
   if (suggestion && (suggestion.targetLevel !== targetKind || suggestion.parentRegionId !== regionId
-    || (level === 'districts' && suggestion.parentCityId !== cityId))) throw new Error('Invalid workspace');
+    || (level === 'districts' && suggestion.parentCityId !== null && suggestion.parentCityId !== (cityId ?? null)))) {
+    throw new Error('Invalid workspace');
+  }
   if (editingItem && 'regionId' in editingItem && editingItem.regionId !== regionId) throw new Error('Invalid workspace');
   if (editingItem && 'districtId' in editingItem && editingItem.cityId !== cityId) throw new Error('Invalid workspace');
-  if (level === 'districts' && !city) throw new Error('Invalid workspace');
+  if (level === 'districts' && !city && !suggestion) throw new Error('Invalid workspace');
   const scopedRows = regionId && level !== 'districts'
     ? rows.filter((row) => 'regionId' in row && row.regionId === regionId) : rows;
   const nextSortOrder = scopedRows.reduce((max, row) => Math.max(max, row.sortOrder), 0) + 1;
-  return { country, region: region ?? null, city: city ?? null, countryRegions, countryCities, countryHubs, editingItem, suggestion: suggestion ?? null, nextSortOrder };
+  return { country, region: region ?? null, city: city ?? null, countryRegions, countryCities, countryHubs, districts, editingItem, suggestion: suggestion ?? null, nextSortOrder };
 }

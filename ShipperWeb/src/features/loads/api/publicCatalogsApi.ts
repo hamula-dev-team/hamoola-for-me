@@ -214,6 +214,33 @@ export function withdrawCargoItemSuggestion(id: string): Promise<boolean> {
   );
 }
 
+export interface SubmitPublicLocationSuggestionResult {
+  suggestionId: string;
+  isDuplicate: boolean;
+  isNew: boolean;
+}
+
+export function submitPublicLocationSuggestion(payload: {
+  countryId: string;
+  parentRegionId: string;
+  parentCityId: string | null;
+  targetLevel: 'City' | 'District';
+  enteredName: string;
+  sampleLatitude?: number | null;
+  sampleLongitude?: number | null;
+  pendingParentCityName?: string | null;
+  sampleLandmark?: string | null;
+  clientRequestId?: string | null;
+}): Promise<SubmitPublicLocationSuggestionResult> {
+  return requestShipperApi<SubmitPublicLocationSuggestionResult>(
+    '/api/v1/catalogs/custom-location-suggestions',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
 export function hideMyCargoItemSuggestion(id: string): Promise<boolean> {
   return requestShipperApi<boolean>(
     `/api/v1/catalogs/cargo-item-suggestions/${encodeURIComponent(id)}/hide`,
