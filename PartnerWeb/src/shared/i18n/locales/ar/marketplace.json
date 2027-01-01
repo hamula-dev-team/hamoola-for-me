@@ -253,6 +253,9 @@
       "previewTitle": "معاينة المرفق",
       "loading": "جارٍ تحميل المعاينة...",
       "previewFailed": "تعذر تحميل المرفق.",
+      "quarantinedBadge": "معزول أمنياً",
+      "pendingScanBadge": "بانتظار الفحص",
+      "previewUnavailable": "المعاينة غير متاحة",
       "prevItem": "السابق",
       "nextItem": "التالي",
       "openExternal": "فتح في تبويب جديد"

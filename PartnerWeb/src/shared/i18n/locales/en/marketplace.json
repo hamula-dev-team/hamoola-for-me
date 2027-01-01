@@ -243,6 +243,9 @@
       "previewTitle": "Attachment Preview",
       "loading": "Loading preview...",
       "previewFailed": "Failed to load attachment.",
+      "quarantinedBadge": "Quarantined",
+      "pendingScanBadge": "Scan pending",
+      "previewUnavailable": "Preview unavailable",
       "prevItem": "Previous",
       "nextItem": "Next",
       "openExternal": "Open in new tab"

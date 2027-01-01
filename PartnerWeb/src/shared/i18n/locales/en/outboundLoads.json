@@ -168,6 +168,7 @@
     "customDocTypePlaceholder": "e.g., Temporary customs pass",
     "customDocTypeRequired": "Please enter a document name before uploading.",
     "quarantinedBadge": "Quarantined",
+    "pendingScanBadge": "Scan pending",
     "legalHoldBadge": "Legal Hold",
     "previewUnavailable": "Preview unavailable",
     "previewError": "Unable to load file preview. It may be quarantined or restricted.",

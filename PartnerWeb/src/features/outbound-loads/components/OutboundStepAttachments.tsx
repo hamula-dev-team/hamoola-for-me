@@ -25,24 +25,33 @@ export interface OutboundStepAttachmentsProps {
     category: 'CargoPhoto' | 'SupportingDocument',
     documentTypeId: string | null,
     customDocumentTypeName?: string | null,
-  ) => Promise<void>;
+  ) => Promise<boolean | void>;
   onDelete: (attachmentId: string) => Promise<void>;
+}
+
+function isPreviewBlocked(item: OutboundAttachmentDto): boolean {
+  return item.scanStatus === 'Quarantined' || item.scanStatus === 'Pending';
 }
 
 function AttachmentThumb({
   loadId,
   item,
   actor,
+  quarantinedLabel,
+  pendingLabel,
 }: {
   loadId: string;
   item: OutboundAttachmentDto;
   actor: PartnerActorHeadersContext;
+  quarantinedLabel: string;
+  pendingLabel: string;
 }) {
   const [url, setUrl] = useState<string | null>(null);
   const isImage = item.mimeType.startsWith('image/');
+  const blocked = isPreviewBlocked(item);
 
   useEffect(() => {
-    if (!isImage || item.scanStatus === 'Quarantined' || item.scanStatus === 'Pending') return;
+    if (!isImage || blocked) return;
     const ctrl = new AbortController();
     let objectUrl: string | null = null;
     void fetchOutboundAttachmentBlob(loadId, item.attachmentId, actor, ctrl.signal)
@@ -56,7 +65,25 @@ function AttachmentThumb({
       ctrl.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [actor, isImage, item.attachmentId, item.scanStatus, loadId]);
+  }, [actor, blocked, isImage, item.attachmentId, loadId]);
+
+  if (blocked) {
+    const isQuarantined = item.scanStatus === 'Quarantined';
+    const statusLabel = isQuarantined ? quarantinedLabel : pendingLabel;
+    return (
+      <div
+        aria-label={statusLabel}
+        className="flex h-32 w-full flex-col items-center justify-center gap-1 rounded-[10px] bg-surface-subtle text-ink-muted"
+      >
+        <AppIcon
+          name={isQuarantined ? 'alertTriangle' : 'clock'}
+          size="md"
+          className={isQuarantined ? 'text-danger-strong' : 'text-warning-strong'}
+        />
+        <span className="text-[11px] font-bold">{statusLabel}</span>
+      </div>
+    );
+  }
 
   if (isImage && url) {
     return (
@@ -95,24 +122,38 @@ export function OutboundStepAttachments({
   );
   const [customDocName, setCustomDocName] = useState('');
   const [customDocError, setCustomDocError] = useState<string | null>(null);
-  const [previewItem, setPreviewItem] = useState<OutboundAttachmentDto | null>(null);
+  const [previewAttachmentId, setPreviewAttachmentId] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState(false);
 
-  const activeDocType = documentTypes.find((dt) => dt.documentTypeId === selectedDocType) as
-    | (DocumentTypeDto & { requiresCustomDescription?: boolean })
-    | undefined;
+  const effectiveDocType = selectedDocType || documentTypes[0]?.documentTypeId || '';
+  const activeDocType = documentTypes.find((dt) => dt.documentTypeId === effectiveDocType);
   const requiresCustomDocName = Boolean(activeDocType?.requiresCustomDescription);
+
+  const resolveDocTitle = (doc: OutboundAttachmentDto): string => {
+    const customTitle = doc.customDocumentTypeName?.trim();
+    if (customTitle) return customTitle;
+    const dt = documentTypes.find((d) => d.documentTypeId === doc.documentTypeId);
+    if (dt) return lang === 'en' ? dt.nameEn : dt.nameAr;
+    return doc.originalFileName;
+  };
+
+  const previewItem = previewAttachmentId
+    ? attachments.find((a) => a.attachmentId === previewAttachmentId && !isPreviewBlocked(a)) ?? null
+    : null;
+
+  useEffect(() => {
+    if (previewAttachmentId && !previewItem) {
+      setPreviewAttachmentId(null);
+      setPreviewUrl(null);
+      setPreviewError(false);
+    }
+  }, [previewAttachmentId, previewItem]);
 
   useEffect(() => {
     if (!previewItem || !loadId) {
       setPreviewUrl(null);
       setPreviewError(false);
-      return;
-    }
-    if (previewItem.scanStatus === 'Quarantined' || previewItem.scanStatus === 'Pending') {
-      setPreviewUrl(null);
-      setPreviewError(true);
       return;
     }
     const ctrl = new AbortController();
@@ -185,13 +226,25 @@ export function OutboundStepAttachments({
                 key={photo.attachmentId}
                 className="space-y-2 rounded-[12px] border border-line-subtle bg-surface-subtle p-2.5"
               >
-                <AttachmentThumb loadId={loadId} item={photo} actor={actor} />
+                <AttachmentThumb
+                  loadId={loadId}
+                  item={photo}
+                  actor={actor}
+                  quarantinedLabel={t('editor.quarantinedBadge')}
+                  pendingLabel={t('editor.pendingScanBadge')}
+                />
                 <p className="truncate text-[12px] font-bold text-ink">{photo.originalFileName}</p>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {photo.scanStatus === 'Quarantined' && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-subtle px-2 py-0.5 text-[10.5px] font-bold text-danger-strong">
                       <AppIcon name="alertTriangle" size="xs" />
                       <span>{t('editor.quarantinedBadge')}</span>
+                    </span>
+                  )}
+                  {photo.scanStatus === 'Pending' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-soft px-2 py-0.5 text-[10.5px] font-bold text-warning-strong">
+                      <AppIcon name="clock" size="xs" />
+                      <span>{t('editor.pendingScanBadge')}</span>
                     </span>
                   )}
                   {photo.legalHoldActive && (
@@ -205,10 +258,10 @@ export function OutboundStepAttachments({
                   )}
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  {photo.scanStatus !== 'Quarantined' && photo.scanStatus !== 'Pending' ? (
+                  {!isPreviewBlocked(photo) ? (
                     <button
                       type="button"
-                      onClick={() => setPreviewItem(photo)}
+                      onClick={() => setPreviewAttachmentId(photo.attachmentId)}
                       className="cursor-pointer text-[12px] font-bold text-primary-text hover:underline"
                     >
                       {t('editor.previewFile')}
@@ -246,7 +299,7 @@ export function OutboundStepAttachments({
                 id="outbound-doc-type"
                 name="documentTypeId"
                 aria-label={t('editor.docType')}
-                value={selectedDocType}
+                value={effectiveDocType}
                 onChange={(e) => {
                   setSelectedDocType(e.target.value);
                   setCustomDocError(null);
@@ -285,7 +338,7 @@ export function OutboundStepAttachments({
                 accept="application/pdf,image/jpeg,image/png"
                 disabled={uploading || docs.length >= maxDocs}
                 className="hidden"
-                onChange={(e) => {
+                onChange={async (e) => {
                   const file = e.target.files?.[0];
                   e.target.value = '';
                   if (!file) return;
@@ -293,13 +346,13 @@ export function OutboundStepAttachments({
                     setCustomDocError(t('editor.customDocTypeRequired'));
                     return;
                   }
-                  void onUpload(
+                  const ok = await onUpload(
                     file,
                     'SupportingDocument',
-                    selectedDocType || null,
+                    effectiveDocType || null,
                     requiresCustomDocName ? customDocName.trim() : null,
                   );
-                  if (requiresCustomDocName) setCustomDocName('');
+                  if (ok === true && requiresCustomDocName) setCustomDocName('');
                 }}
               />
             </label>
@@ -317,18 +370,46 @@ export function OutboundStepAttachments({
           </p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
-            {docs.map((doc) => (
+            {docs.map((doc) => {
+              const docTitle = resolveDocTitle(doc);
+              const showSecondaryFileName = docTitle !== doc.originalFileName;
+              return (
               <div
                 key={doc.attachmentId}
                 className="space-y-2 rounded-[12px] border border-line-subtle bg-surface-subtle p-2.5"
               >
-                <AttachmentThumb loadId={loadId} item={doc} actor={actor} />
-                <p className="truncate text-[12px] font-bold text-ink">{doc.originalFileName}</p>
+                <AttachmentThumb
+                  loadId={loadId}
+                  item={doc}
+                  actor={actor}
+                  quarantinedLabel={t('editor.quarantinedBadge')}
+                  pendingLabel={t('editor.pendingScanBadge')}
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-[12.5px] font-bold text-ink" title={docTitle}>
+                    {docTitle}
+                  </p>
+                  {showSecondaryFileName && (
+                    <p
+                      dir="ltr"
+                      className="truncate text-[11px] font-medium text-ink-muted"
+                      title={doc.originalFileName}
+                    >
+                      {doc.originalFileName}
+                    </p>
+                  )}
+                </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {doc.scanStatus === 'Quarantined' && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-subtle px-2 py-0.5 text-[10.5px] font-bold text-danger-strong">
                       <AppIcon name="alertTriangle" size="xs" />
                       <span>{t('editor.quarantinedBadge')}</span>
+                    </span>
+                  )}
+                  {doc.scanStatus === 'Pending' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-soft px-2 py-0.5 text-[10.5px] font-bold text-warning-strong">
+                      <AppIcon name="clock" size="xs" />
+                      <span>{t('editor.pendingScanBadge')}</span>
                     </span>
                   )}
                   {doc.legalHoldActive && (
@@ -342,10 +423,10 @@ export function OutboundStepAttachments({
                   )}
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  {doc.scanStatus !== 'Quarantined' && doc.scanStatus !== 'Pending' ? (
+                  {!isPreviewBlocked(doc) ? (
                     <button
                       type="button"
-                      onClick={() => setPreviewItem(doc)}
+                      onClick={() => setPreviewAttachmentId(doc.attachmentId)}
                       className="cursor-pointer text-[12px] font-bold text-primary-text hover:underline"
                     >
                       {t('editor.previewFile')}
@@ -366,7 +447,8 @@ export function OutboundStepAttachments({
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
@@ -374,8 +456,8 @@ export function OutboundStepAttachments({
       {/* In-Page Fullscreen Lightbox Viewer */}
       <CenteredModal
         open={Boolean(previewItem)}
-        onClose={() => setPreviewItem(null)}
-        title={previewItem?.originalFileName ?? t('editor.previewFile')}
+        onClose={() => setPreviewAttachmentId(null)}
+        title={previewItem ? (previewItem.customDocumentTypeName?.trim() || previewItem.originalFileName) : t('editor.previewFile')}
         size="lg"
         closeAriaLabel={lang === 'ar' ? 'إغلاق' : 'Close'}
       >

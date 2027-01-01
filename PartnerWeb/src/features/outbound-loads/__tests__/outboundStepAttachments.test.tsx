@@ -105,7 +105,8 @@ describe('OutboundStepAttachments', () => {
       </I18nextProvider>,
     );
 
-    expect(screen.getByText(arOutbound.editor.quarantinedBadge)).toBeInTheDocument();
+    expect(screen.getAllByText(arOutbound.editor.quarantinedBadge).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByLabelText(arOutbound.editor.quarantinedBadge)).toBeInTheDocument();
     expect(screen.getByText(arOutbound.editor.previewUnavailable)).toBeInTheDocument();
     expect(screen.getByText(arOutbound.editor.legalHoldBadge)).toBeInTheDocument();
     // Only the quarantined (non-held) file gets a delete button; held photo cannot be deleted.
@@ -165,5 +166,109 @@ describe('OutboundStepAttachments', () => {
     await waitFor(() => {
       expect(screen.getByText(arOutbound.editor.previewError)).toBeInTheDocument();
     });
+  });
+
+  it('displays customDocumentTypeName as primary title, preserves input on failed upload, clears on success, and closes preview if file becomes Quarantined', async () => {
+    const i18n = createTestI18n();
+    const onUpload = vi
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+
+    const customDoc = makeAttachment({
+      attachmentId: 'att-other-1',
+      documentTypeId: 'dt-other',
+      customDocumentTypeName: 'تصريح جمركي مؤقت',
+      originalFileName: 'permit-raw.pdf',
+      scanStatus: 'Clean',
+    });
+    const pendingDoc = makeAttachment({
+      attachmentId: 'att-pending',
+      documentTypeId: 'dt-other',
+      originalFileName: 'scanning.pdf',
+      scanStatus: 'Pending',
+    });
+
+    mockedFetchBlob.mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
+
+    const { rerender } = render(
+      <I18nextProvider i18n={i18n}>
+        <OutboundStepAttachments
+          lang="ar"
+          loadId="load-1"
+          actor={baseActor}
+          documentTypes={[
+            {
+              documentTypeId: 'dt-other',
+              code: 'OTHER',
+              nameAr: 'أخرى',
+              nameEn: 'Other',
+              requiresCustomDescription: true,
+              isActive: true,
+              sortOrder: 1,
+            },
+          ]}
+          attachments={[customDoc, pendingDoc]}
+          uploading={false}
+          onUpload={onUpload}
+          onDelete={vi.fn()}
+        />
+      </I18nextProvider>,
+    );
+
+    // Primary functional title + secondary raw filename
+    expect(screen.getByText('تصريح جمركي مؤقت')).toBeInTheDocument();
+    expect(screen.getByText('permit-raw.pdf')).toBeInTheDocument();
+    // Pending aria-label & badge
+    expect(screen.getByLabelText(arOutbound.editor.pendingScanBadge)).toBeInTheDocument();
+    expect(screen.getAllByText(arOutbound.editor.pendingScanBadge).length).toBeGreaterThanOrEqual(1);
+
+    // Failed upload MUST keep customDocName intact for retry
+    const customInput = screen.getByLabelText(arOutbound.editor.customDocTypeName) as HTMLInputElement;
+    fireEvent.change(customInput, { target: { value: 'شهادة منشأ خاصة' } });
+    const fileInput = screen.getByLabelText(arOutbound.editor.uploadDoc) as HTMLInputElement;
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['%PDF-fail'], 'fail.pdf', { type: 'application/pdf' })] },
+    });
+    await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(1));
+    expect(customInput.value).toBe('شهادة منشأ خاصة');
+
+    // Successful upload clears customDocName
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['%PDF-ok'], 'ok.pdf', { type: 'application/pdf' })] },
+    });
+    await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(customInput.value).toBe(''));
+
+    // Open preview for clean doc, then flip it to Quarantined -> modal MUST close
+    fireEvent.click(screen.getByRole('button', { name: arOutbound.editor.previewFile }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
+
+    rerender(
+      <I18nextProvider i18n={i18n}>
+        <OutboundStepAttachments
+          lang="ar"
+          loadId="load-1"
+          actor={baseActor}
+          documentTypes={[
+            {
+              documentTypeId: 'dt-other',
+              code: 'OTHER',
+              nameAr: 'أخرى',
+              nameEn: 'Other',
+              requiresCustomDescription: true,
+              isActive: true,
+              sortOrder: 1,
+            },
+          ]}
+          attachments={[{ ...customDoc, scanStatus: 'Quarantined' }, pendingDoc]}
+          uploading={false}
+          onUpload={onUpload}
+          onDelete={vi.fn()}
+        />
+      </I18nextProvider>,
+    );
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });

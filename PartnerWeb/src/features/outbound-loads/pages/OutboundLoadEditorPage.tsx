@@ -451,8 +451,8 @@ export function OutboundLoadEditorPage() {
     category: 'CargoPhoto' | 'SupportingDocument',
     documentTypeId: string | null,
     customDocumentTypeName?: string | null,
-  ) => {
-    if (!savedLoadId) return;
+  ): Promise<boolean> => {
+    if (!savedLoadId) return false;
     setUploading(true);
     try {
       const created = await uploadOutboundAttachment(
@@ -466,11 +466,13 @@ export function OutboundLoadEditorPage() {
       setAttachments((prev) => [...prev, created]);
       if (created.loadRowVersion) setRowVersion(created.loadRowVersion);
       showToast(t('outboundLoads:editor.uploadedToast'), 'success');
+      return true;
     } catch (err) {
       showToast(
         err instanceof PartnerApiError ? err.message : t('common:errors.apiUnavailable'),
         'error',
       );
+      return false;
     } finally {
       setUploading(false);
     }
