@@ -261,6 +261,7 @@ export interface TripExecutionDetailDto {
       scanStatus: string | null;
       legalHoldActive: boolean;
       quarantinedReason: string | null;
+      requiresCustomDescription?: boolean;
     }>;
   } | null;
 }

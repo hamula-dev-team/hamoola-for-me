@@ -138,6 +138,9 @@
   <data name="Administration.CargoCatalogs.RuleArchived" xml:space="preserve">
     <value>لا يمكن تعديل أو تفعيل قاعدة مؤرشفة. يمكنك إنشاء قاعدة جديدة عند الحاجة.</value>
   </data>
+  <data name="Administration.CargoCatalogs.CustomDocumentTypeNotAllowedInRule" xml:space="preserve">
+    <value>لا يمكن ربط قاعدة إلزام بوثيقة عامة تتطلب اسماً مخصصاً («وثيقة أخرى»). أنشئ نوع وثيقة محدداً أولاً ثم اربط القاعدة به.</value>
+  </data>
   <data name="Administration.Vehicles.InvalidImageUrl" xml:space="preserve">
     <value>رابط صورة المركبة يجب أن يكون رابط HTTP/HTTPS صحيحاً أو مسار ملف محلياً.</value>
   </data>

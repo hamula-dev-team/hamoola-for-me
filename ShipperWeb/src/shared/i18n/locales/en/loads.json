@@ -16,6 +16,10 @@
     "replaceSuccess": "Document replaced safely with audit history preserved.",
     "quarantinedHint": "This document is quarantined and does not count as satisfied. Replace it with a clean file.",
     "legalHoldBadge": "Legal Hold",
+    "customDocNameLabel": "Custom Document Name",
+    "customDocNamePlaceholder": "e.g., Temporary Customs Permit",
+    "customDocNameRequired": "Please enter a custom document name before uploading or replacing.",
+    "previewUnavailableError": "This document can no longer be previewed or its status changed. Preview closed and list refreshed.",
     "stages": {
       "Recommended": "Recommended",
       "RequiredBeforeDispatch": "Required before dispatch",

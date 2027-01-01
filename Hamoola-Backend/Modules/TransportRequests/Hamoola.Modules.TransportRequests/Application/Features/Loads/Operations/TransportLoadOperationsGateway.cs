@@ -168,6 +168,7 @@ internal sealed class TransportLoadOperationsGateway(
 
     public async Task<Result<DispatchDocumentsReadinessDto>> VerifyDispatchDocumentsReadinessAsync(
         Guid loadId,
+        bool includeOwnerInternalDetails = false,
         CancellationToken ct = default)
     {
         var load = await db.Loads
@@ -180,7 +181,8 @@ internal sealed class TransportLoadOperationsGateway(
         }
 
         var readiness = await DispatchDocumentsEvaluator.EvaluateAsync(db, geoReader, load, ct);
-        return Result<DispatchDocumentsReadinessDto>.Success(readiness);
+        var projected = DispatchDocumentsEvaluator.ApplyViewerProjection(readiness, includeOwnerInternalDetails);
+        return Result<DispatchDocumentsReadinessDto>.Success(projected);
     }
 
     public async Task<Result<AdminLoadStatusSyncResult>> SyncLoadStatusAsync(
@@ -199,10 +201,7 @@ internal sealed class TransportLoadOperationsGateway(
 
         await db.ExecuteInTransactionAsync(async token =>
         {
-            if (command.EnforceDispatchDocumentsReady && target == "InTransit")
-            {
-                await db.LockLoadRowForUpdateAsync(command.LoadId, token);
-            }
+            await db.LockLoadRowForUpdateAsync(command.LoadId, token);
 
             var load = await db.Loads.FirstOrDefaultAsync(l => l.LoadId == command.LoadId && !l.IsDeleted, token);
             if (load is null)
@@ -226,8 +225,16 @@ internal sealed class TransportLoadOperationsGateway(
                 return;
             }
 
-            if (command.EnforceDispatchDocumentsReady && target == "InTransit" && load.LoadStatus != "InTransit")
+            // Unconditionally enforce dispatch readiness and valid source status whenever transitioning to InTransit.
+            if (target == "InTransit")
             {
+                if (load.LoadStatus is not ("EscrowFunded" or "InTransit"))
+                {
+                    outcome = Result<AdminLoadStatusSyncResult>.Failure(
+                        new DomainError("TransportRequests.Loads.InvalidOperationalStatus", ErrorKind.Conflict));
+                    return;
+                }
+
                 var readiness = await DispatchDocumentsEvaluator.EvaluateAsync(db, geoReader, load, token);
                 if (!readiness.IsReadyForDispatch)
                 {
@@ -293,48 +300,62 @@ internal sealed class TransportLoadOperationsGateway(
         string reason,
         CancellationToken ct = default)
     {
-        var load = await db.Loads.FirstOrDefaultAsync(l => l.LoadId == loadId && !l.IsDeleted, ct);
-        if (load is null)
-        {
-            return Result.Failure(
-                new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
-        }
+        Result outcome = Result.Failure(
+            new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
 
-        var attachment = await db.LoadAttachments.FirstOrDefaultAsync(
-            a => a.AttachmentId == attachmentId
-              && a.LoadId == loadId
-              && !a.IsDeleted
-              && a.UploadStatus == "Uploaded",
-            ct);
-        if (attachment is null)
+        await db.ExecuteInTransactionAsync(async token =>
         {
-            return Result.Failure(
-                new DomainError("TransportRequests.Loads.AttachmentNotFound", ErrorKind.NotFound));
-        }
+            // Serialize quarantine with Upload, Replace, and InTransit transition on the same load row.
+            await db.LockLoadRowForUpdateAsync(loadId, token);
 
-        var nowUtc = timeProvider.GetUtcNow();
-        var res = attachment.Quarantine(adminUserId, reason, nowUtc);
-        if (!res.IsSuccess)
-        {
-            return res;
-        }
+            var load = await db.Loads.FirstOrDefaultAsync(l => l.LoadId == loadId && !l.IsDeleted, token);
+            if (load is null)
+            {
+                outcome = Result.Failure(
+                    new DomainError("TransportRequests.Loads.NotFound", ErrorKind.NotFound));
+                return;
+            }
 
-        if (load.LoadStatus != "Draft")
-        {
-            db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
-                load.LoadId,
-                fromStatus: load.LoadStatus,
-                toStatus: load.LoadStatus,
-                changedByAccountId: null,
-                changedByActorUserId: adminUserId,
-                actorRole: actorRole,
-                reasonCode: "ATTACHMENT_QUARANTINED",
-                reasonNotes: reason.Trim(),
-                occurredAtUtc: nowUtc));
-        }
+            var attachment = await db.LoadAttachments.FirstOrDefaultAsync(
+                a => a.AttachmentId == attachmentId
+                  && a.LoadId == loadId
+                  && !a.IsDeleted
+                  && a.UploadStatus == "Uploaded",
+                token);
+            if (attachment is null)
+            {
+                outcome = Result.Failure(
+                    new DomainError("TransportRequests.Loads.AttachmentNotFound", ErrorKind.NotFound));
+                return;
+            }
 
-        await db.SaveChangesAsync(ct);
-        return Result.Success();
+            var nowUtc = timeProvider.GetUtcNow();
+            var res = attachment.Quarantine(adminUserId, reason, nowUtc);
+            if (!res.IsSuccess)
+            {
+                outcome = res;
+                return;
+            }
+
+            if (load.LoadStatus != "Draft")
+            {
+                db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+                    load.LoadId,
+                    fromStatus: load.LoadStatus,
+                    toStatus: load.LoadStatus,
+                    changedByAccountId: null,
+                    changedByActorUserId: adminUserId,
+                    actorRole: actorRole,
+                    reasonCode: "ATTACHMENT_QUARANTINED",
+                    reasonNotes: reason.Trim(),
+                    occurredAtUtc: nowUtc));
+            }
+
+            await db.SaveChangesAsync(token);
+            outcome = Result.Success();
+        }, ct);
+
+        return outcome;
     }
 
     private async Task<HashSet<Guid>> ResolveRestrictedLoadIdsAsync(
@@ -600,22 +621,31 @@ internal sealed class TransportLoadOperationsGateway(
         string? reason,
         CancellationToken ct = default)
     {
-        var attachments = await db.LoadAttachments
-            .Where(a => a.LoadId == loadId && !a.IsDeleted)
-            .ToListAsync(ct);
-
-        if (attachments.Count == 0)
+        var updatedCount = 0;
+        await db.ExecuteInTransactionAsync(async token =>
         {
-            return Result<int>.Success(0);
-        }
+            await db.LockLoadRowForUpdateAsync(loadId, token);
 
-        var nowUtc = timeProvider.GetUtcNow();
-        foreach (var attachment in attachments)
-        {
-            attachment.SetLegalHold(isLocked, disputeId, actorUserId, reason, nowUtc);
-        }
+            var attachments = await db.LoadAttachments
+                .Where(a => a.LoadId == loadId && !a.IsDeleted)
+                .ToListAsync(token);
 
-        await db.SaveChangesAsync(ct);
-        return Result<int>.Success(attachments.Count);
+            if (attachments.Count == 0)
+            {
+                updatedCount = 0;
+                return;
+            }
+
+            var nowUtc = timeProvider.GetUtcNow();
+            foreach (var attachment in attachments)
+            {
+                attachment.SetLegalHold(isLocked, disputeId, actorUserId, reason, nowUtc);
+            }
+
+            await db.SaveChangesAsync(token);
+            updatedCount = attachments.Count;
+        }, ct);
+
+        return Result<int>.Success(updatedCount);
     }
 }

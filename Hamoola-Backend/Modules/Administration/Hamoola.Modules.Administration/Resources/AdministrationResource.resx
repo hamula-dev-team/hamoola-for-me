@@ -138,6 +138,9 @@
   <data name="Administration.CargoCatalogs.RuleArchived" xml:space="preserve">
     <value>An archived rule cannot be modified or reactivated. Create a new rule if needed.</value>
   </data>
+  <data name="Administration.CargoCatalogs.CustomDocumentTypeNotAllowedInRule" xml:space="preserve">
+    <value>Document requirement rules cannot target a generic custom-named document type ("Other"). Create a specific document type first and bind the rule to it.</value>
+  </data>
   <data name="Administration.Vehicles.InvalidImageUrl" xml:space="preserve">
     <value>Vehicle image URL must be a valid HTTP/HTTPS link or local relative asset path.</value>
   </data>

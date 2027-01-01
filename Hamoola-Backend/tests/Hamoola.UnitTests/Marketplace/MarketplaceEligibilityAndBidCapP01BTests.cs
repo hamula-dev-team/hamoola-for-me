@@ -327,6 +327,11 @@ public sealed class MarketplaceEligibilityAndBidCapP01BTests(P01BTempDbFixture d
         public Task<Result> QuarantineAttachmentAsync(
             Guid loadId, Guid attachmentId, Guid adminUserId, string actorRole, string reason, CancellationToken ct = default)
             => Task.FromResult(Result.Success());
+
+        public Task<Result<DispatchDocumentsReadinessDto>> VerifyDispatchDocumentsReadinessAsync(
+            Guid loadId, bool includeOwnerInternalDetails = false, CancellationToken ct = default)
+            => Task.FromResult(Result<DispatchDocumentsReadinessDto>.Success(
+                new DispatchDocumentsReadinessDto(loadId, true, "TestStub", null, "EscrowFunded", [])));
     }
 
     private static MarketplaceDbContext CreateMktDb(string connStr) => new(

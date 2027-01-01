@@ -660,7 +660,7 @@ export function ActiveLoadMarketplacePage() {
                 {(
                   [
                     { key: 'execution' as const, label: lang === 'en' ? 'Execution & Delivery' : 'التنفيذ وإثبات التسليم' },
-                    ...(activeAward ? [{ key: 'award' as const, label: lang === 'en' ? 'Award & Escrow' : 'الترسية والضمان' }] : []),
+                    ...(activeAward ? [{ key: 'award' as const, label: lang === 'en' ? 'Assignment & Escrow' : 'الإسناد وتأكيد الدفع' }] : []),
                     ...(showBidsTab ? [{ key: 'bids' as const, label: lang === 'en' ? `Bids (${overview.bids.length})` : `العروض (${overview.bids.length})` }] : []),
                     { key: 'attachments' as const, label: lang === 'en' ? `Attachments (${attachments.length})` : `المرفقات (${attachments.length})` },
                   ]
@@ -1400,7 +1400,7 @@ export function ActiveLoadMarketplacePage() {
                   })
                 : lang === 'en'
                   ? 'Pending Carrier Award'
-                  : 'بانتظار الترسية لشريك نقل'),
+                  : 'بانتظار إسناد الحمولة لشريك نقل'),
             originCityLabel: resolveStopDisplayLabel(
               {
                 regionId: pickupStop?.regionId ?? null,

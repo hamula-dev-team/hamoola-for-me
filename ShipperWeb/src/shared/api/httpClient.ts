@@ -575,6 +575,7 @@ async function requestShipperLoadsApi<T>(
 export async function fetchShipperBlob(
   url: string,
   actor?: RequestActorContext,
+  signal?: AbortSignal,
 ): Promise<Blob> {
   const targetUrl = resolveApiUrl(url);
 
@@ -590,6 +591,7 @@ export async function fetchShipperBlob(
       method: 'GET',
       credentials: 'include',
       headers,
+      signal,
     });
   };
 

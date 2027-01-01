@@ -19,6 +19,7 @@ using Hamoola.Modules.Execution.Domain.Delivery;
 using Hamoola.Modules.Execution.Domain.Outbox;
 using Hamoola.Modules.Execution.Domain.Ratings;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace Hamoola.Modules.Execution.Application.Features.Execution;
@@ -40,7 +41,8 @@ internal sealed class TripExecutionService(
     IFileStorageService fileStorage,
     IOtpSecretProtector otpProtector,
     TimeProvider timeProvider,
-    INotificationPublisher? notifications = null)
+    INotificationPublisher? notifications = null,
+    ILogger<TripExecutionService>? logger = null)
 {
     public const int MinimumTripsForReliability = 5;
 
@@ -337,138 +339,133 @@ internal sealed class TripExecutionService(
                 new DomainError("Common.Auth.Unauthorized", ErrorKind.Unauthorized));
         }
 
-        var assignment = await db.LoadAssignments
-            .OrderByDescending(a => a.CreatedAtUtc)
-            .FirstOrDefaultAsync(a => a.LoadId == loadId, ct);
-        if (assignment is null)
-        {
-            return Result<TripExecutionDetailDto>.Failure(
-                new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
-        }
-
-        if (assignment.ProviderAccountId != actor.AccountId.Value)
-        {
-            return Result<TripExecutionDetailDto>.Failure(
-                new DomainError("Execution.Access.Forbidden", ErrorKind.Forbidden));
-        }
-
-        if (request.ExpectedVersion.HasValue && assignment.ConcurrencyVersion != request.ExpectedVersion.Value)
-        {
-            return Result<TripExecutionDetailDto>.Failure(
-                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
-        }
-
         var target = (request.TargetStatus ?? string.Empty).Trim();
-        var prevStatus = assignment.ExecutionStatus;
         var nowUtc = timeProvider.GetUtcNow();
-
-        // 1C.1 Server-side dispatch documents gate BEFORE transitioning to InTransit.
-        // Never trust client RouteDocumentsReady checkbox alone.
-        if (target == "InTransit" && prevStatus == "LoadingStarted")
-        {
-            var docsRes = await transportGateway.VerifyDispatchDocumentsReadinessAsync(assignment.LoadId, ct);
-            if (!docsRes.IsSuccess)
-            {
-                return Result<TripExecutionDetailDto>.Failure(docsRes.Error!);
-            }
-
-            if (!docsRes.Value!.IsReadyForDispatch)
-            {
-                var missingNames = string.Join("، ", docsRes.Value.MissingMandatoryBeforeDispatch.Select(m => m.DocumentTypeNameAr));
-                return Result<TripExecutionDetailDto>.Failure(
-                    new DomainError("Execution.Dispatch.RequiredDocumentsMissing", ErrorKind.Unprocessable, null, missingNames));
-            }
-        }
-
-        var advRes = assignment.AdvanceMilestone(target, nowUtc);
-        if (!advRes.IsSuccess)
-        {
-            return Result<TripExecutionDetailDto>.Failure(advRes.Error!);
-        }
-
-        // For InTransit, transition TransportRequests.loads FIRST under its row lock so concurrent
-        // document delete/replace cannot race past the dispatch readiness gate (1C.1).
+        LoadAssignment? assignment = null;
         AdminLoadStatusSyncResult? lockedLoadSync = null;
-        if (target == "InTransit")
-        {
-            var syncRes = await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
-                assignment.LoadId,
-                "InTransit",
-                null,
-                actor.ActorUserId,
-                "PartnerDispatcher",
-                "EXECUTION_IN_TRANSIT",
-                "Carrier confirmed cargo loaded and departed pickup.",
-                EnforceDispatchDocumentsReady: true), ct);
-
-            if (!syncRes.IsSuccess)
-            {
-                if (syncRes.Error?.Code == "TransportRequests.Loads.DispatchDocumentsIncomplete")
-                {
-                    return Result<TripExecutionDetailDto>.Failure(
-                        new DomainError("Execution.Dispatch.RequiredDocumentsMissing", ErrorKind.Unprocessable, null, syncRes.Error.Args));
-                }
-                return Result<TripExecutionDetailDto>.Failure(syncRes.Error!);
-            }
-            lockedLoadSync = syncRes.Value;
-        }
-
-        db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
-            assignment.AssignmentId,
-            assignment.LoadId,
-            "StatusChanged",
-            prevStatus,
-            assignment.ExecutionStatus,
-            actor.ActorUserId,
-            actor.AccountId,
-            "WinningProvider",
-            nowUtc,
-            eventCode: target,
-            eventNotes: request.Notes,
-            latitude: request.Latitude,
-            longitude: request.Longitude));
-
-        // When arriving at dropoff, issue fresh salted SHA-256 Delivery OTP for exclusive owner reveal.
-        if (target == "ArrivedAtDropoff")
-        {
-            var proof = await EnsureDeliveryProofAsync(assignment, nowUtc, ct);
-            if (string.IsNullOrWhiteSpace(proof.OtpHashSha256))
-            {
-                IssueFreshOtp(proof, nowUtc);
-                db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
-                    assignment.AssignmentId,
-                    assignment.LoadId,
-                    "OtpGenerated",
-                    assignment.ExecutionStatus,
-                    assignment.ExecutionStatus,
-                    actor.ActorUserId,
-                    actor.AccountId,
-                    "System",
-                    nowUtc,
-                    eventCode: "DELIVERY_OTP_ISSUED",
-                    eventNotes: "6-digit delivery OTP issued for load owner verification."));
-            }
-        }
+        Result<bool> stepOutcome;
 
         try
         {
-            await db.SaveChangesAsync(ct);
+            stepOutcome = await db.ExecuteWithAdvisoryLockAsync(
+                $"exec-assignment:{loadId:N}",
+                async token =>
+                {
+                    assignment = await db.LoadAssignments
+                        .OrderByDescending(a => a.CreatedAtUtc)
+                        .FirstOrDefaultAsync(a => a.LoadId == loadId, token);
+                    if (assignment is null)
+                    {
+                        return Result<bool>.Failure(
+                            new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+                    }
+
+                    if (assignment.ProviderAccountId != actor.AccountId.Value)
+                    {
+                        return Result<bool>.Failure(
+                            new DomainError("Execution.Access.Forbidden", ErrorKind.Forbidden));
+                    }
+
+                    if (request.ExpectedVersion.HasValue && assignment.ConcurrencyVersion != request.ExpectedVersion.Value)
+                    {
+                        return Result<bool>.Failure(
+                            new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+                    }
+
+                    var prevStatus = assignment.ExecutionStatus;
+
+                    // Validate domain milestone transition FIRST before any cross-module lock/sync.
+                    var advRes = assignment.AdvanceMilestone(target, nowUtc);
+                    if (!advRes.IsSuccess)
+                    {
+                        return Result<bool>.Failure(advRes.Error!);
+                    }
+
+                    // For InTransit, transition TransportRequests.loads under its row lock.
+                    // SyncLoadStatusAsync unconditionally verifies EscrowFunded status and dispatch documents readiness (1C.1).
+                    if (target == "InTransit")
+                    {
+                        var syncRes = await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
+                            assignment.LoadId,
+                            "InTransit",
+                            null,
+                            actor.ActorUserId,
+                            "PartnerDispatcher",
+                            "EXECUTION_IN_TRANSIT",
+                            "Carrier confirmed cargo loaded and departed pickup."), token);
+
+                        if (!syncRes.IsSuccess)
+                        {
+                            if (syncRes.Error?.Code == "TransportRequests.Loads.DispatchDocumentsIncomplete")
+                            {
+                                return Result<bool>.Failure(
+                                    new DomainError("Execution.Dispatch.RequiredDocumentsMissing", ErrorKind.Unprocessable, null, syncRes.Error.Args));
+                            }
+                            return Result<bool>.Failure(syncRes.Error!);
+                        }
+                        lockedLoadSync = syncRes.Value;
+                    }
+
+                    db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+                        assignment.AssignmentId,
+                        assignment.LoadId,
+                        "StatusChanged",
+                        prevStatus,
+                        assignment.ExecutionStatus,
+                        actor.ActorUserId,
+                        actor.AccountId,
+                        "WinningProvider",
+                        nowUtc,
+                        eventCode: target,
+                        eventNotes: request.Notes,
+                        latitude: request.Latitude,
+                        longitude: request.Longitude));
+
+                    // When arriving at dropoff, issue fresh salted SHA-256 Delivery OTP for exclusive owner reveal.
+                    if (target == "ArrivedAtDropoff")
+                    {
+                        var proof = await EnsureDeliveryProofAsync(assignment, nowUtc, token);
+                        if (string.IsNullOrWhiteSpace(proof.OtpHashSha256))
+                        {
+                            IssueFreshOtp(proof, nowUtc);
+                            db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+                                assignment.AssignmentId,
+                                assignment.LoadId,
+                                "OtpGenerated",
+                                assignment.ExecutionStatus,
+                                assignment.ExecutionStatus,
+                                actor.ActorUserId,
+                                actor.AccountId,
+                                "System",
+                                nowUtc,
+                                eventCode: "DELIVERY_OTP_ISSUED",
+                                eventNotes: "6-digit delivery OTP issued for load owner verification."));
+                        }
+                    }
+
+                    await db.SaveChangesAsync(token);
+                    return Result<bool>.Success(true);
+                },
+                res => res.IsSuccess,
+                ct);
         }
-        catch
+        catch (Exception ex)
         {
-            // Compensate TransportRequests load status back if Execution commit fails after row-locked sync.
-            if (lockedLoadSync is not null && lockedLoadSync.PreviousStatus != lockedLoadSync.CurrentStatus)
+            if (lockedLoadSync is not null && lockedLoadSync.PreviousStatus != lockedLoadSync.CurrentStatus && assignment is not null)
             {
-                await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
-                    assignment.LoadId,
-                    lockedLoadSync.PreviousStatus,
-                    null,
-                    actor.ActorUserId,
-                    "System",
-                    "EXECUTION_IN_TRANSIT_ROLLBACK",
-                    "Rolled back load status because Execution milestone save failed."), CancellationToken.None);
+                await CompensateInTransitSyncSafeAsync(assignment, lockedLoadSync, actor.ActorUserId, nowUtc, ex);
             }
             throw;
+        }
+
+        if (!stepOutcome.IsSuccess || assignment is null)
+        {
+            if (lockedLoadSync is not null && lockedLoadSync.PreviousStatus != lockedLoadSync.CurrentStatus && assignment is not null)
+            {
+                await CompensateInTransitSyncSafeAsync(assignment, lockedLoadSync, actor.ActorUserId, nowUtc, null);
+            }
+            return Result<TripExecutionDetailDto>.Failure(
+                stepOutcome.Error ?? new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
         }
 
         var awardCtx = await marketplaceGateway.GetAwardContextByAwardIdAsync(assignment.AwardId, ct);
@@ -1981,7 +1978,11 @@ internal sealed class TripExecutionService(
             && IsOwner(assignment.OwnerAccountId)
             && nowUtc <= assignment.CompletedAtUtc.Value.AddDays(TripRating.RatingWindowDays);
 
-        var dispatchDocsRes = await transportGateway.VerifyDispatchDocumentsReadinessAsync(assignment.LoadId, ct);
+        var includeOwnerInternalDetails = IsOwner(assignment.OwnerAccountId) || IsAdminRole();
+        var dispatchDocsRes = await transportGateway.VerifyDispatchDocumentsReadinessAsync(
+            assignment.LoadId,
+            includeOwnerInternalDetails,
+            ct);
         var dispatchDocs = dispatchDocsRes.IsSuccess ? dispatchDocsRes.Value : null;
 
         return new TripExecutionDetailDto(
@@ -2047,6 +2048,90 @@ internal sealed class TripExecutionService(
             awardCtx?.TruckSpecAr,
             awardCtx?.TruckSpecEn,
             dispatchDocs);
+    }
+
+    private async Task CompensateInTransitSyncSafeAsync(
+        LoadAssignment assignment,
+        AdminLoadStatusSyncResult lockedLoadSync,
+        Guid? actorUserId,
+        DateTimeOffset nowUtc,
+        Exception? cause)
+    {
+        var needsOutboxFallback = false;
+        try
+        {
+            var rollbackRes = await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
+                assignment.LoadId,
+                lockedLoadSync.PreviousStatus,
+                lockedLoadSync.DraftVersion,
+                actorUserId,
+                "System",
+                "EXECUTION_IN_TRANSIT_ROLLBACK",
+                "Rolled back load status because Execution milestone commit failed."), CancellationToken.None);
+
+            if (rollbackRes.IsSuccess)
+            {
+                return;
+            }
+
+            // Conflict means another legitimate transition already incremented DraftVersion; never overwrite it.
+            if (rollbackRes.Error?.Kind == ErrorKind.Conflict)
+            {
+                logger?.LogWarning(
+                    "EXECUTION_IN_TRANSIT_ROLLBACK_SKIPPED_CONFLICT: Load {LoadId} version moved beyond {ExpectedVersion}; leaving newer status untouched.",
+                    assignment.LoadId,
+                    lockedLoadSync.DraftVersion);
+                return;
+            }
+
+            needsOutboxFallback = true;
+            logger?.LogError(
+                "EXECUTION_IN_TRANSIT_ROLLBACK_FAILED: Load {LoadId} rollback returned {ErrorCode}; persisting durable outbox retry.",
+                assignment.LoadId,
+                rollbackRes.Error?.Code ?? "UNKNOWN");
+        }
+        catch (Exception rollbackEx)
+        {
+            needsOutboxFallback = true;
+            logger?.LogError(
+                rollbackEx,
+                cause is null ? "EXECUTION_IN_TRANSIT_ROLLBACK_EXCEPTION" : "EXECUTION_IN_TRANSIT_ROLLBACK_EXCEPTION_AFTER_COMMIT_FAILURE");
+        }
+
+        if (!needsOutboxFallback)
+        {
+            return;
+        }
+
+        try
+        {
+            db.ClearTrackedChanges();
+            db.OutboxMessages.Add(ExecutionOutboxMessage.CreatePending(
+                ExecutionOutboxDispatcher.LoadStatusSyncEventType,
+                "LoadAssignment",
+                assignment.AssignmentId,
+                JsonSerializer.Serialize(new ExecutionLoadStatusSyncPayload(
+                    assignment.LoadId,
+                    lockedLoadSync.PreviousStatus,
+                    actorUserId,
+                    "System",
+                    "EXECUTION_IN_TRANSIT_ROLLBACK",
+                    "Durable retry to roll back load status after Execution milestone commit failure.",
+                    ExpectedDraftVersion: lockedLoadSync.DraftVersion)),
+                nowUtc,
+                idempotencyKey: $"exec-intransit-rollback:{assignment.AssignmentId:N}:v{lockedLoadSync.DraftVersion}"));
+            await db.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (Exception outboxEx)
+        {
+            logger?.LogCritical(
+                outboxEx,
+                "EXECUTION_IN_TRANSIT_OUTBOX_FALLBACK_FAILED: Load {LoadId} stuck at {CurrentStatus} (expected {PreviousStatus}, version {DraftVersion}); manual reconciliation required.",
+                assignment.LoadId,
+                lockedLoadSync.CurrentStatus,
+                lockedLoadSync.PreviousStatus,
+                lockedLoadSync.DraftVersion);
+        }
     }
 
     private static (string PortalScope, string ActionRoute) ResolveOwnerNotificationTarget(

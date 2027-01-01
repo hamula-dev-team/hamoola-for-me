@@ -70,19 +70,13 @@ public interface ITransportLoadOperationsGateway
 
     /// <summary>
     /// Verifies server-side dispatch document readiness against the load's immutable publish snapshot
-    /// (or safe legacy advisory mode when no snapshot exists yet). Used by Execution before InTransit (1C.1).
+    /// (or safe legacy advisory mode when no snapshot exists yet). Required contract (fail-closed)
+    /// used by Execution before InTransit (1C.1).
     /// </summary>
     Task<Result<DispatchDocumentsReadinessDto>> VerifyDispatchDocumentsReadinessAsync(
         Guid loadId,
-        CancellationToken ct = default) =>
-        Task.FromResult(Result<DispatchDocumentsReadinessDto>.Success(
-            new DispatchDocumentsReadinessDto(
-                LoadId: loadId,
-                IsReadyForDispatch: true,
-                EvaluationSource: "GatewayDefault",
-                SnapshotCycleNumber: null,
-                LoadStatus: string.Empty,
-                Items: [])));
+        bool includeOwnerInternalDetails = false,
+        CancellationToken ct = default);
 }
 
 public sealed record DispatchDocumentRequirementItemDto(
@@ -102,7 +96,8 @@ public sealed record DispatchDocumentRequirementItemDto(
     string? CustomDocumentTypeName,
     string? ScanStatus,
     bool LegalHoldActive,
-    string? QuarantinedReason);
+    string? QuarantinedReason,
+    bool RequiresCustomDescription = false);
 
 public sealed record DispatchDocumentsReadinessDto(
     Guid LoadId,
@@ -254,8 +249,7 @@ public sealed record AdminLoadStatusSyncCommand(
     string ActorRole,
     string ReasonCode,
     string? ReasonNotes,
-    bool AllowSameStatusHistoryEntry = false,
-    bool EnforceDispatchDocumentsReady = false);
+    bool AllowSameStatusHistoryEntry = false);
 
 public sealed record AdminLoadStatusSyncResult(
     Guid LoadId,

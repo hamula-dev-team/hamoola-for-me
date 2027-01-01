@@ -284,8 +284,8 @@ export const cargoCatalogsApi = {
       body: JSON.stringify({ isActive, rowVersion }),
     });
   },
-  getDocumentTypeRuleImpact(id: string): Promise<DocumentTypeRuleImpactDto> {
-    return requestJson<DocumentTypeRuleImpactDto>(`/${TAB_ENDPOINT.documents}/${id}/rule-impact`);
+  getDocumentTypeRuleImpact(id: string, signal?: AbortSignal): Promise<DocumentTypeRuleImpactDto> {
+    return requestJson<DocumentTypeRuleImpactDto>(`/${TAB_ENDPOINT.documents}/${id}/rule-impact`, { signal });
   },
   archiveDocumentRule(id: string, reason?: string | null, rowVersion?: string): Promise<boolean> {
     return requestJson<boolean>(`/document-requirement-rules/${id}/archive`, {

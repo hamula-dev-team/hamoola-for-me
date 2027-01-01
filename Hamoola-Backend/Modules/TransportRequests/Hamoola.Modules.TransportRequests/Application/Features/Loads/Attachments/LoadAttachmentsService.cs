@@ -5,6 +5,7 @@ using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Marketplace;
 using Hamoola.BuildingBlocks.Results;
 using Hamoola.BuildingBlocks.Storage;
+using Hamoola.BuildingBlocks.TransportRequests;
 using Hamoola.Modules.TransportRequests.Application.Abstractions;
 using Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared;
 using Hamoola.Modules.TransportRequests.Domain.Loads;
@@ -129,9 +130,10 @@ internal sealed class LoadAttachmentsService(
         }
 
         var readiness = await DispatchDocumentsEvaluator.EvaluateAsync(db, geoReader, load, ct);
+        var projected = DispatchDocumentsEvaluator.ApplyViewerProjection(readiness, includeOwnerInternalDetails: isOwnerOrAdmin);
         var canMutateStatus = isOwner && DispatchDocumentsEvaluator.CanOwnerMutateDispatchDocsInStatus(load.LoadStatus);
 
-        var items = readiness.Items.Select(item =>
+        var items = projected.Items.Select(item =>
         {
             var canUploadThis = canMutateStatus
                 && item.RequirementStage == "RequiredBeforeDispatch"
@@ -141,8 +143,6 @@ internal sealed class LoadAttachmentsService(
                 && item.AttachmentId.HasValue
                 && !item.LegalHoldActive;
 
-            // Never expose raw quarantine details or blocked internal attachment IDs to non-owner/non-admin viewers.
-            var hideAttachmentDetails = !isOwnerOrAdmin && item.Status is "Quarantined" or "PendingScan";
             return new LoadDispatchDocumentItemDto(
                 DocumentTypeId: item.DocumentTypeId,
                 DocumentTypeCode: item.DocumentTypeCode,
@@ -155,23 +155,24 @@ internal sealed class LoadAttachmentsService(
                 Status: item.Status,
                 ResponsibleParty: item.ResponsibleParty,
                 VisibleToIndividualShipper: item.VisibleToIndividualShipper,
-                AttachmentId: hideAttachmentDetails ? null : item.AttachmentId,
-                OriginalFileName: hideAttachmentDetails ? null : item.OriginalFileName,
-                CustomDocumentTypeName: hideAttachmentDetails ? null : item.CustomDocumentTypeName,
+                AttachmentId: item.AttachmentId,
+                OriginalFileName: item.OriginalFileName,
+                CustomDocumentTypeName: item.CustomDocumentTypeName,
                 ScanStatus: item.ScanStatus,
                 LegalHoldActive: item.LegalHoldActive,
-                QuarantinedReason: isOwnerOrAdmin ? item.QuarantinedReason : null,
+                QuarantinedReason: item.QuarantinedReason,
                 CanUpload: canUploadThis,
-                CanReplace: canReplaceThis);
+                CanReplace: canReplaceThis,
+                RequiresCustomDescription: item.RequiresCustomDescription);
         }).ToList();
 
         return Result<LoadDispatchDocumentsDto>.Success(new LoadDispatchDocumentsDto(
             LoadId: load.LoadId,
             LoadStatus: load.LoadStatus,
             LoadRowVersion: load.RowVersion.ToString(),
-            IsReadyForDispatch: readiness.IsReadyForDispatch,
-            EvaluationSource: readiness.EvaluationSource,
-            SnapshotCycleNumber: readiness.SnapshotCycleNumber,
+            IsReadyForDispatch: projected.IsReadyForDispatch,
+            EvaluationSource: projected.EvaluationSource,
+            SnapshotCycleNumber: projected.SnapshotCycleNumber,
             CanUploadOrReplace: canMutateStatus,
             Items: items));
     }
@@ -216,6 +217,8 @@ internal sealed class LoadAttachmentsService(
                 new DomainError("TransportRequests.Loads.InvalidAttachmentCategory", ErrorKind.Validation));
         }
 
+        string? postPublishEvalSource = null;
+        DispatchDocumentRequirementItemDto? postPublishReq = null;
         if (!isDraft)
         {
             if (category != "SupportingDocument" || !command.DocumentTypeId.HasValue)
@@ -224,9 +227,9 @@ internal sealed class LoadAttachmentsService(
                     new DomainError("TransportRequests.Loads.PostPublishAttachmentNotAllowed", ErrorKind.Unprocessable));
             }
 
-            var allowed = await DispatchDocumentsEvaluator.IsAllowedPostPublishDocumentTypeAsync(
+            (postPublishEvalSource, postPublishReq) = await DispatchDocumentsEvaluator.FindPostPublishRequirementAsync(
                 db, geoReader, loadCheck, command.DocumentTypeId.Value, ct);
-            if (!allowed)
+            if (postPublishReq is null)
             {
                 return Result<LoadAttachmentDto>.Failure(
                     new DomainError("TransportRequests.Loads.PostPublishAttachmentNotAllowed", ErrorKind.Unprocessable));
@@ -264,14 +267,25 @@ internal sealed class LoadAttachmentsService(
                     new DomainError("TransportRequests.Loads.DocumentTypeRequired", ErrorKind.Validation));
             }
 
-            var docType = await geoReader.GetActiveDocumentTypeAsync(command.DocumentTypeId.Value, ct);
+            // For published loads governed by a frozen publish snapshot, honor the historical snapshot requirement
+            // even if Admin later deactivated the DocumentType or changed its visibility flag (avoids dispatch deadlock).
+            var useSnapshotContract = !isDraft
+                && postPublishEvalSource == DispatchDocumentsEvaluator.EvaluationSourceSnapshot
+                && postPublishReq is not null;
+
+            var docType = useSnapshotContract
+                ? await geoReader.GetDocumentTypeByIdAsync(command.DocumentTypeId.Value, ct)
+                : await geoReader.GetActiveDocumentTypeAsync(command.DocumentTypeId.Value, ct);
             if (docType is null)
             {
                 return Result<LoadAttachmentDto>.Failure(
                     new DomainError("TransportRequests.Loads.DocumentTypeNotActive", ErrorKind.Unprocessable));
             }
 
-            if (!docType.VisibleToIndividualShipper && !IsCommercialShipperEligible(actor, loadCheck.LoadSource))
+            var visibleToIndividual = useSnapshotContract
+                ? postPublishReq!.VisibleToIndividualShipper
+                : docType.VisibleToIndividualShipper;
+            if (!visibleToIndividual && !IsCommercialShipperEligible(actor, loadCheck.LoadSource))
             {
                 return Result<LoadAttachmentDto>.Failure(
                     new DomainError("TransportRequests.Loads.DocumentTypeCommercialOnly", ErrorKind.Forbidden));
@@ -477,11 +491,13 @@ internal sealed class LoadAttachmentsService(
                 new DomainError("TransportRequests.Loads.ReplaceRequiresSupportingDoc", ErrorKind.Unprocessable));
         }
 
+        string? postPublishEvalSource = null;
+        DispatchDocumentRequirementItemDto? postPublishReq = null;
         if (!isDraft)
         {
-            var allowed = await DispatchDocumentsEvaluator.IsAllowedPostPublishDocumentTypeAsync(
+            (postPublishEvalSource, postPublishReq) = await DispatchDocumentsEvaluator.FindPostPublishRequirementAsync(
                 db, geoReader, loadCheck, targetCheck.DocumentTypeId.Value, ct);
-            if (!allowed)
+            if (postPublishReq is null)
             {
                 return Result<LoadAttachmentDto>.Failure(
                     new DomainError("TransportRequests.Loads.PostPublishAttachmentNotAllowed", ErrorKind.Unprocessable));
@@ -502,14 +518,23 @@ internal sealed class LoadAttachmentsService(
                 new DomainError("TransportRequests.Loads.AttachmentSizeExceeded", ErrorKind.Unprocessable));
         }
 
-        var docType = await geoReader.GetActiveDocumentTypeAsync(targetCheck.DocumentTypeId.Value, ct);
+        var useSnapshotContract = !isDraft
+            && postPublishEvalSource == DispatchDocumentsEvaluator.EvaluationSourceSnapshot
+            && postPublishReq is not null;
+
+        var docType = useSnapshotContract
+            ? await geoReader.GetDocumentTypeByIdAsync(targetCheck.DocumentTypeId.Value, ct)
+            : await geoReader.GetActiveDocumentTypeAsync(targetCheck.DocumentTypeId.Value, ct);
         if (docType is null)
         {
             return Result<LoadAttachmentDto>.Failure(
                 new DomainError("TransportRequests.Loads.DocumentTypeNotActive", ErrorKind.Unprocessable));
         }
 
-        if (!docType.VisibleToIndividualShipper && !IsCommercialShipperEligible(actor, loadCheck.LoadSource))
+        var visibleToIndividual = useSnapshotContract
+            ? postPublishReq!.VisibleToIndividualShipper
+            : docType.VisibleToIndividualShipper;
+        if (!visibleToIndividual && !IsCommercialShipperEligible(actor, loadCheck.LoadSource))
         {
             return Result<LoadAttachmentDto>.Failure(
                 new DomainError("TransportRequests.Loads.DocumentTypeCommercialOnly", ErrorKind.Forbidden));

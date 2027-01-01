@@ -15,7 +15,8 @@ internal sealed record ExecutionLoadStatusSyncPayload(
     Guid? ActorUserId,
     string ActorRole,
     string ReasonCode,
-    string? ReasonNotes);
+    string? ReasonNotes,
+    int? ExpectedDraftVersion = null);
 
 internal sealed record ExecutionAwardCompleteSyncPayload(
     Guid AwardId,
@@ -94,7 +95,7 @@ internal sealed class ExecutionOutboxDispatcher(
                     var res = await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
                         payload.LoadId,
                         payload.TargetLoadStatus,
-                        null,
+                        payload.ExpectedDraftVersion,
                         payload.ActorUserId,
                         payload.ActorRole,
                         payload.ReasonCode,

@@ -294,6 +294,7 @@ export interface OutboundDispatchDocumentItemDto {
   quarantinedReason?: string | null;
   canUpload?: boolean;
   canReplace?: boolean;
+  requiresCustomDescription?: boolean;
 }
 
 export interface OutboundDispatchDocumentsDto {

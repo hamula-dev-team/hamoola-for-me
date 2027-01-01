@@ -274,8 +274,10 @@ public sealed class Task1BAttachmentSecurityTests
             geo, load, [], [], new CatalogCargoCategorySummary(catId, "FOOD", false, false, true, true), [], ct, isCommercialShipper: false);
         Assert.Empty(individualEval.MissingBeforeDispatch);
         Assert.Empty(individualEval.MissingBeforePublish);
-        Assert.Single(individualEval.BlockedCommercialOnly);
-        Assert.Equal("CUSTOMS_DECLARATION", individualEval.BlockedCommercialOnly[0].DocumentTypeCode);
+        Assert.Empty(individualEval.MatchedRules);
+        Assert.Equal(2, individualEval.BlockedCommercialOnly.Count);
+        Assert.Contains(individualEval.BlockedCommercialOnly, r => r.DocumentTypeCode == "CUSTOMS_DECLARATION");
+        Assert.Contains(individualEval.BlockedCommercialOnly, r => r.DocumentTypeCode == "PACKING_LIST");
 
         var commercialEval = await DocumentRequirementRuleEvaluator.EvaluateAsync(
             geo, load, [], [], new CatalogCargoCategorySummary(catId, "FOOD", false, false, true, true), [], ct, isCommercialShipper: true);

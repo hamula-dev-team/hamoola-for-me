@@ -409,7 +409,22 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
                 d.DocumentTypeId,
                 d.Code,
                 d.RequiresCustomDescription,
-                d.VisibleToIndividualShipper))
+                d.VisibleToIndividualShipper,
+                d.IsActive))
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<CatalogDocumentTypeSummary?> GetDocumentTypeByIdAsync(Guid documentTypeId, CancellationToken ct = default)
+    {
+        return await db.DocumentTypes
+            .AsNoTracking()
+            .Where(d => d.DocumentTypeId == documentTypeId)
+            .Select(d => new CatalogDocumentTypeSummary(
+                d.DocumentTypeId,
+                d.Code,
+                d.RequiresCustomDescription,
+                d.VisibleToIndividualShipper,
+                d.IsActive))
             .FirstOrDefaultAsync(ct);
     }
 
@@ -432,7 +447,8 @@ internal sealed class GeographyReferenceReader(IAdministrationDbContext db) : IG
                 d.NameAr,
                 d.NameEn,
                 r.NotesAr,
-                r.NotesEn)
+                r.NotesEn,
+                d.RequiresCustomDescription)
         ).ToListAsync(ct);
     }
 

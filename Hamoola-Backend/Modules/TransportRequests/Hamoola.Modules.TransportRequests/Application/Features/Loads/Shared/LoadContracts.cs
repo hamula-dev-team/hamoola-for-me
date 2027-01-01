@@ -267,7 +267,8 @@ public sealed record LoadDispatchDocumentItemDto(
     bool LegalHoldActive,
     string? QuarantinedReason,
     bool CanUpload,
-    bool CanReplace);
+    bool CanReplace,
+    bool RequiresCustomDescription = false);
 
 public sealed record LoadDispatchDocumentsDto(
     Guid LoadId,

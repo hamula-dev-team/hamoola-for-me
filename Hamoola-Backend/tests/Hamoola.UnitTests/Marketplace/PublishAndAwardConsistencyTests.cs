@@ -34,6 +34,10 @@ public sealed class PublishAndAwardConsistencyTests
 
         public Task<Result> QuarantineAttachmentAsync(Guid loadId, Guid attachmentId, Guid adminUserId, string actorRole, string reason, CancellationToken ct = default)
             => throw new NotSupportedException();
+
+        public Task<Result<DispatchDocumentsReadinessDto>> VerifyDispatchDocumentsReadinessAsync(
+            Guid loadId, bool includeOwnerInternalDetails = false, CancellationToken ct = default)
+            => throw new NotSupportedException();
     }
 
     private sealed class StubClearSecurityDepositReader : Hamoola.BuildingBlocks.Finance.ISecurityDepositEligibilityReader

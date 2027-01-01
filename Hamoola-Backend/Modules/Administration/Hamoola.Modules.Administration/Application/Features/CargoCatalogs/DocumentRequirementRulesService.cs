@@ -352,11 +352,16 @@ internal sealed class DocumentRequirementRulesService(
             return new DomainError("Administration.CargoCatalogs.InvalidRule", ErrorKind.Validation);
         }
 
-        var docExists = await db.DocumentTypes.AsNoTracking()
-            .AnyAsync(d => d.DocumentTypeId == request.DocumentTypeId && d.IsActive, ct);
-        if (!docExists)
+        var docType = await db.DocumentTypes.AsNoTracking()
+            .FirstOrDefaultAsync(d => d.DocumentTypeId == request.DocumentTypeId && d.IsActive, ct);
+        if (docType is null)
         {
             return new DomainError("Administration.CargoCatalogs.DocumentNotFound", ErrorKind.NotFound);
+        }
+
+        if (docType.RequiresCustomDescription)
+        {
+            return new DomainError("Administration.CargoCatalogs.CustomDocumentTypeNotAllowedInRule", ErrorKind.Unprocessable);
         }
 
         if (needsRef)

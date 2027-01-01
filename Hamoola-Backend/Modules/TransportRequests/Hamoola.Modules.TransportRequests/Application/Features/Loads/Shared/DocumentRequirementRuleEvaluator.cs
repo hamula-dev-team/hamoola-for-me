@@ -99,23 +99,28 @@ internal static class DocumentRequirementRuleEvaluator
                 continue;
             }
 
-            // Record every triggered rule (including Recommended) for the immutable publish snapshot (1C.1).
-            matchedRules.Add(rule);
-
             if (rule.RequirementStage == "Recommended")
             {
+                if (!isCommercialShipper && !rule.VisibleToIndividualShipper)
+                {
+                    continue;
+                }
+
+                matchedRules.Add(rule);
                 continue;
             }
 
             if (!isCommercialShipper && !rule.VisibleToIndividualShipper)
             {
-                if (rule.RequirementStage == "RequiredBeforePublish"
-                    && blockedCommercialOnly.All(x => x.DocumentTypeId != rule.DocumentTypeId))
+                if (blockedCommercialOnly.All(x => x.DocumentTypeId != rule.DocumentTypeId))
                 {
                     blockedCommercialOnly.Add(rule);
                 }
                 continue;
             }
+
+            // Record only rules applicable to this shipper's eligibility in the immutable publish snapshot (1C.1).
+            matchedRules.Add(rule);
 
             if (attachedCleanDocTypeIds.Contains(rule.DocumentTypeId))
             {

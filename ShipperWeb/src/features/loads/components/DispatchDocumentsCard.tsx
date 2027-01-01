@@ -1,4 +1,4 @@
-import { type ChangeEvent, useRef, useState } from 'react';
+import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchShipperBlob } from '../../../shared/api/httpClient.ts';
 import { useShipperSession } from '../../../shared/auth/shipperSessionContext.ts';
@@ -18,6 +18,14 @@ export interface DispatchDocumentsCardProps {
   onNotify: (tone: 'success' | 'error', message: string) => void;
 }
 
+interface PreviewState {
+  attachmentId: string;
+  documentTypeId: string;
+  url: string;
+  title: string;
+  isImage: boolean;
+}
+
 export function DispatchDocumentsCard({
   loadId,
   dispatchDocs,
@@ -28,10 +36,61 @@ export function DispatchDocumentsCard({
   const { t } = useTranslation(['loads', 'common']);
   const { actorUserId, ownerAccountId } = useShipperSession();
   const [busyDocId, setBusyDocId] = useState<string | null>(null);
-  const [previewState, setPreviewState] = useState<{ url: string; title: string; isImage: boolean } | null>(null);
+  const [previewState, setPreviewState] = useState<PreviewState | null>(null);
   const [inlineError, setInlineError] = useState<string | null>(null);
-  const activeTargetRef = useRef<{ mode: 'upload' | 'replace'; item: LoadDispatchDocumentItemDto } | null>(null);
+  const [customDocNames, setCustomDocNames] = useState<Record<string, string>>({});
+  const activeTargetRef = useRef<{ mode: 'upload' | 'replace'; item: LoadDispatchDocumentItemDto; customName?: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  const previewRequestIdRef = useRef(0);
+  const previewAbortRef = useRef<AbortController | null>(null);
+
+  const closePreview = useCallback(() => {
+    previewRequestIdRef.current += 1;
+    previewAbortRef.current?.abort();
+    previewAbortRef.current = null;
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setPreviewState(null);
+  }, []);
+
+  // Revoke any active Blob URL and abort in-flight preview fetches on unmount.
+  useEffect(() => {
+    return () => {
+      previewRequestIdRef.current += 1;
+      previewAbortRef.current?.abort();
+      previewAbortRef.current = null;
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  // Auto-close and revoke preview if the attachment is quarantined, pending, removed, or replaced.
+  useEffect(() => {
+    if (!previewState) return;
+    const stillValid = dispatchDocs.items.some(
+      (i) => i.attachmentId === previewState.attachmentId && i.status === 'Satisfied',
+    );
+    if (!stillValid) {
+      closePreview();
+    }
+  }, [closePreview, dispatchDocs.items, previewState]);
+
+  // Non-blocking Escape dismissal (Rule 13).
+  useEffect(() => {
+    if (!previewState) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closePreview();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [closePreview, previewState]);
 
   if (dispatchDocs.items.length === 0) {
     return null;
@@ -43,9 +102,22 @@ export function DispatchDocumentsCard({
 
   const isLegacy = dispatchDocs.evaluationSource === 'LegacyNoSnapshot';
 
+  const getCustomNameValue = (item: LoadDispatchDocumentItemDto): string =>
+    customDocNames[item.documentTypeId] ?? item.customDocumentTypeName ?? '';
+
   const triggerFilePicker = (mode: 'upload' | 'replace', item: LoadDispatchDocumentItemDto) => {
     setInlineError(null);
-    activeTargetRef.current = { mode, item };
+    let customName: string | undefined;
+    if (item.requiresCustomDescription) {
+      customName = getCustomNameValue(item).trim();
+      if (!customName) {
+        const msg = t('loads:dispatchDocs.customDocNameRequired');
+        setInlineError(msg);
+        onNotify('error', msg);
+        return;
+      }
+    }
+    activeTargetRef.current = { mode, item, customName };
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
       fileInputRef.current.click();
@@ -62,6 +134,9 @@ export function DispatchDocumentsCard({
     try {
       const form = new FormData();
       form.append('file', file);
+      if (target.customName) {
+        form.append('customDocumentTypeName', target.customName);
+      }
       if (target.mode === 'upload') {
         form.append('attachmentCategory', 'SupportingDocument');
         form.append('documentTypeId', target.item.documentTypeId);
@@ -77,6 +152,14 @@ export function DispatchDocumentsCard({
         );
         onNotify('success', t('loads:dispatchDocs.replaceSuccess'));
       }
+      // Clear local draft name only after server confirms success.
+      if (target.item.requiresCustomDescription) {
+        setCustomDocNames((prev) => {
+          const next = { ...prev };
+          delete next[target.item.documentTypeId];
+          return next;
+        });
+      }
       await onRefresh();
     } catch (err) {
       const msg = err instanceof Error ? err.message : t('common:errors.unknown');
@@ -89,29 +172,45 @@ export function DispatchDocumentsCard({
   };
 
   const handlePreview = async (item: LoadDispatchDocumentItemDto) => {
-    if (!item.attachmentId || item.status === 'Quarantined' || item.status === 'PendingScan') return;
+    if (!item.attachmentId || item.status !== 'Satisfied') return;
     setInlineError(null);
+    previewAbortRef.current?.abort();
+    const controller = new AbortController();
+    previewAbortRef.current = controller;
+    const requestId = previewRequestIdRef.current + 1;
+    previewRequestIdRef.current = requestId;
+
     try {
       const blob = await fetchShipperBlob(
         `/api/v1/transport-requests/loads/${loadId}/attachments/${item.attachmentId}/content`,
         { actorUserId, ownerAccountId },
+        controller.signal,
       );
-      if (previewState?.url) URL.revokeObjectURL(previewState.url);
+      if (previewRequestIdRef.current !== requestId || controller.signal.aborted) {
+        return;
+      }
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
       const url = URL.createObjectURL(blob);
+      previewUrlRef.current = url;
       setPreviewState({
+        attachmentId: item.attachmentId,
+        documentTypeId: item.documentTypeId,
         url,
         title: lang === 'en' ? item.documentTypeNameEn : item.documentTypeNameAr,
         isImage: blob.type.startsWith('image/'),
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : t('common:errors.unknown');
+      if (previewRequestIdRef.current !== requestId || controller.signal.aborted) {
+        return;
+      }
+      closePreview();
+      const msg = err instanceof Error ? err.message : t('loads:dispatchDocs.previewUnavailableError');
       setInlineError(msg);
+      onNotify('error', msg);
+      await onRefresh();
     }
-  };
-
-  const closePreview = () => {
-    if (previewState?.url) URL.revokeObjectURL(previewState.url);
-    setPreviewState(null);
   };
 
   const statusTone = (status: LoadDispatchDocumentItemDto['status']) =>
@@ -234,6 +333,30 @@ export function DispatchDocumentsCard({
                   <p className="text-[12px] font-semibold text-danger-strong">
                     {item.quarantinedReason || t('loads:dispatchDocs.quarantinedHint')}
                   </p>
+                )}
+
+                {item.requiresCustomDescription && (item.canUpload || item.canReplace) && (
+                  <div className="pt-1">
+                    <label
+                      htmlFor={`shipper-custom-doc-${item.documentTypeId}`}
+                      className="mb-1 block text-[11.5px] font-bold text-ink-secondary"
+                    >
+                      {t('loads:dispatchDocs.customDocNameLabel')} *
+                    </label>
+                    <input
+                      id={`shipper-custom-doc-${item.documentTypeId}`}
+                      type="text"
+                      value={getCustomNameValue(item)}
+                      onChange={(e) =>
+                        setCustomDocNames((prev) => ({
+                          ...prev,
+                          [item.documentTypeId]: e.target.value,
+                        }))
+                      }
+                      placeholder={t('loads:dispatchDocs.customDocNamePlaceholder')}
+                      className="min-h-[36px] w-full max-w-xs rounded-[8px] border border-line bg-surface px-2.5 text-[12.5px] text-ink outline-none focus:border-primary"
+                    />
+                  </div>
                 )}
               </div>
 

@@ -121,11 +121,15 @@ export function DocumentRequirementRulesPanel({
     return true;
   });
 
+  const eligibleRuleDocTypes = documentTypes.filter(
+    (d) => d.isActive && !d.requiresCustomDescription,
+  );
+
   const openCreate = () => {
     setEditing(null);
     setForm({
       ...EMPTY_FORM,
-      documentTypeId: documentTypes.find((d) => d.isActive)?.documentTypeId ?? '',
+      documentTypeId: eligibleRuleDocTypes[0]?.documentTypeId ?? '',
       sortOrder: (rules.length + 1) * 10,
     });
     setFormError(null);
@@ -514,15 +518,16 @@ export function DocumentRequirementRulesPanel({
                 emptyPrompt={t('catalogs:docRules.selectDocument')}
                 value={form.documentTypeId}
                 onValueChange={(val) => setForm((prev) => ({ ...prev, documentTypeId: val }))}
-                items={documentTypes
-                  .filter((d) => d.isActive)
-                  .map((d) => ({
-                    value: d.documentTypeId,
-                    label: isEn ? d.nameEn : d.nameAr,
-                    keywords: d.code,
-                  }))}
+                items={eligibleRuleDocTypes.map((d) => ({
+                  value: d.documentTypeId,
+                  label: isEn ? d.nameEn : d.nameAr,
+                  keywords: d.code,
+                }))}
                 className="admin-input h-10 w-full px-3 text-[13px]"
               />
+              <p className="text-[11.5px] text-ink-muted">
+                {t('catalogs:docRules.otherExcludedHint')}
+              </p>
             </div>
 
             <div className="space-y-1">

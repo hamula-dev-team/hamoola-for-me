@@ -1,4 +1,4 @@
-import { type ChangeEvent, useRef, useState } from 'react';
+import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePartnerSession as usePartnerActor } from '../../../shared/auth/partnerSessionContext.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
@@ -23,6 +23,14 @@ export interface DispatchDocumentsPanelProps {
   onNotify?: (tone: 'success' | 'error', message: string) => void;
 }
 
+interface PreviewState {
+  attachmentId: string;
+  documentTypeId: string;
+  url: string;
+  title: string;
+  isImage: boolean;
+}
+
 export function DispatchDocumentsPanel({
   loadId,
   dispatchDocs,
@@ -37,9 +45,60 @@ export function DispatchDocumentsPanel({
 
   const [busyDocId, setBusyDocId] = useState<string | null>(null);
   const [inlineError, setInlineError] = useState<string | null>(null);
-  const [previewState, setPreviewState] = useState<{ url: string; title: string; isImage: boolean } | null>(null);
-  const activeTargetRef = useRef<{ mode: 'upload' | 'replace'; item: OutboundDispatchDocumentItemDto } | null>(null);
+  const [previewState, setPreviewState] = useState<PreviewState | null>(null);
+  const [customDocNames, setCustomDocNames] = useState<Record<string, string>>({});
+  const activeTargetRef = useRef<{ mode: 'upload' | 'replace'; item: OutboundDispatchDocumentItemDto; customName?: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  const previewRequestIdRef = useRef(0);
+  const previewAbortRef = useRef<AbortController | null>(null);
+
+  const closePreview = useCallback(() => {
+    previewRequestIdRef.current += 1;
+    previewAbortRef.current?.abort();
+    previewAbortRef.current = null;
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setPreviewState(null);
+  }, []);
+
+  // Revoke any active Blob URL and abort in-flight preview fetches on unmount.
+  useEffect(() => {
+    return () => {
+      previewRequestIdRef.current += 1;
+      previewAbortRef.current?.abort();
+      previewAbortRef.current = null;
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  // Auto-close and revoke preview if the attachment is quarantined, pending, removed, or replaced.
+  useEffect(() => {
+    if (!previewState) return;
+    const stillValid = dispatchDocs.items.some(
+      (i) => i.attachmentId === previewState.attachmentId && i.status === 'Satisfied',
+    );
+    if (!stillValid) {
+      closePreview();
+    }
+  }, [closePreview, dispatchDocs.items, previewState]);
+
+  // Non-blocking Escape dismissal (Rule 13).
+  useEffect(() => {
+    if (!previewState) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closePreview();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [closePreview, previewState]);
 
   if (dispatchDocs.items.length === 0) {
     return null;
@@ -50,9 +109,22 @@ export function DispatchDocumentsPanel({
   ).length;
   const isLegacy = dispatchDocs.evaluationSource === 'LegacyNoSnapshot';
 
+  const getCustomNameValue = (item: OutboundDispatchDocumentItemDto): string =>
+    customDocNames[item.documentTypeId] ?? item.customDocumentTypeName ?? '';
+
   const triggerFilePicker = (mode: 'upload' | 'replace', item: OutboundDispatchDocumentItemDto) => {
     setInlineError(null);
-    activeTargetRef.current = { mode, item };
+    let customName: string | undefined;
+    if (item.requiresCustomDescription) {
+      customName = getCustomNameValue(item).trim();
+      if (!customName) {
+        const msg = t('outboundLoads:dispatchDocs.customDocNameRequired');
+        setInlineError(msg);
+        onNotify?.('error', msg);
+        return;
+      }
+    }
+    activeTargetRef.current = { mode, item, customName };
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
       fileInputRef.current.click();
@@ -74,6 +146,7 @@ export function DispatchDocumentsPanel({
           'SupportingDocument',
           target.item.documentTypeId,
           actor,
+          target.customName,
         );
         onNotify?.('success', t('outboundLoads:dispatchDocs.uploadSuccess'));
       } else if (target.item.attachmentId) {
@@ -83,8 +156,17 @@ export function DispatchDocumentsPanel({
           file,
           dispatchDocs.loadRowVersion,
           actor,
+          target.customName,
         );
         onNotify?.('success', t('outboundLoads:dispatchDocs.replaceSuccess'));
+      }
+      // Clear local draft name only after server confirms success.
+      if (target.item.requiresCustomDescription) {
+        setCustomDocNames((prev) => {
+          const next = { ...prev };
+          delete next[target.item.documentTypeId];
+          return next;
+        });
       }
       if (onRefresh) await onRefresh();
     } catch (err) {
@@ -100,23 +182,39 @@ export function DispatchDocumentsPanel({
   const handlePreview = async (item: OutboundDispatchDocumentItemDto) => {
     if (!item.attachmentId || item.status !== 'Satisfied') return;
     setInlineError(null);
+    previewAbortRef.current?.abort();
+    const controller = new AbortController();
+    previewAbortRef.current = controller;
+    const requestId = previewRequestIdRef.current + 1;
+    previewRequestIdRef.current = requestId;
+
     try {
-      const blob = await fetchOutboundAttachmentBlob(loadId, item.attachmentId, actor);
-      if (previewState?.url) URL.revokeObjectURL(previewState.url);
+      const blob = await fetchOutboundAttachmentBlob(loadId, item.attachmentId, actor, controller.signal);
+      if (previewRequestIdRef.current !== requestId || controller.signal.aborted) {
+        return;
+      }
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+      const url = URL.createObjectURL(blob);
+      previewUrlRef.current = url;
       setPreviewState({
-        url: URL.createObjectURL(blob),
+        attachmentId: item.attachmentId,
+        documentTypeId: item.documentTypeId,
+        url,
         title: lang === 'en' ? item.documentTypeNameEn : item.documentTypeNameAr,
         isImage: blob.type.startsWith('image/'),
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : t('common:errors.apiUnavailable');
+      if (previewRequestIdRef.current !== requestId || controller.signal.aborted) {
+        return;
+      }
+      closePreview();
+      const msg = err instanceof Error ? err.message : t('outboundLoads:dispatchDocs.previewUnavailableError');
       setInlineError(msg);
+      onNotify?.('error', msg);
+      if (onRefresh) await onRefresh();
     }
-  };
-
-  const closePreview = () => {
-    if (previewState?.url) URL.revokeObjectURL(previewState.url);
-    setPreviewState(null);
   };
 
   const statusTone = (status: OutboundDispatchDocumentItemDto['status']) =>
@@ -235,6 +333,30 @@ export function DispatchDocumentsPanel({
                   <p className="text-[12px] font-semibold text-danger-strong">
                     {item.quarantinedReason || t('outboundLoads:dispatchDocs.quarantinedHint')}
                   </p>
+                )}
+
+                {allowMutations && item.requiresCustomDescription && (item.canUpload || item.canReplace) && (
+                  <div className="pt-1">
+                    <label
+                      htmlFor={`partner-custom-doc-${item.documentTypeId}`}
+                      className="mb-1 block text-[11.5px] font-bold text-ink-secondary"
+                    >
+                      {t('outboundLoads:dispatchDocs.customDocNameLabel')} *
+                    </label>
+                    <input
+                      id={`partner-custom-doc-${item.documentTypeId}`}
+                      type="text"
+                      value={getCustomNameValue(item)}
+                      onChange={(e) =>
+                        setCustomDocNames((prev) => ({
+                          ...prev,
+                          [item.documentTypeId]: e.target.value,
+                        }))
+                      }
+                      placeholder={t('outboundLoads:dispatchDocs.customDocNamePlaceholder')}
+                      className="min-h-[36px] w-full max-w-xs rounded-[8px] border border-line bg-surface px-2.5 text-[12.5px] text-ink outline-none focus:border-primary"
+                    />
+                  </div>
                 )}
               </div>
 

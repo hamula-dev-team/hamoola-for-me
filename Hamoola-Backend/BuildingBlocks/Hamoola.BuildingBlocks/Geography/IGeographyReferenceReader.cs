@@ -31,6 +31,8 @@ public interface IGeographyReferenceReader
     Task<bool> IsActiveWeightUnitAsync(Guid unitId, CancellationToken ct = default);
     Task<CatalogPackagingUnitSummary?> GetActivePackagingUnitAsync(Guid packagingUnitId, CancellationToken ct = default);
     Task<CatalogDocumentTypeSummary?> GetActiveDocumentTypeAsync(Guid documentTypeId, CancellationToken ct = default);
+    Task<CatalogDocumentTypeSummary?> GetDocumentTypeByIdAsync(Guid documentTypeId, CancellationToken ct = default) =>
+        GetActiveDocumentTypeAsync(documentTypeId, ct);
     Task<IReadOnlyList<CatalogDocumentRequirementRuleSummary>> GetActiveDocumentRequirementRulesAsync(CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<CatalogDocumentRequirementRuleSummary>>([]);
     Task<CatalogSearchMatchIds> FindCatalogIdsBySearchTermAsync(string searchTerm, CancellationToken ct = default) =>
@@ -135,7 +137,8 @@ public sealed record CatalogDocumentTypeSummary(
     Guid DocumentTypeId,
     string Code,
     bool RequiresCustomDescription,
-    bool VisibleToIndividualShipper);
+    bool VisibleToIndividualShipper,
+    bool IsActive = true);
 
 public sealed record CatalogDocumentRequirementRuleSummary(
     Guid RuleId,
@@ -148,7 +151,8 @@ public sealed record CatalogDocumentRequirementRuleSummary(
     string? DocumentTypeNameAr = null,
     string? DocumentTypeNameEn = null,
     string? NotesAr = null,
-    string? NotesEn = null);
+    string? NotesEn = null,
+    bool RequiresCustomDescription = false);
 
 public sealed record CatalogHandlingRequirementSummary(
     Guid RequirementId,

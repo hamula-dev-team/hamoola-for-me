@@ -9,6 +9,7 @@ export interface ConfirmDialogProps {
   confirmLabel: string;
   cancelLabel: string;
   busy?: boolean;
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -22,6 +23,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   busy = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -99,7 +101,7 @@ export function ConfirmDialog({
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             onClick={onConfirm}
             className={`admin-btn-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[12px] px-4 text-[14px] font-bold text-on-accent disabled:cursor-not-allowed disabled:opacity-60 ${confirmClass}`}
           >

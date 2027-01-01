@@ -187,7 +187,7 @@
     <value>نوع الوثيقة المختار غير صالح أو غير مفعل حالياً.</value>
   </data>
   <data name="TransportRequests.Loads.DocumentTypeCommercialOnly" xml:space="preserve">
-    <value>نوع الوثيقة هذا مخصّص لحسابات الشاحن التجاري الموثّقة وشركاء النقل فقط.</value>
+    <value>نوع الوثيقة هذا مخصّص لحسابات الشاحن التجاري الموثّقة وشركاء النقل فقط، ولا يمكن للشاحن العادي رفعه أو نشر حمولة تتطلبه.</value>
   </data>
   <data name="TransportRequests.Loads.CustomDocumentTypeNameRequired" xml:space="preserve">
     <value>يجب كتابة اسم الوثيقة المخصصة عند اختيار «وثيقة أخرى».</value>

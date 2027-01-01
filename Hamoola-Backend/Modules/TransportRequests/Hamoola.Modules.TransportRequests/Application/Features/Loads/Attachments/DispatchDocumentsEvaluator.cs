@@ -51,7 +51,8 @@ internal static class DispatchDocumentsEvaluator
                 .ThenBy(s => s.DocumentTypeCode)
                 .ToListAsync(ct);
 
-            var items = BuildRequirementItems(
+            var items = await BuildRequirementItemsAsync(
+                geoReader,
                 snapshots.Select(s => new RequirementRow(
                     s.DocumentTypeId,
                     s.DocumentTypeCode,
@@ -62,7 +63,8 @@ internal static class DispatchDocumentsEvaluator
                     s.NotesAr,
                     s.NotesEn,
                     s.VisibleToIndividualShipper)).ToList(),
-                attachments);
+                attachments,
+                ct);
 
             var isReady = items
                 .Where(i => i.RequirementStage == "RequiredBeforeDispatch")
@@ -115,7 +117,8 @@ internal static class DispatchDocumentsEvaluator
             ct,
             isCommercialShipper: true);
 
-        var legacyItems = BuildRequirementItems(
+        var legacyItems = await BuildRequirementItemsAsync(
+            geoReader,
             eval.MatchedRules.Select(r => new RequirementRow(
                 r.DocumentTypeId,
                 r.DocumentTypeCode,
@@ -125,8 +128,10 @@ internal static class DispatchDocumentsEvaluator
                 r.TriggerKind,
                 r.NotesAr,
                 r.NotesEn,
-                r.VisibleToIndividualShipper)).ToList(),
-            attachments);
+                r.VisibleToIndividualShipper,
+                r.RequiresCustomDescription)).ToList(),
+            attachments,
+            ct);
 
         return new DispatchDocumentsReadinessDto(
             LoadId: load.LoadId,
@@ -137,7 +142,7 @@ internal static class DispatchDocumentsEvaluator
             Items: legacyItems);
     }
 
-    public static async Task<bool> IsAllowedPostPublishDocumentTypeAsync(
+    public static async Task<(string EvaluationSource, DispatchDocumentRequirementItemDto? Requirement)> FindPostPublishRequirementAsync(
         ITransportRequestsDbContext db,
         IGeographyReferenceReader? geoReader,
         Load load,
@@ -145,9 +150,51 @@ internal static class DispatchDocumentsEvaluator
         CancellationToken ct)
     {
         var readiness = await EvaluateAsync(db, geoReader, load, ct);
-        return readiness.Items.Any(i =>
+        var match = readiness.Items.FirstOrDefault(i =>
             i.DocumentTypeId == documentTypeId
             && i.RequirementStage == "RequiredBeforeDispatch");
+        return (readiness.EvaluationSource, match);
+    }
+
+    /// <summary>
+    /// Single server-side privacy projection shared by <c>LoadAttachmentsService.GetDispatchDocumentsAsync</c>
+    /// and <c>TripExecutionService.GetExecutionByLoadAsync</c>. Non-owner/non-admin viewers (e.g. executing
+    /// carrier or driver) never receive internal quarantine status, reasons, legal hold flags, or blocked attachment IDs/names.
+    /// </summary>
+    public static DispatchDocumentsReadinessDto ApplyViewerProjection(
+        DispatchDocumentsReadinessDto readiness,
+        bool includeOwnerInternalDetails)
+    {
+        if (includeOwnerInternalDetails)
+        {
+            return readiness;
+        }
+
+        var projectedItems = readiness.Items.Select(item =>
+        {
+            if (item.Status == "Satisfied")
+            {
+                return item with
+                {
+                    ScanStatus = "Clean",
+                    LegalHoldActive = false,
+                    QuarantinedReason = null,
+                };
+            }
+
+            return item with
+            {
+                Status = "Missing",
+                AttachmentId = null,
+                OriginalFileName = null,
+                CustomDocumentTypeName = null,
+                ScanStatus = null,
+                LegalHoldActive = false,
+                QuarantinedReason = null,
+            };
+        }).ToList();
+
+        return readiness with { Items = projectedItems };
     }
 
     private sealed record RequirementRow(
@@ -159,11 +206,14 @@ internal static class DispatchDocumentsEvaluator
         string TriggerKind,
         string? NotesAr,
         string? NotesEn,
-        bool VisibleToIndividualShipper);
+        bool VisibleToIndividualShipper,
+        bool? RequiresCustomDescription = null);
 
-    private static List<DispatchDocumentRequirementItemDto> BuildRequirementItems(
+    private static async Task<List<DispatchDocumentRequirementItemDto>> BuildRequirementItemsAsync(
+        IGeographyReferenceReader? geoReader,
         IReadOnlyList<RequirementRow> rows,
-        IReadOnlyList<LoadAttachment> attachments)
+        IReadOnlyList<LoadAttachment> attachments,
+        CancellationToken ct)
     {
         // Deduplicate by DocumentTypeId, elevating the strictest requirement stage if multiple triggers match.
         var byDoc = new Dictionary<Guid, RequirementRow>();
@@ -176,9 +226,29 @@ internal static class DispatchDocumentsEvaluator
             }
         }
 
+        var customDescCache = new Dictionary<Guid, bool>();
         var result = new List<DispatchDocumentRequirementItemDto>(byDoc.Count);
         foreach (var row in byDoc.Values.OrderBy(r => StagePriority(r.RequirementStage)).ThenBy(r => r.DocumentTypeCode))
         {
+            bool requiresCustomDesc;
+            if (row.RequiresCustomDescription.HasValue)
+            {
+                requiresCustomDesc = row.RequiresCustomDescription.Value;
+            }
+            else if (customDescCache.TryGetValue(row.DocumentTypeId, out var cached))
+            {
+                requiresCustomDesc = cached;
+            }
+            else
+            {
+                var docMeta = geoReader is not null
+                    ? await geoReader.GetDocumentTypeByIdAsync(row.DocumentTypeId, ct)
+                    : null;
+                requiresCustomDesc = docMeta?.RequiresCustomDescription
+                    ?? string.Equals(row.DocumentTypeCode, "OTHER", StringComparison.OrdinalIgnoreCase);
+                customDescCache[row.DocumentTypeId] = requiresCustomDesc;
+            }
+
             var matches = attachments.Where(a => a.DocumentTypeId == row.DocumentTypeId).ToList();
             var clean = matches.FirstOrDefault(a => a.UploadStatus == "Uploaded" && a.ScanStatus == "Clean");
             var quarantined = matches.FirstOrDefault(a => a.UploadStatus == "Uploaded" && a.ScanStatus == "Quarantined");
@@ -224,7 +294,8 @@ internal static class DispatchDocumentsEvaluator
                 CustomDocumentTypeName: chosen?.CustomDocumentTypeName,
                 ScanStatus: chosen?.ScanStatus,
                 LegalHoldActive: chosen?.LegalHoldActive ?? false,
-                QuarantinedReason: chosen?.QuarantinedReason));
+                QuarantinedReason: chosen?.QuarantinedReason,
+                RequiresCustomDescription: requiresCustomDesc));
         }
 
         return result;

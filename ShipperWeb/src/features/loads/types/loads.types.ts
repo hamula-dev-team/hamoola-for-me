@@ -186,6 +186,7 @@ export interface LoadDispatchDocumentItemDto {
   quarantinedReason?: string | null;
   canUpload: boolean;
   canReplace: boolean;
+  requiresCustomDescription?: boolean;
 }
 
 export interface LoadDispatchDocumentsDto {
