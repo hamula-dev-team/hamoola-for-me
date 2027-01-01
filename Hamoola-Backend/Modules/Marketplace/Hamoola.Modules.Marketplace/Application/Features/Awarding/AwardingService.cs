@@ -536,8 +536,13 @@ internal sealed class AwardingService(
                     new DomainError("Marketplace.Disclosure.AcknowledgementRequired", ErrorKind.Unprocessable));
             }
 
-            if (!string.IsNullOrWhiteSpace(request.DisclosureSnapshotHash)
-                && !string.Equals(request.DisclosureSnapshotHash.Trim(), disclosure.DisclosureSnapshotHash, StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(request.DisclosureSnapshotHash))
+            {
+                return Result<LoadAwardDto>.Failure(
+                    new DomainError("Marketplace.Disclosure.SnapshotHashRequired", ErrorKind.Unprocessable));
+            }
+
+            if (!string.Equals(request.DisclosureSnapshotHash.Trim(), disclosure.DisclosureSnapshotHash, StringComparison.OrdinalIgnoreCase))
             {
                 return Result<LoadAwardDto>.Failure(
                     new DomainError("Marketplace.Disclosure.SnapshotMismatch", ErrorKind.Conflict));

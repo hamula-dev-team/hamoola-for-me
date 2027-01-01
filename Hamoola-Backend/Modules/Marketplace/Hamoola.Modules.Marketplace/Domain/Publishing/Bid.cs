@@ -105,6 +105,13 @@ public sealed class Bid
                 new DomainError("Marketplace.Bids.VehicleForbiddenForPartner", ErrorKind.Unprocessable));
         }
 
+        var normalizedDisclosureHash = disclosureAcknowledged ? TrimOrNull(disclosureSnapshotHash) : null;
+        if (disclosureAcknowledged && normalizedDisclosureHash is null)
+        {
+            return Result<Bid>.Failure(
+                new DomainError("Marketplace.Disclosure.SnapshotHashRequired", ErrorKind.Unprocessable));
+        }
+
         return Result<Bid>.Success(new Bid
         {
             BidId = Guid.CreateVersion7(),
@@ -129,7 +136,7 @@ public sealed class Bid
             IdempotencyKey = TrimOrNull(idempotencyKey),
             DisclosureAcknowledged = disclosureAcknowledged,
             DisclosureAcknowledgedAtUtc = disclosureAcknowledged ? nowUtc : null,
-            DisclosureSnapshotHash = disclosureAcknowledged ? TrimOrNull(disclosureSnapshotHash) : null,
+            DisclosureSnapshotHash = normalizedDisclosureHash,
             CreatedAtUtc = nowUtc,
             UpdatedAtUtc = nowUtc,
         });

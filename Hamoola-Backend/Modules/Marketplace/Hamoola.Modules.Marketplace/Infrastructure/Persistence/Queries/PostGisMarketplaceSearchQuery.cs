@@ -412,6 +412,12 @@ internal sealed class PostGisMarketplaceSearchQuery(
             query = query.Where(x => allowedAudiences.Contains(x.cycle.Audience));
         }
 
+        // Prevent Transport Partners from viewing their own Outbound loads via public marketplace details.
+        if (visibility.OwnBidderAccountId is Guid ownAccountId)
+        {
+            query = query.Where(x => x.cycle.OwnerAccountId != ownAccountId);
+        }
+
         if (!visibility.IncludeAllDistributionPhases)
         {
             var memberNetworkOwnerIds = visibility.MemberNetworkOwnerAccountIds;

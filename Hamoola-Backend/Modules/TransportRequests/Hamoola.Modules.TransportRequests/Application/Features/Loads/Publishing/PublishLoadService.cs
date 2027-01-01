@@ -277,6 +277,20 @@ internal sealed class PublishLoadService(
                 new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
         }
 
+        if (string.Equals(load.LoadSource, "Outbound", StringComparison.Ordinal)
+            && !actor.IsInAnyRole(HamoolaActorRoles.PartnerDispatcher))
+        {
+            return Result<Load>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
+        if (string.Equals(load.LoadSource, "ShipperLoad", StringComparison.Ordinal)
+            && !actor.IsInAnyRole(HamoolaActorRoles.ShipperOwner))
+        {
+            return Result<Load>.Failure(
+                new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
+        }
+
         return Result<Load>.Success(load);
     }
 
@@ -326,6 +340,7 @@ internal sealed class PublishLoadService(
         var verifyResult = await verificationGate.EnsureCanPublishLoadAsync(
             actor.ActorUserId!.Value,
             load.OwnerAccountId,
+            load.LoadSource,
             ct);
         if (!verifyResult.IsSuccess)
         {

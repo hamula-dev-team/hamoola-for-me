@@ -16,6 +16,7 @@ internal sealed class PortalAccountShipperVerificationGate(
     public async Task<Result> EnsureCanPublishLoadAsync(
         Guid actorUserId,
         Guid ownerAccountId,
+        string loadSource = "ShipperLoad",
         CancellationToken ct = default)
     {
         var snapshot = await portalAccountReader.GetAccountAccessSnapshotAsync(ownerAccountId, ct);
@@ -24,7 +25,13 @@ internal sealed class PortalAccountShipperVerificationGate(
             return Result.Failure(DomainError.Forbidden(CrossTeamErrorCodes.AccountAccessDenied));
         }
 
-        if (!PortalAccountTypes.IsShipper(snapshot.AccountType))
+        var isAllowedAccountType = loadSource switch
+        {
+            "Outbound" => PortalAccountTypes.IsTransportPartner(snapshot.AccountType),
+            "ShipperLoad" => PortalAccountTypes.IsShipper(snapshot.AccountType),
+            _ => false,
+        };
+        if (!isAllowedAccountType)
         {
             return Result.Failure(DomainError.Forbidden(CrossTeamErrorCodes.AccountAccessDenied));
         }

@@ -180,6 +180,9 @@
   <data name="Marketplace.Disclosure.AcknowledgementRequired" xml:space="preserve">
     <value>يجب الإقرار بالاطلاع على متطلبات المواد المقيدة أو الخطرة والتصاريح الخاصة قبل تقديم العرض أو الحجز.</value>
   </data>
+  <data name="Marketplace.Disclosure.SnapshotHashRequired" xml:space="preserve">
+    <value>يلزم إرفاق رمز التحقق من بنود الإفصاح الحالية لهذه الحمولة؛ يُرجى إعادة تحميل الصفحة ومراجعة الشروط قبل التأكيد.</value>
+  </data>
   <data name="Marketplace.Disclosure.SnapshotMismatch" xml:space="preserve">
     <value>تم تحديث بيانات الإفصاح لهذه الحمولة؛ يُرجى إعادة تحميل الصفحة ومراجعة البيانات قبل التأكيد.</value>
   </data>

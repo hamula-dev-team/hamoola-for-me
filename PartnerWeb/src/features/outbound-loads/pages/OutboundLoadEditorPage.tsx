@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PartnerApiError } from '../../../shared/api/httpClient.ts';
@@ -9,9 +9,9 @@ import { useToast } from '../../../shared/toast/toastContext.ts';
 import { fetchPartnerCatalogBundle } from '../../marketplace/api/publicCatalogsApi.ts';
 import type { PartnerCatalogBundle } from '../../marketplace/types/catalogs.types.ts';
 import {
+  bulkCreateOutboundDrafts,
   createOutboundDraft,
   deleteOutboundAttachment,
-  duplicateOutboundDraft,
   getOutboundLoadById,
   listOutboundAttachments,
   listPartnerSavedLocations,
@@ -93,6 +93,11 @@ export function OutboundLoadEditorPage() {
   const [savedLoadId, setSavedLoadId] = useState<string | null>(loadId ?? null);
   const [rowVersion, setRowVersion] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<OutboundAttachmentDto[]>([]);
+  const bulkIdemKeyRef = useRef<string>(
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? `out-bulk-${crypto.randomUUID()}`
+      : `out-bulk-${Date.now()}`,
+  );
 
   // Step 1: Private Client & Route
   const [clientName, setClientName] = useState('');
@@ -393,22 +398,75 @@ export function OutboundLoadEditorPage() {
     setSubmitting(true);
     try {
       const payload = buildPayload();
+
+      // Multi-truck atomic creation (never silently ignores truckCount > 1 on Save & Publish)
+      if (!isEdit && !savedLoadId && truckCount > 1) {
+        const perTruckWeightKg = payload.estimatedTotalWeightKg ?? 0;
+        const perTruckItems = payload.items ?? null;
+        const batchResult = await bulkCreateOutboundDrafts(
+          {
+            trips: Array.from({ length: truckCount }, () => ({
+              estimatedTotalWeightKg: perTruckWeightKg,
+              enteredWeightValue: perTruckWeightKg,
+              pickupWindowStartUtc: payload.pickupWindowStartUtc,
+              pickupWindowEndUtc: payload.pickupWindowEndUtc,
+              deliveryDeadlineUtc: payload.deliveryDeadlineUtc,
+              freightPriceAmount: payload.freightPriceAmount,
+              handlingInstructions: payload.handlingInstructions,
+              items: perTruckItems,
+            })),
+            idempotencyKey: bulkIdemKeyRef.current,
+            batchLabel: payload.externalClientName
+              ? `${payload.externalClientName} (${truckCount})`
+              : null,
+            loadSource: 'Outbound',
+            bookingModel: 'Spot',
+            externalClientName: payload.externalClientName,
+            externalClientReference: payload.externalClientReference,
+            primaryCargoCategoryId: payload.primaryCargoCategoryId,
+            weightInputMode: 'EstimatedTotalWeightAllowed',
+            pickupWindowStartUtc: payload.pickupWindowStartUtc,
+            pickupWindowEndUtc: payload.pickupWindowEndUtc,
+            deliveryDeadlineUtc: payload.deliveryDeadlineUtc,
+            truckTypeSelectionMode: 'Standard',
+            selectedPresetId: payload.selectedPresetId,
+            truckTypeId: payload.truckTypeId,
+            bodyTypeId: payload.bodyTypeId,
+            trailerTypeId: payload.trailerTypeId,
+            requiresSpecialPermit: payload.requiresSpecialPermit,
+            handlingInstructions: payload.handlingInstructions,
+            isNegotiable: payload.isNegotiable,
+            freightPriceAmount: payload.freightPriceAmount,
+            loadCurrency: payload.loadCurrency,
+            locations: payload.locations,
+            handlingRequirements: payload.handlingRequirements,
+          },
+          bulkIdemKeyRef.current,
+          actor,
+        );
+        bulkIdemKeyRef.current =
+          typeof crypto !== 'undefined' && 'randomUUID' in crypto
+            ? `out-bulk-${crypto.randomUUID()}`
+            : `out-bulk-${Date.now()}`;
+        showToast(
+          t(
+            andPublish
+              ? 'outboundLoads:editor.savedMultiPublishToast'
+              : 'outboundLoads:editor.savedMultiToast',
+            { count: batchResult.createdCount },
+          ),
+          'success',
+        );
+        navigate('/outbound-loads?tab=drafts');
+        return;
+      }
+
       const saved = savedLoadId
         ? await updateOutboundDraft(savedLoadId, payload, actor)
         : await createOutboundDraft(payload, actor);
 
       setSavedLoadId(saved.loadId);
       setRowVersion(saved.rowVersion);
-
-      // Multi-truck support when creating a brand new load with truckCount > 1
-      if (!isEdit && !andPublish && truckCount > 1) {
-        for (let i = 1; i < truckCount; i++) {
-          await duplicateOutboundDraft(saved.loadId, actor);
-        }
-        showToast(t('outboundLoads:editor.savedMultiToast', { count: truckCount }), 'success');
-        navigate('/outbound-loads?tab=drafts');
-        return;
-      }
 
       if (andPublish) {
         const deadlineIso = isNegotiable && biddingDeadline
@@ -420,7 +478,7 @@ export function OutboundLoadEditorPage() {
           saved.loadId,
           {
             pricingMode: isNegotiable ? 'OpenBidding' : 'FixedPriceInstantBook',
-            audience: 'AllProviders',
+            audience: 'IndependentDriversOnly',
             distributionScope: 'OpenMarketplaceOnly',
             biddingDeadlineUtc: deadlineIso,
             idempotencyKey: `out-pub-${saved.loadId}-${Date.now()}`,

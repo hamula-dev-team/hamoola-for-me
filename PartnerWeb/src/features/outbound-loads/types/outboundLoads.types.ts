@@ -223,11 +223,65 @@ export interface UpsertOutboundDraftRequest {
 
 export interface PublishOutboundLoadRequest {
   pricingMode: 'OpenBidding' | 'FixedPriceInstantBook';
-  audience: 'AllProviders';
+  audience: 'IndependentDriversOnly';
   distributionScope: 'OpenMarketplaceOnly';
   biddingDeadlineUtc?: string | null;
   idempotencyKey: string;
   rowVersion?: string | null;
+}
+
+export interface BulkOutboundTripSpecDto {
+  estimatedTotalWeightKg: number;
+  enteredWeightValue?: number | null;
+  pickupWindowStartUtc?: string | null;
+  pickupWindowEndUtc?: string | null;
+  deliveryDeadlineUtc?: string | null;
+  freightPriceAmount?: number | null;
+  handlingInstructions?: string | null;
+  items?: OutboundLoadItemDto[] | null;
+}
+
+export interface BulkCreateOutboundDraftsRequest {
+  trips: BulkOutboundTripSpecDto[];
+  idempotencyKey?: string | null;
+  batchLabel?: string | null;
+  loadSource: 'Outbound';
+  bookingModel: 'Spot';
+  externalClientName: string | null;
+  externalClientReference: string | null;
+  primaryCargoCategoryId: string | null;
+  weightInputMode: 'EstimatedTotalWeightAllowed';
+  pickupWindowStartUtc: string | null;
+  pickupWindowEndUtc: string | null;
+  deliveryDeadlineUtc: string | null;
+  truckTypeSelectionMode: 'Standard';
+  selectedPresetId?: string | null;
+  truckTypeId: string | null;
+  bodyTypeId: string | null;
+  trailerTypeId?: string | null;
+  requiresSpecialPermit?: boolean;
+  handlingInstructions: string | null;
+  isNegotiable: boolean;
+  freightPriceAmount: number | null;
+  loadCurrency: string;
+  locations: UpsertOutboundLocationInput[];
+  handlingRequirements?: OutboundHandlingRequirementInput[] | null;
+}
+
+export interface BulkCreateOutboundDraftsResultDto {
+  creationBatchId: string;
+  batchLabel: string | null;
+  requestedCount: number;
+  createdCount: number;
+  totalPlannedWeightKg: number | null;
+  createdAtUtc: string;
+  createdLoads: Array<{
+    loadId: string;
+    publicLoadNumber: string;
+    batchSequenceNumber: number;
+    loadStatus: string;
+    rowVersion: string;
+  }>;
 }
 
 export interface OutboundMarketplaceBidDto {

@@ -258,7 +258,8 @@
   "disclosure": {
     "bannerNotice": "Safety Notice: This load includes restricted/hazardous cargo or requires a special permit. Review and acknowledge before bidding or booking.",
     "checkboxLabel": "I acknowledge the restricted/hazardous cargo classification, handling requirements, and required permits for this load.",
-    "requiredError": "You must acknowledge the disclosure requirements before continuing."
+    "requiredError": "You must acknowledge the disclosure requirements before continuing.",
+    "refreshTerms": "Reload Terms"
   },
   "bidding": {
     "submitTitle": "Submit Price Bid",

@@ -247,16 +247,43 @@
     <value>تم استخدام هذا الطلب مسبقاً ببيانات مختلفة؛ يرجى بدء طلب إنشاء جديد.</value>
   </data>
   <data name="TransportRequests.Loads.BulkTripsRequired" xml:space="preserve">
-    <value>يجب تحديد نقلة واحدة على الأقل ضمن دفعة الحمولات المتعددة.</value>
+    <value>يجب تحديد حمولة واحدة على الأقل ضمن دفعة الحمولات المتعددة.</value>
   </data>
   <data name="TransportRequests.Loads.BulkBatchLimitExceeded" xml:space="preserve">
-    <value>تجاوز عدد النقلات السقف المسموح به للدفعة الواحدة حسب إعدادات النظام.</value>
+    <value>تجاوز عدد الحمولات السقف المسموح به للدفعة الواحدة حسب إعدادات النظام.</value>
   </data>
   <data name="TransportRequests.Loads.BulkAttachmentsTotalSizeExceeded" xml:space="preserve">
     <value>يتجاوز إجمالي حجم المرفقات بعد النسخ الحد الأقصى المسموح به للدفعة الواحدة.</value>
   </data>
   <data name="TransportRequests.Loads.InvalidBulkTripWeight" xml:space="preserve">
-    <value>يجب إدخال وزن صحيح أكبر من الصفر لكل نقلة في الدفعة.</value>
+    <value>يجب إدخال وزن صحيح أكبر من الصفر لكل حمولة في الدفعة.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkNotAllowedForIndividual" xml:space="preserve">
+    <value>إنشاء الحمولات المتعددة متاح للشاحن التجاري وشريك النقل فقط، ولا يتوفر لحساب الشاحن العادي.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkWeightTotalMismatch" xml:space="preserve">
+    <value>مجموع أوزان الحمولات لا يطابق الوزن الإجمالي المخطط. يُرجى تعديل الأوزان قبل الحفظ.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkCargoValueSplitRequired" xml:space="preserve">
+    <value>عند إنشاء أكثر من حمولة لا يمكن نسخ قيمة البضاعة الإجمالية تلقائياً لكل حمولة. حدّد قيمة كل حمولة على حدة أو اترك الحقل فارغاً.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkCargoValueMismatch" xml:space="preserve">
+    <value>يجب تحديد قيمة بضاعة صالحة لكل حمولة بحيث يساوي مجموعها القيمة الإجمالية المعلنة بدقة.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkVolumeSplitRequired" xml:space="preserve">
+    <value>عند إنشاء أكثر من حمولة لا يمكن نسخ الحجم الإجمالي تلقائياً لكل حمولة. حدّد حجم كل حمولة على حدة أو اترك الحقل فارغاً.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkVolumeMismatch" xml:space="preserve">
+    <value>يجب تحديد حجم صالح لكل حمولة بحيث يساوي مجموعها الحجم الإجمالي المخطط بدقة.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkItemsSplitRequired" xml:space="preserve">
+    <value>لا يمكن نسخ بنود البضاعة التفصيلية تلقائياً على عدة حمولات لتجنّب مضاعفة الكميات. وزّع البنود لكل حمولة على حدة أو احذفها واعتمد الوزن الإجمالي.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkItemsSplitMismatch" xml:space="preserve">
+    <value>توزيع كميات بنود البضاعة عبر الحمولات لا يطابق الإجماليات الأصلية أو يتضمن صنفاً غير قابل للتجزئة.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkTripItemWeightMismatch" xml:space="preserve">
+    <value>إجمالي أوزان البنود في إحدى الحمولات لا يطابق الوزن المحدد لتلك الحمولة.</value>
   </data>
   <data name="TransportRequests.SavedLocations.InvalidLabel" xml:space="preserve">
     <value>يجب أن يتراوح اسم الموقع المحفوظ بين حرفين و120 حرفاً.</value>

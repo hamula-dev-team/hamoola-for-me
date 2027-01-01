@@ -60,6 +60,57 @@ internal sealed class TransportRequestsDbContext(
             $"SELECT 1 FROM transport_requests.loads WHERE load_id = {loadId} FOR UPDATE",
             cancellationToken);
 
+    public async Task<T> ExecuteWithAdvisoryLockAsync<T>(
+        string lockKey,
+        Func<CancellationToken, Task<T>> action,
+        Func<T, bool> shouldCommit,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Database.IsRelational())
+        {
+            return await action(cancellationToken);
+        }
+
+        if (Database.CurrentTransaction is not null)
+        {
+            await Database.ExecuteSqlAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0));",
+                cancellationToken);
+            return await action(cancellationToken);
+        }
+
+        var strategy = Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var tx = await Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                await Database.ExecuteSqlAsync(
+                    $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0));",
+                    cancellationToken);
+
+                var result = await action(cancellationToken);
+                if (shouldCommit(result))
+                {
+                    await tx.CommitAsync(cancellationToken);
+                }
+                else
+                {
+                    await tx.RollbackAsync(CancellationToken.None);
+                    ChangeTracker.Clear();
+                }
+
+                return result;
+            }
+            catch
+            {
+                await tx.RollbackAsync(CancellationToken.None);
+                ChangeTracker.Clear();
+                throw;
+            }
+        });
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(SchemaName);

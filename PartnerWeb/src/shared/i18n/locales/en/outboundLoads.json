@@ -226,6 +226,7 @@
     "saveAndPublish": "Save & Publish",
     "savedToast": "Draft saved successfully.",
     "savedMultiToast": "Created {{count}} independent drafts successfully.",
+    "savedMultiPublishToast": "Created {{count}} independent drafts atomically. Review and publish each load independently from Drafts.",
     "publishedToast": "Load published with client details kept private.",
     "selectOption": "Select...",
     "validationClient": "Please enter the client name.",

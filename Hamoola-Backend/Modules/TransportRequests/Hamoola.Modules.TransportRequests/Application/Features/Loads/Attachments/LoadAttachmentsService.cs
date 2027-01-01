@@ -117,8 +117,8 @@ internal sealed class LoadAttachmentsService(
         }
 
         var isOwnerOrAdmin = IsOwnerOrAdmin(load);
+        var isOwner = IsAuthorizedOwner(load);
         var actorAccount = actor.AccountId ?? actor.ActorUserId.Value;
-        var isOwner = load.OwnerAccountId == actorAccount;
         var isFundedWinner = !isOwnerOrAdmin
             && activeAwardAccess is not null
             && await activeAwardAccess.HasFundedAwardAccessAsync(loadId, actorAccount, ct);
@@ -938,14 +938,29 @@ internal sealed class LoadAttachmentsService(
                 ForceAttachment: attachment.ScanStatus == "Quarantined"));
     }
 
+    private bool IsAuthorizedOwner(Load load)
+    {
+        var actorAccount = actor.AccountId ?? actor.ActorUserId!.Value;
+        if (load.OwnerAccountId != actorAccount)
+        {
+            return false;
+        }
+
+        return load.LoadSource switch
+        {
+            "Outbound" => actor.IsInAnyRole(HamoolaActorRoles.PartnerDispatcher),
+            "ShipperLoad" => actor.IsInAnyRole(HamoolaActorRoles.ShipperOwner),
+            _ => false,
+        };
+    }
+
     private bool IsOwnerOrAdmin(Load load)
     {
         if (actor.IsInAnyRole(HamoolaActorRoles.SuperAdmin, HamoolaActorRoles.Admin))
         {
             return true;
         }
-        var actorAccount = actor.AccountId ?? actor.ActorUserId!.Value;
-        return load.OwnerAccountId == actorAccount;
+        return IsAuthorizedOwner(load);
     }
 
     internal static LoadAttachmentDto ToDto(LoadAttachment a) => ToDto(a, null);

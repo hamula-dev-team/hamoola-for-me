@@ -22,6 +22,9 @@ internal static class PortalAccountTypes
         string.Equals(accountType, ShipperIndividual, StringComparison.OrdinalIgnoreCase)
         || string.Equals(accountType, ShipperBusiness, StringComparison.OrdinalIgnoreCase);
 
+    public static bool IsTransportPartner(string accountType) =>
+        string.Equals(accountType, TransportPartner, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Maps Marketplace bidder types (<c>TransportPartner</c>/<c>IndependentDriver</c>) to Identity account types.</summary>
     public static bool MatchesBidderType(string accountType, string bidderType) => bidderType switch
     {

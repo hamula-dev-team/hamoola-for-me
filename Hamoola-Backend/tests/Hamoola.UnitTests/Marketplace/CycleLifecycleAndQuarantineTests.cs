@@ -55,7 +55,7 @@ public sealed class CycleLifecycleAndQuarantineTests
 
     private sealed class PermissiveShipperGate : IShipperVerificationGate
     {
-        public Task<Result> EnsureCanPublishLoadAsync(Guid actorUserId, Guid ownerAccountId, CancellationToken ct = default)
+        public Task<Result> EnsureCanPublishLoadAsync(Guid actorUserId, Guid ownerAccountId, string loadSource = "ShipperLoad", CancellationToken ct = default)
             => Task.FromResult(Result.Success());
     }
 

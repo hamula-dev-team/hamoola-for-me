@@ -4,6 +4,8 @@ import {
   type PartnerActorHeadersContext,
 } from '../../../shared/api/httpClient.ts';
 import type {
+  BulkCreateOutboundDraftsRequest,
+  BulkCreateOutboundDraftsResultDto,
   OutboundAttachmentDto,
   OutboundDispatchDocumentsDto,
   OutboundLoadDetailDto,
@@ -80,6 +82,22 @@ export async function duplicateOutboundDraft(
   return await requestPartnerApi<OutboundLoadDetailDto>(
     `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}/duplicate`,
     { method: 'POST' },
+    actor,
+  );
+}
+
+export async function bulkCreateOutboundDrafts(
+  payload: BulkCreateOutboundDraftsRequest,
+  idempotencyKey: string,
+  actor: PartnerActorHeadersContext,
+): Promise<BulkCreateOutboundDraftsResultDto> {
+  return await requestPartnerApi<BulkCreateOutboundDraftsResultDto>(
+    '/api/v1/transport-requests/loads/bulk-drafts',
+    {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify(payload),
+    },
     actor,
   );
 }

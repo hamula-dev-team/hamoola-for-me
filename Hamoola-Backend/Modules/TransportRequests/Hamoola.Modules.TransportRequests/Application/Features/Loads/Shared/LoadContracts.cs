@@ -358,7 +358,9 @@ public sealed record BulkLoadTripSpecDto(
     DateTimeOffset? DeliveryDeadlineUtc = null,
     decimal? FreightPriceAmount = null,
     string? ShipperReferenceNumber = null,
-    string? HandlingInstructions = null);
+    string? HandlingInstructions = null,
+    decimal? DeclaredCargoValue = null,
+    IReadOnlyList<UpsertLoadItemRequest>? Items = null);
 
 public sealed record BulkCreateDraftsRequest(
     IReadOnlyList<BulkLoadTripSpecDto> Trips,
@@ -396,7 +398,8 @@ public sealed record BulkCreateDraftsRequest(
     Guid? SourceLoadIdForAttachments = null,
     IReadOnlyList<UpsertLoadLocationItem>? Locations = null,
     IReadOnlyList<UpsertLoadItemRequest>? Items = null,
-    IReadOnlyList<UpsertLoadHandlingRequirementItem>? HandlingRequirements = null);
+    IReadOnlyList<UpsertLoadHandlingRequirementItem>? HandlingRequirements = null,
+    decimal? TotalPlannedWeightKg = null);
 
 public sealed record BulkCreatedLoadItemDto(
     Guid LoadId,

@@ -11,5 +11,6 @@ public interface IShipperVerificationGate
     Task<Result> EnsureCanPublishLoadAsync(
         Guid actorUserId,
         Guid ownerAccountId,
+        string loadSource = "ShipperLoad",
         CancellationToken ct = default);
 }

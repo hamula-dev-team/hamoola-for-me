@@ -305,148 +305,156 @@ internal sealed class LoadDraftsService(
             return Result<LoadDetailDto>.Failure(stopGovErr);
         }
 
-        if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
-        {
-            var existing = await db.Loads
-                .AsNoTracking()
-                .FirstOrDefaultAsync(
-                    x => x.OwnerAccountId == ownerAccountId
-                      && x.IdempotencyKey == request.IdempotencyKey.Trim()
-                      && !x.IsDeleted,
-                    ct);
-            if (existing is not null)
+        var lockKey = $"transport-requests:draft-cap:{ownerAccountId:N}";
+        return await db.ExecuteWithAdvisoryLockAsync(
+            lockKey,
+            async lockedCt =>
             {
-                return await GetByIdAsync(existing.LoadId, draftOnly: false, ct);
-            }
-        }
+                if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+                {
+                    var existing = await db.Loads
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(
+                            x => x.OwnerAccountId == ownerAccountId
+                              && x.IdempotencyKey == request.IdempotencyKey.Trim()
+                              && !x.IsDeleted,
+                            lockedCt);
+                    if (existing is not null)
+                    {
+                        return await GetByIdAsync(existing.LoadId, draftOnly: false, lockedCt);
+                    }
+                }
 
-        var activeDraftCount = await db.Loads
-            .AsNoTracking()
-            .CountAsync(x => x.OwnerAccountId == ownerAccountId && !x.IsDeleted && x.LoadStatus == "Draft", ct);
-        if (activeDraftCount >= gov.SystemSettings.MaxActiveDraftsPerOwner)
-        {
-            return Result<LoadDetailDto>.Failure(
-                new DomainError("TransportRequests.Loads.MaxDraftsReached", ErrorKind.Unprocessable));
-        }
+                var activeDraftCount = await db.Loads
+                    .AsNoTracking()
+                    .CountAsync(x => x.OwnerAccountId == ownerAccountId && !x.IsDeleted && x.LoadStatus == "Draft", lockedCt);
+                if (activeDraftCount >= gov.SystemSettings.MaxActiveDraftsPerOwner)
+                {
+                    return Result<LoadDetailDto>.Failure(
+                        new DomainError("TransportRequests.Loads.MaxDraftsReached", ErrorKind.Unprocessable));
+                }
 
-        var nowUtc = timeProvider.GetUtcNow();
-        var load = Load.CreateDraft(
-            ownerAccountId,
-            source,
-            request.BookingModel,
-            request.IdempotencyKey,
-            nowUtc);
+                var nowUtc = timeProvider.GetUtcNow();
+                var load = Load.CreateDraft(
+                    ownerAccountId,
+                    source,
+                    request.BookingModel,
+                    request.IdempotencyKey,
+                    nowUtc);
 
-        List<LoadLocation> resolvedLocations = [];
-        if (request.Locations is { Count: > 0 })
-        {
-            var locResult = await locationResolver.ResolveStopsAsync(load.LoadId, request.Locations, ct, isPublish: false);
-            if (!locResult.IsSuccess)
-            {
-                return Result<LoadDetailDto>.Failure(locResult.Error!);
-            }
-            resolvedLocations = locResult.Value!.Select(b => b.Entity).ToList();
-        }
+                List<LoadLocation> resolvedLocations = [];
+                if (request.Locations is { Count: > 0 })
+                {
+                    var locResult = await locationResolver.ResolveStopsAsync(load.LoadId, request.Locations, lockedCt, isPublish: false);
+                    if (!locResult.IsSuccess)
+                    {
+                        return Result<LoadDetailDto>.Failure(locResult.Error!);
+                    }
+                    resolvedLocations = locResult.Value!.Select(b => b.Entity).ToList();
+                }
 
-        List<LoadItem> resolvedItems = [];
-        if (request.Items is { Count: > 0 })
-        {
-            var itemsResult = await itemsProcessor.BuildValidatedItemsAsync(
-                load.LoadId,
-                request.Items,
-                resolvedLocations,
-                gov.SystemSettings.MaxItemsPerLoad,
-                ct,
-                request.PrimaryCargoCategoryId,
-                IsCommercialShipperEligible(load.LoadSource));
-            if (!itemsResult.IsSuccess)
-            {
-                return Result<LoadDetailDto>.Failure(itemsResult.Error!);
-            }
-            resolvedItems = itemsResult.Value!;
-        }
+                List<LoadItem> resolvedItems = [];
+                if (request.Items is { Count: > 0 })
+                {
+                    var itemsResult = await itemsProcessor.BuildValidatedItemsAsync(
+                        load.LoadId,
+                        request.Items,
+                        resolvedLocations,
+                        gov.SystemSettings.MaxItemsPerLoad,
+                        lockedCt,
+                        request.PrimaryCargoCategoryId,
+                        IsCommercialShipperEligible(load.LoadSource));
+                    if (!itemsResult.IsSuccess)
+                    {
+                        return Result<LoadDetailDto>.Failure(itemsResult.Error!);
+                    }
+                    resolvedItems = itemsResult.Value!;
+                }
 
-        var distanceKm = LoadLocationResolver.ComputeApproximateDistanceKm(resolvedLocations);
-        load.UpdateDraftDetails(
-            request.ShipperReferenceNumber,
-            request.ExternalClientName,
-            request.ExternalClientReference,
-            request.PrimaryCargoCategoryId,
-            request.CustomCargoCategoryName,
-            request.WeightInputMode,
-            request.EnteredWeightValue,
-            request.PreferredWeightUnitId,
-            request.EstimatedTotalWeightKg,
-            request.EstimatedTotalVolumeCbm,
-            request.PickupWindowStartUtc,
-            request.PickupWindowEndUtc,
-            request.DeliveryDeadlineUtc,
-            distanceKm,
-            request.TruckTypeSelectionMode,
-            request.SelectedPresetId,
-            request.TruckTypeId,
-            request.CustomTruckSpecification,
-            request.BodyTypeId,
-            request.TrailerTypeId,
-            request.RequiredTempMinC,
-            request.RequiredTempMaxC,
-            request.TempControlMode,
-            request.RequiresSpecialPermit,
-            request.HandlingInstructions,
-            request.DeclaredCargoValue,
-            request.DeclaredCargoCurrencyCode,
-            request.IsNegotiable,
-            request.FreightPriceAmount,
-            request.LoadCurrency,
-            nowUtc,
-            isInitialCreate: true);
+                var distanceKm = LoadLocationResolver.ComputeApproximateDistanceKm(resolvedLocations);
+                load.UpdateDraftDetails(
+                    request.ShipperReferenceNumber,
+                    request.ExternalClientName,
+                    request.ExternalClientReference,
+                    request.PrimaryCargoCategoryId,
+                    request.CustomCargoCategoryName,
+                    request.WeightInputMode,
+                    request.EnteredWeightValue,
+                    request.PreferredWeightUnitId,
+                    request.EstimatedTotalWeightKg,
+                    request.EstimatedTotalVolumeCbm,
+                    request.PickupWindowStartUtc,
+                    request.PickupWindowEndUtc,
+                    request.DeliveryDeadlineUtc,
+                    distanceKm,
+                    request.TruckTypeSelectionMode,
+                    request.SelectedPresetId,
+                    request.TruckTypeId,
+                    request.CustomTruckSpecification,
+                    request.BodyTypeId,
+                    request.TrailerTypeId,
+                    request.RequiredTempMinC,
+                    request.RequiredTempMaxC,
+                    request.TempControlMode,
+                    request.RequiresSpecialPermit,
+                    request.HandlingInstructions,
+                    request.DeclaredCargoValue,
+                    request.DeclaredCargoCurrencyCode,
+                    request.IsNegotiable,
+                    request.FreightPriceAmount,
+                    request.LoadCurrency,
+                    nowUtc,
+                    isInitialCreate: true);
 
-        var (itemWeightKg, itemVolumeCbm) = LoadItemsProcessor.ComputeAggregates(resolvedItems);
-        load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
+                var (itemWeightKg, itemVolumeCbm) = LoadItemsProcessor.ComputeAggregates(resolvedItems);
+                load.ApplyItemAggregates(itemWeightKg, itemVolumeCbm);
 
-        var handlingResult = await BuildValidatedHandlingRequirementsAsync(
-            load.LoadId,
-            request.HandlingRequirements,
-            load.BodyTypeId,
-            load.TrailerTypeId,
-            geoReader,
-            isPublish: false,
-            nowUtc,
+                var handlingResult = await BuildValidatedHandlingRequirementsAsync(
+                    load.LoadId,
+                    request.HandlingRequirements,
+                    load.BodyTypeId,
+                    load.TrailerTypeId,
+                    geoReader,
+                    isPublish: false,
+                    nowUtc,
+                    lockedCt);
+                if (!handlingResult.IsSuccess)
+                {
+                    return Result<LoadDetailDto>.Failure(handlingResult.Error!);
+                }
+                var resolvedHandling = handlingResult.Value!.Entities;
+
+                db.Loads.Add(load);
+                db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+                    load.LoadId,
+                    fromStatus: null,
+                    toStatus: load.LoadStatus,
+                    changedByAccountId: ownerAccountId,
+                    changedByActorUserId: actor.ActorUserId,
+                    actorRole: actor.ActorRole ?? string.Empty,
+                    reasonCode: "DRAFT_CREATED",
+                    reasonNotes: null,
+                    occurredAtUtc: nowUtc));
+                if (resolvedLocations.Count > 0)
+                {
+                    db.LoadLocations.AddRange(resolvedLocations);
+                }
+                if (resolvedItems.Count > 0)
+                {
+                    db.LoadItems.AddRange(resolvedItems);
+                }
+                if (resolvedHandling.Count > 0)
+                {
+                    db.LoadHandlingRequirements.AddRange(resolvedHandling);
+                }
+
+                await db.SaveChangesAsync(lockedCt);
+
+                var isPhotoRequired = await IsCategoryPhotoRequiredAsync(load.PrimaryCargoCategoryId, lockedCt);
+                return Result<LoadDetailDto>.Success(ToDto(load, resolvedLocations, resolvedItems, [], isPhotoRequired, resolvedHandling));
+            },
+            res => res.IsSuccess,
             ct);
-        if (!handlingResult.IsSuccess)
-        {
-            return Result<LoadDetailDto>.Failure(handlingResult.Error!);
-        }
-        var resolvedHandling = handlingResult.Value!.Entities;
-
-        db.Loads.Add(load);
-        db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
-            load.LoadId,
-            fromStatus: null,
-            toStatus: load.LoadStatus,
-            changedByAccountId: ownerAccountId,
-            changedByActorUserId: actor.ActorUserId,
-            actorRole: actor.ActorRole ?? string.Empty,
-            reasonCode: "DRAFT_CREATED",
-            reasonNotes: null,
-            occurredAtUtc: nowUtc));
-        if (resolvedLocations.Count > 0)
-        {
-            db.LoadLocations.AddRange(resolvedLocations);
-        }
-        if (resolvedItems.Count > 0)
-        {
-            db.LoadItems.AddRange(resolvedItems);
-        }
-        if (resolvedHandling.Count > 0)
-        {
-            db.LoadHandlingRequirements.AddRange(resolvedHandling);
-        }
-
-        await db.SaveChangesAsync(ct);
-
-        var isPhotoRequired = await IsCategoryPhotoRequiredAsync(load.PrimaryCargoCategoryId, ct);
-        return Result<LoadDetailDto>.Success(ToDto(load, resolvedLocations, resolvedItems, [], isPhotoRequired, resolvedHandling));
     }
 
     /// <summary>
@@ -480,216 +488,224 @@ internal sealed class LoadDraftsService(
                 new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
         }
 
+        if (!isAdmin && EnsureOwnerAuthorized(source) is { } roleSourceErr)
+        {
+            return Result<LoadDetailDto>.Failure(roleSourceErr);
+        }
+
         var gov = await governanceReader.GetPublishingContextAsync(ct);
-        var activeDraftCount = await db.Loads
-            .AsNoTracking()
-            .CountAsync(x => x.OwnerAccountId == source.OwnerAccountId && !x.IsDeleted && x.LoadStatus == "Draft", ct);
-        if (activeDraftCount >= gov.SystemSettings.MaxActiveDraftsPerOwner)
-        {
-            return Result<LoadDetailDto>.Failure(
-                new DomainError("TransportRequests.Loads.MaxDraftsReached", ErrorKind.Unprocessable));
-        }
-
-        var sourceLocations = await db.LoadLocations
-            .AsNoTracking()
-            .Where(l => l.LoadId == sourceLoadId)
-            .OrderBy(l => l.SequenceOrder)
-            .ToListAsync(ct);
-        var sourceItems = await db.LoadItems
-            .AsNoTracking()
-            .Where(i => i.LoadId == sourceLoadId)
-            .OrderBy(i => i.ItemOrder)
-            .ToListAsync(ct);
-        var sourceHandling = await db.LoadHandlingRequirements
-            .AsNoTracking()
-            .Where(h => h.LoadId == sourceLoadId)
-            .ToListAsync(ct);
-        var sourceAttachments = await db.LoadAttachments
-            .AsNoTracking()
-            .Where(a => a.LoadId == sourceLoadId && !a.IsDeleted && a.UploadStatus == "Uploaded" && a.ScanStatus == "Clean")
-            .OrderBy(a => a.AttachmentCategory)
-            .ThenBy(a => a.DisplayOrder)
-            .ToListAsync(ct);
-
-        var nowUtc = timeProvider.GetUtcNow();
-        var clonedLoad = Load.CreateDraft(
-            source.OwnerAccountId,
-            source.LoadSource,
-            source.BookingModel,
-            idempotencyKey: null,
-            nowUtc);
-
-        clonedLoad.UpdateDraftDetails(
-            source.ShipperReferenceNumber,
-            source.ExternalClientName,
-            source.ExternalClientReference,
-            source.PrimaryCargoCategoryId,
-            source.CustomCargoCategoryName,
-            source.WeightInputMode,
-            source.EnteredWeightValue,
-            source.PreferredWeightUnitId,
-            source.EstimatedTotalWeightKg,
-            source.EstimatedTotalVolumeCbm,
-            source.PickupWindowStartUtc,
-            source.PickupWindowEndUtc,
-            source.DeliveryDeadlineUtc,
-            source.EstimatedDistanceKm,
-            source.TruckTypeSelectionMode,
-            source.SelectedPresetId,
-            source.TruckTypeId,
-            source.CustomTruckSpecification,
-            source.BodyTypeId,
-            source.TrailerTypeId,
-            source.RequiredTempMinC,
-            source.RequiredTempMaxC,
-            source.TempControlMode,
-            source.RequiresSpecialPermit,
-            source.HandlingInstructions,
-            source.DeclaredCargoValue,
-            source.DeclaredCargoCurrencyCode,
-            source.IsNegotiable,
-            source.FreightPriceAmount,
-            source.LoadCurrency,
-            nowUtc,
-            isInitialCreate: true);
-
-        var locIdMap = new Dictionary<Guid, Guid>(sourceLocations.Count);
-        var clonedLocations = new List<LoadLocation>(sourceLocations.Count);
-        foreach (var loc in sourceLocations)
-        {
-            var copy = LoadLocation.Create(
-                clonedLoad.LoadId,
-                loc.LocationType,
-                loc.SequenceOrder,
-                loc.RegionId,
-                loc.CityId,
-                loc.LogisticsHubId,
-                loc.CustomCityName,
-                loc.DistrictId,
-                loc.CustomDistrictName,
-                loc.Latitude,
-                loc.Longitude,
-                loc.CoordinatePrecision,
-                loc.FacilityName,
-                loc.AddressLine,
-                loc.LocationLandmarkNotes,
-                loc.WindowStartUtc,
-                loc.WindowEndUtc,
-                loc.ContactName,
-                loc.ContactPhone,
-                loc.LogisticsHubAccessPointId,
-                loc.SuggestPublicLocation,
-                loc.PublicSuggestionLandmark,
-                loc.PublicSuggestionLatitude,
-                loc.PublicSuggestionLongitude,
-                loc.CitySuggestionLandmark,
-                loc.CitySuggestionLatitude,
-                loc.CitySuggestionLongitude,
-                loc.CitySuggestionRequestId,
-                loc.CitySuggestionSent,
-                loc.DistrictSuggestionLandmark,
-                loc.DistrictSuggestionLatitude,
-                loc.DistrictSuggestionLongitude,
-                loc.DistrictSuggestionRequestId,
-                loc.DistrictSuggestionSent);
-            locIdMap[loc.LoadLocationId] = copy.LoadLocationId;
-            clonedLocations.Add(copy);
-        }
-
-        var clonedItems = sourceItems.Select(item => LoadItem.Create(
-            clonedLoad.LoadId,
-            item.ItemOrder,
-            item.PickupLocationId.HasValue && locIdMap.TryGetValue(item.PickupLocationId.Value, out var newP) ? newP : null,
-            item.DropoffLocationId.HasValue && locIdMap.TryGetValue(item.DropoffLocationId.Value, out var newD) ? newD : null,
-            item.ItemDescription,
-            item.Quantity,
-            item.PackagingUnitId,
-            item.CustomPackagingUnitName,
-            item.UnitWeightKg,
-            item.LengthCm,
-            item.WidthCm,
-            item.HeightCm,
-            item.UnitVolumeCbm,
-            item.IsStackable,
-            item.Notes,
-            item.CargoItemTypeId)).ToList();
-
-        var clonedHandling = sourceHandling.Select(h =>
-            LoadHandlingRequirement.Create(clonedLoad.LoadId, h.RequirementId, h.IsMandatory, h.CustomDescription, nowUtc)).ToList();
-
-        var copiedStorageObjects = new List<(string Bucket, string Key)>();
-        var clonedAttachments = new List<LoadAttachment>(sourceAttachments.Count);
-        try
-        {
-            foreach (var att in sourceAttachments)
+        var dupLockKey = $"transport-requests:draft-cap:{source.OwnerAccountId:N}";
+        return await db.ExecuteWithAdvisoryLockAsync(
+            dupLockKey,
+            async lockedCt =>
             {
-                await using var stream = await attachmentStorage.OpenReadAsync(att.StorageBucket, att.StorageObjectKey, ct);
-                if (stream is null) continue;
-
-                using var ms = new MemoryStream();
-                await stream.CopyToAsync(ms, ct);
-                var bytes = ms.ToArray();
-                var newAttachmentId = Guid.CreateVersion7();
-                var stored = await attachmentStorage.SaveAsync(clonedLoad.LoadId, newAttachmentId, att.FileExtension, bytes, ct);
-                copiedStorageObjects.Add((stored.Bucket, stored.ObjectKey));
-
-                clonedAttachments.Add(LoadAttachment.CreateUploadedClean(
-                    newAttachmentId,
-                    clonedLoad.LoadId,
-                    source.OwnerAccountId,
-                    att.AttachmentCategory,
-                    att.DocumentTypeId,
-                    att.CustomDocumentTypeName,
-                    att.DisplayOrder,
-                    att.OriginalFileName,
-                    att.MimeType,
-                    att.FileExtension,
-                    stored.SizeBytes,
-                    stored.Sha256Hex,
-                    stored.Bucket,
-                    stored.ObjectKey,
-                    nowUtc));
-            }
-
-            await db.ExecuteInTransactionAsync(async innerCt =>
-            {
-                db.Loads.Add(clonedLoad);
-                db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
-                    clonedLoad.LoadId,
-                    fromStatus: null,
-                    toStatus: clonedLoad.LoadStatus,
-                    changedByAccountId: source.OwnerAccountId,
-                    changedByActorUserId: actor.ActorUserId,
-                    actorRole: actor.ActorRole ?? string.Empty,
-                    reasonCode: "DRAFT_DUPLICATED",
-                    reasonNotes: $"Duplicated from load {source.PublicLoadNumber}.",
-                    occurredAtUtc: nowUtc));
-                if (clonedLocations.Count > 0) db.LoadLocations.AddRange(clonedLocations);
-                // Persist parent load & locations before items because load_items references
-                // pickup_location_id/dropoff_location_id without EF navigation properties.
-                await db.SaveChangesAsync(innerCt);
-
-                if (clonedItems.Count > 0) db.LoadItems.AddRange(clonedItems);
-                if (clonedHandling.Count > 0) db.LoadHandlingRequirements.AddRange(clonedHandling);
-                if (clonedAttachments.Count > 0) db.LoadAttachments.AddRange(clonedAttachments);
-                if (clonedItems.Count > 0 || clonedHandling.Count > 0 || clonedAttachments.Count > 0)
+                var activeDraftCount = await db.Loads
+                    .AsNoTracking()
+                    .CountAsync(x => x.OwnerAccountId == source.OwnerAccountId && !x.IsDeleted && x.LoadStatus == "Draft", lockedCt);
+                if (activeDraftCount >= gov.SystemSettings.MaxActiveDraftsPerOwner)
                 {
-                    await db.SaveChangesAsync(innerCt);
+                    return Result<LoadDetailDto>.Failure(
+                        new DomainError("TransportRequests.Loads.MaxDraftsReached", ErrorKind.Unprocessable));
                 }
-            }, ct);
-        }
-        catch
-        {
-            foreach (var (bucket, key) in copiedStorageObjects)
-            {
-                await attachmentStorage.DeleteIfExistsAsync(bucket, key, CancellationToken.None);
-            }
-            throw;
-        }
 
-        var isPhotoRequired = await IsCategoryPhotoRequiredAsync(clonedLoad.PrimaryCargoCategoryId, ct);
-        return Result<LoadDetailDto>.Success(
-            ToDto(clonedLoad, clonedLocations, clonedItems, clonedAttachments, isPhotoRequired, clonedHandling));
+                var sourceLocations = await db.LoadLocations
+                    .AsNoTracking()
+                    .Where(l => l.LoadId == sourceLoadId)
+                    .OrderBy(l => l.SequenceOrder)
+                    .ToListAsync(lockedCt);
+                var sourceItems = await db.LoadItems
+                    .AsNoTracking()
+                    .Where(i => i.LoadId == sourceLoadId)
+                    .OrderBy(i => i.ItemOrder)
+                    .ToListAsync(lockedCt);
+                var sourceHandling = await db.LoadHandlingRequirements
+                    .AsNoTracking()
+                    .Where(h => h.LoadId == sourceLoadId)
+                    .ToListAsync(lockedCt);
+                var sourceAttachments = await db.LoadAttachments
+                    .AsNoTracking()
+                    .Where(a => a.LoadId == sourceLoadId && !a.IsDeleted && a.UploadStatus == "Uploaded" && a.ScanStatus == "Clean")
+                    .OrderBy(a => a.AttachmentCategory)
+                    .ThenBy(a => a.DisplayOrder)
+                    .ToListAsync(lockedCt);
+
+                var nowUtc = timeProvider.GetUtcNow();
+                var clonedLoad = Load.CreateDraft(
+                    source.OwnerAccountId,
+                    source.LoadSource,
+                    source.BookingModel,
+                    idempotencyKey: null,
+                    nowUtc);
+
+                clonedLoad.UpdateDraftDetails(
+                    source.ShipperReferenceNumber,
+                    source.ExternalClientName,
+                    source.ExternalClientReference,
+                    source.PrimaryCargoCategoryId,
+                    source.CustomCargoCategoryName,
+                    source.WeightInputMode,
+                    source.EnteredWeightValue,
+                    source.PreferredWeightUnitId,
+                    source.EstimatedTotalWeightKg,
+                    source.EstimatedTotalVolumeCbm,
+                    source.PickupWindowStartUtc,
+                    source.PickupWindowEndUtc,
+                    source.DeliveryDeadlineUtc,
+                    source.EstimatedDistanceKm,
+                    source.TruckTypeSelectionMode,
+                    source.SelectedPresetId,
+                    source.TruckTypeId,
+                    source.CustomTruckSpecification,
+                    source.BodyTypeId,
+                    source.TrailerTypeId,
+                    source.RequiredTempMinC,
+                    source.RequiredTempMaxC,
+                    source.TempControlMode,
+                    source.RequiresSpecialPermit,
+                    source.HandlingInstructions,
+                    source.DeclaredCargoValue,
+                    source.DeclaredCargoCurrencyCode,
+                    source.IsNegotiable,
+                    source.FreightPriceAmount,
+                    source.LoadCurrency,
+                    nowUtc,
+                    isInitialCreate: true);
+
+                var locIdMap = new Dictionary<Guid, Guid>(sourceLocations.Count);
+                var clonedLocations = new List<LoadLocation>(sourceLocations.Count);
+                foreach (var loc in sourceLocations)
+                {
+                    var copy = LoadLocation.Create(
+                        clonedLoad.LoadId,
+                        loc.LocationType,
+                        loc.SequenceOrder,
+                        loc.RegionId,
+                        loc.CityId,
+                        loc.LogisticsHubId,
+                        loc.CustomCityName,
+                        loc.DistrictId,
+                        loc.CustomDistrictName,
+                        loc.Latitude,
+                        loc.Longitude,
+                        loc.CoordinatePrecision,
+                        loc.FacilityName,
+                        loc.AddressLine,
+                        loc.LocationLandmarkNotes,
+                        loc.WindowStartUtc,
+                        loc.WindowEndUtc,
+                        loc.ContactName,
+                        loc.ContactPhone,
+                        loc.LogisticsHubAccessPointId,
+                        loc.SuggestPublicLocation,
+                        loc.PublicSuggestionLandmark,
+                        loc.PublicSuggestionLatitude,
+                        loc.PublicSuggestionLongitude,
+                        loc.CitySuggestionLandmark,
+                        loc.CitySuggestionLatitude,
+                        loc.CitySuggestionLongitude,
+                        loc.CitySuggestionRequestId,
+                        loc.CitySuggestionSent,
+                        loc.DistrictSuggestionLandmark,
+                        loc.DistrictSuggestionLatitude,
+                        loc.DistrictSuggestionLongitude,
+                        loc.DistrictSuggestionRequestId,
+                        loc.DistrictSuggestionSent);
+                    locIdMap[loc.LoadLocationId] = copy.LoadLocationId;
+                    clonedLocations.Add(copy);
+                }
+
+                var clonedItems = sourceItems.Select(item => LoadItem.Create(
+                    clonedLoad.LoadId,
+                    item.ItemOrder,
+                    item.PickupLocationId.HasValue && locIdMap.TryGetValue(item.PickupLocationId.Value, out var newP) ? newP : null,
+                    item.DropoffLocationId.HasValue && locIdMap.TryGetValue(item.DropoffLocationId.Value, out var newD) ? newD : null,
+                    item.ItemDescription,
+                    item.Quantity,
+                    item.PackagingUnitId,
+                    item.CustomPackagingUnitName,
+                    item.UnitWeightKg,
+                    item.LengthCm,
+                    item.WidthCm,
+                    item.HeightCm,
+                    item.UnitVolumeCbm,
+                    item.IsStackable,
+                    item.Notes,
+                    item.CargoItemTypeId)).ToList();
+
+                var clonedHandling = sourceHandling.Select(h =>
+                    LoadHandlingRequirement.Create(clonedLoad.LoadId, h.RequirementId, h.IsMandatory, h.CustomDescription, nowUtc)).ToList();
+
+                var copiedStorageObjects = new List<(string Bucket, string Key)>();
+                var clonedAttachments = new List<LoadAttachment>(sourceAttachments.Count);
+                try
+                {
+                    foreach (var att in sourceAttachments)
+                    {
+                        await using var stream = await attachmentStorage.OpenReadAsync(att.StorageBucket, att.StorageObjectKey, lockedCt);
+                        if (stream is null) continue;
+
+                        using var ms = new MemoryStream();
+                        await stream.CopyToAsync(ms, lockedCt);
+                        var bytes = ms.ToArray();
+                        var newAttachmentId = Guid.CreateVersion7();
+                        var stored = await attachmentStorage.SaveAsync(clonedLoad.LoadId, newAttachmentId, att.FileExtension, bytes, lockedCt);
+                        copiedStorageObjects.Add((stored.Bucket, stored.ObjectKey));
+
+                        clonedAttachments.Add(LoadAttachment.CreateUploadedClean(
+                            newAttachmentId,
+                            clonedLoad.LoadId,
+                            source.OwnerAccountId,
+                            att.AttachmentCategory,
+                            att.DocumentTypeId,
+                            att.CustomDocumentTypeName,
+                            att.DisplayOrder,
+                            att.OriginalFileName,
+                            att.MimeType,
+                            att.FileExtension,
+                            stored.SizeBytes,
+                            stored.Sha256Hex,
+                            stored.Bucket,
+                            stored.ObjectKey,
+                            nowUtc));
+                    }
+
+                    db.Loads.Add(clonedLoad);
+                    db.LoadStatusHistory.Add(LoadStatusHistory.RecordTransition(
+                        clonedLoad.LoadId,
+                        fromStatus: null,
+                        toStatus: clonedLoad.LoadStatus,
+                        changedByAccountId: source.OwnerAccountId,
+                        changedByActorUserId: actor.ActorUserId,
+                        actorRole: actor.ActorRole ?? string.Empty,
+                        reasonCode: "DRAFT_DUPLICATED",
+                        reasonNotes: $"Duplicated from load {source.PublicLoadNumber}.",
+                        occurredAtUtc: nowUtc));
+                    if (clonedLocations.Count > 0) db.LoadLocations.AddRange(clonedLocations);
+                    await db.SaveChangesAsync(lockedCt);
+
+                    if (clonedItems.Count > 0) db.LoadItems.AddRange(clonedItems);
+                    if (clonedHandling.Count > 0) db.LoadHandlingRequirements.AddRange(clonedHandling);
+                    if (clonedAttachments.Count > 0) db.LoadAttachments.AddRange(clonedAttachments);
+                    if (clonedItems.Count > 0 || clonedHandling.Count > 0 || clonedAttachments.Count > 0)
+                    {
+                        await db.SaveChangesAsync(lockedCt);
+                    }
+                }
+                catch
+                {
+                    foreach (var (bucket, key) in copiedStorageObjects)
+                    {
+                        await attachmentStorage.DeleteIfExistsAsync(bucket, key, CancellationToken.None);
+                    }
+                    throw;
+                }
+
+                var isPhotoRequired = await IsCategoryPhotoRequiredAsync(clonedLoad.PrimaryCargoCategoryId, lockedCt);
+                return Result<LoadDetailDto>.Success(
+                    ToDto(clonedLoad, clonedLocations, clonedItems, clonedAttachments, isPhotoRequired, clonedHandling));
+            },
+            res => res.IsSuccess,
+            ct);
     }
 
     public async Task<Result<LoadDetailDto>> UpdateDraftAsync(
@@ -1286,9 +1302,22 @@ internal sealed class LoadDraftsService(
         }
 
         var actorAccount = actor.AccountId ?? actor.ActorUserId.Value;
-        return load.OwnerAccountId == actorAccount
-            ? null
-            : new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden);
+        if (load.OwnerAccountId != actorAccount)
+        {
+            return new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden);
+        }
+
+        if (load.LoadSource == "ShipperLoad" && !actor.IsInAnyRole(HamoolaActorRoles.ShipperOwner))
+        {
+            return new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden);
+        }
+
+        if (load.LoadSource == "Outbound" && !actor.IsInAnyRole(HamoolaActorRoles.PartnerDispatcher))
+        {
+            return new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden);
+        }
+
+        return null;
     }
 
     private DomainError? EnsureOwnerOrAdminAuthorized(Load load)

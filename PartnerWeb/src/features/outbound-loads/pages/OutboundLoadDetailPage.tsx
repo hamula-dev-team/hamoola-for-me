@@ -121,7 +121,7 @@ export function OutboundLoadDetailPage() {
         detail.loadId,
         {
           pricingMode: detail.isNegotiable ? 'OpenBidding' : 'FixedPriceInstantBook',
-          audience: 'AllProviders',
+          audience: 'IndependentDriversOnly',
           distributionScope: 'OpenMarketplaceOnly',
           biddingDeadlineUtc: detail.isNegotiable
             ? new Date(Date.now() + 48 * 3600_000).toISOString()

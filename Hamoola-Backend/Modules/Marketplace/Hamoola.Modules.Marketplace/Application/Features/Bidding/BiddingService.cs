@@ -154,15 +154,15 @@ internal sealed class BiddingService(
                 new DomainError("Marketplace.Cycles.NotFound", ErrorKind.NotFound));
         }
 
-        var disclosureErr = await ValidateDisclosureAcknowledgementAsync(
+        var disclosureResult = await ValidateDisclosureAcknowledgementAsync(
             cyclePreCheck,
             snapshot,
             request.DisclosureAcknowledged,
             request.DisclosureSnapshotHash,
             ct);
-        if (disclosureErr is not null)
+        if (!disclosureResult.IsSuccess)
         {
-            return Result<BidDto>.Failure(disclosureErr);
+            return Result<BidDto>.Failure(disclosureResult.Error!);
         }
 
         var truckValidationErr = await ValidateTruckProposalAsync(
@@ -280,16 +280,18 @@ internal sealed class BiddingService(
                         new DomainError("Marketplace.Cycles.NotFound", ErrorKind.NotFound));
                 }
 
-                var freshDisclosureErr = await ValidateDisclosureAcknowledgementAsync(
+                var freshDisclosureResult = await ValidateDisclosureAcknowledgementAsync(
                     cycle,
                     freshSnapshot,
                     request.DisclosureAcknowledged,
                     request.DisclosureSnapshotHash,
                     innerCt);
-                if (freshDisclosureErr is not null)
+                if (!freshDisclosureResult.IsSuccess)
                 {
-                    return Result<BidDto>.Failure(freshDisclosureErr);
+                    return Result<BidDto>.Failure(freshDisclosureResult.Error!);
                 }
+
+                var (effectiveDisclosureAck, effectiveDisclosureHash) = freshDisclosureResult.Value;
 
                 var freshTruckErr = await ValidateTruckProposalAsync(
                     freshSnapshot,
@@ -377,8 +379,8 @@ internal sealed class BiddingService(
                     driverNotes: request.DriverNotes,
                     idempotencyKey: request.IdempotencyKey,
                     nowUtc: nowUtc,
-                    disclosureAcknowledged: request.DisclosureAcknowledged,
-                    disclosureSnapshotHash: request.DisclosureSnapshotHash);
+                    disclosureAcknowledged: effectiveDisclosureAck,
+                    disclosureSnapshotHash: effectiveDisclosureHash);
                 if (!bidRes.IsSuccess)
                 {
                     return Result<BidDto>.Failure(bidRes.Error!);
@@ -405,7 +407,15 @@ internal sealed class BiddingService(
                     if (string.Equals(pgEx.ConstraintName, "uq_bids_bidder_idempotency", StringComparison.Ordinal)
                         && !string.IsNullOrWhiteSpace(request.IdempotencyKey))
                     {
-                        var raced = await ResolveIdempotentBidAsync(bidderAccountId, publishingCycleId, request, innerCt);
+                        var raced = await ResolveIdempotentBidAsync(
+                            bidderAccountId,
+                            publishingCycleId,
+                            request with
+                            {
+                                DisclosureAcknowledged = effectiveDisclosureAck,
+                                DisclosureSnapshotHash = effectiveDisclosureHash,
+                            },
+                            innerCt);
                         if (raced is not null)
                         {
                             return raced;
@@ -895,7 +905,7 @@ internal sealed class BiddingService(
         return null;
     }
 
-    private async Task<DomainError?> ValidateDisclosureAcknowledgementAsync(
+    private async Task<Result<(bool Acknowledged, string? SnapshotHash)>> ValidateDisclosureAcknowledgementAsync(
         LoadPublishingCycle cycle,
         LoadPublishingSnapshot snapshot,
         bool acknowledged,
@@ -934,21 +944,28 @@ internal sealed class BiddingService(
 
         if (!eval.RequiresDisclosureAcknowledgement)
         {
-            return null;
+            return Result<(bool Acknowledged, string? SnapshotHash)>.Success((false, null));
         }
 
         if (!acknowledged)
         {
-            return new DomainError("Marketplace.Disclosure.AcknowledgementRequired", ErrorKind.Unprocessable);
+            return Result<(bool Acknowledged, string? SnapshotHash)>.Failure(
+                new DomainError("Marketplace.Disclosure.AcknowledgementRequired", ErrorKind.Unprocessable));
         }
 
-        if (!string.IsNullOrWhiteSpace(providedHash)
-            && !string.Equals(providedHash.Trim(), eval.DisclosureSnapshotHash, StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(providedHash))
         {
-            return new DomainError("Marketplace.Disclosure.SnapshotMismatch", ErrorKind.Conflict);
+            return Result<(bool Acknowledged, string? SnapshotHash)>.Failure(
+                new DomainError("Marketplace.Disclosure.SnapshotHashRequired", ErrorKind.Unprocessable));
         }
 
-        return null;
+        if (!string.Equals(providedHash.Trim(), eval.DisclosureSnapshotHash, StringComparison.OrdinalIgnoreCase))
+        {
+            return Result<(bool Acknowledged, string? SnapshotHash)>.Failure(
+                new DomainError("Marketplace.Disclosure.SnapshotMismatch", ErrorKind.Conflict));
+        }
+
+        return Result<(bool Acknowledged, string? SnapshotHash)>.Success((true, eval.DisclosureSnapshotHash));
     }
 
     private sealed record OriginalBidPayloadSnapshot(

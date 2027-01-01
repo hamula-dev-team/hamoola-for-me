@@ -163,21 +163,44 @@ export function BulkLoadCreationPage() {
     if (splitMode === 'byTripWeight') {
       const perTrip = Number(perTripWeightTons);
       if (Number.isFinite(total) && total > 0 && Number.isFinite(perTrip) && perTrip > 0) {
-        const count = Math.min(maxPerBatch, Math.max(1, Math.ceil(total / perTrip)));
+        const count = Math.max(1, Math.ceil(total / perTrip));
+        if (count > maxPerBatch) {
+          // Expose overflow count cleanly so validation rejects without dumping leftover weight into the final load.
+          return Array.from({ length: count }, (_, idx) => ({
+            seq: idx + 1,
+            weightTons: String(perTrip),
+            pickupDate:
+              scheduleMode === 'dailyStagger'
+                ? addDaysToIsoDate(firstPickupDate, idx)
+                : firstPickupDate,
+            priceAmount: defaultTripPrice,
+          }));
+        }
         let rem = total;
         for (let i = 0; i < count; i++) {
-          const w = i === count - 1 ? Math.max(0.1, Number(rem.toFixed(3))) : Math.min(perTrip, rem);
+          const w = i === count - 1 ? Number(Math.max(0.001, rem).toFixed(3)) : Math.min(perTrip, rem);
           weights.push(Number(w.toFixed(3)));
           rem = Math.max(0, rem - w);
         }
       }
     } else if (splitMode === 'byTripCount') {
-      const count = Math.min(maxPerBatch, Math.max(1, Math.floor(Number(tripCountInput) || 1)));
+      const count = Math.max(1, Math.floor(Number(tripCountInput) || 1));
+      if (count > maxPerBatch) {
+        return Array.from({ length: count }, (_, idx) => ({
+          seq: idx + 1,
+          weightTons: String(Number((total / count).toFixed(3)) || 0),
+          pickupDate:
+            scheduleMode === 'dailyStagger'
+              ? addDaysToIsoDate(firstPickupDate, idx)
+              : firstPickupDate,
+          priceAmount: defaultTripPrice,
+        }));
+      }
       if (Number.isFinite(total) && total > 0) {
         const base = Number((total / count).toFixed(3));
         let acc = 0;
         for (let i = 0; i < count; i++) {
-          const w = i === count - 1 ? Number(Math.max(0.1, total - acc).toFixed(3)) : base;
+          const w = i === count - 1 ? Number(Math.max(0.001, total - acc).toFixed(3)) : base;
           weights.push(w);
           acc += w;
         }
@@ -274,6 +297,16 @@ export function BulkLoadCreationPage() {
     setStep(next);
   };
 
+  const normalizePrecision = (
+    raw: string | null | undefined,
+    lat: number | null | undefined,
+  ): 'ExactPin' | 'CityCenterApprox' | 'HubCenter' => {
+    if (raw === 'ExactPin' || raw === 'HubCenter' || raw === 'CityCenterApprox') {
+      return raw;
+    }
+    return lat !== null && lat !== undefined ? 'ExactPin' : 'CityCenterApprox';
+  };
+
   const handleSubmitBatch = async () => {
     const err = validateCurrentStep(4);
     if (err) {
@@ -314,26 +347,31 @@ export function BulkLoadCreationPage() {
           isNegotiable,
           freightPriceAmount: validPrice,
           loadCurrency: currencyCode || 'YER',
+          totalPlannedWeightKg:
+            Number(totalWeightTons) > 0 ? Math.round(Number(totalWeightTons) * 1000) : null,
           locations: [
             {
               locationType: 'Pickup',
               sequenceOrder: 1,
-              regionId: originCity.regionId,
-              cityId: originCity.cityId,
-              logisticsHubId: null,
-              districtId: null,
-              customCityName: null,
-              customDistrictName: null,
-              latitude: originCity.centerLatitude,
-              longitude: originCity.centerLongitude,
-              coordinatePrecision: 'CityCenterApprox',
-              facilityName: null,
-              addressLine: null,
-              locationLandmarkNotes: null,
+              regionId: selectedOriginSaved?.regionId ?? originCity.regionId,
+              cityId: selectedOriginSaved?.cityId ?? originCity.cityId,
+              logisticsHubId: selectedOriginSaved?.logisticsHubId ?? null,
+              districtId: selectedOriginSaved?.districtId ?? null,
+              customCityName: selectedOriginSaved?.customCityName ?? null,
+              customDistrictName: selectedOriginSaved?.customDistrictName ?? null,
+              latitude: selectedOriginSaved?.latitude ?? originCity.centerLatitude,
+              longitude: selectedOriginSaved?.longitude ?? originCity.centerLongitude,
+              coordinatePrecision: normalizePrecision(
+                selectedOriginSaved?.coordinatePrecision,
+                selectedOriginSaved?.latitude,
+              ),
+              facilityName: selectedOriginSaved?.facilityName ?? selectedOriginSaved?.label ?? null,
+              addressLine: selectedOriginSaved?.addressLine ?? null,
+              locationLandmarkNotes: selectedOriginSaved?.locationLandmarkNotes ?? null,
               windowStartUtc: null,
               windowEndUtc: null,
-              contactName: null,
-              contactPhone: null,
+              contactName: selectedOriginSaved?.contactName ?? null,
+              contactPhone: selectedOriginSaved?.contactPhone ?? null,
             },
             {
               locationType: 'Dropoff',
@@ -346,11 +384,10 @@ export function BulkLoadCreationPage() {
               customDistrictName: selectedDestSaved?.customDistrictName ?? null,
               latitude: selectedDestSaved?.latitude ?? destCity.centerLatitude,
               longitude: selectedDestSaved?.longitude ?? destCity.centerLongitude,
-              coordinatePrecision:
-                selectedDestSaved?.latitude !== null &&
-                selectedDestSaved?.latitude !== undefined
-                  ? 'ExactPin'
-                  : 'CityCenterApprox',
+              coordinatePrecision: normalizePrecision(
+                selectedDestSaved?.coordinatePrecision,
+                selectedDestSaved?.latitude,
+              ),
               facilityName: selectedDestSaved?.facilityName ?? selectedDestSaved?.label ?? null,
               addressLine: selectedDestSaved?.addressLine ?? null,
               locationLandmarkNotes: selectedDestSaved?.locationLandmarkNotes ?? null,

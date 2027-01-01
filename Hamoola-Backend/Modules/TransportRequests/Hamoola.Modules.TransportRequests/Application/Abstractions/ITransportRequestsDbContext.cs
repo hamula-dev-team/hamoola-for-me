@@ -27,6 +27,13 @@ internal interface ITransportRequestsDbContext
     async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default) =>
         await action(cancellationToken);
 
+    async Task<T> ExecuteWithAdvisoryLockAsync<T>(
+        string lockKey,
+        Func<CancellationToken, Task<T>> action,
+        Func<T, bool> shouldCommit,
+        CancellationToken cancellationToken = default) =>
+        await action(cancellationToken);
+
     Task LockLoadRowForUpdateAsync(Guid loadId, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
 }

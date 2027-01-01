@@ -180,6 +180,9 @@
   <data name="Marketplace.Disclosure.AcknowledgementRequired" xml:space="preserve">
     <value>You must acknowledge the restricted/hazardous cargo and special permit disclosure before submitting a bid or booking.</value>
   </data>
+  <data name="Marketplace.Disclosure.SnapshotHashRequired" xml:space="preserve">
+    <value>The current disclosure verification hash is required for this load; please reload the page and review the terms before confirming.</value>
+  </data>
   <data name="Marketplace.Disclosure.SnapshotMismatch" xml:space="preserve">
     <value>The disclosure snapshot for this load has changed; please refresh and review before confirming.</value>
   </data>

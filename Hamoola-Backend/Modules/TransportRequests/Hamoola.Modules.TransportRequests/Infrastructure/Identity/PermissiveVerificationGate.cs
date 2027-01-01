@@ -12,6 +12,7 @@ internal sealed class PermissiveVerificationGate : IShipperVerificationGate
     public Task<Result> EnsureCanPublishLoadAsync(
         Guid actorUserId,
         Guid ownerAccountId,
+        string loadSource = "ShipperLoad",
         CancellationToken ct = default)
         => Task.FromResult(Result.Success());
 }

@@ -247,16 +247,43 @@
     <value>This bulk creation key was already used with a different payload.</value>
   </data>
   <data name="TransportRequests.Loads.BulkTripsRequired" xml:space="preserve">
-    <value>At least one trip specification is required for bulk load creation.</value>
+    <value>At least one load specification is required for bulk load creation.</value>
   </data>
   <data name="TransportRequests.Loads.BulkBatchLimitExceeded" xml:space="preserve">
-    <value>The requested number of trips exceeds the configured maximum per batch.</value>
+    <value>The requested number of loads exceeds the configured maximum per batch.</value>
   </data>
   <data name="TransportRequests.Loads.BulkAttachmentsTotalSizeExceeded" xml:space="preserve">
     <value>The projected total size of copied attachments exceeds the batch safety limit.</value>
   </data>
   <data name="TransportRequests.Loads.InvalidBulkTripWeight" xml:space="preserve">
-    <value>Each trip in the batch must specify a positive cargo weight.</value>
+    <value>Each load in the batch must specify a positive cargo weight.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkNotAllowedForIndividual" xml:space="preserve">
+    <value>Bulk load creation is available only for commercial shippers and transport partners, not individual shippers.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkWeightTotalMismatch" xml:space="preserve">
+    <value>The sum of individual load weights does not match the planned total weight. Adjust the split before saving.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkCargoValueSplitRequired" xml:space="preserve">
+    <value>Total declared cargo value cannot be copied onto every load in a multi-load batch. Specify each load value explicitly or leave it blank.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkCargoValueMismatch" xml:space="preserve">
+    <value>Every load must specify a valid declared cargo value whose sum matches the original total exactly.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkVolumeSplitRequired" xml:space="preserve">
+    <value>Total cargo volume cannot be copied onto every load in a multi-load batch. Specify each load volume explicitly or leave it blank.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkVolumeMismatch" xml:space="preserve">
+    <value>Every load must specify a valid cargo volume whose sum matches the planned total volume exactly.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkItemsSplitRequired" xml:space="preserve">
+    <value>Itemized cargo lines cannot be copied onto multiple loads automatically because that would duplicate quantities. Specify items per load or split by total weight instead.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkItemsSplitMismatch" xml:space="preserve">
+    <value>The distributed item quantities across loads do not match the original totals or include a non-divisible item.</value>
+  </data>
+  <data name="TransportRequests.Loads.BulkTripItemWeightMismatch" xml:space="preserve">
+    <value>The total item weight for one of the loads does not match that load's declared weight.</value>
   </data>
   <data name="TransportRequests.SavedLocations.InvalidLabel" xml:space="preserve">
     <value>Saved location label must be between 2 and 120 characters.</value>

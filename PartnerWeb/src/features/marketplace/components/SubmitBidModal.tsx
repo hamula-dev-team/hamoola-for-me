@@ -35,6 +35,7 @@ export interface SubmitBidModalProps {
   actor: PartnerActorHeadersContext;
   onClose: () => void;
   onSubmitted: (bid: BidDto) => void;
+  onRefreshTerms?: () => void;
 }
 
 type BidFormError = {
@@ -43,6 +44,7 @@ type BidFormError = {
   securityDepositCanFund?: boolean;
   securityDepositBlocked?: boolean;
   securityDepositUnavailable?: boolean;
+  disclosureRefreshNeeded?: boolean;
 } | null;
 
 function createIdempotencyKey(): string {
@@ -62,6 +64,7 @@ export function SubmitBidModal({
   actor,
   onClose,
   onSubmitted,
+  onRefreshTerms,
 }: SubmitBidModalProps) {
   const { t } = useTranslation(['marketplace', 'common']);
   const location = useLocation();
@@ -188,6 +191,12 @@ export function SubmitBidModal({
     } catch (err) {
       if (err instanceof PartnerApiError) {
         const depositBlock = resolveSecurityDepositBlockInfo(err.code);
+        const isDisclosureRefresh =
+          err.code === 'Marketplace.Disclosure.SnapshotMismatch'
+          || err.code === 'Marketplace.Disclosure.SnapshotHashRequired';
+        if (isDisclosureRefresh) {
+          setDisclosureAck(false);
+        }
         setFormError({
           field: 'server',
           message: depositBlock
@@ -196,6 +205,7 @@ export function SubmitBidModal({
           securityDepositCanFund: depositBlock?.canFundDeposit,
           securityDepositBlocked: Boolean(depositBlock?.canFundDeposit),
           securityDepositUnavailable: Boolean(depositBlock && !depositBlock.canFundDeposit),
+          disclosureRefreshNeeded: isDisclosureRefresh,
         });
       } else {
         setFormError({
@@ -296,6 +306,22 @@ export function SubmitBidModal({
                     <AppIcon name="shield-check" size="xs" />
                     <span>{t('marketplace:bidding.securityDepositErrors.goToDeposit')}</span>
                   </Link>
+                </div>
+              )}
+              {formError.disclosureRefreshNeeded && onRefreshTerms && (
+                <div className="flex justify-end border-t border-danger-border/60 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormError(null);
+                      setDisclosureAck(false);
+                      onRefreshTerms();
+                    }}
+                    className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[8px] border border-line bg-surface px-3 text-[12px] font-bold text-ink hover:border-primary/50"
+                  >
+                    <AppIcon name="refresh" size="xs" />
+                    <span>{t('marketplace:disclosure.refreshTerms')}</span>
+                  </button>
                 </div>
               )}
               {formError.securityDepositUnavailable && (

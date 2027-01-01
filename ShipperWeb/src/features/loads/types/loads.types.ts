@@ -940,10 +940,12 @@ export interface BulkLoadTripSpecDto {
   freightPriceAmount?: number | null;
   shipperReferenceNumber?: string | null;
   handlingInstructions?: string | null;
+  declaredCargoValue?: number | null;
 }
 
 export interface BulkCreateDraftsRequest {
   trips: BulkLoadTripSpecDto[];
+  totalPlannedWeightKg?: number | null;
   idempotencyKey?: string | null;
   batchLabel?: string | null;
   loadSource?: 'ShipperLoad';

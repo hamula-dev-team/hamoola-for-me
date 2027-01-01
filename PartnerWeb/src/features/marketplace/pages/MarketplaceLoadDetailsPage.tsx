@@ -239,7 +239,14 @@ export function MarketplaceLoadDetailsPage() {
           setDepositBlock(block);
           pushToast('error', t(block.i18nKey));
         } else {
-          if (error.httpStatus === 400 || error.httpStatus === 422 || error.httpStatus === 403 || error.httpStatus === 404) {
+          if (
+            error.code === 'Marketplace.Disclosure.SnapshotMismatch'
+            || error.code === 'Marketplace.Disclosure.SnapshotHashRequired'
+          ) {
+            instantBookKeyRef.current = null;
+            setInstantBookDisclosureAck(false);
+            triggerReload();
+          } else if (error.httpStatus === 400 || error.httpStatus === 422 || error.httpStatus === 403 || error.httpStatus === 404) {
             instantBookKeyRef.current = null;
           }
           pushToast('error', error.message || t(`common:errors.${error.kind}`));
@@ -813,6 +820,9 @@ export function MarketplaceLoadDetailsPage() {
         catalogs={catalogs}
         actor={actor}
         onClose={() => setBiddingLoad(null)}
+        onRefreshTerms={() => {
+          triggerReload();
+        }}
         onSubmitted={() => {
           setBiddingLoad(null);
           pushToast('success', t('marketplace:bidding.submitSuccess'));
