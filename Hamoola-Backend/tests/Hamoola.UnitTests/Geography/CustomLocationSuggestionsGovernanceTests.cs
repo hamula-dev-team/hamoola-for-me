@@ -331,4 +331,38 @@ public sealed class CustomLocationSuggestionsGovernanceTests
             }
         }
     }
+
+    [Fact]
+    public async Task Ingest_ValidatesOrphanDistrictParent_CoordPairs_AndRegionCountryScope()
+    {
+        await using var db = CreateDb();
+        var regions = await db.Regions.AsNoTracking()
+            .Where(r => r.IsActive && r.AdminLevel == 1)
+            .Select(r => new { r.RegionId, r.CountryId })
+            .Take(2)
+            .ToListAsync();
+        var sampleRegion = regions[0];
+        var ingestion = new CustomLocationSuggestionIngestionService(db, new FakeSpatialQuery());
+
+        // 1. Orphan District with neither parentCityId nor pendingParentCityName -> clear validation error (matches chk_cls_parent_by_level)
+        var orphanDistrict = await ingestion.IngestAsync(new CustomLocationSuggestedEvent(
+            Guid.NewGuid(), sampleRegion.CountryId, sampleRegion.RegionId, null, "District", "حي بلا مدينة",
+            null, null, DateTimeOffset.UtcNow, PendingParentCityName: null));
+        Assert.False(orphanDistrict.IsSuccess);
+        Assert.Equal("Administration.Geography.Suggestions.ParentCityRequired", orphanDistrict.Error!.Code);
+
+        // 2. Half-pair coordinates -> clear InvalidCoordinates error
+        var halfCoords = await ingestion.IngestAsync(new CustomLocationSuggestedEvent(
+            Guid.NewGuid(), sampleRegion.CountryId, sampleRegion.RegionId, null, "City", "قرية نصف إحداثيات",
+            15.35m, null, DateTimeOffset.UtcNow));
+        Assert.False(halfCoords.IsSuccess);
+        Assert.Equal("Administration.Geography.Cities.InvalidCoordinates", halfCoords.Error!.Code);
+
+        // 3. Wrong countryId for parentRegionId -> clear validation error (no FK crash)
+        var mismatchedCountry = await ingestion.IngestAsync(new CustomLocationSuggestedEvent(
+            Guid.NewGuid(), Guid.NewGuid(), sampleRegion.RegionId, null, "City", "مدينة نطاق خاطئ",
+            null, null, DateTimeOffset.UtcNow));
+        Assert.False(mismatchedCountry.IsSuccess);
+        Assert.Equal("Administration.Geography.InvalidGovernanceValue", mismatchedCountry.Error!.Code);
+    }
 }

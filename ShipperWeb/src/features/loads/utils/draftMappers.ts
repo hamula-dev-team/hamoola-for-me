@@ -29,6 +29,16 @@ export function createDefaultStop(
     publicSuggestionLandmark: null,
     publicSuggestionLatitude: null,
     publicSuggestionLongitude: null,
+    citySuggestionLandmark: null,
+    citySuggestionLatitude: null,
+    citySuggestionLongitude: null,
+    citySuggestionRequestId: null,
+    citySuggestionSent: false,
+    districtSuggestionLandmark: null,
+    districtSuggestionLatitude: null,
+    districtSuggestionLongitude: null,
+    districtSuggestionRequestId: null,
+    districtSuggestionSent: false,
     facilityName: null,
     addressLine: null,
     locationLandmarkNotes: null,
@@ -121,6 +131,16 @@ export function payloadFromLoadDetail(detail: LoadDetailDto): LocalDraftPayload 
           publicSuggestionLandmark: s.publicSuggestionLandmark ?? null,
           publicSuggestionLatitude: s.publicSuggestionLatitude ?? null,
           publicSuggestionLongitude: s.publicSuggestionLongitude ?? null,
+          citySuggestionLandmark: s.citySuggestionLandmark ?? null,
+          citySuggestionLatitude: s.citySuggestionLatitude ?? null,
+          citySuggestionLongitude: s.citySuggestionLongitude ?? null,
+          citySuggestionRequestId: s.citySuggestionRequestId ?? null,
+          citySuggestionSent: s.citySuggestionSent ?? false,
+          districtSuggestionLandmark: s.districtSuggestionLandmark ?? null,
+          districtSuggestionLatitude: s.districtSuggestionLatitude ?? null,
+          districtSuggestionLongitude: s.districtSuggestionLongitude ?? null,
+          districtSuggestionRequestId: s.districtSuggestionRequestId ?? null,
+          districtSuggestionSent: s.districtSuggestionSent ?? false,
           facilityName: s.facilityName,
           addressLine: s.addressLine,
           locationLandmarkNotes: s.locationLandmarkNotes,
@@ -197,8 +217,12 @@ export function payloadToUpsertRequest(
     const hasExactPin = s.latitude !== null && s.longitude !== null;
     if (hasExactPin && !s.cityId && !s.logisticsHubId) return true;
     return (
-      Boolean(s.regionId) &&
-      (Boolean(s.cityId) || Boolean(s.logisticsHubId) || hasExactPin)
+      Boolean(s.cityId) ||
+      Boolean(s.logisticsHubId) ||
+      hasExactPin ||
+      Boolean(s.customCityName?.trim()) ||
+      Boolean(s.customDistrictName?.trim()) ||
+      Boolean(s.regionId)
     );
   });
 
@@ -276,7 +300,7 @@ export function payloadToUpsertRequest(
     isNegotiable: payload.isNegotiable,
     freightPriceAmount: payload.freightPriceAmount,
     loadCurrency: payload.loadCurrency,
-    locations: validLocations.length >= 2 ? validLocations : null,
+    locations: validLocations.length > 0 ? validLocations : null,
     items: normalizedItems,
     handlingRequirements: (payload.handlingRequirements ?? []).map((h) => ({
       requirementId: h.requirementId,

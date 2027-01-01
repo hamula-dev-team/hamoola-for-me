@@ -175,7 +175,7 @@ internal sealed class BulkLoadCreationService(
                     List<LoadLocation> tripStops = [];
                     if (request.Locations is { Count: > 0 })
                     {
-                        var locRes = await locationResolver.ResolveStopsAsync(load.LoadId, request.Locations, token);
+                        var locRes = await locationResolver.ResolveStopsAsync(load.LoadId, request.Locations, token, isPublish: false);
                         if (!locRes.IsSuccess)
                         {
                             domainFailure = locRes.Error!;

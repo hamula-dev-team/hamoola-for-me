@@ -21,20 +21,24 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
     public async Task<Result<IReadOnlyList<ResolvedStopBundle>>> ResolveStopsAsync(
         Guid loadId,
         IReadOnlyList<UpsertLoadLocationItem> items,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool isPublish = true)
     {
-        if (items.Count < 2)
+        if (isPublish && items.Count < 2)
         {
             return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
                 new DomainError("TransportRequests.Locations.MinimumTwoRequired", ErrorKind.Unprocessable));
         }
 
-        var hasPickup = items.Any(x => string.Equals(x.LocationType?.Trim(), "Pickup", StringComparison.Ordinal));
-        var hasDropoff = items.Any(x => string.Equals(x.LocationType?.Trim(), "Dropoff", StringComparison.Ordinal));
-        if (!hasPickup || !hasDropoff)
+        if (isPublish)
         {
-            return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
-                new DomainError("TransportRequests.Locations.PickupAndDropoffRequired", ErrorKind.Unprocessable));
+            var hasPickup = items.Any(x => string.Equals(x.LocationType?.Trim(), "Pickup", StringComparison.Ordinal));
+            var hasDropoff = items.Any(x => string.Equals(x.LocationType?.Trim(), "Dropoff", StringComparison.Ordinal));
+            if (!hasPickup || !hasDropoff)
+            {
+                return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
+                    new DomainError("TransportRequests.Locations.PickupAndDropoffRequired", ErrorKind.Unprocessable));
+            }
         }
 
         var ordered = items.OrderBy(x => x.SequenceOrder).ToList();
@@ -61,7 +65,17 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
                 && (string.IsNullOrWhiteSpace(item.CoordinatePrecision)
                     || string.Equals(item.CoordinatePrecision.Trim(), "ExactPin", StringComparison.Ordinal));
 
-            if (item.CityId is null && item.LogisticsHubId is null && !hasExactPin)
+            var hasDraftLocationHint = item.RegionId.HasValue
+                || !string.IsNullOrWhiteSpace(item.CustomCityName)
+                || !string.IsNullOrWhiteSpace(item.CustomDistrictName);
+
+            if (isPublish && item.CityId is null && item.LogisticsHubId is null && !hasExactPin)
+            {
+                return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
+                    new DomainError("TransportRequests.Locations.CityOrHubRequired", ErrorKind.Unprocessable));
+            }
+
+            if (!isPublish && item.CityId is null && item.LogisticsHubId is null && !hasExactPin && !hasDraftLocationHint)
             {
                 return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
                     new DomainError("TransportRequests.Locations.CityOrHubRequired", ErrorKind.Unprocessable));
@@ -201,24 +215,25 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
                 precision = "CityCenterApprox";
             }
 
-            if (!lat.HasValue || !lng.HasValue)
+            if (isPublish && (!lat.HasValue || !lng.HasValue))
             {
                 return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
                     new DomainError("TransportRequests.Locations.CoordinatesMissing", ErrorKind.Unprocessable));
             }
 
-            if (item.PublicSuggestionLatitude.HasValue ^ item.PublicSuggestionLongitude.HasValue)
+            if (ValidateSuggestionCoords(item.PublicSuggestionLatitude, item.PublicSuggestionLongitude) is { } pubCoordErr)
             {
-                return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
-                    new DomainError("TransportRequests.Locations.CoordinatePairRequired", ErrorKind.Unprocessable));
+                return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(pubCoordErr);
             }
 
-            if (item.PublicSuggestionLatitude.HasValue
-                && (item.PublicSuggestionLatitude.Value is < -90m or > 90m
-                    || item.PublicSuggestionLongitude!.Value is < -180m or > 180m))
+            if (ValidateSuggestionCoords(item.CitySuggestionLatitude, item.CitySuggestionLongitude) is { } cityCoordErr)
             {
-                return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(
-                    new DomainError("TransportRequests.Locations.InvalidCoordinates", ErrorKind.Unprocessable));
+                return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(cityCoordErr);
+            }
+
+            if (ValidateSuggestionCoords(item.DistrictSuggestionLatitude, item.DistrictSuggestionLongitude) is { } distCoordErr)
+            {
+                return Result<IReadOnlyList<ResolvedStopBundle>>.Failure(distCoordErr);
             }
 
             var entity = LoadLocation.Create(
@@ -245,7 +260,17 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
                 item.SuggestPublicLocation,
                 item.PublicSuggestionLandmark,
                 item.PublicSuggestionLatitude,
-                item.PublicSuggestionLongitude);
+                item.PublicSuggestionLongitude,
+                item.CitySuggestionLandmark,
+                item.CitySuggestionLatitude,
+                item.CitySuggestionLongitude,
+                item.CitySuggestionRequestId,
+                item.CitySuggestionSent,
+                item.DistrictSuggestionLandmark,
+                item.DistrictSuggestionLatitude,
+                item.DistrictSuggestionLongitude,
+                item.DistrictSuggestionRequestId,
+                item.DistrictSuggestionSent);
 
             var snapshot = new PublishedStopSnapshot(
                 LocationType: entity.LocationType,
@@ -271,8 +296,8 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
                 DistrictNameEn: district?.NameEn,
                 CustomCityName: entity.CustomCityName,
                 CustomDistrictName: entity.CustomDistrictName,
-                Latitude: lat.Value,
-                Longitude: lng.Value,
+                Latitude: lat ?? 0m,
+                Longitude: lng ?? 0m,
                 FacilityName: entity.FacilityName,
                 AddressLine: entity.AddressLine,
                 LogisticsHubAccessPointId: accessPoint?.AccessPointId,
@@ -306,6 +331,21 @@ internal sealed class LoadLocationResolver(IGeographyReferenceReader geoReader)
                 (double)ordered[i].Longitude!.Value);
         }
         return decimal.Round((decimal)totalKm, 2, MidpointRounding.AwayFromZero);
+    }
+
+    private static DomainError? ValidateSuggestionCoords(decimal? lat, decimal? lng)
+    {
+        if (lat.HasValue ^ lng.HasValue)
+        {
+            return new DomainError("TransportRequests.Locations.CoordinatePairRequired", ErrorKind.Unprocessable);
+        }
+
+        if (lat.HasValue && (lat.Value is < -90m or > 90m || lng!.Value is < -180m or > 180m))
+        {
+            return new DomainError("TransportRequests.Locations.InvalidCoordinates", ErrorKind.Unprocessable);
+        }
+
+        return null;
     }
 
     private static double HaversineKm(double lat1, double lon1, double lat2, double lon2)

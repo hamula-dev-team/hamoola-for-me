@@ -144,6 +144,8 @@ export function GeographyFormBody(props: GeographyFormDrawerProps) {
     buildInitialGeoFields(level, editingItem, prefillName, prefillLat, prefillLng, nextSortOrder),
   );
   const [effectiveRegionId, setEffectiveRegionId] = useState<string>(initialRegionId);
+  const [selectedDistrictCityId, setSelectedDistrictCityId] = useState<string>(parentCity?.cityId ?? '');
+  const [dynamicNeighborItems, setDynamicNeighborItems] = useState<GeofenceOverviewItem[] | undefined>(props.neighborOverviewItems);
   const [regionManuallySet, setRegionManuallySet] = useState(false);
   const [autoResolvedLabel, setAutoResolvedLabel] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<GeoValidationError | null>(null);
@@ -269,11 +271,62 @@ export function GeographyFormBody(props: GeographyFormDrawerProps) {
     return direct.length > 0 ? direct : source.filter((c) => !c.isOtherOption);
   }, [activeRegionId, availableCitiesInRegion, countryCities, level]);
 
+  const scopedDistrictCities = useMemo(() => {
+    if (level !== 'districts' || parentCity) return [];
+    const source = countryCities.length > 0 ? countryCities : availableCitiesInRegion;
+    const regionObj = activeRegionId ? countryRegions.find((r) => r.regionId === activeRegionId) : null;
+    const allowedRegionIds = new Set<string>();
+    if (activeRegionId) allowedRegionIds.add(activeRegionId);
+    if (regionObj?.parentRegionId) allowedRegionIds.add(regionObj.parentRegionId);
+    const filtered = allowedRegionIds.size > 0
+      ? source.filter((c) => !c.isOtherOption && c.isActive && allowedRegionIds.has(c.regionId))
+      : source.filter((c) => !c.isOtherOption && c.isActive);
+    return filtered;
+  }, [activeRegionId, availableCitiesInRegion, countryCities, countryRegions, level, parentCity]);
+
+  const effectiveDistrictCity = useMemo(
+    () => parentCity ?? scopedDistrictCities.find((c) => c.cityId === selectedDistrictCityId) ?? null,
+    [parentCity, scopedDistrictCities, selectedDistrictCityId],
+  );
+
+  useEffect(() => {
+    if (level !== 'districts' || parentCity) {
+      setDynamicNeighborItems(props.neighborOverviewItems);
+      return;
+    }
+    if (!selectedDistrictCityId) {
+      setDynamicNeighborItems([]);
+      return;
+    }
+    let active = true;
+    void geographyApi.listDistricts(selectedDistrictCityId)
+      .then((list) => {
+        if (!active) return;
+        setDynamicNeighborItems(
+          list
+            .filter((d) => !d.isOtherOption && d.centerLatitude !== null && d.centerLongitude !== null)
+            .map((d) => ({
+              id: d.districtId,
+              nameAr: d.nameAr,
+              nameEn: d.nameEn,
+              lat: d.centerLatitude,
+              lng: d.centerLongitude,
+              radiusKm: d.geofenceRadiusKm ?? 3,
+            })),
+        );
+      })
+      .catch(() => {
+        if (active) setDynamicNeighborItems([]);
+      });
+    return () => { active = false; };
+  }, [level, parentCity, props.neighborOverviewItems, selectedDistrictCityId]);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const res = buildValidatedGeoPayload({
       level, form, isCreate, editingItem, parentCountryId, parentRegionId: activeRegionId,
-      parentL1Region, parentCity, spatialHardBlocked: Boolean(spatialPreview?.isHardBlocked),
+      parentL1Region, parentCity: level === 'districts' ? effectiveDistrictCity : parentCity,
+      spatialHardBlocked: Boolean(spatialPreview?.isHardBlocked),
     });
     if (res.error) { setValidationError(res.error); return; }
     setValidationError(null);
@@ -346,6 +399,10 @@ export function GeographyFormBody(props: GeographyFormDrawerProps) {
               availableCitiesInScope={scopedHubCities}
               showRegionSelector={level === 'cities' || level === 'logistics-hubs'}
               onChangeRegionId={(id) => { setEffectiveRegionId(id); setRegionManuallySet(true); setAutoResolvedLabel(null); onDirtyChange(true); }}
+              showDistrictCitySelector={level === 'districts' && !parentCity}
+              districtParentCities={scopedDistrictCities}
+              selectedDistrictCityId={selectedDistrictCityId}
+              onChangeDistrictCityId={(cityId) => { setSelectedDistrictCityId(cityId); onDirtyChange(true); }}
               updateField={updateField} clearErrorFor={clearErrorFor} errorFor={errorFor}
             />
             <GeographyAdvancedCoordStrip form={form} showCoordsFields={true} updateField={updateField} clearErrorFor={clearErrorFor} errorFor={errorFor} />
@@ -356,9 +413,9 @@ export function GeographyFormBody(props: GeographyFormDrawerProps) {
           <GeographyMapPickerSection
             workspace={props.workspace}
             level={level as 'cities' | 'districts' | 'logistics-hubs'} isCreate={isCreate} prefillLat={prefillLat}
-            form={form} parentCountry={parentCountry} parentCity={parentCity}
+            form={form} parentCountry={parentCountry} parentCity={level === 'districts' ? effectiveDistrictCity : parentCity}
             activeBoundaryGeoJson={candidatePreviewPolygon ?? activeBoundaryGeoJson}
-            overviewItems={props.neighborOverviewItems}
+            overviewItems={level === 'districts' ? dynamicNeighborItems : props.neighborOverviewItems}
             localCatalogCandidates={localCatalogCandidates}
             updateField={updateField} clearErrorFor={clearErrorFor} errorFor={errorFor}
             onChangeMapCoords={(lat, lng) => {

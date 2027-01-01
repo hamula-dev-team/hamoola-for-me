@@ -10,6 +10,7 @@ export type GeographyFormField =
   | 'isoAlpha2'
   | 'isoAlpha3'
   | 'dialCode'
+  | 'cityId'
   | 'nameAr'
   | 'nameEn'
   | 'hubKind'
@@ -134,6 +135,9 @@ export function validateLogisticsHubSequential(
 export function validateDistrictSequential(
   input: DistrictFormInput,
 ): GeoValidationError | null {
+  if (!input.cityId.trim()) {
+    return { field: 'cityId', messageKey: 'validation.parentCityRequired' };
+  }
   if (!input.nameAr.trim()) {
     return { field: 'nameAr', messageKey: 'validation.nameArRequired' };
   }

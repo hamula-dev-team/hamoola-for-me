@@ -26,6 +26,10 @@ export interface GeographyLocationMetaSectionProps {
   availableCitiesInScope: CityDto[];
   showRegionSelector: boolean;
   onChangeRegionId: (regionId: string) => void;
+  showDistrictCitySelector?: boolean;
+  districtParentCities?: CityDto[];
+  selectedDistrictCityId?: string;
+  onChangeDistrictCityId?: (cityId: string) => void;
   updateField: FieldUpdater;
   clearErrorFor: (field: GeographyFormField) => void;
   errorFor: FieldErrorLookup;
@@ -44,6 +48,10 @@ export function GeographyLocationMetaSection({
   availableCitiesInScope,
   showRegionSelector,
   onChangeRegionId,
+  showDistrictCitySelector = false,
+  districtParentCities = [],
+  selectedDistrictCityId = '',
+  onChangeDistrictCityId,
   updateField,
   clearErrorFor,
   errorFor,
@@ -109,6 +117,33 @@ export function GeographyLocationMetaSection({
 
       {level === 'districts' && !isProtectedOther && (
         <div className="space-y-1.5">
+          {showDistrictCitySelector && (
+            <FormFieldShell
+              id="geo-district-parent-city"
+              label={t('fields.parentCityRequiredForDistrict')}
+              error={errorFor('cityId' as GeographyFormField)}
+            >
+              <SearchableSelect
+                id="geo-district-parent-city"
+                name="districtParentCityId"
+                value={selectedDistrictCityId}
+                onValueChange={(value) => {
+                  clearErrorFor('cityId' as GeographyFormField);
+                  onChangeDistrictCityId?.(value);
+                }}
+                className="admin-input px-3.5 text-[14px]"
+              >
+                <option value="">{t('fields.selectCityFirst')}</option>
+                {districtParentCities
+                  .filter((c) => !c.isOtherOption && c.isActive)
+                  .map((c) => (
+                    <option key={c.cityId} value={c.cityId}>
+                      {isEn ? c.nameEn : c.nameAr}
+                    </option>
+                  ))}
+              </SearchableSelect>
+            </FormFieldShell>
+          )}
           <FormFieldShell id="geo-local-unit-kind" label={t('fields.localUnitKind')}>
             <SearchableSelect
               id="geo-local-unit-kind"

@@ -165,6 +165,17 @@ describe('ShipperWeb Core Drafts & IndexedDB Contracts', () => {
     expect(req.items).toHaveLength(1);
     expect(req.estimatedTotalWeightKg).toBe(300);
     expect(req.enteredWeightValue).toBeNull();
+
+    // Incomplete draft stop with custom city name and NO pin MUST survive draft save, yet stay blocked on publish.
+    const draftPayload = createEmptyDraftPayload('YER', 'unit-ton');
+    draftPayload.locations[0].regionId = 'reg-sanaa';
+    draftPayload.locations[0].customCityName = 'قرية غير مدرجة';
+    draftPayload.locations[0].latitude = null;
+    draftPayload.locations[0].longitude = null;
+    const draftReq = payloadToUpsertRequest(draftPayload, 'idemp-draft', null);
+    expect(draftReq.locations).not.toBeNull();
+    expect(draftReq.locations?.[0]?.customCityName).toBe('قرية غير مدرجة');
+    expect(validateDraftForPublish(draftPayload)?.field).toBe('stop-0-cityOrPin');
   });
 
   it('formats hub kinds, missing-destination routes, and tabular timestamps cleanly', () => {

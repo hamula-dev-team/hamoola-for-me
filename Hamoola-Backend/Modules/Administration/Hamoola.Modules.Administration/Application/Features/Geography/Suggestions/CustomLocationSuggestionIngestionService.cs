@@ -42,10 +42,43 @@ internal sealed class CustomLocationSuggestionIngestionService(
             ? null
             : SearchTextNormalizer.Normalize(cleanPendingParentCity, string.Empty);
 
+        if (payload.SampleLatitude.HasValue ^ payload.SampleLongitude.HasValue)
+        {
+            return Result<CustomLocationSuggestionIngestionResult>.Failure(
+                new DomainError("Administration.Geography.Cities.InvalidCoordinates", ErrorKind.Validation));
+        }
+
+        if (payload.SampleLatitude.HasValue
+            && (payload.SampleLatitude.Value is < -90m or > 90m
+                || payload.SampleLongitude!.Value is < -180m or > 180m))
+        {
+            return Result<CustomLocationSuggestionIngestionResult>.Failure(
+                new DomainError("Administration.Geography.Cities.InvalidCoordinates", ErrorKind.Validation));
+        }
+
+        var parentRegion = await db.Regions
+            .AsNoTracking()
+            .Where(r => r.RegionId == payload.ParentRegionId)
+            .Select(r => new { r.RegionId, r.CountryId })
+            .FirstOrDefaultAsync(ct);
+        if (parentRegion is null || parentRegion.CountryId != payload.CountryId)
+        {
+            return Result<CustomLocationSuggestionIngestionResult>.Failure(
+                new DomainError("Administration.Geography.InvalidGovernanceValue", ErrorKind.Validation));
+        }
+
         if (payload.TargetLevel == "City" && payload.ParentCityId.HasValue)
         {
             return Result<CustomLocationSuggestionIngestionResult>.Failure(
                 new DomainError("Administration.Geography.InvalidGovernanceValue", ErrorKind.Validation));
+        }
+
+        if (payload.TargetLevel == "District"
+            && !payload.ParentCityId.HasValue
+            && cleanPendingParentCity is null)
+        {
+            return Result<CustomLocationSuggestionIngestionResult>.Failure(
+                new DomainError("Administration.Geography.Suggestions.ParentCityRequired", ErrorKind.Validation));
         }
 
         if (payload.ParentCityId.HasValue)

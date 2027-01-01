@@ -77,7 +77,10 @@ function SuggestionResolutionBody({
 
   const [candidates, setCandidates] = useState<MergeCandidateOption[]>([]);
   const [loadingCandidates, setLoadingCandidates] = useState(mode === 'merge');
+  const [scopeCities, setScopeCities] = useState<CityDto[]>([]);
+  const [selectedMergeCityId, setSelectedMergeCityId] = useState<string>(suggestion.parentCityId ?? '');
   const [targetEntityId, setTargetEntityId] = useState('');
+  const isOrphanDistrictMerge = mode === 'merge' && suggestion.targetLevel === 'District' && !suggestion.parentCityId;
   const [resolutionReason, setResolutionReason] = useState('');
   const [fieldError, setFieldError] = useState<{
     field: 'target' | 'reason';
@@ -90,17 +93,34 @@ function SuggestionResolutionBody({
     if (mode !== 'merge') return;
     let active = true;
 
+    const directRegion = regionsById?.get(suggestion.parentRegionId);
+    const parentL1Id =
+      directRegion && directRegion.adminLevel === 2 && directRegion.parentRegionId
+        ? directRegion.parentRegionId
+        : null;
+    const regionIdsToQuery = parentL1Id
+      ? [suggestion.parentRegionId, parentL1Id]
+      : [suggestion.parentRegionId];
+
+    // Orphan District merge: fetch ONLY cities in scope first (no N+1 district fan-out).
+    if (isOrphanDistrictMerge) {
+      void Promise.all(regionIdsToQuery.map((rid) => geographyApi.listCities(rid).catch(() => [])))
+        .then((cityLists) => {
+          if (!active) return;
+          const uniqueCities = new Map<string, CityDto>();
+          for (const c of cityLists.flat()) {
+            if (!c.isOtherOption && c.isActive && !uniqueCities.has(c.cityId)) {
+              uniqueCities.set(c.cityId, c);
+            }
+          }
+          setScopeCities(Array.from(uniqueCities.values()));
+          setLoadingCandidates(false);
+        });
+      return () => { active = false; };
+    }
+
     const load = async (): Promise<MergeCandidateOption[]> => {
       try {
-        const directRegion = regionsById?.get(suggestion.parentRegionId);
-        const parentL1Id =
-          directRegion && directRegion.adminLevel === 2 && directRegion.parentRegionId
-            ? directRegion.parentRegionId
-            : null;
-        const regionIdsToQuery = parentL1Id
-          ? [suggestion.parentRegionId, parentL1Id]
-          : [suggestion.parentRegionId];
-
         if (suggestion.targetLevel === 'City') {
           const lists = await Promise.all(
             regionIdsToQuery.map((rid) => geographyApi.listCities(rid).catch(() => [])),
@@ -120,46 +140,13 @@ function SuggestionResolutionBody({
               lng: c.centerLongitude,
             }));
         }
-        if (suggestion.targetLevel === 'District') {
-          if (suggestion.parentCityId) {
-            const list = await geographyApi.listDistricts(suggestion.parentCityId);
-            return list
-              .filter((d: DistrictDto) => !d.isOtherOption && d.isActive)
-              .map((d) => ({
-                id: d.districtId,
-                label: isEn ? d.nameEn : d.nameAr,
-                lat: d.centerLatitude,
-                lng: d.centerLongitude,
-              }));
-          }
-          // Orphan district suggestion (no approved parent city yet): scan districts of active cities in scope — NEVER fall through to logistics hubs.
-          const cityLists = await Promise.all(
-            regionIdsToQuery.map((rid) => geographyApi.listCities(rid).catch(() => [])),
-          );
-          const uniqueCities = new Map<string, CityDto>();
-          for (const c of cityLists.flat()) {
-            if (!c.isOtherOption && c.isActive && !uniqueCities.has(c.cityId)) {
-              uniqueCities.set(c.cityId, c);
-            }
-          }
-          const districtLists = await Promise.all(
-            Array.from(uniqueCities.values()).map((c) =>
-              geographyApi.listDistricts(c.cityId)
-                .then((ds) => ds.map((d) => ({ d, cityLabel: isEn ? c.nameEn : c.nameAr })))
-                .catch(() => []),
-            ),
-          );
-          const seen = new Set<string>();
-          return districtLists
-            .flat()
-            .filter(({ d }) => {
-              if (d.isOtherOption || !d.isActive || seen.has(d.districtId)) return false;
-              seen.add(d.districtId);
-              return true;
-            })
-            .map(({ d, cityLabel }) => ({
+        if (suggestion.targetLevel === 'District' && suggestion.parentCityId) {
+          const list = await geographyApi.listDistricts(suggestion.parentCityId);
+          return list
+            .filter((d: DistrictDto) => !d.isOtherOption && d.isActive)
+            .map((d) => ({
               id: d.districtId,
-              label: `${isEn ? d.nameEn : d.nameAr} — ${cityLabel}`,
+              label: isEn ? d.nameEn : d.nameAr,
               lat: d.centerLatitude,
               lng: d.centerLongitude,
             }));
@@ -198,12 +185,46 @@ function SuggestionResolutionBody({
     };
   }, [
     isEn,
+    isOrphanDistrictMerge,
     mode,
     regionsById,
     suggestion.parentCityId,
     suggestion.parentRegionId,
     suggestion.targetLevel,
   ]);
+
+  useEffect(() => {
+    if (!isOrphanDistrictMerge) return;
+    if (!selectedMergeCityId) {
+      setCandidates([]);
+      setTargetEntityId('');
+      return;
+    }
+    let active = true;
+    setLoadingCandidates(true);
+    void geographyApi.listDistricts(selectedMergeCityId)
+      .then((list) => {
+        if (!active) return;
+        const mapped = list
+          .filter((d: DistrictDto) => !d.isOtherOption && d.isActive)
+          .map((d) => ({
+            id: d.districtId,
+            label: isEn ? d.nameEn : d.nameAr,
+            lat: d.centerLatitude,
+            lng: d.centerLongitude,
+          }));
+        setCandidates(mapped);
+        setTargetEntityId(mapped[0]?.id ?? '');
+        setLoadingCandidates(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setCandidates([]);
+        setTargetEntityId('');
+        setLoadingCandidates(false);
+      });
+    return () => { active = false; };
+  }, [isEn, isOrphanDistrictMerge, selectedMergeCityId]);
 
   const selectedCandidate = useMemo(
     () => candidates.find((c) => c.id === targetEntityId) ?? null,
@@ -338,6 +359,31 @@ function SuggestionResolutionBody({
 
         {mode === 'merge' && (
           <>
+            {isOrphanDistrictMerge && (
+              <FormFieldShell
+                id="sugg-merge-parent-city"
+                label={t('geography:fields.parentCityRequiredForDistrict')}
+              >
+                <SearchableSelect
+                  id="sugg-merge-parent-city"
+                  name="mergeParentCityId"
+                  value={selectedMergeCityId}
+                  onValueChange={(value) => {
+                    setFieldError(null);
+                    setSelectedMergeCityId(value);
+                  }}
+                  className="admin-input px-3 text-[14px]"
+                >
+                  <option value="">{t('geography:fields.selectCityFirst')}</option>
+                  {scopeCities.map((c) => (
+                    <option key={c.cityId} value={c.cityId}>
+                      {isEn ? c.nameEn : c.nameAr}
+                    </option>
+                  ))}
+                </SearchableSelect>
+              </FormFieldShell>
+            )}
+
             <FormFieldShell
               id="sugg-merge-target"
               label={t('geography:fields.mergeTarget')}
@@ -346,7 +392,7 @@ function SuggestionResolutionBody({
               <SearchableSelect
                 id="sugg-merge-target"
                 name="mergeTargetId"
-                disabled={loadingCandidates}
+                disabled={loadingCandidates || (isOrphanDistrictMerge && !selectedMergeCityId)}
                 value={targetEntityId}
                 onFocus={() => setFieldError(null)}
                 onValueChange={(value) => {
@@ -356,7 +402,11 @@ function SuggestionResolutionBody({
                 className="admin-input px-3 text-[14px]"
               >
                 {candidates.length === 0 ? (
-                  <option value="">{t('geography:fields.noMergeCandidates')}</option>
+                  <option value="">
+                    {isOrphanDistrictMerge && !selectedMergeCityId
+                      ? t('geography:fields.selectCityFirst')
+                      : t('geography:fields.noMergeCandidates')}
+                  </option>
                 ) : (
                   candidates.map((c) => (
                     <option key={c.id} value={c.id}>

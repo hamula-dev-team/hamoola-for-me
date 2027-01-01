@@ -99,7 +99,17 @@ public sealed record UpsertLoadLocationItem(
     bool SuggestPublicLocation = false,
     string? PublicSuggestionLandmark = null,
     decimal? PublicSuggestionLatitude = null,
-    decimal? PublicSuggestionLongitude = null);
+    decimal? PublicSuggestionLongitude = null,
+    string? CitySuggestionLandmark = null,
+    decimal? CitySuggestionLatitude = null,
+    decimal? CitySuggestionLongitude = null,
+    Guid? CitySuggestionRequestId = null,
+    bool CitySuggestionSent = false,
+    string? DistrictSuggestionLandmark = null,
+    decimal? DistrictSuggestionLatitude = null,
+    decimal? DistrictSuggestionLongitude = null,
+    Guid? DistrictSuggestionRequestId = null,
+    bool DistrictSuggestionSent = false);
 
 /// <summary>Request payload replacing locations for an existing Draft load.</summary>
 public sealed record ReplaceLoadLocationsRequest(
@@ -149,7 +159,17 @@ public sealed record LoadLocationDto(
     bool SuggestPublicLocation = false,
     string? PublicSuggestionLandmark = null,
     decimal? PublicSuggestionLatitude = null,
-    decimal? PublicSuggestionLongitude = null);
+    decimal? PublicSuggestionLongitude = null,
+    string? CitySuggestionLandmark = null,
+    decimal? CitySuggestionLatitude = null,
+    decimal? CitySuggestionLongitude = null,
+    Guid? CitySuggestionRequestId = null,
+    bool CitySuggestionSent = false,
+    string? DistrictSuggestionLandmark = null,
+    decimal? DistrictSuggestionLatitude = null,
+    decimal? DistrictSuggestionLongitude = null,
+    Guid? DistrictSuggestionRequestId = null,
+    bool DistrictSuggestionSent = false);
 
 public sealed record LoadDetailDto(
     Guid LoadId,

@@ -36,6 +36,18 @@ public sealed class LoadLocation
     public decimal? PublicSuggestionLatitude { get; private set; }
     public decimal? PublicSuggestionLongitude { get; private set; }
 
+    public string? CitySuggestionLandmark { get; private set; }
+    public decimal? CitySuggestionLatitude { get; private set; }
+    public decimal? CitySuggestionLongitude { get; private set; }
+    public Guid? CitySuggestionRequestId { get; private set; }
+    public bool CitySuggestionSent { get; private set; }
+
+    public string? DistrictSuggestionLandmark { get; private set; }
+    public decimal? DistrictSuggestionLatitude { get; private set; }
+    public decimal? DistrictSuggestionLongitude { get; private set; }
+    public Guid? DistrictSuggestionRequestId { get; private set; }
+    public bool DistrictSuggestionSent { get; private set; }
+
     public static LoadLocation Create(
         Guid loadId,
         string locationType,
@@ -60,11 +72,23 @@ public sealed class LoadLocation
         bool suggestPublicLocation = false,
         string? publicSuggestionLandmark = null,
         decimal? publicSuggestionLatitude = null,
-        decimal? publicSuggestionLongitude = null)
+        decimal? publicSuggestionLongitude = null,
+        string? citySuggestionLandmark = null,
+        decimal? citySuggestionLatitude = null,
+        decimal? citySuggestionLongitude = null,
+        Guid? citySuggestionRequestId = null,
+        bool citySuggestionSent = false,
+        string? districtSuggestionLandmark = null,
+        decimal? districtSuggestionLatitude = null,
+        decimal? districtSuggestionLongitude = null,
+        Guid? districtSuggestionRequestId = null,
+        bool districtSuggestionSent = false)
     {
         var hasPublicCoords = suggestPublicLocation
             && publicSuggestionLatitude.HasValue
             && publicSuggestionLongitude.HasValue;
+        var hasCitySuggestionCoords = citySuggestionLatitude.HasValue && citySuggestionLongitude.HasValue;
+        var hasDistrictSuggestionCoords = districtSuggestionLatitude.HasValue && districtSuggestionLongitude.HasValue;
 
         return new LoadLocation
         {
@@ -99,6 +123,28 @@ public sealed class LoadLocation
             PublicSuggestionLongitude = hasPublicCoords
                 ? decimal.Round(publicSuggestionLongitude!.Value, 6, MidpointRounding.AwayFromZero)
                 : null,
+            CitySuggestionLandmark = TrimOrNull(citySuggestionLandmark),
+            CitySuggestionLatitude = hasCitySuggestionCoords
+                ? decimal.Round(citySuggestionLatitude!.Value, 6, MidpointRounding.AwayFromZero)
+                : null,
+            CitySuggestionLongitude = hasCitySuggestionCoords
+                ? decimal.Round(citySuggestionLongitude!.Value, 6, MidpointRounding.AwayFromZero)
+                : null,
+            CitySuggestionRequestId = citySuggestionRequestId.HasValue && citySuggestionRequestId.Value != Guid.Empty
+                ? citySuggestionRequestId
+                : null,
+            CitySuggestionSent = citySuggestionSent,
+            DistrictSuggestionLandmark = TrimOrNull(districtSuggestionLandmark),
+            DistrictSuggestionLatitude = hasDistrictSuggestionCoords
+                ? decimal.Round(districtSuggestionLatitude!.Value, 6, MidpointRounding.AwayFromZero)
+                : null,
+            DistrictSuggestionLongitude = hasDistrictSuggestionCoords
+                ? decimal.Round(districtSuggestionLongitude!.Value, 6, MidpointRounding.AwayFromZero)
+                : null,
+            DistrictSuggestionRequestId = districtSuggestionRequestId.HasValue && districtSuggestionRequestId.Value != Guid.Empty
+                ? districtSuggestionRequestId
+                : null,
+            DistrictSuggestionSent = districtSuggestionSent,
         };
     }
 

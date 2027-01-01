@@ -1,5 +1,5 @@
 import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import type { LocalDraftStopPayload } from '../../../shared/storage/shipperIndexedDb.ts';
@@ -65,6 +65,29 @@ export function StopLocationFields({
 }: StopLocationFieldsProps) {
   const { t } = useTranslation(['loads']);
   const [suggestModalTarget, setSuggestModalTarget] = useState<'City' | 'District' | null>(null);
+  const pendingReqRef = useRef<{ key: string; id: string } | null>(null);
+
+  const normalizeNameKey = (v: string | null | undefined) => (v ?? '').trim().toLowerCase();
+  const resolveStableRequestId = (
+    target: 'City' | 'District',
+    name: string,
+    existingId: string | null | undefined,
+    existingName: string | null | undefined,
+  ) => {
+    const normNext = normalizeNameKey(name);
+    const normPrev = normalizeNameKey(existingName);
+    const cacheKey = `${stopIndex}:${target}:${normNext}`;
+    if (existingId && normPrev === normNext) {
+      pendingReqRef.current = { key: cacheKey, id: existingId };
+      return existingId;
+    }
+    if (pendingReqRef.current?.key === cacheKey) {
+      return pendingReqRef.current.id;
+    }
+    const fresh = crypto.randomUUID();
+    pendingReqRef.current = { key: cacheKey, id: fresh };
+    return fresh;
+  };
 
   const selectedCountry = (catalogs?.geography.countries ?? []).find(
     (c) => c.countryId === effectiveCountryId,
@@ -494,10 +517,48 @@ export function StopLocationFields({
           onSendNow={
             effectiveCountryId && stop.regionId
               ? async (val) => {
-                  const reqId =
-                    (suggestModalTarget === 'City'
+                  const existingId =
+                    suggestModalTarget === 'City'
                       ? stop.citySuggestionRequestId
-                      : stop.districtSuggestionRequestId) || crypto.randomUUID();
+                      : stop.districtSuggestionRequestId;
+                  const existingName =
+                    suggestModalTarget === 'City'
+                      ? stop.customCityName
+                      : stop.customDistrictName;
+                  const reqId = resolveStableRequestId(
+                    suggestModalTarget,
+                    val.name,
+                    existingId,
+                    existingName,
+                  );
+                  const isSameName = normalizeNameKey(val.name) === normalizeNameKey(existingName);
+
+                  // Persist stable request ID BEFORE network call so retries reuse the same idempotency key.
+                  if (suggestModalTarget === 'City') {
+                    onChange({
+                      ...stop,
+                      cityId: null,
+                      districtId: null,
+                      customCityName: val.name,
+                      citySuggestionLandmark: val.landmark || null,
+                      citySuggestionLatitude: val.latitude,
+                      citySuggestionLongitude: val.longitude,
+                      citySuggestionRequestId: reqId,
+                      citySuggestionSent: isSameName ? Boolean(stop.citySuggestionSent) : false,
+                    });
+                  } else {
+                    onChange({
+                      ...stop,
+                      districtId: null,
+                      customDistrictName: val.name,
+                      districtSuggestionLandmark: val.landmark || null,
+                      districtSuggestionLatitude: val.latitude,
+                      districtSuggestionLongitude: val.longitude,
+                      districtSuggestionRequestId: reqId,
+                      districtSuggestionSent: isSameName ? Boolean(stop.districtSuggestionSent) : false,
+                    });
+                  }
+
                   await submitPublicLocationSuggestion({
                     countryId: effectiveCountryId,
                     parentRegionId: stop.regionId,
@@ -545,6 +606,14 @@ export function StopLocationFields({
           }
           onSave={(val) => {
             if (suggestModalTarget === 'City') {
+              const isSameName = normalizeNameKey(val.name) === normalizeNameKey(stop.customCityName);
+              const reqId = resolveStableRequestId(
+                'City',
+                val.name,
+                stop.citySuggestionRequestId,
+                stop.customCityName,
+              );
+              const sent = val.sentImmediately ? true : (isSameName ? Boolean(stop.citySuggestionSent) : false);
               onChange({
                 ...stop,
                 cityId: null,
@@ -553,13 +622,19 @@ export function StopLocationFields({
                 citySuggestionLandmark: val.landmark || null,
                 citySuggestionLatitude: val.latitude,
                 citySuggestionLongitude: val.longitude,
-                citySuggestionSent: val.sentImmediately ? true : stop.citySuggestionSent,
-                suggestPublicLocation: !(val.sentImmediately || stop.citySuggestionSent),
-                publicSuggestionLandmark: val.landmark || null,
-                publicSuggestionLatitude: val.latitude,
-                publicSuggestionLongitude: val.longitude,
+                citySuggestionRequestId: reqId,
+                citySuggestionSent: sent,
+                suggestPublicLocation: !sent,
               });
             } else {
+              const isSameName = normalizeNameKey(val.name) === normalizeNameKey(stop.customDistrictName);
+              const reqId = resolveStableRequestId(
+                'District',
+                val.name,
+                stop.districtSuggestionRequestId,
+                stop.customDistrictName,
+              );
+              const sent = val.sentImmediately ? true : (isSameName ? Boolean(stop.districtSuggestionSent) : false);
               onChange({
                 ...stop,
                 districtId: null,
@@ -567,15 +642,9 @@ export function StopLocationFields({
                 districtSuggestionLandmark: val.landmark || null,
                 districtSuggestionLatitude: val.latitude,
                 districtSuggestionLongitude: val.longitude,
-                districtSuggestionSent: val.sentImmediately ? true : stop.districtSuggestionSent,
-                suggestPublicLocation: !(val.sentImmediately || stop.districtSuggestionSent),
-                ...(stop.customCityName
-                  ? {}
-                  : {
-                      publicSuggestionLandmark: val.landmark || null,
-                      publicSuggestionLatitude: val.latitude,
-                      publicSuggestionLongitude: val.longitude,
-                    }),
+                districtSuggestionRequestId: reqId,
+                districtSuggestionSent: sent,
+                suggestPublicLocation: !sent,
               });
             }
           }}

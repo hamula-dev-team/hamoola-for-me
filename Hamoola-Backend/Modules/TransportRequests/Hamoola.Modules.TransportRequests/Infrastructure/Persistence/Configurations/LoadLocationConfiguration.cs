@@ -42,6 +42,18 @@ internal sealed class LoadLocationConfiguration : IEntityTypeConfiguration<LoadL
         builder.Property(x => x.PublicSuggestionLatitude).HasColumnName("public_suggestion_latitude").HasPrecision(9, 6);
         builder.Property(x => x.PublicSuggestionLongitude).HasColumnName("public_suggestion_longitude").HasPrecision(9, 6);
 
+        builder.Property(x => x.CitySuggestionLandmark).HasColumnName("city_suggestion_landmark");
+        builder.Property(x => x.CitySuggestionLatitude).HasColumnName("city_suggestion_latitude").HasPrecision(9, 6);
+        builder.Property(x => x.CitySuggestionLongitude).HasColumnName("city_suggestion_longitude").HasPrecision(9, 6);
+        builder.Property(x => x.CitySuggestionRequestId).HasColumnName("city_suggestion_request_id");
+        builder.Property(x => x.CitySuggestionSent).HasColumnName("city_suggestion_sent").IsRequired();
+
+        builder.Property(x => x.DistrictSuggestionLandmark).HasColumnName("district_suggestion_landmark");
+        builder.Property(x => x.DistrictSuggestionLatitude).HasColumnName("district_suggestion_latitude").HasPrecision(9, 6);
+        builder.Property(x => x.DistrictSuggestionLongitude).HasColumnName("district_suggestion_longitude").HasPrecision(9, 6);
+        builder.Property(x => x.DistrictSuggestionRequestId).HasColumnName("district_suggestion_request_id");
+        builder.Property(x => x.DistrictSuggestionSent).HasColumnName("district_suggestion_sent").IsRequired();
+
         builder.HasOne<Load>()
             .WithMany()
             .HasForeignKey(x => x.LoadId)

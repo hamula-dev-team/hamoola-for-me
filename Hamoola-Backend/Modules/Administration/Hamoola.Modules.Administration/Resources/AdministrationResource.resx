@@ -291,6 +291,9 @@
   <data name="Administration.Geography.Suggestions.ReasonRequired" xml:space="preserve">
     <value>A clear reason is required when archiving a custom location suggestion.</value>
   </data>
+  <data name="Administration.Geography.Suggestions.ParentCityRequired" xml:space="preserve">
+    <value>A district suggestion must specify either an approved parent city or a proposed parent city name.</value>
+  </data>
   <data name="Administration.Geography.Sources.RuleNotFound" xml:space="preserve">
     <value>The requested geographic source coverage rule was not found.</value>
   </data>

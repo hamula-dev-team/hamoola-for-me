@@ -406,11 +406,60 @@ public sealed class Wave3ASavedLocationsAndReliabilityTests
             Guid.CreateVersion7(), "Pickup", 1, regionA, cityId, null, null, null, "حي النور",
             15.400000m, 44.220000m, "HubCenter", "مستودع خاص", null, null, null, null, null, null,
             suggestPublicLocation: true, publicSuggestionLandmark: "قرب جولة النور",
-            publicSuggestionLatitude: null, publicSuggestionLongitude: null);
+            publicSuggestionLatitude: null, publicSuggestionLongitude: null,
+            citySuggestionLandmark: "قرب مدخل المدينة", citySuggestionLatitude: 15.500000m, citySuggestionLongitude: 44.300000m,
+            citySuggestionRequestId: Guid.CreateVersion7(), citySuggestionSent: true,
+            districtSuggestionLandmark: "قرب جامع النور", districtSuggestionLatitude: 15.410000m, districtSuggestionLongitude: 44.210000m,
+            districtSuggestionRequestId: Guid.CreateVersion7(), districtSuggestionSent: false);
         Assert.Equal("HubCenter", loadLoc.CoordinatePrecision);
         Assert.True(loadLoc.SuggestPublicLocation);
         Assert.Null(loadLoc.PublicSuggestionLatitude);
         Assert.Null(loadLoc.PublicSuggestionLongitude);
         Assert.Equal("قرب جولة النور", loadLoc.PublicSuggestionLandmark);
+        Assert.Equal("قرب مدخل المدينة", loadLoc.CitySuggestionLandmark);
+        Assert.Equal(15.500000m, loadLoc.CitySuggestionLatitude);
+        Assert.True(loadLoc.CitySuggestionSent);
+        Assert.Equal("قرب جامع النور", loadLoc.DistrictSuggestionLandmark);
+        Assert.Equal(15.410000m, loadLoc.DistrictSuggestionLatitude);
+        Assert.False(loadLoc.DistrictSuggestionSent);
+
+        // Draft mode allows incomplete custom city stop with NO pin; Publish mode MUST still block it.
+        var draftIncomplete = await resolver.ResolveStopsAsync(
+            Guid.CreateVersion7(),
+            [
+                new Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared.UpsertLoadLocationItem(
+                    LocationType: "Pickup",
+                    SequenceOrder: 1,
+                    RegionId: regionA,
+                    CustomCityName: "مدينة مقترحة بلا دبوس")
+            ],
+            CancellationToken.None,
+            isPublish: false);
+        Assert.True(draftIncomplete.IsSuccess);
+        Assert.Null(draftIncomplete.Value![0].Entity.Latitude);
+        Assert.Null(draftIncomplete.Value[0].Entity.Longitude);
+        Assert.Null(draftIncomplete.Value[0].Entity.CoordinatePrecision);
+
+        var publishBlocked = await resolver.ResolveStopsAsync(
+            Guid.CreateVersion7(),
+            [
+                new Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared.UpsertLoadLocationItem(
+                    LocationType: "Pickup",
+                    SequenceOrder: 1,
+                    RegionId: regionA,
+                    CustomCityName: "مدينة مقترحة بلا دبوس"),
+                new Hamoola.Modules.TransportRequests.Application.Features.Loads.Shared.UpsertLoadLocationItem(
+                    LocationType: "Dropoff",
+                    SequenceOrder: 2,
+                    RegionId: regionA,
+                    CityId: cityId,
+                    Latitude: 15.3700m,
+                    Longitude: 44.2000m,
+                    CoordinatePrecision: "ExactPin")
+            ],
+            CancellationToken.None,
+            isPublish: true);
+        Assert.False(publishBlocked.IsSuccess);
+        Assert.Equal("TransportRequests.Locations.CityOrHubRequired", publishBlocked.Error!.Code);
     }
 }

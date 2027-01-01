@@ -291,6 +291,9 @@
   <data name="Administration.Geography.Suggestions.ReasonRequired" xml:space="preserve">
     <value>يجب كتابة سبب واضح عند أرشفة مقترح الموقع المخصص.</value>
   </data>
+  <data name="Administration.Geography.Suggestions.ParentCityRequired" xml:space="preserve">
+    <value>يجب تحديد المدينة المعتمدة أو اسم المدينة المقترحة عند إرسال مقترح حي أو مديرية فرعية.</value>
+  </data>
   <data name="Administration.Geography.Sources.RuleNotFound" xml:space="preserve">
     <value>قاعدة تغطية المصدر الجغرافي المطلوبة غير موجودة.</value>
   </data>

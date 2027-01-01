@@ -340,7 +340,7 @@ internal sealed class LoadDraftsService(
         List<LoadLocation> resolvedLocations = [];
         if (request.Locations is { Count: > 0 })
         {
-            var locResult = await locationResolver.ResolveStopsAsync(load.LoadId, request.Locations, ct);
+            var locResult = await locationResolver.ResolveStopsAsync(load.LoadId, request.Locations, ct, isPublish: false);
             if (!locResult.IsSuccess)
             {
                 return Result<LoadDetailDto>.Failure(locResult.Error!);
@@ -581,7 +581,17 @@ internal sealed class LoadDraftsService(
                 loc.SuggestPublicLocation,
                 loc.PublicSuggestionLandmark,
                 loc.PublicSuggestionLatitude,
-                loc.PublicSuggestionLongitude);
+                loc.PublicSuggestionLongitude,
+                loc.CitySuggestionLandmark,
+                loc.CitySuggestionLatitude,
+                loc.CitySuggestionLongitude,
+                loc.CitySuggestionRequestId,
+                loc.CitySuggestionSent,
+                loc.DistrictSuggestionLandmark,
+                loc.DistrictSuggestionLatitude,
+                loc.DistrictSuggestionLongitude,
+                loc.DistrictSuggestionRequestId,
+                loc.DistrictSuggestionSent);
             locIdMap[loc.LoadLocationId] = copy.LoadLocationId;
             clonedLocations.Add(copy);
         }
@@ -742,7 +752,7 @@ internal sealed class LoadDraftsService(
 
             if (request.Locations.Count > 0)
             {
-                var locResult = await locationResolver.ResolveStopsAsync(load.LoadId, request.Locations, ct);
+                var locResult = await locationResolver.ResolveStopsAsync(load.LoadId, request.Locations, ct, isPublish: false);
                 if (!locResult.IsSuccess)
                 {
                     return Result<LoadDetailDto>.Failure(locResult.Error!);
@@ -988,7 +998,7 @@ internal sealed class LoadDraftsService(
             return Result<LoadDetailDto>.Failure(stopGovErr);
         }
 
-        var locResult = await locationResolver.ResolveStopsAsync(load.LoadId, request.Locations, ct);
+        var locResult = await locationResolver.ResolveStopsAsync(load.LoadId, request.Locations, ct, isPublish: false);
         if (!locResult.IsSuccess)
         {
             return Result<LoadDetailDto>.Failure(locResult.Error!);
@@ -1386,6 +1396,16 @@ internal sealed class LoadDraftsService(
         {
             issues.Add("MissingStops");
         }
+        else if (stops.Any(s =>
+            s.CityId is null
+            && s.LogisticsHubId is null
+            && !(s.Latitude.HasValue
+                && s.Longitude.HasValue
+                && (string.IsNullOrWhiteSpace(s.CoordinatePrecision)
+                    || string.Equals(s.CoordinatePrecision, "ExactPin", StringComparison.Ordinal)))))
+        {
+            issues.Add("MissingStops");
+        }
         else if (stopsCountOutOfRange)
         {
             issues.Add("StopsCountOutOfRange");
@@ -1600,7 +1620,17 @@ internal sealed class LoadDraftsService(
             s.SuggestPublicLocation,
             s.PublicSuggestionLandmark,
             s.PublicSuggestionLatitude,
-            s.PublicSuggestionLongitude)).ToList(),
+            s.PublicSuggestionLongitude,
+            s.CitySuggestionLandmark,
+            s.CitySuggestionLatitude,
+            s.CitySuggestionLongitude,
+            s.CitySuggestionRequestId,
+            s.CitySuggestionSent,
+            s.DistrictSuggestionLandmark,
+            s.DistrictSuggestionLatitude,
+            s.DistrictSuggestionLongitude,
+            s.DistrictSuggestionRequestId,
+            s.DistrictSuggestionSent)).ToList(),
         ShipperReferenceNumber: load.ShipperReferenceNumber,
         ExternalClientName: load.ExternalClientName,
         ExternalClientReference: load.ExternalClientReference,
