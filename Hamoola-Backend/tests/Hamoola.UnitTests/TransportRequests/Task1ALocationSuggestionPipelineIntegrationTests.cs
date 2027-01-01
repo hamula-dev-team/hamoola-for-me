@@ -22,6 +22,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 using Xunit;
 
 namespace Hamoola.UnitTests.TransportRequests;
@@ -101,14 +102,33 @@ public sealed class Task1ALocationSuggestionPipelineIntegrationTests
 
     private static string ResolveConnectionString()
     {
-        var config = new ConfigurationBuilder()
-            .AddUserSecrets("6c2d97f1-99f5-4f72-90bf-3ad42c1a8ad9")
-            .AddEnvironmentVariables()
-            .Build();
-        return config["ConnectionStrings:DefaultConnection"]
-            ?? config["Database:ConnectionString"]
-            ?? Environment.GetEnvironmentVariable("HAMOOLA_TEST_CONNECTION")
-            ?? throw new InvalidOperationException("Database connection string missing.");
+        var connStr = Environment.GetEnvironmentVariable("HAMOOLA_TEST_CONNECTION");
+        if (string.IsNullOrWhiteSpace(connStr))
+        {
+            var config = new ConfigurationBuilder()
+                .AddUserSecrets("6c2d97f1-99f5-4f72-90bf-3ad42c1a8ad9")
+                .AddEnvironmentVariables()
+                .Build();
+            connStr = config["Database:ConnectionString"]
+                ?? config["ConnectionStrings:DefaultConnection"];
+        }
+
+        if (string.IsNullOrWhiteSpace(connStr))
+        {
+            throw new InvalidOperationException("Database connection string missing (set HAMOOLA_TEST_CONNECTION or API UserSecrets).");
+        }
+
+        var builder = new NpgsqlConnectionStringBuilder(connStr);
+        var dbName = builder.Database;
+        if (string.IsNullOrWhiteSpace(dbName)
+            || (!dbName.Contains("test", StringComparison.OrdinalIgnoreCase)
+                && !dbName.Contains("_tmp_", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException(
+                $"Refusing to run integration test against non-test database '{dbName ?? "<empty>"}'. Database name must contain 'test' or '_tmp_'.");
+        }
+
+        return connStr;
     }
 
     private static DbContextOptions<T> BuildOptions<T>(string connStr) where T : DbContext
@@ -333,8 +353,8 @@ public sealed class Task1ALocationSuggestionPipelineIntegrationTests
             Assert.NotEqual(privatePickupLng, outboxEvt.SampleLongitude);
             Assert.Equal(publicLandmark, outboxEvt.SampleLandmark);
 
-            // 5. Real Outbox dispatch via TransportRequestsOutboxDispatcher
-            var dispatched = await dispatcher.ProcessPendingBatchAsync(CancellationToken.None);
+            // 5. Real Outbox dispatch via TransportRequestsOutboxDispatcher (strictly scoped to this test's loadId)
+            var dispatched = await dispatcher.ProcessPendingBatchAsync(CancellationToken.None, sourceOperationIdFilter: loadId.Value);
             Assert.True(dispatched >= 1);
 
             await using (var verifyTr = new TransportRequestsDbContext(trOpts))
@@ -391,7 +411,7 @@ public sealed class Task1ALocationSuggestionPipelineIntegrationTests
                 Assert.Equal(0, republishRes.Value!.OutboxSuggestionsQueued);
             }
 
-            await dispatcher.ProcessPendingBatchAsync(CancellationToken.None);
+            await dispatcher.ProcessPendingBatchAsync(CancellationToken.None, sourceOperationIdFilter: loadId.Value);
 
             await using (var finalTr = new TransportRequestsDbContext(trOpts))
             await using (var finalAdmin = new AdministrationDbContext(adminOpts))

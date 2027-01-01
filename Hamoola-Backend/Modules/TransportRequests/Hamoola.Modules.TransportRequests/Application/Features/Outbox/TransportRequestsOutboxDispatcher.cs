@@ -49,16 +49,23 @@ internal sealed class TransportRequestsOutboxDispatcher(
         }
     }
 
-    internal async Task<int> ProcessPendingBatchAsync(CancellationToken ct = default)
+    internal async Task<int> ProcessPendingBatchAsync(CancellationToken ct = default, Guid? sourceOperationIdFilter = null)
     {
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ITransportRequestsDbContext>();
         var ingestion = scope.ServiceProvider.GetRequiredService<ICustomLocationSuggestionIngestion>();
         var nowUtc = timeProvider.GetUtcNow();
 
-        var dueMessages = await db.OutboxMessages
+        var query = db.OutboxMessages
             .Where(m => m.MessageStatus == "Pending"
-                     || (m.MessageStatus == "RetryScheduled" && m.NextRetryAtUtc != null && m.NextRetryAtUtc <= nowUtc))
+                     || (m.MessageStatus == "RetryScheduled" && m.NextRetryAtUtc != null && m.NextRetryAtUtc <= nowUtc));
+
+        if (sourceOperationIdFilter.HasValue)
+        {
+            query = query.Where(m => m.SourceOperationId == sourceOperationIdFilter.Value);
+        }
+
+        var dueMessages = await query
             .OrderBy(m => m.CreatedAtUtc)
             .Take(BatchSize)
             .ToListAsync(ct);

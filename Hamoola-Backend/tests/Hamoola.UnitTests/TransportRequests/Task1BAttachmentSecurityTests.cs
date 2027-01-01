@@ -16,6 +16,7 @@ using Hamoola.Modules.TransportRequests.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Configuration;
+using Npgsql;
 using Xunit;
 
 namespace Hamoola.UnitTests.TransportRequests;
@@ -89,7 +90,8 @@ public sealed class Task1BAttachmentSecurityTests
     private sealed class StubGeoReader(
         Guid commercialDocTypeId,
         Guid individualDocTypeId,
-        IReadOnlyList<CatalogDocumentRequirementRuleSummary> rules) : IGeographyReferenceReader
+        IReadOnlyList<CatalogDocumentRequirementRuleSummary> rules,
+        Guid? otherDocTypeId = null) : IGeographyReferenceReader
     {
         public Task<CatalogDocumentTypeSummary?> GetActiveDocumentTypeAsync(Guid documentTypeId, CancellationToken ct = default)
         {
@@ -97,6 +99,8 @@ public sealed class Task1BAttachmentSecurityTests
                 return Task.FromResult<CatalogDocumentTypeSummary?>(new(commercialDocTypeId, "CUSTOMS_DECLARATION", false, VisibleToIndividualShipper: false));
             if (documentTypeId == individualDocTypeId)
                 return Task.FromResult<CatalogDocumentTypeSummary?>(new(individualDocTypeId, "DISPATCH_ORDER", false, VisibleToIndividualShipper: true));
+            if (otherDocTypeId.HasValue && documentTypeId == otherDocTypeId.Value)
+                return Task.FromResult<CatalogDocumentTypeSummary?>(new(otherDocTypeId.Value, "OTHER", RequiresCustomDescription: true, VisibleToIndividualShipper: true));
             return Task.FromResult<CatalogDocumentTypeSummary?>(null);
         }
 
@@ -199,12 +203,33 @@ public sealed class Task1BAttachmentSecurityTests
 
     private static string ResolveConnectionString()
     {
-        var config = new ConfigurationBuilder()
-            .AddUserSecrets("6c2d97f1-99f5-4f72-90bf-3ad42c1a8ad9")
-            .AddEnvironmentVariables()
-            .Build();
-        return config["ConnectionStrings:DefaultConnection"]
-            ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection missing in user-secrets.");
+        var connStr = Environment.GetEnvironmentVariable("HAMOOLA_TEST_CONNECTION");
+        if (string.IsNullOrWhiteSpace(connStr))
+        {
+            var config = new ConfigurationBuilder()
+                .AddUserSecrets("6c2d97f1-99f5-4f72-90bf-3ad42c1a8ad9")
+                .AddEnvironmentVariables()
+                .Build();
+            connStr = config["Database:ConnectionString"]
+                ?? config["ConnectionStrings:DefaultConnection"];
+        }
+
+        if (string.IsNullOrWhiteSpace(connStr))
+        {
+            throw new InvalidOperationException("Database connection string missing (set HAMOOLA_TEST_CONNECTION or API UserSecrets).");
+        }
+
+        var builder = new NpgsqlConnectionStringBuilder(connStr);
+        var dbName = builder.Database;
+        if (string.IsNullOrWhiteSpace(dbName)
+            || (!dbName.Contains("test", StringComparison.OrdinalIgnoreCase)
+                && !dbName.Contains("_tmp_", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException(
+                $"Refusing to run integration test against non-test database '{dbName ?? "<empty>"}'. Database name must contain 'test' or '_tmp_'.");
+        }
+
+        return connStr;
     }
 
     private static TransportRequestsDbContext CreateDb()
@@ -233,7 +258,8 @@ public sealed class Task1BAttachmentSecurityTests
         return ms.ToArray();
     }
 
-    private static byte[] BuildPdfBytes() => "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"u8.ToArray();
+    private static byte[] BuildPdfBytes(string marker = "default") =>
+        System.Text.Encoding.ASCII.GetBytes($"%PDF-1.4\n% {marker}\n1 0 obj\n<<>>\nendobj\n%%EOF");
 
     [Fact]
     public void Quarantine_WhenLegalHoldActive_ReturnsConflict409()
@@ -451,5 +477,77 @@ public sealed class Task1BAttachmentSecurityTests
         Assert.Single(bulkAttachments);
         Assert.Equal("clean.jpg", bulkAttachments[0].OriginalFileName);
         Assert.Equal("Clean", bulkAttachments[0].ScanStatus);
+    }
+
+    [Fact]
+    public async Task UploadAsync_PartnerOutboundOtherDocument_PersistsAndRestoresCustomName_AndEnforcesDuplicateHash_InsideRollback()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = CreateDb();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var otherDocId = await db.Database.SqlQueryRaw<Guid>(
+            "SELECT document_type_id AS \"Value\" FROM administration.document_types WHERE code = 'OTHER' AND requires_custom_description = true LIMIT 1")
+            .FirstAsync(ct);
+
+        var ownerAccountId = Guid.NewGuid();
+        var actor = new MutableActor
+        {
+            AccountId = ownerAccountId,
+            ActorUserId = Guid.NewGuid(),
+            ActorRole = HamoolaActorRoles.PartnerDispatcher,
+            AccountType = "TRANSPORT_PARTNER",
+            VerificationStatus = "VERIFIED",
+        };
+        var storage = new RecordingStorage();
+        var geo = new StubGeoReader(Guid.CreateVersion7(), Guid.CreateVersion7(), [], otherDocTypeId: otherDocId);
+        var svc = new LoadAttachmentsService(db, actor, geo, new StubGovernanceReader(), storage, TimeProvider.System);
+
+        var load = Load.CreateDraft(ownerAccountId, "Outbound", "Spot", null, DateTimeOffset.UtcNow);
+        db.Loads.Add(load);
+        await db.SaveChangesAsync(ct);
+
+        // 1. Upload first OTHER document with unique content and custom name
+        var firstPdf = BuildPdfBytes("unique-other-1");
+        var firstRes = await svc.UploadAsync(
+            load.LoadId,
+            new UploadLoadAttachmentCommand("SupportingDocument", otherDocId, "تصريح جمركي مؤقت", "doc1.pdf", firstPdf),
+            ct);
+        Assert.True(firstRes.IsSuccess, firstRes.Error?.Code);
+        Assert.Equal("تصريح جمركي مؤقت", firstRes.Value!.CustomDocumentTypeName);
+
+        // Verify persisted directly in PostgreSQL & returned by ListAsync
+        var persisted = await db.LoadAttachments.AsNoTracking()
+            .SingleAsync(a => a.AttachmentId == firstRes.Value.AttachmentId, ct);
+        Assert.Equal("تصريح جمركي مؤقت", persisted.CustomDocumentTypeName);
+
+        var listedAfterFirst = await svc.ListAsync(load.LoadId, ct);
+        Assert.True(listedAfterFirst.IsSuccess, listedAfterFirst.Error?.Code);
+        Assert.Single(listedAfterFirst.Value!);
+        Assert.Equal("تصريح جمركي مؤقت", listedAfterFirst.Value![0].CustomDocumentTypeName);
+
+        // 2. Re-uploading EXACT SAME PDF bytes MUST be rejected with DuplicateAttachmentFile (409)
+        var dupRes = await svc.UploadAsync(
+            load.LoadId,
+            new UploadLoadAttachmentCommand("SupportingDocument", otherDocId, "تصريح مكرر", "doc1-copy.pdf", firstPdf),
+            ct);
+        Assert.False(dupRes.IsSuccess);
+        Assert.Equal("TransportRequests.Loads.DuplicateAttachmentFile", dupRes.Error!.Code);
+        Assert.Equal(ErrorKind.Conflict, dupRes.Error.Kind);
+
+        // 3. Uploading second OTHER document with DIFFERENT PDF bytes succeeds and restores both custom names
+        var secondPdf = BuildPdfBytes("unique-other-2");
+        var secondRes = await svc.UploadAsync(
+            load.LoadId,
+            new UploadLoadAttachmentCommand("SupportingDocument", otherDocId, "شهادة وزن إضافية", "doc2.pdf", secondPdf),
+            ct);
+        Assert.True(secondRes.IsSuccess, secondRes.Error?.Code);
+        Assert.Equal("شهادة وزن إضافية", secondRes.Value!.CustomDocumentTypeName);
+
+        var listedAfterSecond = await svc.ListAsync(load.LoadId, ct);
+        Assert.True(listedAfterSecond.IsSuccess, listedAfterSecond.Error?.Code);
+        Assert.Equal(2, listedAfterSecond.Value!.Count);
+        Assert.Contains(listedAfterSecond.Value, a => a.CustomDocumentTypeName == "تصريح جمركي مؤقت");
+        Assert.Contains(listedAfterSecond.Value, a => a.CustomDocumentTypeName == "شهادة وزن إضافية");
     }
 }
