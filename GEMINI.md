@@ -32,6 +32,7 @@ All file-creation, code-modification, deletion, and repository gates live in [`.
 * `.agent/rules/17-mobile-modal-messages.md` (`glob`: `DriverApp`, `ShipperApp`) — Centered modal dialogs for offline, data-fetch failure & system messages (Rule 17).
 * `.agent/rules/18-database-migration-sync-and-schema-parity.md` (`glob`: Backend, SQL, DB docs) — Timestamped `migrations/` sync, `hamoola_sql_migrations` ledger & pre-merge/deploy Schema Parity Gate (Rule 18).
 * `.agent/rules/19-realtime-sync-and-session-reauth.md` (`always_on`) — System-wide real-time sync (`SignalR`/`Outbox`), instant `OnTokenValidated` revocation, machine-readable `401`/`403` codes & non-destructive `Re-Auth` (Rule 19).
+* `.agent/rules/20-neon-branch-sync-and-access-governance.md` (`always_on`) — Neon branch topology (`production`/`dev`/`track/*`), `team_reader` isolation & incremental additive `DDL` + catalog sync (Rule 20).
 
 ### B. `.agent/skills/` & Canonical Design Sources of Truth
 * `.agent/skills/hamoola-db-spec/SKILL.md` — Database-First 8-section table blueprint & 5-platform visibility matrix.
