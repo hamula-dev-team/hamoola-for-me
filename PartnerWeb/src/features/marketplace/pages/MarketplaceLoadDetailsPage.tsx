@@ -246,7 +246,13 @@ export function MarketplaceLoadDetailsPage() {
             instantBookKeyRef.current = null;
             setInstantBookDisclosureAck(false);
             triggerReload();
-          } else if (error.httpStatus === 400 || error.httpStatus === 422 || error.httpStatus === 403 || error.httpStatus === 404) {
+          } else if (
+            error.httpStatus === 400
+            || error.httpStatus === 403
+            || error.httpStatus === 404
+            || error.httpStatus === 409
+            || error.httpStatus === 422
+          ) {
             instantBookKeyRef.current = null;
           }
           pushToast('error', error.message || t(`common:errors.${error.kind}`));

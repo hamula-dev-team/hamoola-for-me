@@ -248,84 +248,245 @@ internal sealed class TripExecutionService(
                 new DomainError("Execution.Access.Forbidden", ErrorKind.Forbidden));
         }
 
-        var assignment = await EnsureAssignmentInitializedAsync(awardCtx, ct);
+        var initialized = await EnsureAssignmentInitializedAsync(awardCtx, ct);
 
-        if (request.ExpectedVersion.HasValue && assignment.ConcurrencyVersion != request.ExpectedVersion.Value)
+        var normPlate = CapacityCommitment.NormalizePlate(request.VehiclePlate);
+        var normPhone = CapacityCommitment.NormalizePhone(request.DriverPhone);
+        var providerLockKey = $"exec:capacity:provider:{awardCtx.WinningProviderAccountId:N}";
+        var extraLockKeys = new List<string>(2);
+        if (request.VehicleId.HasValue) extraLockKeys.Add($"exec:capacity:vehicle:{request.VehicleId.Value:N}");
+        if (request.DriverId.HasValue) extraLockKeys.Add($"exec:capacity:driver:{request.DriverId.Value:N}");
+        extraLockKeys.Sort(StringComparer.Ordinal);
+
+        var lockOutcome = await db.ExecuteWithAdvisoryLockAsync(
+            providerLockKey,
+            async innerCt =>
+            {
+                foreach (var extraKey in extraLockKeys)
+                {
+                    await db.AcquireAdvisoryLockAsync(extraKey, innerCt);
+                }
+
+                var assignment = await db.LoadAssignments
+                    .FirstOrDefaultAsync(a => a.AssignmentId == initialized.AssignmentId, innerCt);
+                if (assignment is null)
+                {
+                    return Result<(LoadAssignment Assignment, bool IsReassignment)>.Failure(
+                        new DomainError("Execution.Assignment.NotFound", ErrorKind.NotFound));
+                }
+
+                if (request.ExpectedVersion.HasValue && assignment.ConcurrencyVersion != request.ExpectedVersion.Value)
+                {
+                    return Result<(LoadAssignment Assignment, bool IsReassignment)>.Failure(
+                        new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+                }
+
+                var nowUtc = timeProvider.GetUtcNow();
+                var previousStatus = assignment.ExecutionStatus;
+                var isReassignment = assignment.AssignedAtUtc.HasValue;
+
+                var commitment = await db.CapacityCommitments
+                    .FirstOrDefaultAsync(c => c.AssignmentId == assignment.AssignmentId, innerCt);
+
+                var effectiveStart = commitment?.WindowStartUtc ?? assignment.PickupWindowStartUtc ?? nowUtc;
+                var effectiveEnd = commitment?.WindowEndUtc ?? assignment.DeliveryDeadlineUtc;
+
+                var conflictErr = await CheckResourceOverlapAsync(
+                    assignment.AssignmentId,
+                    assignment.ProviderAccountId,
+                    request.DriverId,
+                    request.VehicleId,
+                    normPlate,
+                    normPhone,
+                    effectiveStart,
+                    effectiveEnd,
+                    innerCt);
+                if (conflictErr is not null)
+                {
+                    return Result<(LoadAssignment Assignment, bool IsReassignment)>.Failure(conflictErr);
+                }
+
+                var readiness = new ReadinessChecklistSnapshot(
+                    request.VehicleRoadworthyConfirmed,
+                    request.CargoSpecMatchedConfirmed,
+                    request.PickupContactVerified,
+                    request.RouteDocumentsReady,
+                    request.DriverFitForDutyConfirmed);
+
+                var assignRes = assignment.AssignDriverAndVehicle(
+                    request.DriverId,
+                    request.DriverName,
+                    request.DriverPhone,
+                    request.VehicleId,
+                    request.VehiclePlate,
+                    request.TruckTypeId,
+                    request.Notes,
+                    readiness,
+                    nowUtc);
+
+                if (!assignRes.IsSuccess)
+                {
+                    return Result<(LoadAssignment Assignment, bool IsReassignment)>.Failure(assignRes.Error!);
+                }
+
+                if (commitment is null)
+                {
+                    commitment = CapacityCommitment.CommitForAssignment(
+                        assignment.AssignmentId,
+                        assignment.AwardId,
+                        assignment.LoadId,
+                        assignment.ProviderAccountId,
+                        effectiveStart,
+                        effectiveEnd,
+                        nowUtc);
+                    db.CapacityCommitments.Add(commitment);
+                }
+
+                commitment.BindAssignedResources(request.DriverId, request.VehicleId, normPlate, normPhone, nowUtc);
+
+                db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
+                    assignment.AssignmentId,
+                    assignment.LoadId,
+                    isReassignment ? "DriverReassigned" : "DriverAssigned",
+                    previousStatus,
+                    assignment.ExecutionStatus,
+                    actor.ActorUserId,
+                    actor.AccountId,
+                    "WinningProvider",
+                    nowUtc,
+                    eventCode: isReassignment ? "REASSIGNED" : "ASSIGNED",
+                    eventNotes: $"{assignment.AssignedDriverName} • {assignment.AssignedVehiclePlate}" +
+                                (string.IsNullOrWhiteSpace(request.Notes) ? string.Empty : $" — {request.Notes.Trim()}")));
+
+                await db.SaveChangesAsync(innerCt);
+                return Result<(LoadAssignment Assignment, bool IsReassignment)>.Success((assignment, isReassignment));
+            },
+            shouldCommit: res => res.IsSuccess,
+            cancellationToken: ct);
+
+        if (!lockOutcome.IsSuccess)
         {
-            return Result<TripExecutionDetailDto>.Failure(
-                new DomainError("Common.Concurrency.Conflict", ErrorKind.Conflict));
+            return Result<TripExecutionDetailDto>.Failure(lockOutcome.Error!);
         }
 
-        var nowUtc = timeProvider.GetUtcNow();
-        var previousStatus = assignment.ExecutionStatus;
-        var isReassignment = assignment.AssignedAtUtc.HasValue;
-
-        var readiness = new ReadinessChecklistSnapshot(
-            request.VehicleRoadworthyConfirmed,
-            request.CargoSpecMatchedConfirmed,
-            request.PickupContactVerified,
-            request.RouteDocumentsReady,
-            request.DriverFitForDutyConfirmed);
-
-        var assignRes = assignment.AssignDriverAndVehicle(
-            request.DriverId,
-            request.DriverName,
-            request.DriverPhone,
-            request.VehicleId,
-            request.VehiclePlate,
-            request.TruckTypeId,
-            request.Notes,
-            readiness,
-            nowUtc);
-
-        if (!assignRes.IsSuccess)
-        {
-            return Result<TripExecutionDetailDto>.Failure(assignRes.Error!);
-        }
-
-        var commitment = await db.CapacityCommitments
-            .FirstOrDefaultAsync(c => c.AssignmentId == assignment.AssignmentId, ct);
-        commitment?.BindAssignedResources(request.DriverId, request.VehicleId, nowUtc);
-
-        db.LoadExecutionEvents.Add(LoadExecutionEvent.Record(
-            assignment.AssignmentId,
-            assignment.LoadId,
-            isReassignment ? "DriverReassigned" : "DriverAssigned",
-            previousStatus,
-            assignment.ExecutionStatus,
-            actor.ActorUserId,
-            actor.AccountId,
-            "WinningProvider",
-            nowUtc,
-            eventCode: isReassignment ? "REASSIGNED" : "ASSIGNED",
-            eventNotes: $"{assignment.AssignedDriverName} • {assignment.AssignedVehiclePlate}" +
-                        (string.IsNullOrWhiteSpace(request.Notes) ? string.Empty : $" — {request.Notes.Trim()}")));
-
-        await db.SaveChangesAsync(ct);
+        var (savedAssignment, savedIsReassignment) = lockOutcome.Value!;
 
         if (notifications is not null)
         {
-            var (ownerPortal, ownerRoute) = ResolveOwnerNotificationTarget(awardCtx?.LoadSource, assignment.LoadId);
+            var (ownerPortal, ownerRoute) = ResolveOwnerNotificationTarget(awardCtx?.LoadSource, savedAssignment.LoadId);
             await notifications.PublishAsync(new NotificationPublishRequest(
                 PortalScope: ownerPortal,
-                RecipientAccountId: assignment.OwnerAccountId,
+                RecipientAccountId: savedAssignment.OwnerAccountId,
                 RecipientStaffId: null,
                 TargetStaffRole: null,
                 Category: NotificationCategories.Execution,
                 Severity: NotificationSeverities.Info,
                 EventCode: "Execution.DriverAssigned",
-                TitleAr: isReassignment ? "تم تحديث بيانات السائق والمركبة" : "تم تعيين سائق ومركبة لحمولتك",
-                TitleEn: isReassignment ? "Driver & Vehicle Updated" : "Driver & Vehicle Assigned",
-                BodyAr: $"السائق: {assignment.AssignedDriverName} • اللوحة: {assignment.AssignedVehiclePlate}. يمكنك متابعة مراحل التنفيذ الآن.",
-                BodyEn: $"Driver: {assignment.AssignedDriverName} • Plate: {assignment.AssignedVehiclePlate}. Track execution live now.",
+                TitleAr: savedIsReassignment ? "تم تحديث بيانات السائق والمركبة" : "تم تعيين سائق ومركبة لحمولتك",
+                TitleEn: savedIsReassignment ? "Driver & Vehicle Updated" : "Driver & Vehicle Assigned",
+                BodyAr: $"السائق: {savedAssignment.AssignedDriverName} • اللوحة: {savedAssignment.AssignedVehiclePlate}. يمكنك متابعة مراحل التنفيذ الآن.",
+                BodyEn: $"Driver: {savedAssignment.AssignedDriverName} • Plate: {savedAssignment.AssignedVehiclePlate}. Track execution live now.",
                 ActionRoute: ownerRoute,
                 EntityType: "Trip",
-                EntityId: assignment.AssignmentId,
-                DedupeKey: $"exec-driver-assigned:{assignment.AssignmentId:N}:{(isReassignment ? nowUtc.ToUnixTimeSeconds() : 0)}"), ct);
+                EntityId: savedAssignment.AssignmentId,
+                DedupeKey: $"exec-driver-assigned:{savedAssignment.AssignmentId:N}:{(savedIsReassignment ? timeProvider.GetUtcNow().ToUnixTimeSeconds() : 0)}"), ct);
         }
 
         return Result<TripExecutionDetailDto>.Success(
-            await BuildDetailDtoAsync(assignment, awardCtx, revealOwnerOtp: false, ct));
+            await BuildDetailDtoAsync(savedAssignment, awardCtx, revealOwnerOtp: false, ct));
+    }
+
+    private async Task<DomainError?> CheckResourceOverlapAsync(
+        Guid currentAssignmentId,
+        Guid providerAccountId,
+        Guid? driverId,
+        Guid? vehicleId,
+        string? normPlate,
+        string? normPhone,
+        DateTimeOffset windowStartUtc,
+        DateTimeOffset? windowEndUtc,
+        CancellationToken ct)
+    {
+        if (!driverId.HasValue && !vehicleId.HasValue && string.IsNullOrEmpty(normPlate) && string.IsNullOrEmpty(normPhone))
+        {
+            return null;
+        }
+
+        var candidates = await db.CapacityCommitments
+            .AsNoTracking()
+            .Where(c => c.CommitmentStatus == "Committed"
+                        && c.AssignmentId != currentAssignmentId
+                        && (
+                            (vehicleId.HasValue && c.AssignedVehicleId == vehicleId.Value)
+                            || (driverId.HasValue && c.AssignedDriverId == driverId.Value)
+                            || (!string.IsNullOrEmpty(normPlate)
+                                && c.ProviderAccountId == providerAccountId
+                                && c.AssignedVehiclePlateNormalized == normPlate)
+                            || (!string.IsNullOrEmpty(normPhone)
+                                && c.ProviderAccountId == providerAccountId
+                                && c.AssignedDriverPhoneNormalized == normPhone)
+                        ))
+            .Join(
+                db.LoadAssignments.AsNoTracking(),
+                c => c.AssignmentId,
+                a => a.AssignmentId,
+                (c, a) => new
+                {
+                    c.ProviderAccountId,
+                    c.AssignedVehicleId,
+                    c.AssignedDriverId,
+                    c.AssignedVehiclePlateNormalized,
+                    c.AssignedDriverPhoneNormalized,
+                    c.WindowStartUtc,
+                    c.WindowEndUtc,
+                    a.PublicLoadNumber,
+                })
+            .ToListAsync(ct);
+
+        var vehicleConflict = false;
+        var driverConflict = false;
+        string? conflictRef = null;
+
+        foreach (var row in candidates)
+        {
+            if (!CapacityCommitment.WindowsOverlap(windowStartUtc, windowEndUtc, row.WindowStartUtc, row.WindowEndUtc))
+            {
+                continue;
+            }
+
+            var hitsVehicle = (vehicleId.HasValue && row.AssignedVehicleId == vehicleId.Value)
+                || (!string.IsNullOrEmpty(normPlate)
+                    && row.ProviderAccountId == providerAccountId
+                    && row.AssignedVehiclePlateNormalized == normPlate);
+            var hitsDriver = (driverId.HasValue && row.AssignedDriverId == driverId.Value)
+                || (!string.IsNullOrEmpty(normPhone)
+                    && row.ProviderAccountId == providerAccountId
+                    && row.AssignedDriverPhoneNormalized == normPhone);
+
+            if (!hitsVehicle && !hitsDriver)
+            {
+                continue;
+            }
+
+            vehicleConflict |= hitsVehicle;
+            driverConflict |= hitsDriver;
+            // Never expose another provider's load number if a shared resource ID ever overlaps across accounts.
+            conflictRef ??= row.ProviderAccountId == providerAccountId ? row.PublicLoadNumber : "—";
+        }
+
+        if (!vehicleConflict && !driverConflict)
+        {
+            return null;
+        }
+
+        var errorCode = (vehicleConflict, driverConflict) switch
+        {
+            (true, true) => "Execution.Capacity.VehicleAndDriverConflict",
+            (true, false) => "Execution.Capacity.VehicleConflict",
+            _ => "Execution.Capacity.DriverConflict",
+        };
+
+        return new DomainError(errorCode, ErrorKind.Conflict, null, [conflictRef ?? "—"]);
     }
 
     public async Task<Result<TripExecutionDetailDto>> AdvanceMilestoneAsync(

@@ -23,6 +23,9 @@ internal interface IExecutionDbContext
         Func<T, bool> shouldCommit,
         CancellationToken cancellationToken = default);
 
+    Task AcquireAdvisoryLockAsync(string lockKey, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     void ClearTrackedChanges();
 }

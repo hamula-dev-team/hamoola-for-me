@@ -201,6 +201,9 @@
   <data name="Marketplace.Awards.ProviderTemporarilyUnavailable" xml:space="preserve">
     <value>This transport provider is temporarily unavailable to complete the award; please choose another bid or try again later.</value>
   </data>
+  <data name="Marketplace.Awards.ProviderCapacityConflict" xml:space="preserve">
+    <value>You already have an overlapping committed trip during this pickup window. Complete the existing trip or choose a load with a different schedule.</value>
+  </data>
   <data name="Marketplace.Search.InvalidLocationVisibility" xml:space="preserve">
     <value>Invalid location visibility filter. Allowed values: All, PublicOnly, or PrivateOnly.</value>
   </data>

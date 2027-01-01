@@ -26,6 +26,18 @@ internal sealed class ExecutionDbContext(
 
     public void ClearTrackedChanges() => ChangeTracker.Clear();
 
+    public async Task AcquireAdvisoryLockAsync(string lockKey, CancellationToken cancellationToken = default)
+    {
+        if (!Database.IsRelational())
+        {
+            return;
+        }
+
+        await Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0));",
+            cancellationToken);
+    }
+
     public async Task<T> ExecuteWithAdvisoryLockAsync<T>(
         string lockKey,
         Func<CancellationToken, Task<T>> action,

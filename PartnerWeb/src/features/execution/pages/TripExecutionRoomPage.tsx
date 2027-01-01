@@ -70,6 +70,7 @@ export function TripExecutionRoomPage() {
   const [driverPhone, setDriverPhone] = useState('');
   const [vehiclePlate, setVehiclePlate] = useState('');
   const [assignNotes, setAssignNotes] = useState('');
+  const [assignError, setAssignError] = useState<string | null>(null);
   const [checks, setChecks] = useState({
     roadworthy: false,
     cargoMatch: false,
@@ -143,6 +144,7 @@ export function TripExecutionRoomPage() {
     e.preventDefault();
     if (!loadId || !detail) return;
     setBusy(true);
+    setAssignError(null);
     try {
       const updated = await assignDriverAndVehicle(
         loadId,
@@ -163,7 +165,11 @@ export function TripExecutionRoomPage() {
       hydrateFromDetail(updated);
       showToast(t('execution:assignment.assignedSuccess'), 'success');
     } catch (err) {
-      showToast(err instanceof PartnerApiError ? err.message : t('common:errors.apiUnavailable'), 'error');
+      if (err instanceof PartnerApiError && err.code?.startsWith('Execution.Capacity.')) {
+        setAssignError(err.message);
+      } else {
+        showToast(err instanceof PartnerApiError ? err.message : t('common:errors.apiUnavailable'), 'error');
+      }
     } finally {
       setBusy(false);
     }
@@ -601,6 +607,15 @@ export function TripExecutionRoomPage() {
                   </span>
                 </div>
 
+                {assignError && (
+                  <div
+                    role="alert"
+                    className="rounded-[12px] border border-danger-border bg-danger-soft px-3.5 py-2.5 text-[13px] font-bold text-danger"
+                  >
+                    {assignError}
+                  </div>
+                )}
+
                 <div className="grid gap-3 md:grid-cols-3">
                   <div className="space-y-1">
                     <label htmlFor="assign-driver-name" className="block text-[12.5px] font-bold text-ink-secondary">
@@ -627,7 +642,10 @@ export function TripExecutionRoomPage() {
                       dir="ltr"
                       type="tel"
                       value={driverPhone}
-                      onChange={(e) => setDriverPhone(e.target.value)}
+                      onChange={(e) => {
+                        setDriverPhone(e.target.value);
+                        if (assignError) setAssignError(null);
+                      }}
                       placeholder="+96777xxxxxxx"
                       className="min-h-[42px] w-full rounded-[12px] border border-line bg-canvas px-3 text-[13.5px] tabular-nums text-ink outline-none focus:border-primary"
                     />
@@ -642,7 +660,10 @@ export function TripExecutionRoomPage() {
                       required
                       dir="ltr"
                       value={vehiclePlate}
-                      onChange={(e) => setVehiclePlate(e.target.value)}
+                      onChange={(e) => {
+                        setVehiclePlate(e.target.value);
+                        if (assignError) setAssignError(null);
+                      }}
                       placeholder="14-40218"
                       className="min-h-[42px] w-full rounded-[12px] border border-line bg-canvas px-3 text-[13.5px] tabular-nums text-ink outline-none focus:border-primary"
                     />
@@ -682,8 +703,8 @@ export function TripExecutionRoomPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div className="flex-1 space-y-1">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <label htmlFor="assign-notes" className="block text-[12px] font-bold text-ink-secondary">
                       {t('execution:assignment.notes')}
                     </label>
@@ -699,7 +720,7 @@ export function TripExecutionRoomPage() {
                   <button
                     type="submit"
                     disabled={busy || !assignReady}
-                    className="partner-btn-press inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-5 text-[13.5px] font-extrabold text-on-accent hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    className="partner-btn-press inline-flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary px-5 text-[13.5px] font-extrabold text-on-accent hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                   >
                     <AppIcon name="check" size="xs" />
                     <span>

@@ -41,6 +41,7 @@ public static class BuildingBlocksExtensions
         services.TryAddSingleton<IVerificationQueueRealtimeNotifier, NullVerificationQueueRealtimeNotifier>();
         services.TryAddScoped<INotificationPublisher, NullNotificationPublisher>();
         services.TryAddScoped<ICarrierReliabilityReader, NullCarrierReliabilityReader>();
+        services.TryAddScoped<ICapacityCommitmentGuard, NullCapacityCommitmentGuard>();
         services.TryAddScoped<IVerificationOperationalEligibilityReader, PermissiveVerificationOperationalEligibilityReader>();
         services.TryAddScoped<IVerificationUserNotifier, NullVerificationUserNotifier>();
 

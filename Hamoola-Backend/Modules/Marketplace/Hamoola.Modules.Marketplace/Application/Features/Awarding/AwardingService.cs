@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Execution;
 using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Geography;
 using Hamoola.BuildingBlocks.Governance;
@@ -35,7 +36,8 @@ internal sealed class AwardingService(
     ILogger<AwardingService>? logger = null,
     ICatalogDisplayReader? catalogDisplay = null,
     IAccountDisplayReader? accountDisplay = null,
-    INotificationPublisher? notifications = null)
+    INotificationPublisher? notifications = null,
+    ICapacityCommitmentGuard? capacityGuard = null)
 {
     public async Task<Result<LoadAwardDto>> AcceptBidAsync(
         Guid publishingCycleId,
@@ -108,6 +110,29 @@ internal sealed class AwardingService(
         if (depositErr is not null)
         {
             return Result<LoadAwardDto>.Failure(depositErr);
+        }
+
+        var acceptSnapMeta = await db.LoadPublishingSnapshots
+            .AsNoTracking()
+            .Where(s => s.PublishingCycleId == publishingCycleId)
+            .Select(s => new { s.PublicLoadNumber, s.PickupWindowStartUtc, s.DeliveryDeadlineUtc })
+            .FirstOrDefaultAsync(ct);
+
+        if (capacityGuard is not null)
+        {
+            var capPreCheck = await capacityGuard.CheckAvailabilityForAwardAsync(
+                bid.BidderAccountId,
+                bid.BidderType,
+                bid.ProposedVehicleId,
+                acceptSnapMeta?.PickupWindowStartUtc ?? nowUtc,
+                acceptSnapMeta?.DeliveryDeadlineUtc,
+                isShipperFacingAction: true,
+                excludeAwardId: null,
+                ct: ct);
+            if (!capPreCheck.IsSuccess)
+            {
+                return Result<LoadAwardDto>.Failure(capPreCheck.Error!);
+            }
         }
 
         var cycleAwardRes = cycle.MarkAwarded(request.ExpectedCycleVersion, nowUtc);
@@ -221,6 +246,34 @@ internal sealed class AwardingService(
             nowUtc,
             idempotencyKey: $"award-sync:{awardRes.Value!.AwardId:N}");
 
+        if (capacityGuard is not null)
+        {
+            var commitCapRes = await capacityGuard.CommitForFundedAwardAsync(
+                new CapacityCommitOnAwardRequest(
+                    AwardId: awardRes.Value!.AwardId,
+                    LoadId: cycle.LoadId,
+                    EscrowOperationId: escrowRes.Value!.EscrowOperationId,
+                    OwnerAccountId: cycle.OwnerAccountId,
+                    ProviderAccountId: bid.BidderAccountId,
+                    ProviderType: bid.BidderType,
+                    PublicLoadNumber: acceptSnapMeta?.PublicLoadNumber ?? cycle.LoadId.ToString("N")[..12],
+                    VehicleId: bid.ProposedVehicleId,
+                    PickupWindowStartUtc: acceptSnapMeta?.PickupWindowStartUtc,
+                    DeliveryDeadlineUtc: acceptSnapMeta?.DeliveryDeadlineUtc,
+                    AwardedAtUtc: nowUtc,
+                    IsShipperFacingAction: true),
+                ct);
+            if (!commitCapRes.IsSuccess)
+            {
+                await escrowGateway.TriggerEscrowCompensationAsync(new TriggerEscrowCompensationCommand(
+                    escrowRes.Value!.EscrowOperationId,
+                    actorUserId,
+                    commitCapRes.Error!.Code,
+                    "Capacity conflict detected under lock after escrow hold; triggering automatic compensation."), ct);
+                return Result<LoadAwardDto>.Failure(commitCapRes.Error!);
+            }
+        }
+
         db.LoadAwards.Add(awardRes.Value!);
         db.OutboxMessages.Add(acceptOutbox);
 
@@ -230,6 +283,16 @@ internal sealed class AwardingService(
         }
         catch (Exception)
         {
+            if (capacityGuard is not null)
+            {
+                await capacityGuard.ReleaseForAwardAsync(
+                    awardRes.Value!.AwardId,
+                    "ReleasedByAdmin",
+                    "Award persistence conflict rollback.",
+                    timeProvider.GetUtcNow(),
+                    ct);
+            }
+
             await escrowGateway.TriggerEscrowCompensationAsync(new TriggerEscrowCompensationCommand(
                 escrowRes.Value!.EscrowOperationId,
                 actorUserId,
@@ -556,6 +619,23 @@ internal sealed class AwardingService(
             return Result<LoadAwardDto>.Failure(new DomainError("Marketplace.Awards.AlreadyAwarded", ErrorKind.Conflict));
         }
 
+        if (capacityGuard is not null)
+        {
+            var capPreCheck = await capacityGuard.CheckAvailabilityForAwardAsync(
+                actorAccountId,
+                providerType,
+                vehicleId,
+                snapshot.PickupWindowStartUtc,
+                snapshot.DeliveryDeadlineUtc,
+                isShipperFacingAction: false,
+                excludeAwardId: null,
+                ct: ct);
+            if (!capPreCheck.IsSuccess)
+            {
+                return Result<LoadAwardDto>.Failure(capPreCheck.Error!);
+            }
+        }
+
         var cycleAwardRes = cycle.MarkAwarded(request.ExpectedCycleVersion, nowUtc);
         if (!cycleAwardRes.IsSuccess)
         {
@@ -654,6 +734,34 @@ internal sealed class AwardingService(
             nowUtc,
             idempotencyKey: $"award-sync:{awardRes.Value!.AwardId:N}");
 
+        if (capacityGuard is not null)
+        {
+            var commitCapRes = await capacityGuard.CommitForFundedAwardAsync(
+                new CapacityCommitOnAwardRequest(
+                    AwardId: awardRes.Value!.AwardId,
+                    LoadId: cycle.LoadId,
+                    EscrowOperationId: escrowRes.Value!.EscrowOperationId,
+                    OwnerAccountId: cycle.OwnerAccountId,
+                    ProviderAccountId: actorAccountId,
+                    ProviderType: providerType,
+                    PublicLoadNumber: snapshot.PublicLoadNumber,
+                    VehicleId: vehicleId,
+                    PickupWindowStartUtc: snapshot.PickupWindowStartUtc,
+                    DeliveryDeadlineUtc: snapshot.DeliveryDeadlineUtc,
+                    AwardedAtUtc: nowUtc,
+                    IsShipperFacingAction: false),
+                ct);
+            if (!commitCapRes.IsSuccess)
+            {
+                await escrowGateway.TriggerEscrowCompensationAsync(new TriggerEscrowCompensationCommand(
+                    escrowRes.Value!.EscrowOperationId,
+                    actorUserId,
+                    commitCapRes.Error!.Code,
+                    "InstantBook capacity conflict detected under lock after escrow hold."), ct);
+                return Result<LoadAwardDto>.Failure(commitCapRes.Error!);
+            }
+        }
+
         db.LoadAwards.Add(awardRes.Value!);
         db.OutboxMessages.Add(instantOutbox);
 
@@ -663,6 +771,16 @@ internal sealed class AwardingService(
         }
         catch (Exception)
         {
+            if (capacityGuard is not null)
+            {
+                await capacityGuard.ReleaseForAwardAsync(
+                    awardRes.Value!.AwardId,
+                    "ReleasedByAdmin",
+                    "InstantBook persistence conflict rollback.",
+                    timeProvider.GetUtcNow(),
+                    ct);
+            }
+
             await escrowGateway.TriggerEscrowCompensationAsync(new TriggerEscrowCompensationCommand(
                 escrowRes.Value!.EscrowOperationId,
                 actorUserId,

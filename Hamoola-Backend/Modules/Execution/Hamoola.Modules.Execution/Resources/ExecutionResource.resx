@@ -33,6 +33,15 @@
   <data name="Execution.Assignment.CannotReassignAfterPickup" xml:space="preserve">
     <value>Driver or vehicle cannot be reassigned once cargo loading or transit has started.</value>
   </data>
+  <data name="Execution.Capacity.VehicleConflict" xml:space="preserve">
+    <value>This vehicle is already committed to an overlapping trip ({0}). Choose another vehicle or adjust the schedule.</value>
+  </data>
+  <data name="Execution.Capacity.DriverConflict" xml:space="preserve">
+    <value>This driver is already committed to an overlapping trip ({0}). Choose another driver or adjust the schedule.</value>
+  </data>
+  <data name="Execution.Capacity.VehicleAndDriverConflict" xml:space="preserve">
+    <value>Both the selected vehicle and driver are committed to an overlapping trip ({0}). Choose available resources.</value>
+  </data>
   <data name="Execution.Milestone.InvalidTransition" xml:space="preserve">
     <value>This trip status transition is not valid from the current execution stage.</value>
   </data>

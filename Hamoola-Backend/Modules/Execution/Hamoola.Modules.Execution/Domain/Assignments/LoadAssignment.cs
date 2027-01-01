@@ -248,6 +248,19 @@ public sealed class LoadAssignment
         ConcurrencyVersion++;
         UpdatedAtUtc = nowUtc;
     }
+
+    public void CancelByReversalOrAdmin(string targetStatus, DateTimeOffset nowUtc)
+    {
+        if (ExecutionStatus is "Completed" or "CancelledByReversal" or "TerminatedByAdmin")
+        {
+            return;
+        }
+
+        ExecutionStatus = targetStatus == "CancelledByReversal" ? "CancelledByReversal" : "TerminatedByAdmin";
+        HasActiveException = false;
+        ConcurrencyVersion++;
+        UpdatedAtUtc = nowUtc;
+    }
 }
 
 public sealed record ReadinessChecklistSnapshot(

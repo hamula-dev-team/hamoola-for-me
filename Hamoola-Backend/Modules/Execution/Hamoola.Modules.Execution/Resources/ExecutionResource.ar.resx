@@ -33,6 +33,15 @@
   <data name="Execution.Assignment.CannotReassignAfterPickup" xml:space="preserve">
     <value>لا يمكن إعادة تعيين السائق أو الشاحنة بعد بدء التحميل أو انطلاق الرحلة.</value>
   </data>
+  <data name="Execution.Capacity.VehicleConflict" xml:space="preserve">
+    <value>هذه الشاحنة مرتبطة برحلة أخرى متداخلة زمنياً ({0}). اختر شاحنة أخرى أو عدّل موعد الاستلام.</value>
+  </data>
+  <data name="Execution.Capacity.DriverConflict" xml:space="preserve">
+    <value>هذا السائق مرتبط برحلة أخرى متداخلة زمنياً ({0}). اختر سائقاً آخر أو عدّل موعد الاستلام.</value>
+  </data>
+  <data name="Execution.Capacity.VehicleAndDriverConflict" xml:space="preserve">
+    <value>الشاحنة والسائق المحددان مرتبطان برحلة أخرى متداخلة زمنياً ({0}). اختر سائقاً وشاحنة غير متعارضين.</value>
+  </data>
   <data name="Execution.Milestone.InvalidTransition" xml:space="preserve">
     <value>لا يمكن الانتقال إلى هذه المحطة من حالة الرحلة الحالية.</value>
   </data>

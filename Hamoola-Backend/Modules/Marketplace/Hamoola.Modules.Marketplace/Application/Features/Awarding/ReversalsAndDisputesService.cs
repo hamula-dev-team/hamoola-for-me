@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Hamoola.BuildingBlocks.Contracts;
+using Hamoola.BuildingBlocks.Execution;
 using Hamoola.BuildingBlocks.Finance;
 using Hamoola.BuildingBlocks.Identity;
 using Hamoola.BuildingBlocks.Notifications;
@@ -24,7 +25,8 @@ internal sealed class ReversalsAndDisputesService(
     ITransportLoadOperationsGateway transportGateway,
     TimeProvider timeProvider,
     IAccountDisplayReader? accountDisplay = null,
-    INotificationPublisher? notifications = null)
+    INotificationPublisher? notifications = null,
+    ICapacityCommitmentGuard? capacityGuard = null)
 {
     private const int DefaultReversalResponseWindowMinutes = 120;
 
@@ -305,6 +307,16 @@ internal sealed class ReversalsAndDisputesService(
 
         if (request.ApproveCancellation)
         {
+            if (capacityGuard is not null)
+            {
+                await capacityGuard.ReleaseForAwardAsync(
+                    award.AwardId,
+                    "ReleasedOnReversal",
+                    request.DecisionNotes,
+                    nowUtc,
+                    ct);
+            }
+
             var targetStatus = request.PostReversalLoadOutcome == "EligibleForRepublish" ? "Draft" : "Cancelled";
             var syncRes = await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
                 LoadId: award.LoadId,

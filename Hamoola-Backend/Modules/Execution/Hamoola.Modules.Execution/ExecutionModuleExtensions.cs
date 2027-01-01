@@ -44,6 +44,7 @@ public static class ExecutionModuleExtensions
         services.AddScoped<PostClosureClaimsService>();
         services.AddScoped<TripRatingsService>();
         services.AddScoped<ICarrierReliabilityReader, CarrierReliabilityReader>();
+        services.AddScoped<ICapacityCommitmentGuard, CapacityCommitmentGuard>();
 
         if (configuration.GetValue("Execution:BackgroundWorker:Enabled", true))
         {

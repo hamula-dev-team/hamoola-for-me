@@ -199,7 +199,10 @@
     <value>تعذر التحقق من حالة الضمان المالي حالياً؛ يُرجى المحاولة مرة أخرى بعد قليل.</value>
   </data>
   <data name="Marketplace.Awards.ProviderTemporarilyUnavailable" xml:space="preserve">
-    <value>مقدم خدمة النقل غير متاح حالياً لإتمام الترسية؛ يُرجى اختيار عرض آخر أو المحاولة لاحقاً.</value>
+    <value>مقدم خدمة النقل غير متاح حالياً لإتمام إسناد الحمولة؛ يُرجى اختيار عرض آخر أو المحاولة لاحقاً.</value>
+  </data>
+  <data name="Marketplace.Awards.ProviderCapacityConflict" xml:space="preserve">
+    <value>لديك رحلة أخرى متداخلة زمنياً في هذه الفترة؛ أكمل الرحلة القائمة أو اختر حمولة بموعد مختلف.</value>
   </data>
   <data name="Marketplace.Search.InvalidLocationVisibility" xml:space="preserve">
     <value>قيمة تصفية خصوصية الموقع غير صالحة. القيم المسموحة: All أو PublicOnly أو PrivateOnly.</value>
