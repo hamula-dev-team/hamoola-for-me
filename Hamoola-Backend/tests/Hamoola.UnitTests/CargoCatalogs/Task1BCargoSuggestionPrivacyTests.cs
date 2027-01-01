@@ -257,4 +257,152 @@ public sealed class Task1BCargoSuggestionPrivacyTests
         Assert.Equal(suggestionId, authCheck.Value!.SuggestionId);
         Assert.Equal("خارج نطاق الشحن الثقيل", authCheck.Value.AdminResolutionNote);
     }
+
+    [Fact]
+    public async Task SafetyReview_ReferToSafety_NeedsInfo_Reopen_And_Reject_IsolatesNotesAcrossAllActors()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = CreateDb();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var actor = new MutableActor();
+        var notifications = new SpyNotificationPublisher();
+        var eligibility = new CargoCatalogEligibilityService(actor, new FakePortalReader());
+        var accessGuard = new GeographyAccessGuard(actor);
+        var mutationSupport = new CatalogMutationSupport(db, actor);
+        var itemTypesService = new CargoItemTypesService(db, accessGuard, mutationSupport, TimeProvider.System);
+        var svc = new CargoItemSuggestionsService(
+            db, actor, eligibility, itemTypesService, accessGuard, mutationSupport, TimeProvider.System, notifications);
+        var safetySvc = new SafetyReviewService(db, actor, accessGuard, mutationSupport, svc, TimeProvider.System);
+
+        var foodId = Guid.Parse("50000000-0000-0000-0000-000000000001");
+        var uniqueName = $"مادة خطرة اختبار {Guid.NewGuid():N}"[..26];
+        var ownerAccountId = Guid.NewGuid();
+        var followerAccountId = Guid.NewGuid();
+        var unrelatedAccountId = Guid.NewGuid();
+        var staffUserId = Guid.NewGuid();
+
+        actor.AccountId = ownerAccountId;
+        var created = await svc.SubmitAsync(new SubmitCargoItemSuggestionRequest(foodId, uniqueName, "وصف خاص بالمالك"), ct);
+        var suggestionId = created.Value!.SuggestionId!.Value;
+
+        actor.AccountId = followerAccountId;
+        await svc.SubmitAsync(new SubmitCargoItemSuggestionRequest(foodId, uniqueName, "وصف سري للمتابع"), ct);
+
+        // 1. Admin refers to Safety with internal referral note
+        actor.ActorRole = HamoolaActorRoles.Admin;
+        actor.ActorUserId = staffUserId;
+        actor.AccountId = null;
+        var adminRow = Assert.Single((await svc.ListForAdminAsync(null, foodId, ct)).Value!, r => r.SuggestionId == suggestionId);
+        notifications.Sent.Clear();
+        var referred = await svc.ReviewAsync(
+            suggestionId,
+            new ReviewCargoItemSuggestionRequest("ReferToSafety", null, null, null, adminRow.RowVersion, null, "مذكرة إحالة داخلية للسلامة"),
+            ct);
+        Assert.True(referred.IsSuccess);
+        var reviewId = referred.Value!.SafetyReviewId!.Value;
+
+        // 2. Safety resolves as NeedsInfo -> owner-only ClarificationRequestNote + owner-only notification
+        var safetyDetail1 = await safetySvc.GetDetailAsync(reviewId, ct);
+        Assert.Null(safetyDetail1.Value!.Item.DecisionNote);
+        Assert.Equal("مذكرة إحالة داخلية للسلامة", safetyDetail1.Value.Item.InternalNote);
+
+        notifications.Sent.Clear();
+        var needsInfo = await safetySvc.ResolveAsync(
+            reviewId,
+            new ResolveSafetyReviewRequest(
+                "NeedsInfo",
+                "يرجى إرفاق شهادة المطابقة الفنية",
+                "UN1234",
+                "3",
+                "II",
+                null,
+                safetyDetail1.Value.Item.RowVersion,
+                "تقييم أولي داخلي للسلامة"),
+            ct);
+        Assert.True(needsInfo.IsSuccess);
+        Assert.Equal("يرجى إرفاق شهادة المطابقة الفنية", needsInfo.Value!.Item.DecisionNote);
+        Assert.Equal("تقييم أولي داخلي للسلامة", needsInfo.Value.Item.InternalNote);
+
+        Assert.Single(notifications.Sent, n => n.RecipientAccountId == ownerAccountId && n.EventCode == "CargoSuggestion.NeedsClarification");
+        Assert.DoesNotContain(notifications.Sent, n => n.RecipientAccountId == followerAccountId);
+        Assert.DoesNotContain(notifications.Sent, n => n.BodyAr.Contains("تقييم أولي داخلي", StringComparison.Ordinal));
+
+        // Owner sees clarification note; follower sees NONE; unrelated authenticated user sees NONE in ListMine
+        actor.ActorRole = HamoolaActorRoles.ShipperOwner;
+        actor.AccountId = ownerAccountId;
+        var ownerNeedsInfo = Assert.Single((await svc.ListMineAsync(ct)).Value!, r => r.SuggestionId == suggestionId);
+        Assert.Equal("يرجى إرفاق شهادة المطابقة الفنية", ownerNeedsInfo.ClarificationRequestNote);
+
+        actor.AccountId = followerAccountId;
+        var followerNeedsInfo = Assert.Single((await svc.ListMineAsync(ct)).Value!, r => r.SuggestionId == suggestionId);
+        Assert.Null(followerNeedsInfo.ClarificationRequestNote);
+        Assert.Null(followerNeedsInfo.AdminResolutionNote);
+        Assert.Null(followerNeedsInfo.ShortDescription);
+
+        actor.AccountId = unrelatedAccountId;
+        Assert.DoesNotContain((await svc.ListMineAsync(ct)).Value!, r => r.SuggestionId == suggestionId);
+
+        // 3. Owner replies -> returns to Pending -> Admin re-refers to Safety (Reopen ticket)
+        actor.AccountId = ownerAccountId;
+        var replied = await svc.ClarifyAsync(suggestionId, new ClarifyCargoItemSuggestionRequest("تم تجهيز شهادة المطابقة"), ct);
+        Assert.True(replied.IsSuccess);
+
+        actor.ActorRole = HamoolaActorRoles.Admin;
+        actor.ActorUserId = staffUserId;
+        actor.AccountId = null;
+        var rowBeforeReopen = Assert.Single((await svc.ListForAdminAsync(null, foodId, ct)).Value!, r => r.SuggestionId == suggestionId);
+        var reopened = await svc.ReviewAsync(
+            suggestionId,
+            new ReviewCargoItemSuggestionRequest("ReferToSafety", null, null, null, rowBeforeReopen.RowVersion, null, "إعادة فتح بعد رد الشاحن"),
+            ct);
+        Assert.True(reopened.IsSuccess);
+        Assert.Equal(reviewId, reopened.Value!.SafetyReviewId);
+
+        // 4. Safety rejects ticket with public safety reason + internal audit note
+        var safetyDetail2 = await safetySvc.GetDetailAsync(reviewId, ct);
+        Assert.Equal(SafetyReviewItem.StatusOpen, safetyDetail2.Value!.Item.Status);
+        Assert.Equal("إعادة فتح بعد رد الشاحن", safetyDetail2.Value.Item.InternalNote);
+
+        notifications.Sent.Clear();
+        var rejected = await safetySvc.ResolveAsync(
+            reviewId,
+            new ResolveSafetyReviewRequest(
+                "Reject",
+                "مادة مقيدة تتطلب ترخيص نقل خاص",
+                "UN1234",
+                "3",
+                "II",
+                null,
+                safetyDetail2.Value.Item.RowVersion,
+                "سجل داخلي سري لرفض السلامة"),
+            ct);
+        Assert.True(rejected.IsSuccess);
+        Assert.Contains(notifications.Sent, n => n.RecipientAccountId == ownerAccountId && n.EventCode == "CargoSuggestion.Rejected");
+        Assert.Contains(notifications.Sent, n => n.RecipientAccountId == followerAccountId && n.EventCode == "CargoSuggestion.Rejected");
+        Assert.DoesNotContain(notifications.Sent, n => n.BodyAr.Contains("سجل داخلي سري", StringComparison.Ordinal));
+        Assert.DoesNotContain(notifications.Sent, n => n.BodyAr.Contains("وصف خاص بالمالك", StringComparison.Ordinal));
+
+        // Verify follower & unrelated user & anonymous caller isolation on Rejected ticket
+        actor.ActorRole = HamoolaActorRoles.ShipperOwner;
+        actor.AccountId = followerAccountId;
+        var followerRejected = Assert.Single((await svc.ListMineAsync(ct)).Value!, r => r.SuggestionId == suggestionId);
+        Assert.Equal("مادة مقيدة تتطلب ترخيص نقل خاص", followerRejected.AdminResolutionNote);
+        Assert.Null(followerRejected.ClarificationRequestNote);
+        Assert.Null(followerRejected.ShortDescription);
+        Assert.Null(followerRejected.LastClarificationReply);
+
+        actor.AccountId = unrelatedAccountId;
+        var unrelatedCheck = await svc.CheckDuplicateAsync(foodId, uniqueName, ct);
+        Assert.True(unrelatedCheck.Value!.DuplicateFound);
+        Assert.Equal("مادة مقيدة تتطلب ترخيص نقل خاص", unrelatedCheck.Value.AdminResolutionNote);
+        Assert.DoesNotContain("سجل داخلي سري", unrelatedCheck.Value.AdminResolutionNote ?? string.Empty, StringComparison.Ordinal);
+
+        actor.IsAuthenticated = false;
+        actor.ActorUserId = null;
+        actor.AccountId = null;
+        var anonRejected = await svc.CheckDuplicateAsync(foodId, uniqueName, ct);
+        Assert.Null(anonRejected.Value!.SuggestionId);
+        Assert.Null(anonRejected.Value.AdminResolutionNote);
+    }
 }
