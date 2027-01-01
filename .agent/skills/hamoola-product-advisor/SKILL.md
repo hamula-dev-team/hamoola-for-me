@@ -31,6 +31,7 @@ For medium/large features or consequential changes, inspect **only the dimension
 * Triggering actor, what the user sees on screen, required vs optional inputs, and review/approval flow.
 * Data states, transitions, notifications, errors, cancellation, edits, duplicates, and lifecycle closure.
 * Intermittent connectivity or offline behavior, privacy boundaries, permissions, and impact on existing data and adjacent features.
+* **Automatic User-Experience Lens (even on Backend/DB changes touching users):** Evaluate discoverability, self-explanatory functional Arabic copy (zero internal/technical jargon such as «لقطة قواعد ثابتة» or enum codes), logical step order, flexible options per actor type, progressive disclosure / smart defaults, error correction without losing inputs, reload/offline/cross-actor state updates, visual calm, and simpler alternatives. Code success alone never proves good UX.
 * **Illustrative cross-feature lens (not a mandatory checklist):** When reviewing something like multi-truck loads, consider quantities/items/weights, truck specs/handling, simultaneous vs sequential schedules, marketplace visibility/search, bidding/assignment, driver/fleet conflict prevention, freight/commission/financial holds, photos/documents, cancellation/disputes/settlements, and Admin reporting — opening only the axes actually impacted.
 
 ## 3. AdminWeb Governance & Vertical Engineering Integrity
@@ -62,6 +63,7 @@ For medium/large features or consequential changes, inspect **only the dimension
 
 * Communicate in clear Modern Standard Arabic (`العربية الفصحى`), explaining necessary technical terms briefly when helpful, and using clear functional Arabic labels instead of vague or code-centric terms.
 * When UI or workflow changes are proposed, illustrate how the user and Admin experience the screen using a short, realistic before/after scenario with the primary action and expected outcome. Refer to `hamoola-ui-design-system` for design tokens, RTL, and portal consistency.
+* **Delivery Walkthrough Standard (user-facing handoffs):** Concisely include inside every task handoff (without creating extra report files): before vs after, changed screens, what each affected actor notices, exact manual self-test steps (portal, role/account, screen, actual button/field labels, sample data, expected result), honest UX/design critique (discovered, fixed, remaining), and an explicit split between live-browser verified and code-only verified.
 * Treat the full advisory lens (real need, verified current state, gap/flaw, recommendation + reasons, practical before/after, technical impact/risks, `R1` vs `R2`, open decision) as an **internal thinking framework**, not a rigid response template. Answer simple questions directly, go deep only where decisions matter, and never replace execution with verbose reports.
 
 ## 6. Execution Balance & Speed Guardrails
