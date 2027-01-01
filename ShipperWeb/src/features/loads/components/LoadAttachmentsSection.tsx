@@ -370,43 +370,68 @@ export function LoadAttachmentsSection({
             {photos.map((photo, index) => {
               const entry = thumbs[photo.attachmentId];
               const isGhs = /ghs|label|pictogram/i.test(photo.originalFileName);
+              const isPreviewBlocked = photo.scanStatus === 'Quarantined' || photo.scanStatus === 'Pending';
               return (
                 <article
                   key={photo.attachmentId}
                   className="overflow-hidden rounded-[14px] border border-line-subtle bg-surface-subtle transition hover:border-primary-border"
                 >
-                  <button
-                    type="button"
-                    onClick={() => setLightboxState({ group: 'photos', index })}
-                    className="group relative flex aspect-[16/10] w-full cursor-pointer items-center justify-center overflow-hidden bg-canvas"
-                    aria-label={`${t('loads:editor.attachments.previewBtn')}: ${photo.originalFileName}`}
-                  >
-                    {entry?.url ? (
-                      <>
-                        <img
-                          src={entry.url}
-                          alt={photo.originalFileName}
-                          className={`h-full w-full transition duration-200 group-hover:scale-[1.03] ${
-                            isGhs ? 'bg-surface object-contain p-2.5' : 'object-cover'
-                          }`}
-                        />
-                        <span className="absolute inset-0 flex items-center justify-center gap-1.5 bg-scrim text-[12px] font-bold text-white opacity-0 transition group-hover:opacity-100">
-                          <AppIcon name="maximize" size="xs" />
-                          {t('loads:editor.attachments.clickToEnlarge')}
-                        </span>
-                      </>
-                    ) : entry?.error ? (
-                      <AppIcon name="alertTriangle" size="md" className="text-danger-strong" />
-                    ) : (
-                      <AppIcon name="refresh" size="md" className="animate-spin text-ink-faint" />
-                    )}
-                    <span
-                      dir="ltr"
-                      className="absolute start-2 top-2 rounded-full border border-line bg-surface/92 px-2 py-0.5 text-[10.5px] font-extrabold text-ink shadow-xs tabular-nums"
+                  {isPreviewBlocked ? (
+                    <div
+                      className="relative flex aspect-[16/10] w-full flex-col items-center justify-center gap-1.5 bg-canvas text-ink-muted"
+                      aria-label={t('loads:editor.attachments.quarantinedBadge')}
                     >
-                      #{photo.displayOrder}
-                    </span>
-                  </button>
+                      <AppIcon
+                        name={photo.scanStatus === 'Quarantined' ? 'alertTriangle' : 'clock'}
+                        size="md"
+                        className={photo.scanStatus === 'Quarantined' ? 'text-danger-strong' : 'text-warning-strong'}
+                      />
+                      <span className="text-[11px] font-bold">
+                        {photo.scanStatus === 'Quarantined'
+                          ? t('loads:editor.attachments.quarantinedBadge')
+                          : (lang === 'en' ? 'Scan pending' : 'بانتظار الفحص')}
+                      </span>
+                      <span
+                        dir="ltr"
+                        className="absolute start-2 top-2 rounded-full border border-line bg-surface/92 px-2 py-0.5 text-[10.5px] font-extrabold text-ink shadow-xs tabular-nums"
+                      >
+                        #{photo.displayOrder}
+                      </span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxState({ group: 'photos', index })}
+                      className="group relative flex aspect-[16/10] w-full cursor-pointer items-center justify-center overflow-hidden bg-canvas"
+                      aria-label={`${t('loads:editor.attachments.previewBtn')}: ${photo.originalFileName}`}
+                    >
+                      {entry?.url ? (
+                        <>
+                          <img
+                            src={entry.url}
+                            alt={photo.originalFileName}
+                            className={`h-full w-full transition duration-200 group-hover:scale-[1.03] ${
+                              isGhs ? 'bg-surface object-contain p-2.5' : 'object-cover'
+                            }`}
+                          />
+                          <span className="absolute inset-0 flex items-center justify-center gap-1.5 bg-scrim text-[12px] font-bold text-white opacity-0 transition group-hover:opacity-100">
+                            <AppIcon name="maximize" size="xs" />
+                            {t('loads:editor.attachments.clickToEnlarge')}
+                          </span>
+                        </>
+                      ) : entry?.error ? (
+                        <AppIcon name="alertTriangle" size="md" className="text-danger-strong" />
+                      ) : (
+                        <AppIcon name="refresh" size="md" className="animate-spin text-ink-faint" />
+                      )}
+                      <span
+                        dir="ltr"
+                        className="absolute start-2 top-2 rounded-full border border-line bg-surface/92 px-2 py-0.5 text-[10.5px] font-extrabold text-ink shadow-xs tabular-nums"
+                      >
+                        #{photo.displayOrder}
+                      </span>
+                    </button>
+                  )}
 
                   <div className="space-y-2 p-3">
                     <div className="min-w-0">
@@ -705,36 +730,54 @@ export function LoadAttachmentsSection({
             {docs.map((doc, index) => {
               const isPdf = isPdfAttachment(doc);
               const entry = thumbs[doc.attachmentId];
+              const isPreviewBlocked = doc.scanStatus === 'Quarantined' || doc.scanStatus === 'Pending';
               return (
                 <article
                   key={doc.attachmentId}
                   className="flex flex-col justify-between gap-3 rounded-[14px] border border-line-subtle bg-surface-subtle p-3.5 transition hover:border-primary-border"
                 >
                   <div className="flex items-start gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setLightboxState({ group: 'docs', index })}
-                      className="flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[12px] border border-line-subtle bg-surface"
-                      aria-label={`${t('loads:editor.attachments.previewBtn')}: ${doc.originalFileName}`}
-                    >
-                      {entry?.url ? (
-                        <img
-                          src={entry.url}
-                          alt={doc.originalFileName}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
+                    {isPreviewBlocked ? (
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-line-subtle bg-surface">
                         <span
                           className={`inline-flex h-10 w-10 items-center justify-center rounded-[10px] ${
-                            isPdf
+                            doc.scanStatus === 'Quarantined'
                               ? 'bg-danger-subtle text-danger-strong'
-                              : 'bg-primary-soft text-primary-text'
+                              : 'bg-notice-soft text-warning-strong'
                           }`}
                         >
-                          <AppIcon name="fileText" size="sm" />
+                          <AppIcon
+                            name={doc.scanStatus === 'Quarantined' ? 'alertTriangle' : 'clock'}
+                            size="sm"
+                          />
                         </span>
-                      )}
-                    </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setLightboxState({ group: 'docs', index })}
+                        className="flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[12px] border border-line-subtle bg-surface"
+                        aria-label={`${t('loads:editor.attachments.previewBtn')}: ${doc.originalFileName}`}
+                      >
+                        {entry?.url ? (
+                          <img
+                            src={entry.url}
+                            alt={doc.originalFileName}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span
+                            className={`inline-flex h-10 w-10 items-center justify-center rounded-[10px] ${
+                              isPdf
+                                ? 'bg-danger-subtle text-danger-strong'
+                                : 'bg-primary-soft text-primary-text'
+                            }`}
+                          >
+                            <AppIcon name="fileText" size="sm" />
+                          </span>
+                        )}
+                      </button>
+                    )}
                     <div className="min-w-0 flex-1 space-y-1">
                       <p className="truncate text-[13px] font-bold text-ink">
                         {resolveDocLabel(doc)}
