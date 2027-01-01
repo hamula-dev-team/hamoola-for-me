@@ -400,7 +400,10 @@
     <value>Invalid safety review decision.</value>
   </data>
   <data name="Administration.SafetyReview.NoteRequired" xml:space="preserve">
-    <value>A clear reason of at least 5 characters is required when rejecting a safety review ticket.</value>
+    <value>A clear reason of at least 5 characters is required when rejecting or requesting info on a safety review ticket.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.UserFacingNoteRequired" xml:space="preserve">
+    <value>A clear user-facing note of at least 5 characters is required when rejecting or requesting clarification.</value>
   </data>
   <data name="Administration.CargoCatalogs.ClarificationReplyRequired" xml:space="preserve">
     <value>A clear clarification of at least 5 characters is required before resubmitting for review.</value>

@@ -22,6 +22,7 @@ internal sealed class CargoItemSuggestionConfiguration : IEntityTypeConfiguratio
         builder.Property(x => x.Status).HasColumnName("status").IsRequired();
         builder.Property(x => x.MatchedItemTypeId).HasColumnName("matched_item_type_id");
         builder.Property(x => x.AdminResolutionNote).HasColumnName("admin_resolution_note");
+        builder.Property(x => x.ClarificationRequestNote).HasColumnName("clarification_request_note");
         builder.Property(x => x.InternalAdminNote).HasColumnName("internal_admin_note");
         builder.Property(x => x.ReviewedByStaffId).HasColumnName("reviewed_by_staff_id");
         builder.Property(x => x.ReviewedAtUtc).HasColumnName("reviewed_at_utc");
@@ -111,6 +112,7 @@ internal sealed class SafetyReviewItemConfiguration : IEntityTypeConfiguration<S
         builder.Property(x => x.PackingGroup).HasColumnName("packing_group").HasMaxLength(8);
         builder.Property(x => x.SdsDocumentRef).HasColumnName("sds_document_ref");
         builder.Property(x => x.DecisionNote).HasColumnName("decision_note");
+        builder.Property(x => x.InternalNote).HasColumnName("internal_note");
         builder.Property(x => x.AssignedStaffId).HasColumnName("assigned_staff_id");
         builder.Property(x => x.ResolvedByStaffId).HasColumnName("resolved_by_staff_id");
         builder.Property(x => x.ResolvedAtUtc).HasColumnName("resolved_at_utc");

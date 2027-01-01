@@ -369,6 +369,18 @@ export function CargoItemSuggestionsPanel({
                   </li>
                 )}
 
+                {selected.clarificationRequestNote && (
+                  <li className="relative">
+                    <span className="absolute -start-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-info" />
+                    <div className="text-[11.5px] font-bold text-info">
+                      {t('catalogs:suggestions.actions.clarify')}
+                    </div>
+                    <p className="mt-1 text-[13px] font-medium text-ink-secondary">
+                      {selected.clarificationRequestNote}
+                    </p>
+                  </li>
+                )}
+
                 {selected.adminResolutionNote && (
                   <li className="relative">
                     <span className="absolute -start-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-warning" />
@@ -570,7 +582,11 @@ export function CargoItemSuggestionsPanel({
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        disabled={busy}
+                        disabled={
+                          busy ||
+                          ((actionMode === 'Reject' || actionMode === 'NeedsClarification') &&
+                            adminNote.trim().length < 5)
+                        }
                         onClick={() =>
                           void runAction(selected, actionMode, {
                             adminNote: actionMode === 'ReferToSafety' ? undefined : adminNote.trim() || undefined,

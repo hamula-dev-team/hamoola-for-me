@@ -120,7 +120,7 @@ internal sealed class SafetyReviewService(
                 new DomainError("Administration.SafetyReview.InvalidDecision", ErrorKind.Validation));
         }
 
-        if (nextStatus == SafetyReviewItem.StatusRejected
+        if (nextStatus is SafetyReviewItem.StatusRejected or SafetyReviewItem.StatusNeedsInfo
             && (string.IsNullOrWhiteSpace(request.DecisionNote) || request.DecisionNote.Trim().Length < 5))
         {
             return Result<SafetyReviewDetailDto>.Failure(
@@ -130,13 +130,13 @@ internal sealed class SafetyReviewService(
         var nowUtc = timeProvider.GetUtcNow();
         var staffId = actor.ActorUserId ?? Guid.Empty;
         item.UpdateChecklist(request.UnNumber, request.HazardClass, request.PackingGroup, request.SdsDocumentRef, nowUtc);
-        item.Resolve(nextStatus, request.DecisionNote, staffId, nowUtc);
+        item.Resolve(nextStatus, request.DecisionNote, staffId, nowUtc, request.InternalNote);
 
         db.SafetyReviewEvents.Add(SafetyReviewEvent.Create(
             item.ReviewId,
             $"DECISION_{nextStatus.ToUpperInvariant()}",
             staffId == Guid.Empty ? null : staffId,
-            request.DecisionNote,
+            string.IsNullOrWhiteSpace(request.InternalNote) ? request.DecisionNote : request.InternalNote,
             "{}",
             nowUtc));
 
@@ -158,7 +158,12 @@ internal sealed class SafetyReviewService(
                 {
                     if (nextStatus == SafetyReviewItem.StatusApproved)
                     {
-                        var internalSummary = $"[اجتاز مراجعة السلامة] {request.DecisionNote}".Trim();
+                        var rawInternal = string.IsNullOrWhiteSpace(request.InternalNote)
+                            ? request.DecisionNote
+                            : request.InternalNote;
+                        var internalSummary = string.IsNullOrWhiteSpace(rawInternal)
+                            ? "[اجتاز مراجعة السلامة]"
+                            : $"[اجتاز مراجعة السلامة] {rawInternal.Trim()}";
                         linkedSuggestion.Resolve(
                             linkedNextStatus,
                             linkedSuggestion.MatchedItemTypeId,
@@ -175,7 +180,8 @@ internal sealed class SafetyReviewService(
                             linkedSuggestion.MatchedItemTypeId,
                             request.DecisionNote,
                             staffId,
-                            nowUtc);
+                            nowUtc,
+                            internalAdminNote: request.InternalNote);
                     }
                 }
             }
@@ -244,6 +250,7 @@ internal sealed class SafetyReviewService(
             r.ResolvedAtUtc,
             r.CreatedAtUtc,
             r.UpdatedAtUtc,
-            r.RowVersion.ToString());
+            r.RowVersion.ToString(),
+            r.InternalNote);
     }
 }

@@ -94,7 +94,8 @@ public sealed record CargoItemSuggestionDto(
     Guid? SafetyReviewId = null,
     string? LastClarificationReply = null,
     DateTimeOffset? LastClarifiedAtUtc = null,
-    string? InternalAdminNote = null);
+    string? InternalAdminNote = null,
+    string? ClarificationRequestNote = null);
 
 /// <summary>Shipper-facing "My Suggestions" item returned strictly to owner/follower accounts.</summary>
 public sealed record MyCargoItemSuggestionDto(
@@ -115,7 +116,8 @@ public sealed record MyCargoItemSuggestionDto(
     string? LastClarificationReply = null,
     DateTimeOffset? LastClarifiedAtUtc = null,
     bool CanWithdraw = false,
-    bool CanHide = false);
+    bool CanHide = false,
+    string? ClarificationRequestNote = null);
 
 /// <summary>Shipper request payload replying to an admin NeedsClarification request.</summary>
 public sealed record ClarifyCargoItemSuggestionRequest(
@@ -179,7 +181,8 @@ public sealed record SafetyReviewItemDto(
     DateTimeOffset? ResolvedAtUtc,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc,
-    string RowVersion);
+    string RowVersion,
+    string? InternalNote = null);
 
 /// <summary>Append-only audit event attached to a Safety &amp; DG review item.</summary>
 public sealed record SafetyReviewEventDto(
@@ -202,7 +205,8 @@ public sealed record ResolveSafetyReviewRequest(
     string? HazardClass,
     string? PackingGroup,
     string? SdsDocumentRef,
-    string? RowVersion);
+    string? RowVersion,
+    string? InternalNote = null);
 
 /// <summary>Measurement unit representation including conversion factor relative to KG or CBM.</summary>
 public sealed record MeasurementUnitDto(

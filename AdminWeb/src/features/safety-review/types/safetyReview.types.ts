@@ -17,6 +17,7 @@ export interface SafetyReviewItemDto {
   packingGroup?: string | null;
   sdsDocumentRef?: string | null;
   decisionNote?: string | null;
+  internalNote?: string | null;
   assignedStaffId?: string | null;
   resolvedByStaffId?: string | null;
   resolvedAtUtc?: string | null;
@@ -46,4 +47,5 @@ export interface ResolveSafetyReviewPayload {
   packingGroup?: string | null;
   sdsDocumentRef?: string | null;
   rowVersion?: string;
+  internalNote?: string | null;
 }

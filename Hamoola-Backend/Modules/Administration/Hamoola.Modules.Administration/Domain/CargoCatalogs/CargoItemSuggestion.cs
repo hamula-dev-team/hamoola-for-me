@@ -28,6 +28,7 @@ public sealed class CargoItemSuggestion
     public string Status { get; private set; } = StatusPending;
     public Guid? MatchedItemTypeId { get; private set; }
     public string? AdminResolutionNote { get; private set; }
+    public string? ClarificationRequestNote { get; private set; }
     public string? InternalAdminNote { get; private set; }
     public Guid? ReviewedByStaffId { get; private set; }
     public DateTimeOffset? ReviewedAtUtc { get; private set; }
@@ -71,15 +72,11 @@ public sealed class CargoItemSuggestion
         };
     }
 
-    public void RecordDuplicateOccurrence(string? shortDescription, DateTimeOffset nowUtc)
+    public void RecordDuplicateOccurrence(DateTimeOffset nowUtc)
     {
         OccurrenceCount += 1;
         LastSeenAtUtc = nowUtc;
         UpdatedAtUtc = nowUtc;
-        if (string.IsNullOrWhiteSpace(ShortDescription) && !string.IsNullOrWhiteSpace(shortDescription))
-        {
-            ShortDescription = shortDescription.Trim();
-        }
     }
 
     public void ReopenForAppeal(string justification, DateTimeOffset nowUtc)
@@ -103,7 +100,14 @@ public sealed class CargoItemSuggestion
     {
         Status = nextStatus;
         MatchedItemTypeId = matchedItemTypeId;
-        if (!preserveUserNoteWhenNull || !string.IsNullOrWhiteSpace(adminNote))
+        if (string.Equals(nextStatus, StatusNeedsClarification, StringComparison.Ordinal))
+        {
+            if (!preserveUserNoteWhenNull || !string.IsNullOrWhiteSpace(adminNote))
+            {
+                ClarificationRequestNote = string.IsNullOrWhiteSpace(adminNote) ? null : adminNote.Trim();
+            }
+        }
+        else if (!preserveUserNoteWhenNull || !string.IsNullOrWhiteSpace(adminNote))
         {
             AdminResolutionNote = string.IsNullOrWhiteSpace(adminNote) ? null : adminNote.Trim();
         }

@@ -49,6 +49,7 @@ export function SafetyReviewQueuePage() {
   const [packingGroup, setPackingGroup] = useState('');
   const [sdsDocumentRef, setSdsDocumentRef] = useState('');
   const [decisionNote, setDecisionNote] = useState('');
+  const [internalNote, setInternalNote] = useState('');
   const [modalError, setModalError] = useState<string | null>(null);
 
   const loadList = useCallback(async (signal?: AbortSignal) => {
@@ -88,6 +89,7 @@ export function SafetyReviewQueuePage() {
       setPackingGroup(d.item.packingGroup ?? '');
       setSdsDocumentRef(d.item.sdsDocumentRef ?? '');
       setDecisionNote(d.item.decisionNote ?? '');
+      setInternalNote(d.item.internalNote ?? '');
     } catch {
       pushToast('error', t('catalogs:safetyReview.loadError'));
     } finally {
@@ -114,7 +116,7 @@ export function SafetyReviewQueuePage() {
 
   const handleResolve = async (decision: 'Approve' | 'Reject' | 'NeedsInfo') => {
     if (!detail) return;
-    if (decision === 'Reject' && decisionNote.trim().length < 5) {
+    if ((decision === 'Reject' || decision === 'NeedsInfo') && decisionNote.trim().length < 5) {
       setModalError(t('catalogs:safetyReview.rejectNoteRequired'));
       return;
     }
@@ -124,6 +126,7 @@ export function SafetyReviewQueuePage() {
       await safetyReviewApi.resolve(detail.item.reviewId, {
         decision,
         decisionNote: decisionNote.trim() || null,
+        internalNote: internalNote.trim() || null,
         unNumber: unNumber.trim() || null,
         hazardClass: hazardClass || null,
         packingGroup: packingGroup || null,
@@ -475,6 +478,20 @@ export function SafetyReviewQueuePage() {
                   rows={2}
                   value={decisionNote}
                   onChange={(e) => setDecisionNote(e.target.value)}
+                  placeholder={t('catalogs:safetyReview.decisionNotePlaceholder')}
+                  className="admin-input h-auto w-full px-3 py-2 text-[13px]"
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <label htmlFor="dg-internal-note" className="block text-[12px] font-bold text-ink-secondary">
+                  {t('catalogs:safetyReview.internalNote')}
+                </label>
+                <textarea
+                  id="dg-internal-note"
+                  rows={2}
+                  value={internalNote}
+                  onChange={(e) => setInternalNote(e.target.value)}
+                  placeholder={t('catalogs:safetyReview.internalNotePlaceholder')}
                   className="admin-input h-auto w-full px-3 py-2 text-[13px]"
                 />
               </div>

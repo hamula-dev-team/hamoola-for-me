@@ -31,6 +31,7 @@ public sealed class SafetyReviewItem
     public string? PackingGroup { get; private set; }
     public string? SdsDocumentRef { get; private set; }
     public string? DecisionNote { get; private set; }
+    public string? InternalNote { get; private set; }
     public Guid? AssignedStaffId { get; private set; }
     public Guid? ResolvedByStaffId { get; private set; }
     public DateTimeOffset? ResolvedAtUtc { get; private set; }
@@ -42,7 +43,7 @@ public sealed class SafetyReviewItem
         Guid suggestionId,
         Guid cargoCategoryId,
         string titleAr,
-        string? note,
+        string? internalNote,
         DateTimeOffset nowUtc)
         => new()
         {
@@ -54,7 +55,8 @@ public sealed class SafetyReviewItem
             Status = StatusOpen,
             Priority = PriorityHigh,
             SlaDueAtUtc = nowUtc.AddHours(24),
-            DecisionNote = TrimOrNull(note),
+            DecisionNote = null,
+            InternalNote = TrimOrNull(internalNote),
             CreatedAtUtc = nowUtc,
             UpdatedAtUtc = nowUtc,
         };
@@ -77,21 +79,26 @@ public sealed class SafetyReviewItem
         string nextStatus,
         string? decisionNote,
         Guid staffId,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        string? internalNote = null)
     {
         Status = nextStatus;
         DecisionNote = TrimOrNull(decisionNote);
+        if (internalNote is not null)
+        {
+            InternalNote = TrimOrNull(internalNote);
+        }
         ResolvedByStaffId = staffId;
         ResolvedAtUtc = nextStatus is StatusApproved or StatusRejected ? nowUtc : null;
         UpdatedAtUtc = nowUtc;
     }
 
-    public void Reopen(string? note, DateTimeOffset nowUtc)
+    public void Reopen(string? internalNote, DateTimeOffset nowUtc)
     {
         Status = StatusOpen;
         Priority = PriorityHigh;
         SlaDueAtUtc = nowUtc.AddHours(24);
-        DecisionNote = TrimOrNull(note) ?? DecisionNote;
+        InternalNote = TrimOrNull(internalNote) ?? InternalNote;
         ResolvedAtUtc = null;
         UpdatedAtUtc = nowUtc;
     }

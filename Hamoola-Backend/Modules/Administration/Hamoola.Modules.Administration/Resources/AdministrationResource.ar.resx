@@ -400,7 +400,10 @@
     <value>قرار مراجعة السلامة غير صالح.</value>
   </data>
   <data name="Administration.SafetyReview.NoteRequired" xml:space="preserve">
-    <value>يجب كتابة سبب واضح لا يقل عن 5 أحرف عند رفض تذكرة مراجعة السلامة.</value>
+    <value>يجب كتابة سبب واضح لا يقل عن 5 أحرف عند الرفض أو طلب معلومات في تذكرة مراجعة السلامة.</value>
+  </data>
+  <data name="Administration.CargoCatalogs.UserFacingNoteRequired" xml:space="preserve">
+    <value>يجب كتابة ملاحظة واضحة لا تقل عن 5 أحرف موجهة للشاحن عند الرفض أو طلب التوضيح.</value>
   </data>
   <data name="Administration.CargoCatalogs.ClarificationReplyRequired" xml:space="preserve">
     <value>يجب كتابة توضيح واضح لا يقل عن 5 أحرف قبل إعادة الإرسال للمراجعة.</value>

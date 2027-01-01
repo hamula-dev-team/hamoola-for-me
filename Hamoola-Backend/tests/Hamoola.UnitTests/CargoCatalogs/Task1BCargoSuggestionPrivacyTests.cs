@@ -89,19 +89,35 @@ public sealed class Task1BCargoSuggestionPrivacyTests
         var followerAccountId = Guid.NewGuid();
         var staffUserId = Guid.NewGuid();
 
-        // 1. Owner submits with private short description
+        // 1. Owner submits with empty short description (to prove follower's description never overwrites it)
         actor.AccountId = ownerAccountId;
         var created = await svc.SubmitAsync(
-            new SubmitCargoItemSuggestionRequest(foodId, uniqueName, "وصف خاص بمالك المقترح"), ct);
+            new SubmitCargoItemSuggestionRequest(foodId, uniqueName, null), ct);
         Assert.True(created.IsSuccess);
         var suggestionId = created.Value!.SuggestionId!.Value;
 
-        // 2. Follower subscribes via duplicate submit
+        // 2. Follower subscribes via duplicate submit WITH their own private short description
         actor.AccountId = followerAccountId;
         var followed = await svc.SubmitAsync(
-            new SubmitCargoItemSuggestionRequest(foodId, uniqueName, null), ct);
+            new SubmitCargoItemSuggestionRequest(foodId, uniqueName, "وصف خاص من المتابع لا يظهر للمالك"), ct);
         Assert.True(followed.IsSuccess);
         Assert.True(followed.Value!.FollowedByCaller);
+
+        // Unauthenticated duplicate check on ActiveSuggestion MUST hide SuggestionId
+        actor.IsAuthenticated = false;
+        actor.ActorUserId = null;
+        actor.AccountId = null;
+        var anonActiveCheck = await svc.CheckDuplicateAsync(foodId, uniqueName, ct);
+        Assert.True(anonActiveCheck.IsSuccess);
+        Assert.True(anonActiveCheck.Value!.DuplicateFound);
+        Assert.Equal("ActiveSuggestion", anonActiveCheck.Value.MatchKind);
+        Assert.Null(anonActiveCheck.Value.SuggestionId);
+        actor.IsAuthenticated = true;
+
+        // Owner MUST NOT see follower's short description
+        actor.AccountId = ownerAccountId;
+        var ownerCheck = Assert.Single((await svc.ListMineAsync(ct)).Value!, r => r.SuggestionId == suggestionId);
+        Assert.Null(ownerCheck.ShortDescription);
 
         // 3. Admin requests clarification with BOTH user-facing note and internal admin note
         actor.ActorRole = HamoolaActorRoles.Admin;
@@ -122,7 +138,8 @@ public sealed class Task1BCargoSuggestionPrivacyTests
                 InternalNote: "ملاحظة داخلية سرية للإدارة فقط"),
             ct);
         Assert.True(clarifyReq.IsSuccess);
-        Assert.Equal("يرجى توضيح نوع العبوة", clarifyReq.Value!.AdminResolutionNote);
+        Assert.Equal("يرجى توضيح نوع العبوة", clarifyReq.Value!.ClarificationRequestNote);
+        Assert.Null(clarifyReq.Value.AdminResolutionNote);
         Assert.Equal("ملاحظة داخلية سرية للإدارة فقط", clarifyReq.Value.InternalAdminNote);
 
         // Notification goes ONLY to owner, NOT follower, and never includes internal note
@@ -150,8 +167,56 @@ public sealed class Task1BCargoSuggestionPrivacyTests
         actor.AccountId = followerAccountId;
         var followerAfterReply = Assert.Single((await svc.ListMineAsync(ct)).Value!, r => r.SuggestionId == suggestionId);
         Assert.Null(followerAfterReply.ShortDescription);
+        Assert.Null(followerAfterReply.AdminResolutionNote);
+        Assert.Null(followerAfterReply.ClarificationRequestNote);
         Assert.Null(followerAfterReply.LastClarificationReply);
         Assert.Null(followerAfterReply.LastClarifiedAtUtc);
+
+        // 5b. Admin refers to Safety -> internal note stays in SafetyReviewItem.InternalNote (NOT DecisionNote)
+        actor.ActorRole = HamoolaActorRoles.Admin;
+        actor.ActorUserId = staffUserId;
+        actor.AccountId = null;
+        var rowBeforeSafety = Assert.Single((await svc.ListForAdminAsync(null, foodId, ct)).Value!, r => r.SuggestionId == suggestionId);
+        var referred = await svc.ReviewAsync(
+            suggestionId,
+            new ReviewCargoItemSuggestionRequest(
+                "ReferToSafety",
+                null,
+                null,
+                null,
+                rowBeforeSafety.RowVersion,
+                null,
+                "ملاحظة إحالة داخلية للسلامة فقط"),
+            ct);
+        Assert.True(referred.IsSuccess);
+        Assert.NotNull(referred.Value!.SafetyReviewId);
+
+        var safetySvc = new SafetyReviewService(db, actor, accessGuard, mutationSupport, svc, TimeProvider.System);
+        var safetyDetail = await safetySvc.GetDetailAsync(referred.Value.SafetyReviewId!.Value, ct);
+        Assert.True(safetyDetail.IsSuccess);
+        Assert.Null(safetyDetail.Value!.Item.DecisionNote);
+        Assert.Equal("ملاحظة إحالة داخلية للسلامة فقط", safetyDetail.Value.Item.InternalNote);
+
+        // Safety approves with internal note -> MUST NOT leak to follower or owner AdminResolutionNote
+        var safetyApproved = await safetySvc.ResolveAsync(
+            safetyDetail.Value.Item.ReviewId,
+            new ResolveSafetyReviewRequest(
+                "Approve",
+                null,
+                null,
+                null,
+                null,
+                null,
+                safetyDetail.Value.Item.RowVersion,
+                "اجتاز الفحص الداخلي"),
+            ct);
+        Assert.True(safetyApproved.IsSuccess);
+
+        actor.ActorRole = HamoolaActorRoles.ShipperOwner;
+        actor.AccountId = followerAccountId;
+        var followerAfterSafety = Assert.Single((await svc.ListMineAsync(ct)).Value!, r => r.SuggestionId == suggestionId);
+        Assert.Null(followerAfterSafety.AdminResolutionNote);
+        Assert.Null(followerAfterSafety.ClarificationRequestNote);
 
         // 6. Admin rejects with user-facing reason + internal note
         actor.ActorRole = HamoolaActorRoles.Admin;

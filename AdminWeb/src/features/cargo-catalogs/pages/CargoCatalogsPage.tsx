@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { AdminShell } from '../../../shared/components/layout/AdminShell.tsx';
 import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
@@ -93,7 +94,31 @@ export function CargoCatalogsPage() {
   const { t, i18n } = useTranslation(['catalogs', 'common']);
   const isEn = i18n.language.startsWith('en');
 
-  const [activeTab, setActiveTab] = useState<CargoTabKey>('cargo');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTabParam = searchParams.get('tab') as CargoTabKey | null;
+  const resolvedInitialTab: CargoTabKey =
+    initialTabParam && TAB_ORDER.includes(initialTabParam) ? initialTabParam : 'cargo';
+  const [activeTab, setActiveTabState] = useState<CargoTabKey>(resolvedInitialTab);
+  const setActiveTab = useCallback(
+    (tab: CargoTabKey) => {
+      setActiveTabState(tab);
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set('tab', tab);
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+  useEffect(() => {
+    const param = searchParams.get('tab') as CargoTabKey | null;
+    if (param && TAB_ORDER.includes(param) && param !== activeTab) {
+      setActiveTabState(param);
+    }
+  }, [activeTab, searchParams]);
   const [filter, setFilter] = useState<FilterKind>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearch = useDeferredValue(searchQuery);

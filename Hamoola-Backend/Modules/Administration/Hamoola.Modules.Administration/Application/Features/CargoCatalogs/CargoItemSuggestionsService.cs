@@ -81,7 +81,7 @@ internal sealed class CargoItemSuggestionsService(
 
             return Result<CargoItemSuggestionCheckResult>.Success(new CargoItemSuggestionCheckResult(
                 DuplicateFound: true,
-                SuggestionId: active.SuggestionId,
+                SuggestionId: actor.IsAuthenticated ? active.SuggestionId : null,
                 ProposedName: active.ProposedName,
                 Status: active.Status,
                 OccurrenceCount: active.OccurrenceCount,
@@ -177,7 +177,7 @@ internal sealed class CargoItemSuggestionsService(
 
         if (existing is not null)
         {
-            existing.RecordDuplicateOccurrence(request.ShortDescription, nowUtc);
+            existing.RecordDuplicateOccurrence(nowUtc);
             var followed = await EnsureFollowerAsync(existing.SuggestionId, accountId, existing.SubmittedByAccountId, nowUtc, ct);
             await db.SaveChangesAsync(ct);
             realtime?.Notify(AdminOperationsTopics.CargoSuggestions, "DUPLICATE_FOLLOWED");
@@ -555,7 +555,8 @@ internal sealed class CargoItemSuggestionsService(
             safetyReviews.TryGetValue(s.SuggestionId, out var revId) ? revId : null,
             s.LastClarificationReply,
             s.LastClarifiedAtUtc,
-            s.InternalAdminNote)).ToList();
+            s.InternalAdminNote,
+            s.ClarificationRequestNote)).ToList();
 
         return Result<IReadOnlyList<CargoItemSuggestionDto>>.Success(dtos);
     }
@@ -595,7 +596,6 @@ internal sealed class CargoItemSuggestionsService(
         var effectiveUserNote = isInternalDefaultAction
             ? (request.InternalNote is not null ? request.AdminNote : null)
             : request.AdminNote;
-        var ticketNote = effectiveInternalNote ?? effectiveUserNote;
 
         switch (action)
         {
@@ -653,10 +653,20 @@ internal sealed class CargoItemSuggestionsService(
                 break;
 
             case "NeedsClarification":
+                if (string.IsNullOrWhiteSpace(effectiveUserNote) || effectiveUserNote.Trim().Length < 5)
+                {
+                    return Result<CargoItemSuggestionDto>.Failure(
+                        new DomainError("Administration.CargoCatalogs.UserFacingNoteRequired", ErrorKind.Validation));
+                }
                 nextStatus = CargoItemSuggestion.StatusNeedsClarification;
                 break;
 
             case "Reject":
+                if (string.IsNullOrWhiteSpace(effectiveUserNote) || effectiveUserNote.Trim().Length < 5)
+                {
+                    return Result<CargoItemSuggestionDto>.Failure(
+                        new DomainError("Administration.CargoCatalogs.UserFacingNoteRequired", ErrorKind.Validation));
+                }
                 nextStatus = CargoItemSuggestion.StatusRejected;
                 break;
 
@@ -712,25 +722,25 @@ internal sealed class CargoItemSuggestionsService(
                         suggestion.SuggestionId,
                         suggestion.CargoCategoryId,
                         suggestion.ProposedName,
-                        ticketNote,
+                        effectiveInternalNote,
                         nowUtc);
                     db.SafetyReviewItems.Add(openTicket);
                     db.SafetyReviewEvents.Add(SafetyReviewEvent.Create(
                         openTicket.ReviewId,
                         "OPENED_FROM_SUGGESTION",
                         staffId == Guid.Empty ? null : staffId,
-                        ticketNote,
+                        effectiveInternalNote,
                         "{}",
                         nowUtc));
                 }
                 else
                 {
-                    openTicket.Reopen(ticketNote, nowUtc);
+                    openTicket.Reopen(effectiveInternalNote, nowUtc);
                     db.SafetyReviewEvents.Add(SafetyReviewEvent.Create(
                         openTicket.ReviewId,
                         "REFERRED_AGAIN",
                         staffId == Guid.Empty ? null : staffId,
-                        ticketNote,
+                        effectiveInternalNote,
                         "{}",
                         nowUtc));
                 }
@@ -804,7 +814,8 @@ internal sealed class CargoItemSuggestionsService(
             safetyReviewId,
             suggestion.LastClarificationReply,
             suggestion.LastClarifiedAtUtc,
-            suggestion.InternalAdminNote));
+            suggestion.InternalAdminNote,
+            suggestion.ClarificationRequestNote));
     }
 
     internal async Task NotifySuggestionStakeholdersAsync(
@@ -989,7 +1000,9 @@ internal sealed class CargoItemSuggestionsService(
             s.MatchedItemTypeId,
             matchedName?.Ar,
             matchedName?.En,
-            !isOwner && s.Status == CargoItemSuggestion.StatusNeedsClarification ? null : s.AdminResolutionNote,
+            isOwner && s.Status == CargoItemSuggestion.StatusNeedsClarification
+                ? (s.ClarificationRequestNote ?? s.AdminResolutionNote)
+                : (s.Status == CargoItemSuggestion.StatusRejected ? s.AdminResolutionNote : (isOwner ? s.AdminResolutionNote : null)),
             IsFollower: !isOwner,
             s.AppealCount,
             s.FirstSeenAtUtc,
@@ -998,7 +1011,8 @@ internal sealed class CargoItemSuggestionsService(
             isOwner ? s.LastClarificationReply : null,
             isOwner ? s.LastClarifiedAtUtc : null,
             CanWithdraw: canWithdraw,
-            CanHide: isClosed);
+            CanHide: isClosed,
+            ClarificationRequestNote: isOwner ? s.ClarificationRequestNote : null);
     }
 
     private async Task PublishAdminAppealNotificationAsync(CargoItemSuggestion suggestion, CancellationToken ct)
