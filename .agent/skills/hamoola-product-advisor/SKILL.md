@@ -41,7 +41,7 @@ For medium/large features or consequential changes, inspect **only the dimension
   * What requires a **permission gate**, **reference/master data**, **review/approval queue**, **safe automation**, or **deferred scope**.
 * Trace the affected vertical path only: `Database -> Domain -> Backend -> API -> Frontend -> Integration -> Tests`.
 * Protect `Modular Monolith` boundaries, module contracts, reuse of existing services/components, backward safety of existing data, concurrency/financial atomicity, and root-cause fixes. Cross-reference `hamoola-db-spec`, `Rule 10`/`Rule 18`, `Rule 13`/`Rule 19`, and `hamoola-ui-design-system` on demand instead of repeating their rules.
-* When investigating a defect, inspect why existing tests missed it and define the matching regression test; check similar affected sites sharing the same pattern within task scope (without expanding into repo-wide rewrites). For affected historical data, fix by general root pattern rather than naming a single test row, preserve audit history, and never auto-mutate ambiguous records.
+* When investigating a defect, inspect why existing tests missed it and define the matching regression test; check similar affected sites sharing the same pattern within task scope (without expanding into repo-wide rewrites). For paired operations (save/restore, send/receive, create/view), always test the full round-trip in both directions. For affected historical data, fix by general root pattern rather than naming a single test row, preserve audit history, and never auto-mutate ambiguous records.
 
 ## 4. Alternatives, Recommendations & External Evidence
 
