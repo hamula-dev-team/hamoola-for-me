@@ -295,14 +295,23 @@ export function DispatchDocumentsCard({
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[14px] font-extrabold text-ink">{title}</span>
-                  <StatusBadge
-                    tone={stageTone(item.requirementStage)}
-                    label={t(`loads:dispatchDocs.stages.${item.requirementStage}`)}
-                  />
-                  <StatusBadge
-                    tone={statusTone(item.status)}
-                    label={t(`loads:dispatchDocs.statuses.${item.status}`)}
-                  />
+                  {isLegacy && item.status !== 'Satisfied' ? (
+                    <StatusBadge
+                      tone="info"
+                      label={t('loads:dispatchDocs.legacyAdvisoryBadge')}
+                    />
+                  ) : (
+                    <>
+                      <StatusBadge
+                        tone={stageTone(item.requirementStage)}
+                        label={t(`loads:dispatchDocs.stages.${item.requirementStage}`)}
+                      />
+                      <StatusBadge
+                        tone={statusTone(item.status)}
+                        label={t(`loads:dispatchDocs.statuses.${item.status}`)}
+                      />
+                    </>
+                  )}
                   {item.legalHoldActive && (
                     <StatusBadge
                       tone="danger"

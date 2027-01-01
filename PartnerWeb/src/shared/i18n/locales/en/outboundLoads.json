@@ -1,12 +1,13 @@
 {
   "dispatchDocs": {
     "title": "Pre-Dispatch Required Documents",
-    "ownerSubtitle": "Requirements are frozen from the publishing cycle snapshot. As the load creator, you can upload or replace pre-dispatch documents until departure.",
+    "ownerSubtitle": "Document requirements are locked to the rules active when this load was published. As the load creator, you can upload or replace pre-dispatch documents until departure.",
     "carrierReadOnlyHint": "Shows server-verified pre-dispatch document status. Uploading these documents is the load owner's responsibility (carriers cannot upload on award alone).",
-    "legacyHint": "This load was published before rule snapshots were enabled; listed items are advisory and do not block departure.",
+    "legacyHint": "This load was published before automatic rule locking was enabled; listed items are advisory only and do not block departure.",
+    "legacyAdvisoryBadge": "Advisory only",
     "missingBadge": "{{count}} missing",
     "readyBadge": "Documents ready",
-    "snapshotBadge": "Cycle #{{cycle}} snapshot",
+    "snapshotBadge": "Publishing cycle #{{cycle}} rules",
     "responsibleLabel": "Responsible party",
     "responsibleOwner": "Load Owner",
     "uploadBtn": "Upload",

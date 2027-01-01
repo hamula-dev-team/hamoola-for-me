@@ -1171,14 +1171,45 @@ public sealed class Task1C1DispatchDocumentsAndRuleArchiveTests
             Assert.NotNull(outboxRow);
             Assert.Equal("Pending", outboxRow!.MessageStatus);
 
+            var unrelatedAggregateId = Guid.CreateVersion7();
+            var unrelatedLoadId = Guid.CreateVersion7();
+            var unrelatedMsg = ExecutionOutboxMessage.CreatePending(
+                ExecutionOutboxDispatcher.LoadStatusSyncEventType,
+                "LoadAssignment",
+                unrelatedAggregateId,
+                System.Text.Json.JsonSerializer.Serialize(new ExecutionLoadStatusSyncPayload(
+                    unrelatedLoadId,
+                    "EscrowFunded",
+                    carrierUserId,
+                    "System",
+                    "EXECUTION_IN_TRANSIT_ROLLBACK",
+                    "Unrelated pending message for isolation verification.")),
+                nowUtc,
+                idempotencyKey: $"t5-unrelated-{Guid.CreateVersion7():N}");
+            execDb.OutboxMessages.Add(unrelatedMsg);
+            await execDb.SaveChangesAsync();
+
             var services = new ServiceCollection();
             services.AddScoped<IExecutionDbContext>(_ => new ExecutionDbContext(BuildOptions<ExecutionDbContext>(connStr)));
             services.AddScoped<ITransportLoadOperationsGateway>(_ => new TransportLoadOperationsGateway(new TransportRequestsDbContext(BuildOptions<TransportRequestsDbContext>(connStr)), TimeProvider.System, geo));
             services.AddScoped<IMarketplaceExecutionGateway>(_ => new StubMarketplaceExecutionGateway());
             await using var sp = services.BuildServiceProvider();
             var dispatcher = new ExecutionOutboxDispatcher(sp.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<ExecutionOutboxDispatcher>.Instance);
-            var drained = await dispatcher.ProcessPendingBatchAsync(CancellationToken.None);
-            Assert.True(drained >= 1);
+            int drained;
+            try
+            {
+                drained = await dispatcher.ProcessPendingBatchAsync(CancellationToken.None, aggregateIdFilter: assignment.AssignmentId);
+                Assert.Equal(1, drained);
+
+                var unrelatedAfter = await execDb.OutboxMessages.AsNoTracking().FirstAsync(m => m.OutboxMessageId == unrelatedMsg.OutboxMessageId);
+                Assert.Equal("Pending", unrelatedAfter.MessageStatus);
+                Assert.Equal(0, unrelatedAfter.AttemptCount);
+            }
+            finally
+            {
+                execDb.ChangeTracker.Clear();
+                await execDb.Database.ExecuteSqlAsync($"DELETE FROM execution.outbox_messages WHERE outbox_message_id = {unrelatedMsg.OutboxMessageId}");
+            }
 
             var afterOutbox = await trDb.Loads.AsNoTracking().FirstAsync(l => l.LoadId == load.LoadId);
             Assert.Equal("EscrowFunded", afterOutbox.LoadStatus);
@@ -1220,6 +1251,170 @@ public sealed class Task1C1DispatchDocumentsAndRuleArchiveTests
         finally
         {
             await CleanupTestLoadAsync(trDb, null, execDb, load.LoadId, assignment.AssignmentId);
+        }
+    }
+
+    [Fact]
+    public async Task T7_DeferredRollbackOutbox_AfterSuccessfulRetry_DoesNotRevertInTransitLoad()
+    {
+        var connStr = TestDatabaseGuard.ResolveConnectionString();
+        await using var adminDb = new AdministrationDbContext(BuildOptions<AdministrationDbContext>(connStr));
+        await using var trDb = new TransportRequestsDbContext(BuildOptions<TransportRequestsDbContext>(connStr));
+        await using var execDb = new ExecutionDbContext(BuildOptions<ExecutionDbContext>(connStr));
+
+        var ownerAccountId = Guid.CreateVersion7();
+        var carrierUserId = Guid.CreateVersion7();
+        var carrierAccountId = Guid.CreateVersion7();
+        var carrierActor = new ActorStub(carrierUserId, carrierAccountId, HamoolaActorRoles.PartnerDispatcher, "TRANSPORT_PARTNER");
+        var nowUtc = DateTimeOffset.UtcNow;
+        var cargoCatId = await FetchAnyCargoCategoryIdAsync(trDb);
+
+        var load = CreatePublishedLoad(ownerAccountId, cargoCatId, "ShipperLoad", nowUtc, withSnapshot: true, cycle: 1);
+        load.SetOperationalStatus("EscrowFunded", nowUtc);
+        trDb.Loads.Add(load);
+        await trDb.SaveChangesAsync();
+
+        var assignment = LoadAssignment.InitializeForFundedAward(
+            load.LoadId, Guid.CreateVersion7(), Guid.CreateVersion7(),
+            ownerAccountId, carrierAccountId, "TransportPartner", load.PublicLoadNumber,
+            nowUtc.AddHours(2), nowUtc.AddDays(1), nowUtc);
+        assignment.AssignDriverAndVehicle(null, "Test Driver", "+967771112233", null, "12-3456", null, null,
+            new ReadinessChecklistSnapshot(true, true, true, true, true), nowUtc);
+        assignment.AdvanceMilestone("EnRouteToPickup", nowUtc);
+        assignment.AdvanceMilestone("ArrivedAtPickup", nowUtc);
+        assignment.AdvanceMilestone("LoadingStarted", nowUtc);
+        execDb.LoadAssignments.Add(assignment);
+        await execDb.SaveChangesAsync();
+
+        var geo = new GeographyReferenceReader(adminDb);
+        var gateway = new TransportLoadOperationsGateway(trDb, TimeProvider.System, geo);
+        try
+        {
+            // 1) Simulate Execution commit crash + transient immediate rollback failure -> leaves pending Outbox rollback row
+            var throwOnce = true;
+            var failingExecDb = new FailingSaveExecutionDbContext(execDb, () =>
+            {
+                if (throwOnce) { throwOnce = false; return new InvalidOperationException("Simulated commit crash"); }
+                return null;
+            });
+            var failRollbackGw = new InterceptingTransportGateway(gateway, cmd =>
+                cmd.ReasonCode == "EXECUTION_IN_TRANSIT_ROLLBACK"
+                    ? Result<AdminLoadStatusSyncResult>.Failure(new DomainError("Transient.Error", ErrorKind.Unexpected))
+                    : null);
+            var failingExecSvc = new TripExecutionService(
+                failingExecDb, carrierActor, new StubMarketplaceExecutionGateway(), new StubFinanceEscrowGateway(),
+                failRollbackGw, new StubGovernanceReader(), new StubAccountDisplayReader(), new StubFleetReader(),
+                new StubFileStorage(), new StubOtpProtector(), TimeProvider.System);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                failingExecSvc.AdvanceMilestoneAsync(load.LoadId, new AdvanceMilestoneRequest("InTransit", "crash"), CancellationToken.None));
+
+            var originalRollback = await execDb.OutboxMessages.AsNoTracking()
+                .SingleAsync(m => m.AggregateId == assignment.AssignmentId && m.EventType == ExecutionOutboxDispatcher.LoadStatusSyncEventType);
+            Assert.Equal("Pending", originalRollback.MessageStatus);
+
+            var loadAfterCrash = await trDb.Loads.AsNoTracking().FirstAsync(l => l.LoadId == load.LoadId);
+            Assert.Equal("InTransit", loadAfterCrash.LoadStatus);
+            var stuckDraftVersion = loadAfterCrash.DraftVersion;
+
+            // 2) Carrier retries BEFORE outbox runs -> succeeds, BOTH sides InTransit, AND original rollback row is superseded
+            execDb.ChangeTracker.Clear();
+            trDb.ChangeTracker.Clear();
+            var retryExecSvc = new TripExecutionService(
+                execDb, carrierActor, new StubMarketplaceExecutionGateway(), new StubFinanceEscrowGateway(),
+                gateway, new StubGovernanceReader(), new StubAccountDisplayReader(), new StubFleetReader(),
+                new StubFileStorage(), new StubOtpProtector(), TimeProvider.System);
+
+            var retryRes = await retryExecSvc.AdvanceMilestoneAsync(load.LoadId, new AdvanceMilestoneRequest("InTransit", "retry"), CancellationToken.None);
+            Assert.True(retryRes.IsSuccess, retryRes.Error?.Code);
+
+            var supersededMsg = await execDb.OutboxMessages.AsNoTracking().FirstAsync(m => m.OutboxMessageId == originalRollback.OutboxMessageId);
+            Assert.Equal("Published", supersededMsg.MessageStatus);
+
+            // 3) Simulate a stale race-queued rollback row arriving with the exact SAME DraftVersion (v+1)
+            var staleRaceMsg = ExecutionOutboxMessage.CreatePending(
+                ExecutionOutboxDispatcher.LoadStatusSyncEventType,
+                "LoadAssignment",
+                assignment.AssignmentId,
+                System.Text.Json.JsonSerializer.Serialize(new ExecutionLoadStatusSyncPayload(
+                    load.LoadId,
+                    "EscrowFunded",
+                    carrierUserId,
+                    "System",
+                    "EXECUTION_IN_TRANSIT_ROLLBACK",
+                    "Stale race-queued rollback after successful retry.",
+                    ExpectedDraftVersion: stuckDraftVersion)),
+                nowUtc,
+                idempotencyKey: $"t7-stale-race-{Guid.CreateVersion7():N}");
+            execDb.OutboxMessages.Add(staleRaceMsg);
+            await execDb.SaveChangesAsync();
+
+            var services = new ServiceCollection();
+            services.AddScoped<IExecutionDbContext>(_ => new ExecutionDbContext(BuildOptions<ExecutionDbContext>(connStr)));
+            services.AddScoped<ITransportLoadOperationsGateway>(_ => new TransportLoadOperationsGateway(new TransportRequestsDbContext(BuildOptions<TransportRequestsDbContext>(connStr)), TimeProvider.System, geo));
+            services.AddScoped<IMarketplaceExecutionGateway>(_ => new StubMarketplaceExecutionGateway());
+            await using var sp = services.BuildServiceProvider();
+            var dispatcher = new ExecutionOutboxDispatcher(sp.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<ExecutionOutboxDispatcher>.Instance);
+
+            var drained = await dispatcher.ProcessPendingBatchAsync(CancellationToken.None, aggregateIdFilter: assignment.AssignmentId);
+            Assert.Equal(1, drained);
+
+            var staleAfter = await execDb.OutboxMessages.AsNoTracking().FirstAsync(m => m.OutboxMessageId == staleRaceMsg.OutboxMessageId);
+            Assert.Equal("Published", staleAfter.MessageStatus);
+
+            // MUST NOT revert load status to EscrowFunded!
+            var loadFinal = await trDb.Loads.AsNoTracking().FirstAsync(l => l.LoadId == load.LoadId);
+            Assert.Equal("InTransit", loadFinal.LoadStatus);
+            var assignmentFinal = await execDb.LoadAssignments.AsNoTracking().FirstAsync(a => a.AssignmentId == assignment.AssignmentId);
+            Assert.Equal("InTransit", assignmentFinal.ExecutionStatus);
+        }
+        finally
+        {
+            await CleanupTestLoadAsync(trDb, null, execDb, load.LoadId, assignment.AssignmentId);
+        }
+    }
+
+    [Fact]
+    public async Task T8_LegacyNoSnapshot_ForIndividualShipper_ExcludesCommercialOnlyUploadButtons()
+    {
+        var connStr = TestDatabaseGuard.ResolveConnectionString();
+        await using var adminDb = new AdministrationDbContext(BuildOptions<AdministrationDbContext>(connStr));
+        await using var trDb = new TransportRequestsDbContext(BuildOptions<TransportRequestsDbContext>(connStr));
+
+        var ownerAccountId = Guid.CreateVersion7();
+        var indActor = new ActorStub(Guid.CreateVersion7(), ownerAccountId, HamoolaActorRoles.ShipperOwner, "SHIPPER_INDIVIDUAL");
+        var nowUtc = DateTimeOffset.UtcNow;
+        var cargoCatId = await FetchAnyCargoCategoryIdAsync(trDb);
+
+        var load = CreatePublishedLoad(ownerAccountId, cargoCatId, "ShipperLoad", nowUtc, withSnapshot: false, cycle: 0);
+        trDb.Loads.Add(load);
+        await trDb.SaveChangesAsync();
+
+        var geo = new MutableGeoReader();
+        var commDocId = Guid.CreateVersion7();
+        var indDocId = Guid.CreateVersion7();
+        geo.DocTypes[commDocId] = new CatalogDocumentTypeSummary(commDocId, "COMM_CERT", false, false);
+        geo.DocTypes[indDocId] = new CatalogDocumentTypeSummary(indDocId, "GATE_PASS", false, true);
+        geo.Rules =
+        [
+            new CatalogDocumentRequirementRuleSummary(Guid.CreateVersion7(), commDocId, "COMM_CERT", "CargoCategory", cargoCatId, "RequiredBeforeDispatch", false, "شهادة تجارية", "Commercial Cert"),
+            new CatalogDocumentRequirementRuleSummary(Guid.CreateVersion7(), indDocId, "GATE_PASS", "CargoCategory", cargoCatId, "RequiredBeforeDispatch", true, "تصريح دخول", "Gate Pass"),
+        ];
+
+        var attSvc = new LoadAttachmentsService(trDb, indActor, geo, new StubGovernanceReader(), new FakeStorage(), TimeProvider.System);
+        try
+        {
+            var res = await attSvc.GetDispatchDocumentsAsync(load.LoadId, CancellationToken.None);
+            Assert.True(res.IsSuccess, res.Error?.Code);
+            Assert.Equal("LegacyNoSnapshot", res.Value!.EvaluationSource);
+            Assert.True(res.Value.IsReadyForDispatch);
+            Assert.Single(res.Value.Items);
+            Assert.Equal("GATE_PASS", res.Value.Items[0].DocumentTypeCode);
+            Assert.All(res.Value.Items, i => Assert.True(i.VisibleToIndividualShipper));
+        }
+        finally
+        {
+            await CleanupTestLoadAsync(trDb, null, null, load.LoadId);
         }
     }
 

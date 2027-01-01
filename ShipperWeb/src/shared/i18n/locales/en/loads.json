@@ -1,11 +1,12 @@
 {
   "dispatchDocs": {
     "title": "Pre-Dispatch Required Documents",
-    "subtitle": "Requirements are frozen from the publishing cycle snapshot. You can upload or replace pre-dispatch documents until the trip departs.",
-    "legacyHint": "This load was published before rule snapshots were enabled; listed items are advisory and do not block departure.",
+    "subtitle": "Document requirements are locked to the rules active when this load was published. You can upload or replace pre-dispatch documents until the trip departs.",
+    "legacyHint": "This load was published before automatic rule locking was enabled; listed items are advisory only and do not block departure.",
+    "legacyAdvisoryBadge": "Advisory only",
     "missingBadge": "{{count}} missing",
     "readyBadge": "Documents ready",
-    "snapshotBadge": "Cycle #{{cycle}} snapshot",
+    "snapshotBadge": "Publishing cycle #{{cycle}} rules",
     "responsibleLabel": "Responsible party",
     "responsibleOwner": "Load Owner",
     "uploadBtn": "Upload",

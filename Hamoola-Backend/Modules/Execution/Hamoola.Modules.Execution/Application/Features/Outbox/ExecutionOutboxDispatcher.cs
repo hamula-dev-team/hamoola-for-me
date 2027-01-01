@@ -61,7 +61,10 @@ internal sealed class ExecutionOutboxDispatcher(
         }
     }
 
-    internal async Task<int> ProcessPendingBatchAsync(CancellationToken ct)
+    internal static bool IsAssignmentPastOrAtInTransit(string? status) =>
+        status is "InTransit" or "ArrivedAtDropoff" or "DeliveryProofPending" or "Completed";
+
+    internal async Task<int> ProcessPendingBatchAsync(CancellationToken ct = default, Guid? aggregateIdFilter = null)
     {
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IExecutionDbContext>();
@@ -69,29 +72,135 @@ internal sealed class ExecutionOutboxDispatcher(
         var marketplaceGateway = scope.ServiceProvider.GetRequiredService<IMarketplaceExecutionGateway>();
 
         var nowUtc = timeProvider.GetUtcNow();
-        var pending = await db.OutboxMessages
+        var query = db.OutboxMessages
+            .AsNoTracking()
             .Where(m => (m.MessageStatus == "Pending" || m.MessageStatus == "RetryScheduled")
-                     && (m.NextRetryAtUtc == null || m.NextRetryAtUtc <= nowUtc))
+                     && (m.NextRetryAtUtc == null || m.NextRetryAtUtc <= nowUtc));
+
+        if (aggregateIdFilter.HasValue)
+        {
+            query = query.Where(m => m.AggregateId == aggregateIdFilter.Value);
+        }
+
+        var candidateIds = await query
             .OrderBy(m => m.CreatedAtUtc)
+            .Select(m => m.OutboxMessageId)
             .Take(25)
             .ToListAsync(ct);
 
-        if (pending.Count == 0) return 0;
+        if (candidateIds.Count == 0) return 0;
 
         var processed = 0;
-        foreach (var msg in pending)
+        foreach (var msgId in candidateIds)
         {
-            try
-            {
-                if (msg.EventType == LoadStatusSyncEventType)
-                {
-                    var payload = JsonSerializer.Deserialize<ExecutionLoadStatusSyncPayload>(msg.PayloadJson);
-                    if (payload is null)
-                    {
-                        msg.MarkRetryOrDeadLetter("INVALID_PAYLOAD", "Null load status sync payload.", nowUtc);
-                        continue;
-                    }
+            var meta = await db.OutboxMessages
+                .AsNoTracking()
+                .Where(m => m.OutboxMessageId == msgId)
+                .Select(m => new { m.OutboxMessageId, m.EventType, m.AggregateId, m.PayloadJson })
+                .FirstOrDefaultAsync(ct);
+            if (meta is null) continue;
 
+            if (meta.EventType == LoadStatusSyncEventType)
+            {
+                ExecutionLoadStatusSyncPayload? payload = null;
+                try
+                {
+                    payload = JsonSerializer.Deserialize<ExecutionLoadStatusSyncPayload>(meta.PayloadJson);
+                }
+                catch
+                {
+                    payload = null;
+                }
+
+                if (payload is null)
+                {
+                    var badMsg = await db.OutboxMessages.FirstOrDefaultAsync(m => m.OutboxMessageId == msgId, ct);
+                    if (badMsg is not null)
+                    {
+                        badMsg.MarkRetryOrDeadLetter("INVALID_PAYLOAD", "Null or malformed load status sync payload.", nowUtc);
+                        await db.SaveChangesAsync(ct);
+                    }
+                    continue;
+                }
+
+                var isRollback = string.Equals(payload.ReasonCode, "EXECUTION_IN_TRANSIT_ROLLBACK", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(payload.TargetLoadStatus, "EscrowFunded", StringComparison.OrdinalIgnoreCase);
+
+                if (isRollback)
+                {
+                    // Guard against stale/deferred rollback reverting a load after a retry already advanced Execution.
+                    var handled = await db.ExecuteWithAdvisoryLockAsync(
+                        $"exec-assignment:{payload.LoadId:N}",
+                        async token =>
+                        {
+                            var msg = await db.OutboxMessages.FirstOrDefaultAsync(m => m.OutboxMessageId == msgId, token);
+                            if (msg is null || (msg.MessageStatus != "Pending" && msg.MessageStatus != "RetryScheduled"))
+                            {
+                                return false;
+                            }
+
+                            var liveStatus = await db.LoadAssignments
+                                .AsNoTracking()
+                                .Where(a => a.AssignmentId == meta.AggregateId)
+                                .Select(a => a.ExecutionStatus)
+                                .FirstOrDefaultAsync(token);
+
+                            if (IsAssignmentPastOrAtInTransit(liveStatus))
+                            {
+                                logger.LogInformation(
+                                    "EXECUTION_OUTBOX_ROLLBACK_SUPERSEDED: Assignment {AssignmentId} already at {ExecutionStatus}; skipping stale rollback for Load {LoadId}.",
+                                    meta.AggregateId,
+                                    liveStatus,
+                                    payload.LoadId);
+                                msg.MarkPublished(nowUtc);
+                                await db.SaveChangesAsync(token);
+                                return true;
+                            }
+
+                            try
+                            {
+                                var res = await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
+                                    payload.LoadId,
+                                    payload.TargetLoadStatus,
+                                    payload.ExpectedDraftVersion,
+                                    payload.ActorUserId,
+                                    payload.ActorRole,
+                                    payload.ReasonCode,
+                                    payload.ReasonNotes), token);
+
+                                if (res.IsSuccess || res.Error?.Kind == BuildingBlocks.Results.ErrorKind.Conflict)
+                                {
+                                    msg.MarkPublished(nowUtc);
+                                    await db.SaveChangesAsync(token);
+                                    return true;
+                                }
+
+                                msg.MarkRetryOrDeadLetter(res.Error?.Code ?? "SYNC_FAILED", res.Error?.Code, nowUtc);
+                                await db.SaveChangesAsync(token);
+                                return false;
+                            }
+                            catch (Exception ex) when (ex is not OperationCanceledException)
+                            {
+                                msg.MarkRetryOrDeadLetter("OUTBOX_EXCEPTION", ex.Message, nowUtc);
+                                await db.SaveChangesAsync(token);
+                                return false;
+                            }
+                        },
+                        _ => true,
+                        ct);
+
+                    if (handled) processed++;
+                    continue;
+                }
+
+                var syncMsg = await db.OutboxMessages.FirstOrDefaultAsync(m => m.OutboxMessageId == msgId, ct);
+                if (syncMsg is null || (syncMsg.MessageStatus != "Pending" && syncMsg.MessageStatus != "RetryScheduled"))
+                {
+                    continue;
+                }
+
+                try
+                {
                     var res = await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
                         payload.LoadId,
                         payload.TargetLoadStatus,
@@ -103,47 +212,69 @@ internal sealed class ExecutionOutboxDispatcher(
 
                     if (res.IsSuccess || res.Error?.Kind == BuildingBlocks.Results.ErrorKind.Conflict)
                     {
-                        msg.MarkPublished(nowUtc);
+                        syncMsg.MarkPublished(nowUtc);
                         processed++;
                     }
                     else
                     {
-                        msg.MarkRetryOrDeadLetter(res.Error?.Code ?? "SYNC_FAILED", res.Error?.Code, nowUtc);
+                        syncMsg.MarkRetryOrDeadLetter(res.Error?.Code ?? "SYNC_FAILED", res.Error?.Code, nowUtc);
                     }
                 }
-                else if (msg.EventType == AwardCompleteSyncEventType)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    var payload = JsonSerializer.Deserialize<ExecutionAwardCompleteSyncPayload>(msg.PayloadJson);
+                    syncMsg.MarkRetryOrDeadLetter("OUTBOX_EXCEPTION", ex.Message, nowUtc);
+                }
+
+                await db.SaveChangesAsync(ct);
+            }
+            else if (meta.EventType == AwardCompleteSyncEventType)
+            {
+                var msg = await db.OutboxMessages.FirstOrDefaultAsync(m => m.OutboxMessageId == msgId, ct);
+                if (msg is null || (msg.MessageStatus != "Pending" && msg.MessageStatus != "RetryScheduled"))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    var payload = JsonSerializer.Deserialize<ExecutionAwardCompleteSyncPayload>(meta.PayloadJson);
                     if (payload is null)
                     {
                         msg.MarkRetryOrDeadLetter("INVALID_PAYLOAD", "Null award complete payload.", nowUtc);
-                        continue;
-                    }
-
-                    var res = await marketplaceGateway.MarkAwardCompletedAsync(payload.AwardId, payload.CompletedAtUtc, ct);
-                    if (res.IsSuccess || res.Error?.Kind == BuildingBlocks.Results.ErrorKind.Conflict)
-                    {
-                        msg.MarkPublished(nowUtc);
-                        processed++;
                     }
                     else
                     {
-                        msg.MarkRetryOrDeadLetter(res.Error?.Code ?? "AWARD_COMPLETE_FAILED", res.Error?.Code, nowUtc);
+                        var res = await marketplaceGateway.MarkAwardCompletedAsync(payload.AwardId, payload.CompletedAtUtc, ct);
+                        if (res.IsSuccess || res.Error?.Kind == BuildingBlocks.Results.ErrorKind.Conflict)
+                        {
+                            msg.MarkPublished(nowUtc);
+                            processed++;
+                        }
+                        else
+                        {
+                            msg.MarkRetryOrDeadLetter(res.Error?.Code ?? "AWARD_COMPLETE_FAILED", res.Error?.Code, nowUtc);
+                        }
                     }
                 }
-                else
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    msg.MarkRetryOrDeadLetter("OUTBOX_EXCEPTION", ex.Message, nowUtc);
+                }
+
+                await db.SaveChangesAsync(ct);
+            }
+            else
+            {
+                var msg = await db.OutboxMessages.FirstOrDefaultAsync(m => m.OutboxMessageId == msgId, ct);
+                if (msg is not null && (msg.MessageStatus == "Pending" || msg.MessageStatus == "RetryScheduled"))
                 {
                     msg.MarkPublished(nowUtc);
+                    await db.SaveChangesAsync(ct);
                     processed++;
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                msg.MarkRetryOrDeadLetter("OUTBOX_EXCEPTION", ex.Message, nowUtc);
-            }
         }
 
-        await db.SaveChangesAsync(ct);
         return processed;
     }
 }

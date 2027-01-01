@@ -129,16 +129,27 @@ internal sealed class LoadAttachmentsService(
                 new DomainError("Common.Auth.Forbidden", ErrorKind.Forbidden));
         }
 
-        var readiness = await DispatchDocumentsEvaluator.EvaluateAsync(db, geoReader, load, ct);
+        var isCommercialOwner = IsCommercialShipperEligible(actor, load.LoadSource);
+        var readiness = await DispatchDocumentsEvaluator.EvaluateAsync(
+            db,
+            geoReader,
+            load,
+            ct,
+            isCommercialShipper: !isOwner || isCommercialOwner);
         var projected = DispatchDocumentsEvaluator.ApplyViewerProjection(readiness, includeOwnerInternalDetails: isOwnerOrAdmin);
         var canMutateStatus = isOwner && DispatchDocumentsEvaluator.CanOwnerMutateDispatchDocsInStatus(load.LoadStatus);
 
         var items = projected.Items.Select(item =>
         {
+            var eligibleByVisibility = projected.EvaluationSource == DispatchDocumentsEvaluator.EvaluationSourceSnapshot
+                || isCommercialOwner
+                || item.VisibleToIndividualShipper;
             var canUploadThis = canMutateStatus
+                && eligibleByVisibility
                 && item.RequirementStage == "RequiredBeforeDispatch"
                 && item.AttachmentId is null;
             var canReplaceThis = canMutateStatus
+                && eligibleByVisibility
                 && item.RequirementStage == "RequiredBeforeDispatch"
                 && item.AttachmentId.HasValue
                 && !item.LegalHoldActive;

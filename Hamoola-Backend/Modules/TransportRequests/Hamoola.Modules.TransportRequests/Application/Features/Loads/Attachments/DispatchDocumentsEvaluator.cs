@@ -25,7 +25,8 @@ internal static class DispatchDocumentsEvaluator
         ITransportRequestsDbContext db,
         IGeographyReferenceReader? geoReader,
         Load load,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool isCommercialShipper = true)
     {
         var attachments = await db.LoadAttachments
             .AsNoTracking()
@@ -115,7 +116,7 @@ internal static class DispatchDocumentsEvaluator
             cargoCat,
             attachments,
             ct,
-            isCommercialShipper: true);
+            isCommercialShipper: isCommercialShipper);
 
         var legacyItems = await BuildRequirementItemsAsync(
             geoReader,

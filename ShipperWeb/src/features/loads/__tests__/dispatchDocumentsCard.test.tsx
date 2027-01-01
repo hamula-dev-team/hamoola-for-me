@@ -145,7 +145,7 @@ describe('DispatchDocumentsCard (1C.1)', () => {
     expect(screen.getByText('حفظ قانوني للأدلة')).toBeInTheDocument();
     expect(screen.getByText('استبدال')).toBeInTheDocument();
     expect(screen.getByText('ملف غير مطابق')).toBeInTheDocument();
-    expect(screen.getByText('لقطة دورة النشر #1')).toBeInTheDocument();
+    expect(screen.getByText('قواعد دورة النشر #1')).toBeInTheDocument();
   });
 
   it('revokes Blob URL on Escape, auto-closes when attachment becomes quarantined, and preserves custom doc name on error', async () => {

@@ -443,6 +443,19 @@ internal sealed class TripExecutionService(
                         }
                     }
 
+                    if (target == "InTransit")
+                    {
+                        var staleRollbacks = await db.OutboxMessages
+                            .Where(m => m.AggregateId == assignment.AssignmentId
+                                     && m.EventType == ExecutionOutboxDispatcher.LoadStatusSyncEventType
+                                     && (m.MessageStatus == "Pending" || m.MessageStatus == "RetryScheduled"))
+                            .ToListAsync(token);
+                        foreach (var stale in staleRollbacks)
+                        {
+                            stale.MarkPublished(nowUtc);
+                        }
+                    }
+
                     await db.SaveChangesAsync(token);
                     return Result<bool>.Success(true);
                 },
@@ -2057,70 +2070,101 @@ internal sealed class TripExecutionService(
         DateTimeOffset nowUtc,
         Exception? cause)
     {
-        var needsOutboxFallback = false;
-        try
-        {
-            var rollbackRes = await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
-                assignment.LoadId,
-                lockedLoadSync.PreviousStatus,
-                lockedLoadSync.DraftVersion,
-                actorUserId,
-                "System",
-                "EXECUTION_IN_TRANSIT_ROLLBACK",
-                "Rolled back load status because Execution milestone commit failed."), CancellationToken.None);
-
-            if (rollbackRes.IsSuccess)
-            {
-                return;
-            }
-
-            // Conflict means another legitimate transition already incremented DraftVersion; never overwrite it.
-            if (rollbackRes.Error?.Kind == ErrorKind.Conflict)
-            {
-                logger?.LogWarning(
-                    "EXECUTION_IN_TRANSIT_ROLLBACK_SKIPPED_CONFLICT: Load {LoadId} version moved beyond {ExpectedVersion}; leaving newer status untouched.",
-                    assignment.LoadId,
-                    lockedLoadSync.DraftVersion);
-                return;
-            }
-
-            needsOutboxFallback = true;
-            logger?.LogError(
-                "EXECUTION_IN_TRANSIT_ROLLBACK_FAILED: Load {LoadId} rollback returned {ErrorCode}; persisting durable outbox retry.",
-                assignment.LoadId,
-                rollbackRes.Error?.Code ?? "UNKNOWN");
-        }
-        catch (Exception rollbackEx)
-        {
-            needsOutboxFallback = true;
-            logger?.LogError(
-                rollbackEx,
-                cause is null ? "EXECUTION_IN_TRANSIT_ROLLBACK_EXCEPTION" : "EXECUTION_IN_TRANSIT_ROLLBACK_EXCEPTION_AFTER_COMMIT_FAILURE");
-        }
-
-        if (!needsOutboxFallback)
-        {
-            return;
-        }
-
         try
         {
             db.ClearTrackedChanges();
-            db.OutboxMessages.Add(ExecutionOutboxMessage.CreatePending(
-                ExecutionOutboxDispatcher.LoadStatusSyncEventType,
-                "LoadAssignment",
-                assignment.AssignmentId,
-                JsonSerializer.Serialize(new ExecutionLoadStatusSyncPayload(
-                    assignment.LoadId,
-                    lockedLoadSync.PreviousStatus,
-                    actorUserId,
-                    "System",
-                    "EXECUTION_IN_TRANSIT_ROLLBACK",
-                    "Durable retry to roll back load status after Execution milestone commit failure.",
-                    ExpectedDraftVersion: lockedLoadSync.DraftVersion)),
-                nowUtc,
-                idempotencyKey: $"exec-intransit-rollback:{assignment.AssignmentId:N}:v{lockedLoadSync.DraftVersion}"));
-            await db.SaveChangesAsync(CancellationToken.None);
+            await db.ExecuteWithAdvisoryLockAsync(
+                $"exec-assignment:{assignment.LoadId:N}",
+                async token =>
+                {
+                    var liveStatus = await db.LoadAssignments
+                        .AsNoTracking()
+                        .Where(a => a.AssignmentId == assignment.AssignmentId)
+                        .Select(a => a.ExecutionStatus)
+                        .FirstOrDefaultAsync(token);
+
+                    if (ExecutionOutboxDispatcher.IsAssignmentPastOrAtInTransit(liveStatus))
+                    {
+                        logger?.LogInformation(
+                            "EXECUTION_IN_TRANSIT_ROLLBACK_SKIPPED_ALREADY_ADVANCED: Assignment {AssignmentId} already at {ExecutionStatus}; skipping rollback for Load {LoadId}.",
+                            assignment.AssignmentId,
+                            liveStatus,
+                            assignment.LoadId);
+                        return true;
+                    }
+
+                    var needsOutboxFallback = false;
+                    try
+                    {
+                        var rollbackRes = await transportGateway.SyncLoadStatusAsync(new AdminLoadStatusSyncCommand(
+                            assignment.LoadId,
+                            lockedLoadSync.PreviousStatus,
+                            lockedLoadSync.DraftVersion,
+                            actorUserId,
+                            "System",
+                            "EXECUTION_IN_TRANSIT_ROLLBACK",
+                            "Rolled back load status because Execution milestone commit failed."), token);
+
+                        if (rollbackRes.IsSuccess)
+                        {
+                            return true;
+                        }
+
+                        // Conflict means another legitimate transition already incremented DraftVersion; never overwrite it.
+                        if (rollbackRes.Error?.Kind == ErrorKind.Conflict)
+                        {
+                            logger?.LogWarning(
+                                "EXECUTION_IN_TRANSIT_ROLLBACK_SKIPPED_CONFLICT: Load {LoadId} version moved beyond {ExpectedVersion}; leaving newer status untouched.",
+                                assignment.LoadId,
+                                lockedLoadSync.DraftVersion);
+                            return true;
+                        }
+
+                        needsOutboxFallback = true;
+                        logger?.LogError(
+                            "EXECUTION_IN_TRANSIT_ROLLBACK_FAILED: Load {LoadId} rollback returned {ErrorCode}; persisting durable outbox retry.",
+                            assignment.LoadId,
+                            rollbackRes.Error?.Code ?? "UNKNOWN");
+                    }
+                    catch (Exception rollbackEx)
+                    {
+                        needsOutboxFallback = true;
+                        logger?.LogError(
+                            rollbackEx,
+                            cause is null ? "EXECUTION_IN_TRANSIT_ROLLBACK_EXCEPTION" : "EXECUTION_IN_TRANSIT_ROLLBACK_EXCEPTION_AFTER_COMMIT_FAILURE");
+                    }
+
+                    if (!needsOutboxFallback)
+                    {
+                        return true;
+                    }
+
+                    var idemKey = $"exec-intransit-rollback:{assignment.AssignmentId:N}:v{lockedLoadSync.DraftVersion}";
+                    var exists = await db.OutboxMessages
+                        .AnyAsync(m => m.IdempotencyKey == idemKey, token);
+                    if (!exists)
+                    {
+                        db.OutboxMessages.Add(ExecutionOutboxMessage.CreatePending(
+                            ExecutionOutboxDispatcher.LoadStatusSyncEventType,
+                            "LoadAssignment",
+                            assignment.AssignmentId,
+                            JsonSerializer.Serialize(new ExecutionLoadStatusSyncPayload(
+                                assignment.LoadId,
+                                lockedLoadSync.PreviousStatus,
+                                actorUserId,
+                                "System",
+                                "EXECUTION_IN_TRANSIT_ROLLBACK",
+                                "Durable retry to roll back load status after Execution milestone commit failure.",
+                                ExpectedDraftVersion: lockedLoadSync.DraftVersion)),
+                            nowUtc,
+                            idempotencyKey: idemKey));
+                        await db.SaveChangesAsync(token);
+                    }
+
+                    return true;
+                },
+                _ => true,
+                CancellationToken.None);
         }
         catch (Exception outboxEx)
         {
