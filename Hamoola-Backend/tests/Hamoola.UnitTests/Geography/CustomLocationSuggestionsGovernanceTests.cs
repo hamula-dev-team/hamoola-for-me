@@ -546,7 +546,7 @@ public sealed class CustomLocationSuggestionsGovernanceTests
     }
 
     [Fact]
-    public async Task DirectSubmit_ThenDraftSaveRestore_AndPublishReplay_KeepsOccurrenceCountOne()
+    public async Task Ingest_SameClientRequestIdReplayed_KeepsOccurrenceCountOne_IngestionServiceOnly()
     {
         await using var db = CreateDb();
         var city = await (
@@ -556,7 +556,7 @@ public sealed class CustomLocationSuggestionsGovernanceTests
             select new { ci.CityId, ci.RegionId, r.CountryId }).FirstOrDefaultAsync();
         Assert.NotNull(city);
 
-        var uniqueDistrict = $"حي دورة_{Guid.NewGuid():N}"[..18];
+        var uniqueDistrict = $"حي تكرار_{Guid.NewGuid():N}"[..18];
         var stableClientRequestId = Guid.NewGuid();
         Guid? suggestionId = null;
 
@@ -577,36 +577,35 @@ public sealed class CustomLocationSuggestionsGovernanceTests
                 PendingParentCityName: null,
                 SampleLandmark: "قرب دوار الاختبار");
 
-            // 1. Direct submit from modal (Send Now)
+            // 1. Direct IngestionService call (first occurrence)
             var directRes = await ingestion.IngestAsync(directEvent);
             Assert.True(directRes.IsSuccess, directRes.Error?.Code);
             suggestionId = directRes.Value!.SuggestionId;
             Assert.Equal(1, directRes.Value.OccurrenceCount);
             Assert.False(directRes.Value.DeduplicatedExisting);
 
-            // 2. Simulated lost-response retry using the same clientRequestId
+            // 2. Repeated IngestionService call with the same clientRequestId
             var retryRes = await ingestion.IngestAsync(directEvent with { OccurredAtUtc = DateTimeOffset.UtcNow.AddSeconds(2) });
             Assert.True(retryRes.IsSuccess, retryRes.Error?.Code);
             Assert.Equal(suggestionId.Value, retryRes.Value!.SuggestionId);
             Assert.True(retryRes.Value.DeduplicatedExisting);
             Assert.Equal(1, retryRes.Value.OccurrenceCount);
 
-            // 3. Simulated publish outbox dispatch after draft save/restore (even if sent flag was false after lost response)
-            var publishEvent = directEvent with { OccurredAtUtc = DateTimeOffset.UtcNow.AddSeconds(5) };
-            var publishRes = await ingestion.IngestAsync(publishEvent);
+            // 3. Third IngestionService call simulating replay of the same logical requestId
+            var publishRes = await ingestion.IngestAsync(directEvent with { OccurredAtUtc = DateTimeOffset.UtcNow.AddSeconds(5) });
             Assert.True(publishRes.IsSuccess, publishRes.Error?.Code);
             Assert.Equal(suggestionId.Value, publishRes.Value!.SuggestionId);
             Assert.True(publishRes.Value.DeduplicatedExisting);
             Assert.Equal(1, publishRes.Value.OccurrenceCount);
 
-            // 4. Simulated republish replay with same logical requestId
+            // 4. Fourth IngestionService call with the same logical requestId
             var republishRes = await ingestion.IngestAsync(directEvent with { OccurredAtUtc = DateTimeOffset.UtcNow.AddSeconds(10) });
             Assert.True(republishRes.IsSuccess, republishRes.Error?.Code);
             Assert.Equal(suggestionId.Value, republishRes.Value!.SuggestionId);
             Assert.True(republishRes.Value.DeduplicatedExisting);
             Assert.Equal(1, republishRes.Value.OccurrenceCount);
 
-            // Assert persisted state & single source entry
+            // Assert persisted DB count stays strictly 1 (unit/service-level dedup only; full pipeline is in Task1ALocationSuggestionPipelineIntegrationTests)
             var persisted = await db.CustomLocationSuggestions.AsNoTracking()
                 .FirstAsync(s => s.SuggestionId == suggestionId.Value);
             Assert.Equal(1, persisted.OccurrenceCount);
