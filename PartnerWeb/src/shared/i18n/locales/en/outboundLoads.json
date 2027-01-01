@@ -1,4 +1,43 @@
 {
+  "dispatchDocs": {
+    "title": "Pre-Dispatch Required Documents",
+    "ownerSubtitle": "Requirements are frozen from the publishing cycle snapshot. As the load creator, you can upload or replace pre-dispatch documents until departure.",
+    "carrierReadOnlyHint": "Shows server-verified pre-dispatch document status. Uploading these documents is the load owner's responsibility (carriers cannot upload on award alone).",
+    "legacyHint": "This load was published before rule snapshots were enabled; listed items are advisory and do not block departure.",
+    "missingBadge": "{{count}} missing",
+    "readyBadge": "Documents ready",
+    "snapshotBadge": "Cycle #{{cycle}} snapshot",
+    "responsibleLabel": "Responsible party",
+    "responsibleOwner": "Load Owner",
+    "uploadBtn": "Upload",
+    "replaceBtn": "Replace",
+    "previewBtn": "Preview",
+    "uploading": "Uploading...",
+    "uploadSuccess": "Document uploaded successfully.",
+    "replaceSuccess": "Document replaced safely with audit history preserved.",
+    "quarantinedHint": "This document is quarantined and does not count as satisfied.",
+    "legalHoldBadge": "Legal Hold",
+    "stages": {
+      "Recommended": "Recommended",
+      "RequiredBeforeDispatch": "Required before dispatch",
+      "RequiredBeforePublish": "Required before publish"
+    },
+    "statuses": {
+      "Satisfied": "Complete",
+      "Missing": "Missing",
+      "Quarantined": "Quarantined",
+      "PendingScan": "Pending scan"
+    },
+    "triggers": {
+      "CargoCategory": "Triggered by cargo category",
+      "CargoHazardous": "Triggered by hazardous classification",
+      "PortPickup": "Triggered by port pickup",
+      "SpecialPermit": "Triggered by special permit",
+      "TemperatureControl": "Triggered by temperature control",
+      "BodyType": "Triggered by body type",
+      "TrailerType": "Triggered by trailer type"
+    }
+  },
   "breadcrumbList": ["Partner Portal", "Client Loads"],
   "breadcrumbNew": ["Partner Portal", "Client Loads", "New Load"],
   "breadcrumbEdit": ["Partner Portal", "Client Loads", "Edit Draft"],

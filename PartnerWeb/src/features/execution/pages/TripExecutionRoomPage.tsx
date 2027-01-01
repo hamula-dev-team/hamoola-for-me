@@ -9,6 +9,7 @@ import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { useToast } from '../../../shared/toast/toastContext.ts';
 import { DispatchOrderWaybillModal } from '../components/DispatchOrderWaybillModal.tsx';
+import { DispatchDocumentsPanel } from '../../outbound-loads/components/DispatchDocumentsPanel.tsx';
 import { TripTimelineSection } from '../components/TripTimelineSection.tsx';
 import {
   advanceTripMilestone,
@@ -528,35 +529,65 @@ export function TripExecutionRoomPage() {
 
               {/* Single Primary Milestone CTA */}
               {detail.nextAllowedMilestone && (
-                <div className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
-                  <label htmlFor="execution-milestone-notes" className="sr-only">
-                    {t('execution:milestones.notesPlaceholder')}
-                  </label>
-                  <input
-                    id="execution-milestone-notes"
-                    name="milestoneNotes"
-                    type="text"
-                    value={milestoneNotes}
-                    onChange={(e) => setMilestoneNotes(e.target.value)}
-                    placeholder={t('execution:milestones.notesPlaceholder')}
-                    className="min-h-[42px] flex-1 rounded-[12px] border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-primary"
-                  />
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleAdvanceMilestone()}
-                    className="partner-btn-press inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-5 text-[13.5px] font-extrabold text-on-accent hover:bg-primary-hover disabled:opacity-60"
-                  >
-                    <AppIcon name="check-circle" size="sm" />
-                    <span>
-                      {t('execution:milestones.advanceLabel', {
-                        next: t(`execution:statuses.${detail.nextAllowedMilestone}`),
-                      })}
-                    </span>
-                  </button>
+                <div className="space-y-3 border-t border-line-subtle pt-4">
+                  {detail.nextAllowedMilestone === 'InTransit'
+                    && detail.dispatchDocuments
+                    && !detail.dispatchDocuments.isReadyForDispatch && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2.5 rounded-[12px] border border-warning-border bg-warning-bg p-3 text-[12.5px] font-bold text-warning-strong"
+                      >
+                        <AppIcon name="alertTriangle" size="sm" className="mt-0.5 shrink-0" />
+                        <span>
+                          {t('execution:milestones.dispatchDocsBlockedHint', {
+                            docs: detail.dispatchDocuments.items
+                              .filter((i) => i.requirementStage === 'RequiredBeforeDispatch' && i.status !== 'Satisfied')
+                              .map((i) => (lang === 'en' ? i.documentTypeNameEn : i.documentTypeNameAr))
+                              .join('، '),
+                          })}
+                        </span>
+                      </div>
+                    )}
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label htmlFor="execution-milestone-notes" className="sr-only">
+                      {t('execution:milestones.notesPlaceholder')}
+                    </label>
+                    <input
+                      id="execution-milestone-notes"
+                      name="milestoneNotes"
+                      type="text"
+                      value={milestoneNotes}
+                      onChange={(e) => setMilestoneNotes(e.target.value)}
+                      placeholder={t('execution:milestones.notesPlaceholder')}
+                      className="min-h-[42px] flex-1 rounded-[12px] border border-line bg-canvas px-3.5 text-[13px] text-ink outline-none focus:border-primary"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleAdvanceMilestone()}
+                      className="partner-btn-press inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[12px] bg-primary px-5 text-[13.5px] font-extrabold text-on-accent hover:bg-primary-hover disabled:opacity-60"
+                    >
+                      <AppIcon name="check-circle" size="sm" />
+                      <span>
+                        {t('execution:milestones.advanceLabel', {
+                          next: t(`execution:statuses.${detail.nextAllowedMilestone}`),
+                        })}
+                      </span>
+                    </button>
+                  </div>
                 </div>
               )}
             </section>
+
+            {/* Server-Verified Pre-Dispatch Documents (Strictly Read-Only for Executing Carrier) */}
+            {detail.dispatchDocuments && detail.dispatchDocuments.items.length > 0 && (
+              <DispatchDocumentsPanel
+                loadId={detail.loadId}
+                dispatchDocs={detail.dispatchDocuments}
+                lang={lang}
+                allowMutations={false}
+              />
+            )}
 
             {/* PH06 Driver & Vehicle Assignment + 5-Point Readiness */}
             {canAssignOrReassign && (

@@ -144,7 +144,21 @@ export interface DocumentTypeDto {
   sortOrder: number;
   isActive: boolean;
   rowVersion?: string;
+  activeRulesCount?: number;
   aliases?: string[] | null;
+}
+
+export interface DocumentTypeRuleImpactItemDto {
+  ruleId: string;
+  triggerKind: DocumentTriggerKind;
+  triggerRefId?: string | null;
+  requirementStage: DocumentRequirementStage;
+}
+
+export interface DocumentTypeRuleImpactDto {
+  documentTypeId: string;
+  activeRulesCount: number;
+  rules: DocumentTypeRuleImpactItemDto[];
 }
 
 export type DocumentTriggerKind =
@@ -177,6 +191,9 @@ export interface DocumentRequirementRuleDto {
   sortOrder: number;
   isActive: boolean;
   rowVersion?: string;
+  isArchived?: boolean;
+  archivedAtUtc?: string | null;
+  archiveReason?: string | null;
   aliases?: string[] | null;
 }
 

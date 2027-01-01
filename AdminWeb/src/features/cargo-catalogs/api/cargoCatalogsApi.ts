@@ -13,6 +13,7 @@ import type {
   DocumentRequirementRuleDto,
   DocumentRequirementRuleFormInput,
   DocumentTypeDto,
+  DocumentTypeRuleImpactDto,
   MeasurementUnitDto,
   MeasurementUnitFormInput,
   PackagingOrDocumentFormInput,
@@ -283,9 +284,19 @@ export const cargoCatalogsApi = {
       body: JSON.stringify({ isActive, rowVersion }),
     });
   },
+  getDocumentTypeRuleImpact(id: string): Promise<DocumentTypeRuleImpactDto> {
+    return requestJson<DocumentTypeRuleImpactDto>(`/${TAB_ENDPOINT.documents}/${id}/rule-impact`);
+  },
+  archiveDocumentRule(id: string, reason?: string | null, rowVersion?: string): Promise<boolean> {
+    return requestJson<boolean>(`/document-requirement-rules/${id}/archive`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: reason?.trim() || null, rowVersion }),
+    });
+  },
   deleteDocumentRule(id: string): Promise<boolean> {
-    return requestJson<boolean>(`/document-requirement-rules/${id}`, {
-      method: 'DELETE',
+    return requestJson<boolean>(`/document-requirement-rules/${id}/archive`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: null }),
     });
   },
 };

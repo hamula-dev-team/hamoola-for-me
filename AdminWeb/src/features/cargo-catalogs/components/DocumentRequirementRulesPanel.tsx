@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { CatalogApiError } from '../../../shared/api/httpClient.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
 import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
-import { ConfirmDialog } from '../../../shared/components/ui/ConfirmDialog.tsx';
 import { SearchableSelect } from '../../../shared/components/ui/SearchableSelect.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { vehiclesApi } from '../../vehicles-handling/api/vehiclesApi.ts';
@@ -79,7 +78,9 @@ export function DocumentRequirementRulesPanel({
   const [editing, setEditing] = useState<DocumentRequirementRuleDto | null>(null);
   const [form, setForm] = useState<DocumentRequirementRuleFormInput>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<DocumentRequirementRuleDto | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<DocumentRequirementRuleDto | null>(null);
+  const [archiveReason, setArchiveReason] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive' | 'archived'>('all');
 
   const loadData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -107,11 +108,18 @@ export function DocumentRequirementRulesPanel({
   useEffect(() => {
     if (!loading && onRulesCountChange) {
       onRulesCountChange(
-        rules.filter((r) => r.isActive).length,
-        rules.length,
+        rules.filter((r) => r.isActive && !r.isArchived).length,
+        rules.filter((r) => !r.isArchived).length,
       );
     }
   }, [loading, onRulesCountChange, rules]);
+
+  const filteredRules = rules.filter((r) => {
+    if (statusFilter === 'active') return r.isActive && !r.isArchived;
+    if (statusFilter === 'inactive') return !r.isActive && !r.isArchived;
+    if (statusFilter === 'archived') return Boolean(r.isArchived);
+    return true;
+  });
 
   const openCreate = () => {
     setEditing(null);
@@ -195,13 +203,18 @@ export function DocumentRequirementRulesPanel({
     }
   };
 
-  const handleDelete = async () => {
-    if (!deleteTarget) return;
+  const handleArchive = async () => {
+    if (!archiveTarget) return;
     setBusy(true);
     try {
-      await cargoCatalogsApi.deleteDocumentRule(deleteTarget.ruleId);
-      setDeleteTarget(null);
-      onNotify('success', t('catalogs:docRules.deletedToast'));
+      await cargoCatalogsApi.archiveDocumentRule(
+        archiveTarget.ruleId,
+        archiveReason.trim() || null,
+        archiveTarget.rowVersion,
+      );
+      setArchiveTarget(null);
+      setArchiveReason('');
+      onNotify('success', t('catalogs:docRules.archivedToast'));
       await loadData();
     } catch (err) {
       onNotify(
@@ -241,9 +254,35 @@ export function DocumentRequirementRulesPanel({
         </button>
       </div>
 
+      {!loading && rules.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {([
+            ['all', t('catalogs:docRules.filterAll'), rules.length],
+            ['active', t('catalogs:docRules.filterActive'), rules.filter((r) => r.isActive && !r.isArchived).length],
+            ['inactive', t('catalogs:docRules.filterInactive'), rules.filter((r) => !r.isActive && !r.isArchived).length],
+            ['archived', t('catalogs:docRules.filterArchived'), rules.filter((r) => r.isArchived).length],
+          ] as const).map(([key, label, count]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setStatusFilter(key)}
+              aria-pressed={statusFilter === key}
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[12px] font-bold transition-colors ${
+                statusFilter === key
+                  ? 'border-primary bg-primary text-on-accent'
+                  : 'border-line bg-surface text-ink-secondary hover:border-primary'
+              }`}
+            >
+              <span>{label}</span>
+              <span dir="ltr" className="tabular-nums opacity-85">{count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {loading ? (
         <div className="h-[180px] animate-pulse rounded-[12px] bg-canvas" />
-      ) : rules.length === 0 ? (
+      ) : filteredRules.length === 0 ? (
         <p className="rounded-[12px] border border-dashed border-line bg-surface-subtle p-6 text-center text-[13px] font-semibold text-ink-muted">
           {t('catalogs:docRules.empty')}
         </p>
@@ -260,8 +299,8 @@ export function DocumentRequirementRulesPanel({
               </tr>
             </thead>
             <tbody>
-              {rules.map((rule) => (
-                <tr key={rule.ruleId}>
+              {filteredRules.map((rule) => (
+                <tr key={rule.ruleId} className={rule.isArchived ? 'opacity-70' : undefined}>
                   <td className="col-start">
                     <div className="font-bold text-ink">
                       {t(`catalogs:docRules.triggers.${rule.triggerKind}`)}
@@ -281,6 +320,11 @@ export function DocumentRequirementRulesPanel({
                         {isEn ? rule.notesEn : rule.notesAr}
                       </div>
                     )}
+                    {rule.isArchived && rule.archiveReason && (
+                      <div className="max-w-[280px] truncate text-[11.5px] font-semibold text-ink-muted">
+                        {rule.archiveReason}
+                      </div>
+                    )}
                   </td>
                   <td>
                     <StatusBadge
@@ -290,39 +334,52 @@ export function DocumentRequirementRulesPanel({
                   </td>
                   <td>
                     <StatusBadge
-                      tone={rule.isActive ? 'success' : 'neutral'}
-                      label={t(rule.isActive ? 'catalogs:badges.active' : 'catalogs:badges.inactive')}
+                      tone={rule.isArchived ? 'neutral' : rule.isActive ? 'success' : 'warning'}
+                      label={
+                        rule.isArchived
+                          ? t('catalogs:docRules.archivedBadge')
+                          : t(rule.isActive ? 'catalogs:badges.active' : 'catalogs:badges.inactive')
+                      }
                     />
                   </td>
                   <td>
-                    <div className="flex items-center justify-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => openEdit(rule)}
-                        className="btn-secondary h-8 px-2.5 text-[12px]"
-                      >
-                        {t('common:actions.edit')}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void handleToggle(rule)}
-                        className="btn-ghost h-8 px-2.5 text-[12px]"
-                      >
-                        {rule.isActive
-                          ? t('catalogs:docRules.deactivate')
-                          : t('catalogs:docRules.activate')}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setDeleteTarget(rule)}
-                        className="btn-danger-soft h-8 px-2.5 text-[12px]"
-                      >
-                        {t('catalogs:docRules.deleteBtn')}
-                      </button>
-                    </div>
+                    {rule.isArchived ? (
+                      <span className="text-[12px] font-semibold text-ink-muted">
+                        {t('catalogs:docRules.archivedBadge')}
+                      </span>
+                    ) : (
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => openEdit(rule)}
+                          className="btn-secondary h-8 px-2.5 text-[12px]"
+                        >
+                          {t('common:actions.edit')}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleToggle(rule)}
+                          className="btn-ghost h-8 px-2.5 text-[12px]"
+                        >
+                          {rule.isActive
+                            ? t('catalogs:docRules.deactivate')
+                            : t('catalogs:docRules.activate')}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setArchiveReason('');
+                            setArchiveTarget(rule);
+                          }}
+                          className="btn-danger-soft h-8 px-2.5 text-[12px]"
+                        >
+                          {t('catalogs:docRules.archiveBtn')}
+                        </button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -498,17 +555,57 @@ export function DocumentRequirementRulesPanel({
         </div>
       </CenteredModal>
 
-      <ConfirmDialog
-        open={deleteTarget !== null}
-        tone="danger"
-        title={t('catalogs:docRules.deleteTitle')}
-        description={t('catalogs:docRules.deleteDesc')}
-        confirmLabel={t('catalogs:docRules.deleteBtn')}
-        cancelLabel={t('common:actions.cancel')}
-        busy={busy}
-        onConfirm={() => void handleDelete()}
-        onCancel={() => setDeleteTarget(null)}
-      />
+      <CenteredModal
+        open={archiveTarget !== null}
+        size="md"
+        title={t('catalogs:docRules.archiveTitle')}
+        closeAriaLabel={t('common:actions.close')}
+        onClose={() => {
+          setArchiveTarget(null);
+          setArchiveReason('');
+        }}
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setArchiveTarget(null);
+                setArchiveReason('');
+              }}
+              className="btn-secondary h-9 px-4 text-[12.5px]"
+            >
+              {t('common:actions.cancel')}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleArchive()}
+              className="btn-danger-soft h-9 px-4 text-[12.5px] font-bold disabled:opacity-50"
+            >
+              {t('catalogs:docRules.archiveBtn')}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-[13px] leading-relaxed text-ink-secondary">
+            {t('catalogs:docRules.archiveDesc')}
+          </p>
+          <div className="space-y-1">
+            <label htmlFor="doc-rule-archive-reason" className="block text-[12.5px] font-bold text-ink">
+              {t('catalogs:docRules.archiveReasonLabel')}
+            </label>
+            <input
+              id="doc-rule-archive-reason"
+              type="text"
+              value={archiveReason}
+              onChange={(e) => setArchiveReason(e.target.value)}
+              placeholder={t('catalogs:docRules.archiveReasonPlaceholder')}
+              className="admin-input h-10 w-full px-3 text-[13px]"
+            />
+          </div>
+        </div>
+      </CenteredModal>
     </section>
   );
 }

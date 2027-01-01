@@ -1,4 +1,42 @@
 {
+  "dispatchDocs": {
+    "title": "الوثائق المطلوبة قبل الانطلاق",
+    "subtitle": "تُعتمد هذه المتطلبات وفق لقطة قواعد ثابتة وقت نشر الحمولة. يمكنك رفع أو استبدال الوثائق المطلوبة قبل الانطلاق حتى تبدأ الرحلة.",
+    "legacyHint": "نُشرت هذه الحمولة قبل تفعيل لقطة الوثائق الثابتة؛ تظهر المتطلبات هنا للاسترشاد فقط ولا تمنع انطلاق الرحلة.",
+    "missingBadge": "{{count}} وثيقة مطلوبة",
+    "readyBadge": "الوثائق مستوفاة",
+    "snapshotBadge": "لقطة دورة النشر #{{cycle}}",
+    "responsibleLabel": "الجهة المسؤولة",
+    "responsibleOwner": "مالك الحمولة",
+    "uploadBtn": "رفع الوثيقة",
+    "replaceBtn": "استبدال",
+    "previewBtn": "معاينة",
+    "uploading": "جارٍ الرفع...",
+    "uploadSuccess": "تم رفع الوثيقة بنجاح.",
+    "replaceSuccess": "تم استبدال الوثيقة بنجاح مع حفظ سجل التدقيق.",
+    "quarantinedHint": "هذه الوثيقة معزولة أمنياً ولا تُحتسب ضمن الوثائق المستوفاة. يرجى استبدالها بملف سليم.",
+    "legalHoldBadge": "حفظ قانوني للأدلة",
+    "stages": {
+      "Recommended": "موصى بها",
+      "RequiredBeforeDispatch": "مطلوبة قبل الانطلاق",
+      "RequiredBeforePublish": "إلزامية قبل النشر"
+    },
+    "statuses": {
+      "Satisfied": "مكتملة",
+      "Missing": "ناقصة",
+      "Quarantined": "معزولة أمنياً",
+      "PendingScan": "قيد الفحص الأمني"
+    },
+    "triggers": {
+      "CargoCategory": "بسبب فئة البضاعة",
+      "CargoHazardous": "بسبب تصنيف مواد خطرة",
+      "PortPickup": "بسبب التحميل من ميناء",
+      "SpecialPermit": "بسبب طلب تصريح خاص",
+      "TemperatureControl": "بسبب التحكم الحراري",
+      "BodyType": "بسبب نوع الهيكل",
+      "TrailerType": "بسبب نوع المقطورة"
+    }
+  },
   "page": {
     "draftsTitle": "مسوداتي",
     "draftsSubtitle": "مسودات حسابك والتعديلات المحفوظة على هذا الجهاز.",

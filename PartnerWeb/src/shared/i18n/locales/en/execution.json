@@ -88,7 +88,8 @@
     "advancedSuccess": "Trip milestone updated.",
     "reportException": "Report Delay or Exception",
     "activeExceptionBadge": "Active Exception",
-    "disputePaused": "Payout release is paused while an active dispute or reversal is open."
+    "disputePaused": "Payout release is paused while an active dispute or reversal is open.",
+    "dispatchDocsBlockedHint": "Departure is blocked until the load owner completes mandatory pre-dispatch documents: {{docs}}."
   },
   "exceptions": {
     "modalTitle": "Report Operational Delay or Exception",

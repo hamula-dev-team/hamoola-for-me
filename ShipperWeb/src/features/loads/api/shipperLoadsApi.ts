@@ -12,6 +12,7 @@ import type {
   LoadAttachmentDto,
   LoadAwardDto,
   LoadDetailDto,
+  LoadDispatchDocumentsDto,
   LoadDisputeDto,
   LoadReversalRequestDto,
   OpenDisputeRequest,
@@ -233,6 +234,18 @@ export const shipperLoadsApi = {
     );
   },
 
+  getDispatchDocuments(
+    loadId: string,
+    actor: RequestActorContext,
+    signal?: AbortSignal,
+  ): Promise<LoadDispatchDocumentsDto> {
+    return requestShipperApi<LoadDispatchDocumentsDto>(
+      `/api/v1/transport-requests/loads/${loadId}/dispatch-documents`,
+      { method: 'GET', signal },
+      actor,
+    );
+  },
+
   uploadAttachment(
     loadId: string,
     formData: FormData,
@@ -240,6 +253,22 @@ export const shipperLoadsApi = {
   ): Promise<LoadAttachmentDto> {
     return requestShipperApi<LoadAttachmentDto>(
       `/api/v1/transport-requests/loads/${loadId}/attachments`,
+      {
+        method: 'POST',
+        body: formData,
+      },
+      actor,
+    );
+  },
+
+  replaceAttachment(
+    loadId: string,
+    attachmentId: string,
+    formData: FormData,
+    actor: RequestActorContext,
+  ): Promise<LoadAttachmentDto> {
+    return requestShipperApi<LoadAttachmentDto>(
+      `/api/v1/transport-requests/loads/${loadId}/attachments/${attachmentId}/replace`,
       {
         method: 'POST',
         body: formData,

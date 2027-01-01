@@ -21,12 +21,14 @@ import {
   ReversalRequestModal,
 } from '../components/AwardActionModals.tsx';
 import { DispatchOrderWaybillModal } from '../components/DispatchOrderWaybillModal.tsx';
+import { DispatchDocumentsCard } from '../components/DispatchDocumentsCard.tsx';
 import { LoadAttachmentsSection } from '../components/LoadAttachmentsSection.tsx';
 import { ShipperExecutionPanel } from '../components/ShipperExecutionPanel.tsx';
 import type {
   LoadAttachmentDto,
   LoadAwardDto,
   LoadDetailDto,
+  LoadDispatchDocumentsDto,
   OwnerMarketplaceBidDto,
   OwnerMarketplaceOverviewDto,
   PublishLoadRequest,
@@ -80,6 +82,7 @@ export function ActiveLoadMarketplacePage() {
   const [overview, setOverview] = useState<OwnerMarketplaceOverviewDto | null>(null);
   const [activeAward, setActiveAward] = useState<LoadAwardDto | null>(null);
   const [attachments, setAttachments] = useState<LoadAttachmentDto[]>([]);
+  const [dispatchDocs, setDispatchDocs] = useState<LoadDispatchDocumentsDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorState, setErrorState] = useState<'none' | 'notFound' | 'forbidden' | 'failed'>('none');
   const [bidSortMode, setBidSortMode] = useState<'price' | 'reliability'>('price');
@@ -113,13 +116,16 @@ export function ActiveLoadMarketplacePage() {
       }
 
       try {
-        const [bundle, detail, marketOverview, loadAttachments] = await Promise.all([
+        const [bundle, detail, marketOverview, loadAttachments, dispatchDocsDto] = await Promise.all([
           loadShipperCatalogBundle().catch(() => null),
           shipperLoadsApi.getById(loadId, { actorUserId, ownerAccountId }, false, controller.signal),
           shipperLoadsApi.getMarketplaceOverview(loadId, { actorUserId, ownerAccountId }, controller.signal),
           shipperLoadsApi
             .listAttachments(loadId, { actorUserId, ownerAccountId })
             .catch(() => []),
+          shipperLoadsApi
+            .getDispatchDocuments(loadId, { actorUserId, ownerAccountId }, controller.signal)
+            .catch(() => null),
         ]);
         const shouldFetchAward =
           detail.loadStatus === 'EscrowFunded' ||
@@ -140,6 +146,7 @@ export function ActiveLoadMarketplacePage() {
         setOverview(marketOverview);
         setActiveAward(awardDto);
         setAttachments(Array.isArray(loadAttachments) ? loadAttachments : []);
+        setDispatchDocs(dispatchDocsDto);
         setErrorState('none');
       } catch (err) {
         if ((err as Error).name === 'AbortError' || controller.signal.aborted) {
@@ -177,13 +184,16 @@ export function ActiveLoadMarketplacePage() {
     abortRef.current = controller;
     void (async () => {
       try {
-        const [bundle, detail, marketOverview, loadAttachments] = await Promise.all([
+        const [bundle, detail, marketOverview, loadAttachments, dispatchDocsDto] = await Promise.all([
           loadShipperCatalogBundle().catch(() => null),
           shipperLoadsApi.getById(loadId, { actorUserId, ownerAccountId }, false, controller.signal),
           shipperLoadsApi.getMarketplaceOverview(loadId, { actorUserId, ownerAccountId }, controller.signal),
           shipperLoadsApi
             .listAttachments(loadId, { actorUserId, ownerAccountId })
             .catch(() => []),
+          shipperLoadsApi
+            .getDispatchDocuments(loadId, { actorUserId, ownerAccountId }, controller.signal)
+            .catch(() => null),
         ]);
         const shouldFetchAward =
           detail.loadStatus === 'EscrowFunded' ||
@@ -203,6 +213,7 @@ export function ActiveLoadMarketplacePage() {
         setOverview(marketOverview);
         setActiveAward(awardDto);
         setAttachments(Array.isArray(loadAttachments) ? loadAttachments : []);
+        setDispatchDocs(dispatchDocsDto);
         setErrorState('none');
       } catch (err) {
         if ((err as Error).name === 'AbortError' || controller.signal.aborted) {
@@ -1220,46 +1231,68 @@ export function ActiveLoadMarketplacePage() {
 
             {/* Live PH06-PH09 Execution, Delivery OTP, ePOD & Post-Closure Claims */}
             {isExecutionStage && resolvedTab === 'execution' && load && (
-              <ShipperExecutionPanel
-                loadId={load.loadId}
-                actor={{ actorUserId, ownerAccountId }}
-                lang={lang}
-                onNotifySuccess={(msg) => pushToast('success', msg)}
-                onNotifyError={(msg) => pushToast('error', msg)}
-                onLifecycleMutated={() => void fetchOverview(false)}
-              />
+              <div className="space-y-4">
+                {dispatchDocs && dispatchDocs.items.some((i) => i.requirementStage === 'RequiredBeforeDispatch' && i.status !== 'Satisfied') && (
+                  <DispatchDocumentsCard
+                    loadId={load.loadId}
+                    dispatchDocs={dispatchDocs}
+                    lang={lang}
+                    onRefresh={() => fetchOverview(false)}
+                    onNotify={(tone, msg) => pushToast(tone, msg)}
+                  />
+                )}
+                <ShipperExecutionPanel
+                  loadId={load.loadId}
+                  actor={{ actorUserId, ownerAccountId }}
+                  lang={lang}
+                  onNotifySuccess={(msg) => pushToast('success', msg)}
+                  onNotifyError={(msg) => pushToast('error', msg)}
+                  onLifecycleMutated={() => void fetchOverview(false)}
+                />
+              </div>
             )}
 
             {/* Published Load Attachments (Photos & Protected Documents) */}
             {(!isExecutionStage || resolvedTab === 'attachments') && (
-            <section className="shipper-surface-card rounded-[16px] border border-line-subtle bg-surface p-5">
-              <div className="mb-4 border-b border-line-subtle pb-3">
-                <h2 className="text-[16px] font-bold text-ink">
-                  {t('loads:editor.attachments.stepTitle')}
-                </h2>
-                <p className="mt-0.5 text-[12.5px] text-ink-muted">
-                  {t('loads:editor.attachments.stepDescription')}
-                </p>
-              </div>
-              <LoadAttachmentsSection
-                attachments={attachments}
-                documentTypes={catalogs?.cargo.documentTypes ?? []}
-                lang={lang}
-                isEditing={false}
-                uploading={false}
-                cargoPhotoRequired={false}
-                isEscrowFunded={
-                  Boolean(activeAward && activeAward.awardStatus === 'ActiveEscrowFunded') ||
-                  Boolean(load && ['EscrowFunded', 'InTransit', 'Completed', 'Disputed'].includes(load.loadStatus))
-                }
-                limits={{
-                  maxPhotos: catalogs?.governance?.limits?.maxCargoPhotosPerLoad ?? 6,
-                  maxDocs: catalogs?.governance?.limits?.maxSupportingDocsPerLoad ?? 5,
-                  maxPhotoSizeMb: catalogs?.governance?.limits?.maxCargoPhotoSizeMb ?? 10,
-                  maxDocSizeMb: catalogs?.governance?.limits?.maxSupportingDocSizeMb ?? 25,
-                }}
-              />
-            </section>
+            <div className="space-y-4">
+              {dispatchDocs && dispatchDocs.items.length > 0 && load && (
+                <DispatchDocumentsCard
+                  loadId={load.loadId}
+                  dispatchDocs={dispatchDocs}
+                  lang={lang}
+                  onRefresh={() => fetchOverview(false)}
+                  onNotify={(tone, msg) => pushToast(tone, msg)}
+                />
+              )}
+              <section className="shipper-surface-card rounded-[16px] border border-line-subtle bg-surface p-5">
+                <div className="mb-4 border-b border-line-subtle pb-3">
+                  <h2 className="text-[16px] font-bold text-ink">
+                    {t('loads:editor.attachments.stepTitle')}
+                  </h2>
+                  <p className="mt-0.5 text-[12.5px] text-ink-muted">
+                    {t('loads:editor.attachments.stepDescription')}
+                  </p>
+                </div>
+                <LoadAttachmentsSection
+                  attachments={attachments}
+                  documentTypes={catalogs?.cargo.documentTypes ?? []}
+                  lang={lang}
+                  isEditing={false}
+                  uploading={false}
+                  cargoPhotoRequired={false}
+                  isEscrowFunded={
+                    Boolean(activeAward && activeAward.awardStatus === 'ActiveEscrowFunded') ||
+                    Boolean(load && ['EscrowFunded', 'InTransit', 'Completed', 'Disputed'].includes(load.loadStatus))
+                  }
+                  limits={{
+                    maxPhotos: catalogs?.governance?.limits?.maxCargoPhotosPerLoad ?? 6,
+                    maxDocs: catalogs?.governance?.limits?.maxSupportingDocsPerLoad ?? 5,
+                    maxPhotoSizeMb: catalogs?.governance?.limits?.maxCargoPhotoSizeMb ?? 10,
+                    maxDocSizeMb: catalogs?.governance?.limits?.maxSupportingDocSizeMb ?? 25,
+                  }}
+                />
+              </section>
+            </div>
             )}
           </>
         )}

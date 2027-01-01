@@ -1,4 +1,42 @@
 {
+  "dispatchDocs": {
+    "title": "Pre-Dispatch Required Documents",
+    "subtitle": "Requirements are frozen from the publishing cycle snapshot. You can upload or replace pre-dispatch documents until the trip departs.",
+    "legacyHint": "This load was published before rule snapshots were enabled; listed items are advisory and do not block departure.",
+    "missingBadge": "{{count}} missing",
+    "readyBadge": "Documents ready",
+    "snapshotBadge": "Cycle #{{cycle}} snapshot",
+    "responsibleLabel": "Responsible party",
+    "responsibleOwner": "Load Owner",
+    "uploadBtn": "Upload",
+    "replaceBtn": "Replace",
+    "previewBtn": "Preview",
+    "uploading": "Uploading...",
+    "uploadSuccess": "Document uploaded successfully.",
+    "replaceSuccess": "Document replaced safely with audit history preserved.",
+    "quarantinedHint": "This document is quarantined and does not count as satisfied. Replace it with a clean file.",
+    "legalHoldBadge": "Legal Hold",
+    "stages": {
+      "Recommended": "Recommended",
+      "RequiredBeforeDispatch": "Required before dispatch",
+      "RequiredBeforePublish": "Required before publish"
+    },
+    "statuses": {
+      "Satisfied": "Complete",
+      "Missing": "Missing",
+      "Quarantined": "Quarantined",
+      "PendingScan": "Pending scan"
+    },
+    "triggers": {
+      "CargoCategory": "Triggered by cargo category",
+      "CargoHazardous": "Triggered by hazardous classification",
+      "PortPickup": "Triggered by port pickup",
+      "SpecialPermit": "Triggered by special permit",
+      "TemperatureControl": "Triggered by temperature control",
+      "BodyType": "Triggered by body type",
+      "TrailerType": "Triggered by trailer type"
+    }
+  },
   "page": {
     "draftsTitle": "My Drafts",
     "draftsSubtitle": "Your account drafts and unsent local edits on this device.",

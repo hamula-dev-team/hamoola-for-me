@@ -237,6 +237,32 @@ export interface TripExecutionDetailDto {
   estimatedTotalWeightKg?: number | null;
   truckSpecAr?: string | null;
   truckSpecEn?: string | null;
+  dispatchDocuments?: {
+    loadId: string;
+    isReadyForDispatch: boolean;
+    evaluationSource: string;
+    snapshotCycleNumber: number | null;
+    loadStatus: string;
+    items: Array<{
+      documentTypeId: string;
+      documentTypeCode: string;
+      documentTypeNameAr: string;
+      documentTypeNameEn: string;
+      requirementStage: 'Recommended' | 'RequiredBeforePublish' | 'RequiredBeforeDispatch';
+      triggerKind: string;
+      notesAr: string | null;
+      notesEn: string | null;
+      status: 'Satisfied' | 'Missing' | 'Quarantined' | 'PendingScan';
+      responsibleParty: string;
+      visibleToIndividualShipper: boolean;
+      attachmentId: string | null;
+      originalFileName: string | null;
+      customDocumentTypeName: string | null;
+      scanStatus: string | null;
+      legalHoldActive: boolean;
+      quarantinedReason: string | null;
+    }>;
+  } | null;
 }
 
 export interface AssignDriverVehiclePayload {

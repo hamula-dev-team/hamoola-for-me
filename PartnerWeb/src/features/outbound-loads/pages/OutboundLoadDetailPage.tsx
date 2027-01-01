@@ -10,6 +10,7 @@ import { CenteredModal } from '../../../shared/components/ui/CenteredModal.tsx';
 import { StatusBadge } from '../../../shared/components/ui/StatusBadge.tsx';
 import { useToast } from '../../../shared/toast/toastContext.ts';
 import { DispatchOrderWaybillModal } from '../../execution/components/DispatchOrderWaybillModal.tsx';
+import { DispatchDocumentsPanel } from '../components/DispatchDocumentsPanel.tsx';
 import { fetchPartnerCatalogBundle } from '../../marketplace/api/publicCatalogsApi.ts';
 import type { PartnerCatalogBundle } from '../../marketplace/types/catalogs.types.ts';
 import {
@@ -20,12 +21,14 @@ import {
 import {
   acceptOutboundBid,
   closeOutboundBidding,
+  getOutboundDispatchDocuments,
   getOutboundLoadById,
   getOutboundMarketplaceOverview,
   publishOutboundLoad,
   rejectOutboundBid,
 } from '../api/outboundLoadsApi.ts';
 import type {
+  OutboundDispatchDocumentsDto,
   OutboundLoadDetailDto,
   OutboundMarketplaceBidDto,
   OutboundMarketplaceOverviewDto,
@@ -51,6 +54,7 @@ export function OutboundLoadDetailPage() {
   const [catalogs, setCatalogs] = useState<PartnerCatalogBundle | null>(null);
   const [detail, setDetail] = useState<OutboundLoadDetailDto | null>(null);
   const [overview, setOverview] = useState<OutboundMarketplaceOverviewDto | null>(null);
+  const [dispatchDocs, setDispatchDocs] = useState<OutboundDispatchDocumentsDto | null>(null);
   const [wallets, setWallets] = useState<PartnerWalletSummaryMini[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,11 +68,12 @@ export function OutboundLoadDetailPage() {
       setLoading(true);
       setError(null);
       try {
-        const [catSettled, detSettled, ovSettled, walSettled] = await Promise.allSettled([
+        const [catSettled, detSettled, ovSettled, walSettled, docSettled] = await Promise.allSettled([
           fetchPartnerCatalogBundle(actor, signal),
           getOutboundLoadById(loadId, actor, signal),
           getOutboundMarketplaceOverview(loadId, actor, signal),
           partnerWalletApi.listMyWallets(actor, signal),
+          getOutboundDispatchDocuments(loadId, actor, signal),
         ]);
         if (signal?.aborted) return;
         if (catSettled.status === 'fulfilled') setCatalogs(catSettled.value);
@@ -83,6 +88,7 @@ export function OutboundLoadDetailPage() {
         if (walSettled.status === 'fulfilled' && Array.isArray(walSettled.value)) {
           setWallets(walSettled.value);
         }
+        if (docSettled.status === 'fulfilled') setDispatchDocs(docSettled.value);
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
@@ -544,6 +550,17 @@ export function OutboundLoadDetailPage() {
                 </div>
               )}
             </section>
+
+            {detail.loadStatus !== 'Draft' && dispatchDocs && dispatchDocs.items.length > 0 && (
+              <DispatchDocumentsPanel
+                loadId={detail.loadId}
+                dispatchDocs={dispatchDocs}
+                lang={lang}
+                allowMutations={Boolean(dispatchDocs.canUploadOrReplace)}
+                onRefresh={() => loadAll()}
+                onNotify={(tone, msg) => showToast(msg, tone)}
+              />
+            )}
           </>
         )}
       </div>

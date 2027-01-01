@@ -738,6 +738,8 @@ export function CargoCatalogsPage() {
     }
   };
 
+  const [docTypeImpactWarning, setDocTypeImpactWarning] = useState<string | null>(null);
+
   const handleRequestToggle = (row: AnyCatalogRow) => {
     if (row.isActive) {
       const blockMessage = canDeactivateRow(row);
@@ -745,7 +747,36 @@ export function CargoCatalogsPage() {
         pushToast('error', blockMessage);
         return;
       }
+      setDocTypeImpactWarning(null);
       setConfirmToggleRow(row);
+      if (activeTab === 'documents') {
+        const docRow = row as DocumentTypeDto;
+        void cargoCatalogsApi
+          .getDocumentTypeRuleImpact(docRow.documentTypeId)
+          .then((impact) => {
+            if (impact.activeRulesCount > 0) {
+              const details = impact.rules
+                .map((r) => `${t(`catalogs:docRules.triggers.${r.triggerKind}`)} / ${t(`catalogs:docRules.stages.${r.requirementStage}`)}`)
+                .join(' • ');
+              setDocTypeImpactWarning(
+                t('catalogs:docRules.deactivateDocWithRulesWarning', {
+                  count: impact.activeRulesCount,
+                  details,
+                }),
+              );
+            }
+          })
+          .catch(() => {
+            if ((docRow.activeRulesCount ?? 0) > 0) {
+              setDocTypeImpactWarning(
+                t('catalogs:docRules.deactivateDocWithRulesWarning', {
+                  count: docRow.activeRulesCount,
+                  details: docRow.code,
+                }),
+              );
+            }
+          });
+      }
       return;
     }
     void executeToggleActive(row);
@@ -1431,14 +1462,24 @@ export function CargoCatalogsPage() {
         open={confirmToggleRow !== null}
         tone="warning"
         title={t('catalogs:confirm.deactivateTitle')}
-        description={t('catalogs:confirm.deactivateDescription', {
-          name: confirmToggleRow ? getRowDisplayName(confirmToggleRow) : '',
-        })}
+        description={
+          docTypeImpactWarning
+            ? `${t('catalogs:confirm.deactivateDescription', {
+                name: confirmToggleRow ? getRowDisplayName(confirmToggleRow) : '',
+              })}\n\n${docTypeImpactWarning}`
+            : t('catalogs:confirm.deactivateDescription', {
+                name: confirmToggleRow ? getRowDisplayName(confirmToggleRow) : '',
+              })
+        }
         confirmLabel={t('common:actions.deactivate')}
         cancelLabel={t('common:actions.cancel')}
-        onCancel={() => setConfirmToggleRow(null)}
+        onCancel={() => {
+          setConfirmToggleRow(null);
+          setDocTypeImpactWarning(null);
+        }}
         onConfirm={() => {
           if (confirmToggleRow) void executeToggleActive(confirmToggleRow);
+          setDocTypeImpactWarning(null);
         }}
       />
 

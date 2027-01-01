@@ -166,6 +166,39 @@ export interface DocumentTypeItem {
   isActive: boolean;
 }
 
+export interface LoadDispatchDocumentItemDto {
+  documentTypeId: string;
+  documentTypeCode: string;
+  documentTypeNameAr: string;
+  documentTypeNameEn: string;
+  requirementStage: 'Recommended' | 'RequiredBeforePublish' | 'RequiredBeforeDispatch';
+  triggerKind: string;
+  notesAr?: string | null;
+  notesEn?: string | null;
+  status: 'Satisfied' | 'Missing' | 'Quarantined' | 'PendingScan';
+  responsibleParty: string;
+  visibleToIndividualShipper: boolean;
+  attachmentId?: string | null;
+  originalFileName?: string | null;
+  customDocumentTypeName?: string | null;
+  scanStatus?: string | null;
+  legalHoldActive: boolean;
+  quarantinedReason?: string | null;
+  canUpload: boolean;
+  canReplace: boolean;
+}
+
+export interface LoadDispatchDocumentsDto {
+  loadId: string;
+  loadStatus: string;
+  loadRowVersion: string;
+  isReadyForDispatch: boolean;
+  evaluationSource: 'PublishSnapshot' | 'LegacyNoSnapshot' | string;
+  snapshotCycleNumber?: number | null;
+  canUploadOrReplace: boolean;
+  items: LoadDispatchDocumentItemDto[];
+}
+
 export interface MeasurementUnitItem {
   unitId: string;
   code: string;

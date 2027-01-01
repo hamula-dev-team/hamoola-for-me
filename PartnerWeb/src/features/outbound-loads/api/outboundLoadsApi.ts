@@ -5,6 +5,7 @@ import {
 } from '../../../shared/api/httpClient.ts';
 import type {
   OutboundAttachmentDto,
+  OutboundDispatchDocumentsDto,
   OutboundLoadDetailDto,
   OutboundMarketplaceOverviewDto,
   PagedOutboundLoadsDto,
@@ -188,6 +189,39 @@ export async function uploadOutboundAttachment(
   }
   return await requestPartnerApi<OutboundAttachmentDto>(
     `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}/attachments`,
+    { method: 'POST', body: form },
+    actor,
+  );
+}
+
+export async function getOutboundDispatchDocuments(
+  loadId: string,
+  actor: PartnerActorHeadersContext,
+  signal?: AbortSignal,
+): Promise<OutboundDispatchDocumentsDto> {
+  return await requestPartnerApi<OutboundDispatchDocumentsDto>(
+    `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}/dispatch-documents`,
+    { method: 'GET', signal },
+    actor,
+  );
+}
+
+export async function replaceOutboundAttachment(
+  loadId: string,
+  attachmentId: string,
+  file: File,
+  expectedLoadRowVersion: string | undefined,
+  actor: PartnerActorHeadersContext,
+  customDocumentTypeName?: string | null,
+): Promise<OutboundAttachmentDto> {
+  const form = new FormData();
+  form.append('file', file);
+  if (expectedLoadRowVersion) form.append('expectedLoadRowVersion', expectedLoadRowVersion);
+  if (customDocumentTypeName?.trim()) {
+    form.append('customDocumentTypeName', customDocumentTypeName.trim());
+  }
+  return await requestPartnerApi<OutboundAttachmentDto>(
+    `/api/v1/transport-requests/loads/${encodeURIComponent(loadId)}/attachments/${encodeURIComponent(attachmentId)}/replace`,
     { method: 'POST', body: form },
     actor,
   );
