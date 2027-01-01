@@ -41,10 +41,12 @@ For medium/large features or consequential changes, inspect **only the dimension
   * What requires a **permission gate**, **reference/master data**, **review/approval queue**, **safe automation**, or **deferred scope**.
 * Trace the affected vertical path only: `Database -> Domain -> Backend -> API -> Frontend -> Integration -> Tests`.
 * Protect `Modular Monolith` boundaries, module contracts, reuse of existing services/components, backward safety of existing data, concurrency/financial atomicity, and root-cause fixes. Cross-reference `hamoola-db-spec`, `Rule 10`/`Rule 18`, `Rule 13`/`Rule 19`, and `hamoola-ui-design-system` on demand instead of repeating their rules.
+* When investigating a defect, inspect why existing tests missed it and define the matching regression test; check similar affected sites sharing the same pattern within task scope (without expanding into repo-wide rewrites). For affected historical data, fix by general root pattern rather than naming a single test row, preserve audit history, and never auto-mutate ambiguous records.
 
 ## 4. Alternatives, Recommendations & External Evidence
 
-* Present **one clear recommended option** with concrete rationale rather than leaving the user with unranked choices. Never pick a simplistic shortcut that risks data loss, financial errors, or privacy/security flaws.
+* Present **one clear recommended option** with concrete rationale rather than leaving the user with unranked choices, and keep your final recommendation aligned in decision, scope, and permissions with `الرد المقترح التالي` (concise wording may vary). Never pick a simplistic shortcut that risks data loss, financial errors, or privacy/security flaws.
+* Rank findings by real impact (`Blocker` / `Fix in task` / `Deferred safely`) instead of labeling everything `P0`.
 * When meaningful alternatives exist, compare them concisely against consistent criteria:
   * **User Value**
   * **Simplicity**
@@ -53,7 +55,7 @@ For medium/large features or consequential changes, inspect **only the dimension
   * **Implementation & Maintenance Cost**
   * **Scalability** (clearly splitting `R1 Now` vs `R2 Deferred`)
 * When a technical or product decision is genuinely unresolved (never routinely on every small task), benchmark official docs, open-source patterns (via `Rule 14`), and reliable public information from freight platforms (e.g., Trukker, Trella, Uber Freight). Never assume undisclosed internal company mechanics without evidence.
-* Clearly separate **verified facts**, **inferences from sources**, and **Hamoola recommendations**.
+* Clearly separate **verified facts** (runtime/live DB vs code inspection), **inferences or hypotheses needing verification** (an empty table does not prove correctness), and **Hamoola recommendations**.
 * External tools/skills (when installed, e.g., `github` MCP, web/research tools, or `source-and-demo-research`) and workspace subagents (`product-analyst`, `architecture-reviewer`, `product-flow-reviewer`, `ux-reviewer`, `quality-verifier`) may be used selectively when they add clear value without duplicating analysis or wasting context.
 
 ## 5. Flexible Arabic Communication & Practical UX Walkthrough
