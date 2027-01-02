@@ -5,6 +5,7 @@ import type {
   VerificationSectionType,
 } from '../../../shared/admin/types.ts';
 import { AppIcon } from '../../../shared/components/icons/AppIcon.tsx';
+import { areRequiredDocumentsReadyForApproval } from '../domain/dossierReviewState.ts';
 import {
   formatHumanValue,
   getReadOnlyFieldGroups,
@@ -22,6 +23,8 @@ interface SectionReviewViewProps {
   isDocumentUpdate: boolean;
   countdownFormatted: string | null;
   countdownWarning: boolean;
+  previewedDocumentIds: ReadonlySet<string>;
+  onDocumentPreviewStatusChange: (documentId: string, ready: boolean) => void;
   onBack: () => void;
   onApproveSection: () => void;
   onOpenRejectModal: () => void;
@@ -36,6 +39,8 @@ export function SectionReviewView({
   isDocumentUpdate,
   countdownFormatted,
   countdownWarning,
+  previewedDocumentIds,
+  onDocumentPreviewStatusChange,
   onBack,
   onApproveSection,
   onOpenRejectModal,
@@ -57,6 +62,11 @@ export function SectionReviewView({
     ...item,
     documents: sectionDocs,
   };
+  const documentsReadyForApproval = areRequiredDocumentsReadyForApproval(
+    step.sectionType as VerificationSectionType,
+    sectionDocs,
+    previewedDocumentIds,
+  );
 
   const existingExpiryKey =
     step.sectionType === 'PERSONAL_ID'
@@ -104,6 +114,7 @@ export function SectionReviewView({
               item={viewerItem}
               stepDocTypes={step.docTypes}
               preloadedUrls={preloadedUrls}
+              onDocumentPreviewStatusChange={onDocumentPreviewStatusChange}
             />
           </div>
 
@@ -192,12 +203,23 @@ export function SectionReviewView({
             <button
               type="button"
               onClick={onApproveSection}
-              className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[6px] bg-[#059669] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#047857]"
+              disabled={!documentsReadyForApproval}
+              title={
+                documentsReadyForApproval
+                  ? undefined
+                  : t('queue.dossier.requiredDocumentsNotReady')
+              }
+              className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[6px] bg-[#059669] px-5 py-2 text-[13px] font-bold text-[#FFFFFF] hover:bg-[#047857] disabled:cursor-not-allowed disabled:bg-[#94A3B8]"
             >
               <AppIcon name="checkCircle" size="sm" />
               <span>{t('queue.actions.approveSection')}</span>
             </button>
           </div>
+        )}
+        {!readOnlyPreview && !documentsReadyForApproval && (
+          <p role="status" className="w-full text-end text-[12px] font-semibold text-[#B45309]">
+            {t('queue.dossier.requiredDocumentsNotReady')}
+          </p>
         )}
       </div>
     </div>

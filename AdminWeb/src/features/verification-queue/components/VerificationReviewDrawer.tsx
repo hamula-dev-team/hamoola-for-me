@@ -20,6 +20,7 @@ import { useToast } from '../../../shared/toast/toastContext.ts';
 import { formatLocalDateTime } from '../../../shared/utils/dateFormat.ts';
 import { formatRemainingCountdown } from '../domain/applicantCases.ts';
 import {
+  areRequiredDocumentsReadyForApproval,
   buildSectionDecisionsPayload,
   countDecidedSections,
   getReviewableSections,
@@ -60,6 +61,9 @@ export function VerificationReviewDrawer({
   useActiveWorkScope(true, 'verification-review-drawer');
 
   const [decisions, setDecisions] = useState<SectionDecisionMap>({});
+  const [previewedDocumentIds, setPreviewedDocumentIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [activeSectionType, setActiveSectionType] =
     useState<VerificationSectionType | null>(null);
   const [activeSectionReadOnly, setActiveSectionReadOnly] = useState(false);
@@ -245,7 +249,28 @@ export function VerificationReviewDrawer({
   );
   const decidedCount = countDecidedSections(reviewableSections, decisions);
   const totalReviewable = reviewableSections.length;
-  const readyToSubmit = isDossierReadyToSubmit(reviewableSections, decisions);
+  const readyToSubmit =
+    isDossierReadyToSubmit(reviewableSections, decisions) &&
+    reviewableSections.every((section) => {
+      if (decisions[section.sectionType]?.decision !== 'APPROVE') return true;
+      return areRequiredDocumentsReadyForApproval(
+        section.sectionType,
+        item.documents,
+        previewedDocumentIds,
+      );
+    });
+
+  const handleDocumentPreviewStatusChange = useCallback(
+    (documentId: string, ready: boolean) => {
+      setPreviewedDocumentIds((current) => {
+        const next = new Set(current);
+        if (ready) next.add(documentId);
+        else next.delete(documentId);
+        return next;
+      });
+    },
+    [],
+  );
 
   const activeStep = activeSectionType
     ? stepBySection.get(activeSectionType)
@@ -318,6 +343,8 @@ export function VerificationReviewDrawer({
             isDocumentUpdate={pathwayKind === 'DOCUMENT_UPDATE'}
             countdownFormatted={countdown?.formatted ?? null}
             countdownWarning={Boolean(countdown?.isWarning)}
+            previewedDocumentIds={previewedDocumentIds}
+            onDocumentPreviewStatusChange={handleDocumentPreviewStatusChange}
             onBack={() => {
               setActiveSectionType(null);
               setActiveSectionReadOnly(false);

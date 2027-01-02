@@ -13,12 +13,14 @@ interface DocumentViewerPaneProps {
   item: VerificationRequestItem;
   stepDocTypes: string[];
   preloadedUrls?: Record<string, string>;
+  onDocumentPreviewStatusChange?: (documentId: string, ready: boolean) => void;
 }
 
 export function DocumentViewerPane({
   item,
   stepDocTypes,
   preloadedUrls,
+  onDocumentPreviewStatusChange,
 }: DocumentViewerPaneProps) {
   const { t, i18n } = useTranslation('admin');
   const { accessToken } = useAdminStore();
@@ -89,18 +91,22 @@ export function DocumentViewerPane({
               i18n.language,
             );
 
-    void fetchPromise.then((url) => {
-      if (!active) {
-        if (url) URL.revokeObjectURL(url);
-        return;
-      }
-      if (url) {
-        createdUrl = url;
-        setLoadedDoc({ key: docKey, url, status: 'loaded' });
-      } else {
-        setLoadedDoc({ key: docKey, url: null, status: 'error' });
-      }
-    });
+    void fetchPromise
+      .then((url) => {
+        if (!active) {
+          if (url) URL.revokeObjectURL(url);
+          return;
+        }
+        if (url) {
+          createdUrl = url;
+          setLoadedDoc({ key: docKey, url, status: 'loaded' });
+        } else {
+          setLoadedDoc({ key: docKey, url: null, status: 'error' });
+        }
+      })
+      .catch(() => {
+        if (active) setLoadedDoc({ key: docKey, url: null, status: 'error' });
+      });
 
     return () => {
       active = false;
@@ -119,6 +125,19 @@ export function DocumentViewerPane({
     preloadedUrl,
   ]);
 
+  const activeUrl =
+    preloadedUrl ??
+    (docKey && loadedDoc?.key === docKey && loadedDoc.status === 'loaded'
+      ? loadedDoc.url
+      : null);
+
+  useEffect(() => {
+    if (!currentDocId) return;
+    if (!activeUrl) {
+      onDocumentPreviewStatusChange?.(currentDocId, false);
+    }
+  }, [activeUrl, currentDocId, onDocumentPreviewStatusChange]);
+
   if (!currentDoc) {
     return (
       <div className="flex h-full items-center justify-center rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-6 text-[13px] font-semibold text-[#64748B]">
@@ -132,11 +151,6 @@ export function DocumentViewerPane({
   });
   const isLoading =
     !preloadedUrl && Boolean(docKey && (!loadedDoc || loadedDoc.key !== docKey));
-  const activeUrl =
-    preloadedUrl ??
-    (docKey && loadedDoc?.key === docKey && loadedDoc.status === 'loaded'
-      ? loadedDoc.url
-      : null);
 
   return (
     <div className="flex min-w-0 flex-col rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] p-3 sm:p-5 lg:h-full">
@@ -198,12 +212,22 @@ export function DocumentViewerPane({
             src={activeUrl}
             title={currentDocLabel}
             className="h-[340px] w-full rounded-[6px] border border-[#E2E8F0] bg-[#FFFFFF] sm:h-[440px] lg:h-[520px]"
+            onLoad={() => currentDocId && onDocumentPreviewStatusChange?.(currentDocId, true)}
+            onError={() => currentDocId && onDocumentPreviewStatusChange?.(currentDocId, false)}
           />
         ) : activeUrl ? (
           <div className="flex max-h-full w-full items-center justify-center overflow-auto p-1">
             <img
               src={activeUrl}
               alt={currentDocLabel}
+              onLoad={(event) =>
+                currentDocId &&
+                onDocumentPreviewStatusChange?.(
+                  currentDocId,
+                  event.currentTarget.naturalWidth > 0,
+                )
+              }
+              onError={() => currentDocId && onDocumentPreviewStatusChange?.(currentDocId, false)}
               style={{
                 transform: `scale(${zoom / 100}) rotate(${rotation}deg)`,
               }}

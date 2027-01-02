@@ -213,6 +213,7 @@
       },
       "readOnlyNotice": "All fields are strictly read-only for visual document matching.",
       "commercialGuaranteeReadOnlyHint": "This section is verified strictly by inspecting the uploaded commercial guarantee attachment.",
+      "requiredDocumentsNotReady": "Approval requires every required document to be available and previewed successfully.",
       "documentUpdateExpiryContext": "Previously approved expiry date on file: {{date}}",
       "submitSuccessToast": "Final dossier decision submitted successfully",
       "returnSuccessToast": "Dossier closed and lease released back to available queue",

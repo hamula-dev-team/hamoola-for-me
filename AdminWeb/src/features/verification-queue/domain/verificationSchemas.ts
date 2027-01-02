@@ -347,9 +347,6 @@ export function getVerificationStageSteps(
     }
 
     if (hasSection('COMPANY_DOCS', Boolean(item.submittedDraft.enterprise_name))) {
-      const crDocs = ['CR_PDF', 'CR_FRONT', 'CR_BACK'].filter((d) =>
-        existingDocTypes.has(d),
-      );
       steps.push({
         id: 'sec-COMPANY_DOCS',
         sectionType: 'COMPANY_DOCS',
@@ -357,7 +354,9 @@ export function getVerificationStageSteps(
         titleEn: 'Company Docs',
         cardTitleAr: 'مراجعة بيانات المنشأة والسجل التجاري',
         cardTitleEn: 'Company & CR Review',
-        docTypes: [...(crDocs.length > 0 ? crDocs : ['CR_PDF']), 'TAX_CARD'],
+        // Include each supported CR format so the reviewer can inspect the
+        // complete submitted set; approval requirements are checked separately.
+        docTypes: ['CR_PDF', 'CR_FRONT', 'CR_BACK', 'TAX_CARD'],
         fieldKeys: [
           'company_role',
           'enterprise_name',

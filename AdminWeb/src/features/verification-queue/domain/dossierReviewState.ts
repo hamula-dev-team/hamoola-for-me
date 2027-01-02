@@ -1,4 +1,5 @@
 import type {
+  VerificationAttachment,
   AdminSectionDecisionInput,
   VerificationRejectionReason,
   VerificationRequestItem,
@@ -9,6 +10,34 @@ import type {
 export type SectionDecisionMap = Partial<
   Record<VerificationSectionType, AdminSectionDecisionInput>
 >;
+
+/** Each inner list is a set of acceptable document alternatives for one requirement. */
+const REQUIRED_DOCUMENT_TYPE_GROUPS: Record<VerificationSectionType, string[][]> = {
+  PERSONAL_ID: [['ID_FRONT'], ['ID_BACK'], ['SELFIE_WITH_ID']],
+  DRIVER_LICENSE: [['LICENSE_FRONT'], ['LICENSE_BACK']],
+  COMMERCIAL_GUARANTEE: [['COMMERCIAL_GUARANTEE']],
+  COMPANY_DOCS: [['CR_PDF', 'CR_FRONT'], ['CR_PDF', 'CR_BACK'], ['TAX_CARD']],
+  TRANSPORT_LICENSE: [['TRANSPORT_LICENSE']],
+};
+
+/**
+ * Approval requires every server-defined document requirement to have a current
+ * attachment whose protected bytes loaded successfully in this review session.
+ */
+export function areRequiredDocumentsReadyForApproval(
+  sectionType: VerificationSectionType,
+  documents: VerificationAttachment[],
+  previewedDocumentIds: ReadonlySet<string>,
+): boolean {
+  const currentDocuments = documents.filter((document) => !document.isApprovedArchive);
+  return REQUIRED_DOCUMENT_TYPE_GROUPS[sectionType].every((group) =>
+    currentDocuments.some(
+      (document) =>
+        group.includes(document.documentType.toUpperCase()) &&
+        previewedDocumentIds.has(document.id),
+    ),
+  );
+}
 
 /**
  * Returns only the sections currently submitted and awaiting review in this dossier.

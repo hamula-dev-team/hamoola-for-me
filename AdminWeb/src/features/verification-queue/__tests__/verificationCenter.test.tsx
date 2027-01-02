@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminStoreContext, type AdminStoreValue } from '../../../shared/admin/adminStore.ts';
 import type {
+  VerificationAttachment,
   VerificationRejectionReason,
   VerificationRequestItem,
 } from '../../../shared/admin/types.ts';
@@ -13,6 +14,7 @@ import { QueueActionModal } from '../components/QueueActionModal.tsx';
 import { VerificationReviewDrawer } from '../components/VerificationReviewDrawer.tsx';
 import { formatLocalDate, formatLocalDateTime } from '../../../shared/utils/dateFormat.ts';
 import {
+  areRequiredDocumentsReadyForApproval,
   buildSectionDecisionsPayload,
   countDecidedSections,
   filterRejectionReasonsForSection,
@@ -175,6 +177,44 @@ function makeStoreValue(
 }
 
 describe('dossierReviewState', () => {
+  it('requires every current document requirement and a successful preview', () => {
+    const docs: VerificationAttachment[] = [
+      { id: 'front', documentType: 'ID_FRONT', fileName: 'front.png', mimeType: 'image/png', sizeLabel: '1 KB' },
+      { id: 'back', documentType: 'ID_BACK', fileName: 'back.png', mimeType: 'image/png', sizeLabel: '1 KB' },
+      { id: 'selfie', documentType: 'SELFIE_WITH_ID', fileName: 'selfie.png', mimeType: 'image/png', sizeLabel: '1 KB' },
+    ];
+
+    expect(areRequiredDocumentsReadyForApproval('PERSONAL_ID', docs, new Set(['front', 'back']))).toBe(false);
+    expect(areRequiredDocumentsReadyForApproval('PERSONAL_ID', docs, new Set(['front', 'back', 'selfie']))).toBe(true);
+    expect(
+      areRequiredDocumentsReadyForApproval(
+        'PERSONAL_ID',
+        [...docs, { ...docs[0], id: 'archive', isApprovedArchive: true }],
+        new Set(['front', 'back', 'selfie', 'archive']),
+      ),
+    ).toBe(true);
+  });
+
+  it('accepts a full CR PDF or both CR sides, but still requires the tax card', () => {
+    const docs: VerificationAttachment[] = [
+      { id: 'cr', documentType: 'CR_PDF', fileName: 'cr.pdf', mimeType: 'application/pdf', sizeLabel: '1 KB' },
+      { id: 'tax', documentType: 'TAX_CARD', fileName: 'tax.png', mimeType: 'image/png', sizeLabel: '1 KB' },
+    ];
+    expect(areRequiredDocumentsReadyForApproval('COMPANY_DOCS', docs, new Set(['cr', 'tax']))).toBe(true);
+    expect(areRequiredDocumentsReadyForApproval('COMPANY_DOCS', docs.slice(0, 1), new Set(['cr']))).toBe(false);
+    expect(
+      areRequiredDocumentsReadyForApproval(
+        'COMPANY_DOCS',
+        [
+          { id: 'front', documentType: 'CR_FRONT', fileName: 'front.png', mimeType: 'image/png', sizeLabel: '1 KB' },
+          { id: 'back', documentType: 'CR_BACK', fileName: 'back.png', mimeType: 'image/png', sizeLabel: '1 KB' },
+          docs[1],
+        ],
+        new Set(['front', 'back', 'tax']),
+      ),
+    ).toBe(true);
+  });
+
   it('counts only SUBMITTED sections for resubmissions and document updates (Screens 6 & 7)', () => {
     const item = makeDossierItem({
       attemptNumber: 2,
@@ -288,6 +328,8 @@ describe('VerificationReviewDrawer', () => {
   });
 
   it('tracks section decisions in React State, selects catalog reason, and submits decideDossier atomically', async () => {
+    vi.spyOn(verificationApi, 'fetchAdminVerificationAttachmentStreamUrlApi')
+      .mockResolvedValue('blob:verified-document');
     vi.spyOn(verificationApi, 'fetchAdminRejectionReasonsApi').mockResolvedValue({
       ok: true,
       status: 200,
@@ -314,7 +356,16 @@ describe('VerificationReviewDrawer', () => {
       <MemoryRouter>
         <ToastContext.Provider value={{ showToast: vi.fn() }}>
           <AdminStoreContext.Provider value={store}>
-            <VerificationReviewDrawer item={makeDossierItem()} onClose={onClose} />
+            <VerificationReviewDrawer
+              item={makeDossierItem({
+                documents: [
+                  { id: 'id-front', documentType: 'ID_FRONT', fileName: 'front.png', mimeType: 'image/png', sizeLabel: '1 KB' },
+                  { id: 'id-back', documentType: 'ID_BACK', fileName: 'back.png', mimeType: 'image/png', sizeLabel: '1 KB' },
+                  { id: 'selfie', documentType: 'SELFIE_WITH_ID', fileName: 'selfie.png', mimeType: 'image/png', sizeLabel: '1 KB' },
+                ],
+              })}
+              onClose={onClose}
+            />
           </AdminStoreContext.Provider>
         </ToastContext.Provider>
       </MemoryRouter>,
@@ -330,6 +381,16 @@ describe('VerificationReviewDrawer', () => {
       name: 'queue.actions.openAndReview',
     });
     fireEvent.click(openBtns[0]);
+    const markCurrentImagePreviewed = async () => {
+      const image = await screen.findByRole('img');
+      Object.defineProperty(image, 'naturalWidth', { configurable: true, value: 320 });
+      fireEvent.load(image);
+    };
+    await markCurrentImagePreviewed();
+    fireEvent.click(screen.getByRole('button', { name: 'profiles.docTypes.ID_BACK' }));
+    await markCurrentImagePreviewed();
+    fireEvent.click(screen.getByRole('button', { name: 'profiles.docTypes.SELFIE_WITH_ID' }));
+    await markCurrentImagePreviewed();
     fireEvent.click(
       screen.getByRole('button', { name: 'queue.actions.approveSection' }),
     );
