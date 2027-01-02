@@ -34,6 +34,32 @@ type LoginField = 'phone' | 'password' | 'deviceOtp';
 const DEFAULT_OTP_LENGTH = 6;
 const DEFAULT_RESEND_SECONDS = 60;
 
+function readDeviceOtpPreviewCode(meta: unknown): string | null {
+  if (!meta || typeof meta !== 'object') return null;
+  const code = (meta as { devPreviewCode?: unknown }).devPreviewCode;
+  return typeof code === 'string' && code.trim() ? code.trim() : null;
+}
+
+function readDeviceOtpChallenge(meta: unknown): {
+  otpLength: number | null;
+  otpExpiresInSeconds: number | null;
+  resendCooldownSeconds: number | null;
+  devPreviewCode: string | null;
+} {
+  if (!meta || typeof meta !== 'object') {
+    return { otpLength: null, otpExpiresInSeconds: null, resendCooldownSeconds: null, devPreviewCode: null };
+  }
+  const payload = meta as Record<string, unknown>;
+  const readPositiveInteger = (value: unknown) =>
+    typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
+  return {
+    otpLength: readPositiveInteger(payload.otpLength),
+    otpExpiresInSeconds: readPositiveInteger(payload.otpExpiresInSeconds),
+    resendCooldownSeconds: readPositiveInteger(payload.resendCooldownSeconds),
+    devPreviewCode: readDeviceOtpPreviewCode(meta),
+  };
+}
+
 export function LoginPage() {
   const { t, i18n } = useTranslation(['auth', 'common']);
   const navigate = useNavigate();
@@ -48,6 +74,7 @@ export function LoginPage() {
     Array.from({ length: DEFAULT_OTP_LENGTH }, () => ''),
   );
   const [secondsLeft, setSecondsLeft] = useState(DEFAULT_RESEND_SECONDS);
+  const [otpExpiresInSeconds, setOtpExpiresInSeconds] = useState(0);
   const [devPreviewCode, setDevPreviewCode] = useState<string | null>(null);
   const [isResendingOtp, setIsResendingOtp] = useState(false);
   const [verifyingDeviceOtp, setVerifyingDeviceOtp] = useState(false);
@@ -73,6 +100,16 @@ export function LoginPage() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [deviceOtpStep, secondsLeft]);
+
+  useEffect(() => {
+    if (!deviceOtpStep || otpExpiresInSeconds <= 0) return;
+    const timer = window.setTimeout(() => {
+      setDevPreviewCode(null);
+      setOtpDigits(Array.from({ length: otpLength }, () => ''));
+      setOtpExpiresInSeconds(0);
+    }, otpExpiresInSeconds * 1000);
+    return () => window.clearTimeout(timer);
+  }, [deviceOtpStep, otpExpiresInSeconds, otpLength]);
 
   useEffect(() => {
     if (expiredToastShownRef.current) return;
@@ -106,6 +143,11 @@ export function LoginPage() {
 
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
+  const developmentPassword = import.meta.env.DEV
+    ? import.meta.env.VITE_DEV_SHARED_PASSWORD ?? ''
+    : '';
+  const [showDevelopmentAccounts, setShowDevelopmentAccounts] = useState(false);
+  const [selectedDevelopmentAccount, setSelectedDevelopmentAccount] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -175,9 +217,14 @@ export function LoginPage() {
       if (!result.ok) {
         if (result.errorCode === 'Identity.Auth.Login.DeviceOtpRequired') {
           showToast(result.errorMessage || t('screens.VerifyDeviceOtpScreen.subtitle'), 'info');
-          setOtpDigits(Array.from({ length: otpLength }, () => ''));
-          setSecondsLeft(DEFAULT_RESEND_SECONDS);
-          setDevPreviewCode(null);
+          const challenge = readDeviceOtpChallenge(result.meta);
+          const nextLength = challenge.otpLength ?? otpLength;
+          const nextPreviewCode = import.meta.env.DEV ? challenge.devPreviewCode : null;
+          setOtpLength(nextLength);
+          setSecondsLeft(challenge.resendCooldownSeconds ?? DEFAULT_RESEND_SECONDS);
+          setOtpExpiresInSeconds(challenge.otpExpiresInSeconds ?? 0);
+          setDevPreviewCode(nextPreviewCode);
+          setOtpDigits(nextPreviewCode ? nextPreviewCode.split('').slice(0, nextLength) : Array.from({ length: nextLength }, () => ''));
           setDeviceOtpStep(true);
           return;
         }
@@ -223,7 +270,10 @@ export function LoginPage() {
       setSecondsLeft(
         Math.max(0, res.data.resendCooldownSeconds ?? DEFAULT_RESEND_SECONDS),
       );
-      setDevPreviewCode(res.data.devPreviewCode ?? null);
+      const nextPreviewCode = import.meta.env.DEV ? res.data.devPreviewCode : null;
+      setOtpExpiresInSeconds(Math.max(0, res.data.otpExpiresInSeconds ?? 0));
+      setDevPreviewCode(nextPreviewCode);
+      setOtpDigits(nextPreviewCode ? nextPreviewCode.split('').slice(0, nextOtpLen) : Array.from({ length: nextOtpLen }, () => ''));
     } finally {
       setIsResendingOtp(false);
     }
@@ -253,6 +303,9 @@ export function LoginPage() {
         showApiError('deviceOtp', res.message, res.fallbackKey);
         return;
       }
+      setDevPreviewCode(null);
+      setOtpDigits(Array.from({ length: otpLength }, () => ''));
+      setOtpExpiresInSeconds(0);
       establishSessionFromAuth(res.data);
       navigate(resolveReturnTarget(), { replace: true });
     } finally {
@@ -283,10 +336,15 @@ export function LoginPage() {
           </div>
 
           {import.meta.env.DEV && devPreviewCode && (
-            <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 text-center text-[12px] font-bold text-[#B45309] dark:border-[#F59E0B]/35 dark:bg-[#2B200B] dark:text-[#FCD34D]">
-              {t('screens.RegisterScreen.step2.devPreviewHint', {
-                code: devPreviewCode,
-              })}
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 text-center text-[12px] font-bold text-[#B45309] dark:border-[#F59E0B]/35 dark:bg-[#2B200B] dark:text-[#FCD34D]"
+            >
+              <p>{t('screens.LoginScreen.devPreviewAutoFilled')}</p>
+              <p dir="ltr" className="mt-1 font-mono text-base tracking-[0.3em] tabular-nums">
+                {devPreviewCode}
+              </p>
             </div>
           )}
 
@@ -346,6 +404,7 @@ export function LoginPage() {
               onClick={() => {
                 clearError();
                 setDevPreviewCode(null);
+                setOtpExpiresInSeconds(0);
                 setDeviceOtpStep(false);
               }}
               className="flex h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-[#CBD5E1] text-[13px] font-bold text-[#0F172A] dark:border-[#334155] dark:text-[#F1F5F9]"
@@ -369,6 +428,58 @@ export function LoginPage() {
             {t('screens.LoginScreen.subtitle')}
           </p>
         </header>
+
+        {import.meta.env.DEV && (
+          <section className="rounded-xl border border-info-border bg-info-soft/60">
+            <button
+              type="button"
+              aria-expanded={showDevelopmentAccounts}
+              onClick={() => setShowDevelopmentAccounts((open) => !open)}
+              className="flex min-h-11 w-full items-center justify-between gap-3 px-3.5 text-start text-[13px] font-bold text-info-strong"
+            >
+              <span>{t('screens.LoginScreen.developmentAccounts')}</span>
+              <AppIcon name="chevronDown" size="xs" className={showDevelopmentAccounts ? 'rotate-180 transition-transform' : 'transition-transform'} />
+            </button>
+            {showDevelopmentAccounts && (
+              <div className="space-y-1 border-t border-info-border px-3.5 py-3">
+                {[
+                  { key: 'developmentIndividualShipper', phone: '783707104', sharedPasswordReady: false },
+                  { key: 'developmentBusinessShipper', phone: '771000001', sharedPasswordReady: true },
+                ].map((account) => (
+                  <button
+                    key={account.key}
+                    type="button"
+                    onClick={() => {
+                      setSelectedCountry(countries.find((country) => country.dialCode === '+967') ?? countries[0]);
+                      setPhoneNumber(account.phone);
+                      setPassword(account.sharedPasswordReady ? developmentPassword : '');
+                      setSelectedDevelopmentAccount(account.key);
+                      clearError();
+                    }}
+                    className="flex min-h-12 w-full flex-col items-start justify-center gap-0.5 rounded-lg px-2.5 text-start hover:bg-surface"
+                  >
+                    <span className="text-[13px] font-bold text-ink">
+                      {t(`screens.LoginScreen.${account.key}`)}
+                    </span>
+                    <span dir="ltr" className="text-[12px] font-semibold text-ink-muted">
+                      +967 {account.phone}
+                    </span>
+                  </button>
+                ))}
+                {!developmentPassword && (
+                  <p className="px-2.5 pt-2 text-[12px] text-ink-muted">
+                    {t('screens.LoginScreen.developmentPasswordNotConfigured')}
+                  </p>
+                )}
+                {selectedDevelopmentAccount === 'developmentIndividualShipper' && (
+                  <p className="px-2.5 pt-2 text-[12px] text-ink-muted">
+                    {t('screens.LoginScreen.developmentIndividualPasswordNotSynced')}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+        )}
 
         {resetSuccess && (
           <div className="flex items-center gap-2 rounded-xl border border-[#BBF7D0] bg-[#DCFCE7] px-3.5 py-2.5 text-[13px] font-bold text-[#15803D] dark:border-[#22C55E]/35 dark:bg-[#14532D]/40 dark:text-[#86EFAC]">
@@ -394,6 +505,7 @@ export function LoginPage() {
                 setPhoneNumber(digits);
               }}
               onFocusPhone={clearError}
+              autoComplete="username"
             />
           </div>
 
@@ -415,6 +527,7 @@ export function LoginPage() {
               <input
                 id="login-password"
                 dir="ltr"
+                autoComplete="current-password"
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onFocus={clearError}

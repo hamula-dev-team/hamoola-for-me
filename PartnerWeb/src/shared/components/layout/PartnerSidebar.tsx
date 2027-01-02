@@ -7,9 +7,8 @@ import { AppIcon } from '../icons/AppIcon.tsx';
 import { SearchableSelect } from '../ui/SearchableSelect.tsx';
 
 export interface PartnerSidebarUserCard {
-  customerCode: string | null;
-  fullName: string;
-  phoneDisplay: string;
+  firstName: string;
+  accountLabel: string;
 }
 
 export interface PartnerSidebarProps {
@@ -228,25 +227,12 @@ export function PartnerSidebar({
                   className="shrink-0 text-primary-text"
                 />
                 <div className="min-w-0 flex-1 text-start">
-                  {authenticatedUser.customerCode && (
-                    <p
-                      dir="ltr"
-                      className="truncate text-start text-[11px] font-bold tracking-wide text-primary-text tabular-nums"
-                    >
-                      {authenticatedUser.customerCode}
-                    </p>
-                  )}
                   <p className="truncate text-[13px] font-bold text-ink">
-                    {authenticatedUser.fullName}
+                    {authenticatedUser.firstName}
                   </p>
-                  {authenticatedUser.phoneDisplay && (
-                    <p
-                      dir="ltr"
-                      className="truncate text-start text-[11px] font-semibold text-ink-muted tabular-nums"
-                    >
-                      {authenticatedUser.phoneDisplay}
-                    </p>
-                  )}
+                  <p className="truncate text-[11px] font-semibold text-ink-muted">
+                    {authenticatedUser.accountLabel}
+                  </p>
                 </div>
               </div>
 
@@ -264,7 +250,8 @@ export function PartnerSidebar({
           ) : (
             <>
               <div
-                title={`${authenticatedUser.fullName}${authenticatedUser.customerCode ? ` (${authenticatedUser.customerCode})` : ''}`}
+                title={`${authenticatedUser.firstName} · ${authenticatedUser.accountLabel}`}
+                aria-label={`${authenticatedUser.firstName} · ${authenticatedUser.accountLabel}`}
                 className="flex h-[38px] w-[38px] items-center justify-center rounded-[10px] border border-line-subtle bg-surface-subtle text-primary-text"
               >
                 <AppIcon name="user" size="sm" />

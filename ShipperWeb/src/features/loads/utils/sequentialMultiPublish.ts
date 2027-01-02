@@ -135,6 +135,112 @@ export function summarizePlanByCurrency(
   }));
 }
 
+/** Summarizes only loads that have not already published successfully. */
+export function summarizeRemainingPlanByCurrency(
+  plan: SequentialPublishPlanItem[],
+  states: SequentialPublishItemState[],
+): SequentialPublishCurrencyTotal[] {
+  const stateByLoadId = new Map(states.map((state) => [state.loadId, state]));
+  return summarizePlanByCurrency(
+    plan.filter((row) => stateByLoadId.get(row.loadId)?.status !== 'succeeded'),
+  );
+}
+
+const PUBLISH_STATE_STORAGE_PREFIX = 'hamoola:shipper:sequential-publish:v1:';
+
+function normalizeRecoveredState(state: SequentialPublishItemState): SequentialPublishItemState {
+  if (state.status !== 'publishing') return state;
+  return {
+    ...state,
+    status: 'failed',
+    errorMessage: null,
+    errorCode: 'PublishOutcomeUnknown',
+    keepIdempotencyKey: true,
+  };
+}
+
+/** Stores only publication operation metadata in the current tab, never draft content or auth data. */
+export function readSequentialPublishStates(ownerAccountId: string): SequentialPublishItemState[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.sessionStorage.getItem(
+      `${PUBLISH_STATE_STORAGE_PREFIX}${encodeURIComponent(ownerAccountId)}`,
+    );
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    const storedStates = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === 'object' && Array.isArray((parsed as { states?: unknown }).states)
+        ? (parsed as { states: unknown[] }).states
+        : [];
+    return storedStates.filter((value): value is SequentialPublishItemState => {
+      if (!value || typeof value !== 'object') return false;
+      const candidate = value as Partial<SequentialPublishItemState>;
+      return typeof candidate.loadId === 'string' &&
+        typeof candidate.publicLoadNumber === 'string' &&
+        typeof candidate.rowVersion === 'string' &&
+        typeof candidate.idempotencyKey === 'string' && candidate.idempotencyKey.length > 0 &&
+        typeof candidate.keepIdempotencyKey === 'boolean' &&
+        (candidate.audience === null || candidate.audience === 'AllProviders' ||
+          candidate.audience === 'IndependentDriversOnly' || candidate.audience === 'TransportPartnersOnly') &&
+        ['pending', 'publishing', 'succeeded', 'failed'].includes(String(candidate.status));
+    }).map(normalizeRecoveredState);
+  } catch {
+    return [];
+  }
+}
+
+export function readSequentialPublishPlan(ownerAccountId: string): SequentialPublishPlanItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.sessionStorage.getItem(
+      `${PUBLISH_STATE_STORAGE_PREFIX}${encodeURIComponent(ownerAccountId)}`,
+    );
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as { plan?: unknown }).plan)) return [];
+    return (parsed as { plan: unknown[] }).plan.filter((value): value is SequentialPublishPlanItem => {
+      if (!value || typeof value !== 'object') return false;
+      const row = value as Partial<SequentialPublishPlanItem>;
+      return typeof row.loadId === 'string' && typeof row.rowVersion === 'string' &&
+        typeof row.publicLoadNumber === 'string' && typeof row.loadCurrency === 'string' &&
+        ['OpenBidding', 'FixedPriceInstantBook'].includes(String(row.pricingMode));
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function writeSequentialPublishStates(
+  ownerAccountId: string,
+  states: SequentialPublishItemState[],
+  plan: SequentialPublishPlanItem[] = [],
+): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(
+      `${PUBLISH_STATE_STORAGE_PREFIX}${encodeURIComponent(ownerAccountId)}`,
+      JSON.stringify({ plan, states }),
+    );
+  } catch {
+    // Session storage can be disabled; idempotency still protects live retries.
+  }
+}
+
+/** Runs non-critical local draft cleanup after the backend publish has committed. */
+export async function publishThenCleanupLocalDraft<T>(
+  publish: () => Promise<T>,
+  cleanup: () => Promise<unknown>,
+): Promise<T> {
+  const result = await publish();
+  try {
+    await cleanup();
+  } catch {
+    // Local cleanup failure cannot change the committed publish result.
+  }
+  return result;
+}
+
 export function initializeSequentialStates(
   plan: SequentialPublishPlanItem[],
 ): SequentialPublishItemState[] {

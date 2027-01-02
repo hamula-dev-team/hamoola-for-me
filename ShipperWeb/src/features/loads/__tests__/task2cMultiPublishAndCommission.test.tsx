@@ -10,8 +10,13 @@ import {
   buildSequentialPublishPlan,
   fetchAllReadyDraftItems,
   initializeSequentialStates,
+  publishThenCleanupLocalDraft,
+  readSequentialPublishPlan,
+  readSequentialPublishStates,
   runSequentialMultiPublish,
   summarizePlanByCurrency,
+  summarizeRemainingPlanByCurrency,
+  writeSequentialPublishStates,
 } from '../utils/sequentialMultiPublish.ts';
 
 function makeLoad(id: string, overrides: Partial<LoadListItemDto> = {}): LoadListItemDto {
@@ -156,6 +161,69 @@ describe('Task 2C — Commission Transparency & Sequential Multi-Publish', () =>
     expect(callsByLoad.get('3')![0].key).toBe(callsByLoad.get('3')![1].key);
     expect(callsByLoad.get('3')![0].audience).toBe('AllProviders');
     expect(callsByLoad.get('3')![1].audience).toBe('AllProviders');
+  });
+
+  it('shows only unpublished loads in the retry amount while preserving the original batch total', () => {
+    const plan = buildSequentialPublishPlan(
+      [makeLoad('1'), makeLoad('2'), makeLoad('3'), makeLoad('4')],
+      0.02,
+    );
+    const states = initializeSequentialStates(plan).map((state, index) => ({
+      ...state,
+      status: index < 3 ? 'succeeded' as const : 'failed' as const,
+    }));
+
+    const original = summarizePlanByCurrency(plan)[0];
+    const remaining = summarizeRemainingPlanByCurrency(plan, states)[0];
+
+    expect(original.count).toBe(4);
+    expect(original.totalRequiredHold).toBe(408_000);
+    expect(remaining.count).toBe(1);
+    expect(remaining.totalFreight).toBe(100_000);
+    expect(remaining.totalServiceFees).toBe(2_000);
+    expect(remaining.totalRequiredHold).toBe(102_000);
+  });
+
+  it('recovers an in-flight operation after refresh as an ambiguous retry with the original key and audience', async () => {
+    const plan = buildSequentialPublishPlan([makeLoad('1'), makeLoad('2')], 0.02);
+    const initial = initializeSequentialStates(plan);
+    writeSequentialPublishStates('acc-refresh', [
+      { ...initial[0], status: 'succeeded', audience: 'AllProviders' },
+      { ...initial[1], status: 'publishing', audience: 'AllProviders' },
+    ], plan);
+
+    const recovered = readSequentialPublishStates('acc-refresh');
+    expect(readSequentialPublishPlan('acc-refresh')).toHaveLength(2);
+    expect(recovered[1]).toMatchObject({
+      status: 'failed',
+      keepIdempotencyKey: true,
+      audience: 'AllProviders',
+      idempotencyKey: initial[1].idempotencyKey,
+    });
+    expect(summarizeRemainingPlanByCurrency(plan, recovered)[0].count).toBe(1);
+
+    const calls: string[] = [];
+    const retried = await runSequentialMultiPublish({
+      plan,
+      currentStates: recovered,
+      audience: 'TransportPartnersOnly',
+      publishOne: async (request) => {
+        calls.push(`${request.loadId}:${request.audience}:${request.idempotencyKey}`);
+        return { publishingCycleId: `cycle-${request.loadId}` };
+      },
+      formatError: () => 'error',
+    });
+
+    expect(calls).toEqual([`2:AllProviders:${initial[1].idempotencyKey}`]);
+    expect(retried.every((state) => state.status === 'succeeded')).toBe(true);
+    window.sessionStorage.removeItem('hamoola:shipper:sequential-publish:v1:acc-refresh');
+  });
+
+  it('keeps a committed publish successful when local draft cleanup fails', async () => {
+    const result = { publishingCycleId: 'cycle-committed' };
+    const cleanup = vi.fn().mockRejectedValue(new Error('IndexedDB is unavailable'));
+    await expect(publishThenCleanupLocalDraft(async () => result, cleanup)).resolves.toBe(result);
+    expect(cleanup).toHaveBeenCalledOnce();
   });
 
   it('rotates idempotencyKey after definitive 422 rejection on retry', async () => {

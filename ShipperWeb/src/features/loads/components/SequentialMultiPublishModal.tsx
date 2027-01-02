@@ -22,13 +22,17 @@ import type {
 import {
   buildSequentialPublishPlan,
   initializeSequentialStates,
+  publishThenCleanupLocalDraft,
+  readSequentialPublishPlan,
+  readSequentialPublishStates,
   runSequentialMultiPublish,
   summarizePlanByCurrency,
+  summarizeRemainingPlanByCurrency,
+  writeSequentialPublishStates,
   type SequentialPublishAudience,
+  type SequentialPublishPlanItem,
   type SequentialPublishItemState,
 } from '../utils/sequentialMultiPublish.ts';
-
-const EMPTY_ITEM_STATES: SequentialPublishItemState[] = [];
 
 export interface SequentialMultiPublishModalProps {
   open: boolean;
@@ -76,17 +80,23 @@ export function SequentialMultiPublishModal({
   const [itemStatesByOwner, setItemStatesByOwner] = useState<
     Record<string, SequentialPublishItemState[]>
   >({});
-  const itemStates = itemStatesByOwner[actor.ownerAccountId] ?? EMPTY_ITEM_STATES;
-  const setItemStates = (
-    update:
-      | SequentialPublishItemState[]
-      | ((previous: SequentialPublishItemState[]) => SequentialPublishItemState[]),
-  ) => {
-    setItemStatesByOwner((previous) => {
-      const current = previous[actor.ownerAccountId] ?? [];
-      const next = typeof update === 'function' ? update(current) : update;
-      return { ...previous, [actor.ownerAccountId]: next };
-    });
+  const itemStates = itemStatesByOwner[actor.ownerAccountId] ??
+    readSequentialPublishStates(actor.ownerAccountId);
+  const setItemStates = (next: SequentialPublishItemState[], runPlan: SequentialPublishPlanItem[]) => {
+    const priorPlan = readSequentialPublishPlan(actor.ownerAccountId);
+    const priorStates = itemStatesByOwner[actor.ownerAccountId] ??
+      readSequentialPublishStates(actor.ownerAccountId);
+    const canContinueBatch = priorPlan.length > 0 && runPlan.every((row) =>
+      priorPlan.some((stored) => stored.loadId === row.loadId && stored.rowVersion === row.rowVersion),
+    );
+    const storedPlan = canContinueBatch ? priorPlan : runPlan;
+    const mergedStates = new Map(
+      (canContinueBatch ? priorStates : []).map((state) => [state.loadId, state]),
+    );
+    for (const state of next) mergedStates.set(state.loadId, state);
+    const persistedStates = [...mergedStates.values()];
+    writeSequentialPublishStates(actor.ownerAccountId, persistedStates, storedPlan);
+    setItemStatesByOwner((previous) => ({ ...previous, [actor.ownerAccountId]: persistedStates }));
   };
   const batchSignature = useMemo(
     () => items.map((item) => `${item.loadId}:${item.rowVersion}`).sort().join('|'),
@@ -133,8 +143,13 @@ export function SequentialMultiPublishModal({
   }, [activeCatalogs, isCommercial]);
 
   const stateByLoadId = useMemo(
-    () => new Map(itemStates.map((state) => [state.loadId, state])),
-    [itemStates],
+    () => {
+      const versions = new Map(items.map((item) => [item.loadId, item.rowVersion]));
+      return new Map(itemStates
+        .filter((state) => versions.get(state.loadId) === state.rowVersion)
+        .map((state) => [state.loadId, state]));
+    },
+    [items, itemStates],
   );
   const batchDefaultAudience = useMemo<SequentialPublishAudience | null>(() => {
     const unresolvedAudiences = items
@@ -184,8 +199,6 @@ export function SequentialMultiPublishModal({
     return buildSequentialPublishPlan(items, ownerCommissionRate);
   }, [items, ownerCommissionRate]);
 
-  const currencyTotals = useMemo(() => summarizePlanByCurrency(plan), [plan]);
-
   const walletByCurrency = useMemo(() => {
     const map = new Map<string, number>();
     for (const w of wallets ?? []) {
@@ -194,17 +207,6 @@ export function SequentialMultiPublishModal({
     return map;
   }, [wallets]);
 
-  const hasInsufficientForAnyCurrency = useMemo(
-    () =>
-      wallets !== null &&
-      currencyTotals.some((tot) => {
-        if (tot.totalRequiredHold === null || tot.totalRequiredHold <= 0) return false;
-        const avail = walletByCurrency.get(tot.currencyCode) ?? 0;
-        return avail < tot.totalRequiredHold;
-      }),
-    [currencyTotals, walletByCurrency, wallets],
-  );
-
   const currentStates = useMemo(() => {
     const initialized = initializeSequentialStates(plan);
     return plan.map((row, index) => {
@@ -212,24 +214,52 @@ export function SequentialMultiPublishModal({
       return existing?.rowVersion === row.rowVersion ? existing : initialized[index];
     });
   }, [plan, stateByLoadId]);
+  const storedPlan = readSequentialPublishPlan(actor.ownerAccountId);
+  const canResumeStoredBatch = items.length > 0 && items.every((item) =>
+    storedPlan.some((row) => row.loadId === item.loadId && row.rowVersion === item.rowVersion) &&
+    stateByLoadId.get(item.loadId)?.status !== 'pending' && stateByLoadId.has(item.loadId),
+  );
+  const displayPlan = canResumeStoredBatch ? storedPlan : plan;
+  const displayStates = canResumeStoredBatch
+    ? itemStates.filter((state) => displayPlan.some(
+        (row) => row.loadId === state.loadId && row.rowVersion === state.rowVersion,
+      ))
+    : currentStates;
+  const displayStateByLoadId = useMemo(
+    () => new Map(displayStates.map((state) => [state.loadId, state])),
+    [displayStates],
+  );
+  const currencyTotals = useMemo(() => summarizePlanByCurrency(displayPlan), [displayPlan]);
+  const remainingCurrencyTotals = useMemo(
+    () => summarizeRemainingPlanByCurrency(displayPlan, displayStates),
+    [displayPlan, displayStates],
+  );
   const hasAmbiguousFailures = currentStates.some(
     (state) => state.status === 'failed' && state.keepIdempotencyKey,
   );
 
   const succeededCount = useMemo(
-    () => currentStates.filter((s) => s.status === 'succeeded').length,
-    [currentStates],
+    () => displayStates.filter((s) => s.status === 'succeeded').length,
+    [displayStates],
   );
   const failedCount = useMemo(
-    () => currentStates.filter((s) => s.status === 'failed').length,
-    [currentStates],
+    () => displayStates.filter((s) => s.status === 'failed').length,
+    [displayStates],
   );
   const doneCount = succeededCount + failedCount;
-  const hasStarted = currentStates.some((state) => state.status !== 'pending');
+  const hasStarted = displayStates.some((state) => state.status !== 'pending');
+  const hasInsufficientForAnyCurrency = useMemo(() => {
+    if (wallets === null) return false;
+    const totals = hasStarted ? remainingCurrencyTotals : currencyTotals;
+    return totals.some((tot) => {
+      if (tot.totalRequiredHold === null || tot.totalRequiredHold <= 0) return false;
+      return (walletByCurrency.get(tot.currencyCode) ?? 0) < tot.totalRequiredHold;
+    });
+  }, [currencyTotals, hasStarted, remainingCurrencyTotals, walletByCurrency, wallets]);
   const canChooseAudience =
     !running &&
     (!hasStarted || (failedCount > 0 && !hasAmbiguousFailures));
-  const hasOpenBiddingRows = plan.some((row) => row.pricingMode === 'OpenBidding');
+  const hasOpenBiddingRows = displayPlan.some((row) => row.pricingMode === 'OpenBidding');
 
   useEscapeLayer({
     active: open,
@@ -268,20 +298,21 @@ export function SequentialMultiPublishModal({
       currentStates: initialStates,
       audience: effectiveAudience,
       publishOne: async (req) => {
-        const res = await shipperLoadsApi.publish(
-          req.loadId,
-          {
-            pricingMode: req.pricingMode,
-            audience: req.audience,
-            distributionScope: 'OpenMarketplaceOnly',
-            biddingDeadlineUtc: null,
-            idempotencyKey: req.idempotencyKey,
-            rowVersion: req.rowVersion,
-          },
-          actor,
+        return publishThenCleanupLocalDraft(
+          () => shipperLoadsApi.publish(
+            req.loadId,
+            {
+              pricingMode: req.pricingMode,
+              audience: req.audience,
+              distributionScope: 'OpenMarketplaceOnly',
+              biddingDeadlineUtc: null,
+              idempotencyKey: req.idempotencyKey,
+              rowVersion: req.rowVersion,
+            },
+            actor,
+          ),
+          () => shipperIndexedDb.deleteByOfficialLoadId(actor.ownerAccountId, req.loadId),
         );
-        await shipperIndexedDb.deleteByOfficialLoadId(actor.ownerAccountId, req.loadId);
-        return res;
       },
       formatError: (err) => {
         if (err instanceof ShipperApiError) {
@@ -289,22 +320,28 @@ export function SequentialMultiPublishModal({
         }
         return t('common:errors.serverError');
       },
-      onStateChange: (next) => {
-        setItemStates((previous) => {
-          const merged = new Map(previous.map((state) => [state.loadId, state]));
-          for (const state of next) merged.set(state.loadId, state);
-          return [...merged.values()];
-        });
-      },
+      onStateChange: (next) => setItemStates(next, plan),
     });
 
     setRunning(false);
     onRunningChange?.(false);
+    try {
+      setWallets(await shipperWalletApi.listMyWallets(actor));
+      setWalletError(false);
+    } catch {
+      setWallets(null);
+      setWalletError(true);
+    }
+    const completedStatesById = new Map(
+      (canResumeStoredBatch ? itemStates : []).map((state) => [state.loadId, state]),
+    );
+    for (const state of finalStates) completedStatesById.set(state.loadId, state);
+    const completedStates = [...completedStatesById.values()];
     onRunFinished?.({
-      succeeded: finalStates.filter((state) => state.status === 'succeeded').length,
-      failed: finalStates.filter((state) => state.status === 'failed').length,
-      total: finalStates.length,
-      succeededLoadIds: finalStates
+      succeeded: completedStates.filter((state) => state.status === 'succeeded').length,
+      failed: completedStates.filter((state) => state.status === 'failed').length,
+      total: canResumeStoredBatch ? displayPlan.length : finalStates.length,
+      succeededLoadIds: completedStates
         .filter((state) => state.status === 'succeeded')
         .map((state) => state.loadId),
     });
@@ -439,10 +476,13 @@ export function SequentialMultiPublishModal({
 
               {/* Totals per currency (never mix currencies) */}
               <div className="space-y-2.5">
+                <h3 className="text-[12.5px] font-bold text-ink">
+                  {t('loads:multiPublish.originalPlanTotals')}
+                </h3>
                 {currencyTotals.map((tot) => {
                   const label = formatCurrencyLabel(tot.currencyCode, lang);
                   const avail = walletByCurrency.get(tot.currencyCode);
-                  const short =
+                  const short = !hasStarted &&
                     tot.totalRequiredHold !== null &&
                     tot.totalRequiredHold > 0 &&
                     typeof avail === 'number' &&
@@ -503,7 +543,38 @@ export function SequentialMultiPublishModal({
                 })}
               </div>
 
-              {hasInsufficientForAnyCurrency && !hasStarted && (
+              {hasStarted && remainingCurrencyTotals.length > 0 && (
+                <section className="space-y-2.5 rounded-[12px] border border-warning-border bg-warning-soft/25 p-3.5">
+                  <h3 className="text-[12.5px] font-bold text-warning-strong">
+                    {t('loads:multiPublish.remainingRetryTotals')}
+                  </h3>
+                  {remainingCurrencyTotals.map((tot) => {
+                    const label = formatCurrencyLabel(tot.currencyCode, lang);
+                    const available = walletByCurrency.get(tot.currencyCode);
+                    return (
+                      <div key={tot.currencyCode} className="rounded-[10px] border border-line-subtle bg-surface px-3 py-2.5">
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                          <span className="font-bold text-ink">
+                            {label} · {t('loads:multiPublish.itemCountBadge', { count: tot.count })}
+                          </span>
+                          {available !== undefined && (
+                            <span className="text-ink-secondary">
+                              {t('loads:multiPublish.walletAvailableLabel')}: {available.toLocaleString()} {label}
+                            </span>
+                          )}
+                        </div>
+                        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-[12px]">
+                          <div><dt className="text-ink-muted">{t('loads:multiPublish.totalFreightLabel')}</dt><dd dir="ltr" className="font-mono font-bold">{tot.totalFreight === null ? '—' : `${tot.totalFreight.toLocaleString()} ${label}`}</dd></div>
+                          <div><dt className="text-ink-muted">{t('loads:multiPublish.totalFeesLabel')}</dt><dd dir="ltr" className="font-mono font-bold">{tot.totalServiceFees === null ? '—' : `${tot.totalServiceFees.toLocaleString()} ${label}`}</dd></div>
+                          <div><dt className="font-semibold text-primary-text">{t('loads:multiPublish.remainingHoldLabel')}</dt><dd dir="ltr" className="font-mono font-extrabold text-primary-text">{tot.totalRequiredHold === null ? '—' : `${tot.totalRequiredHold.toLocaleString()} ${label}`}</dd></div>
+                        </dl>
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
+
+              {hasInsufficientForAnyCurrency && (!hasStarted || (failedCount > 0 && !running)) && (
                 <div
                   role="status"
                   className="flex items-center gap-2 rounded-[10px] border border-warning-border bg-warning-soft px-3.5 py-2.5 text-[12.5px] font-semibold text-warning-strong"
@@ -529,17 +600,17 @@ export function SequentialMultiPublishModal({
                     {running
                       ? t('loads:multiPublish.publishingProgress', {
                           done: doneCount,
-                          total: plan.length,
+                          total: displayPlan.length,
                         })
                       : failedCount > 0
                         ? t('loads:multiPublish.resultSummaryPartial', {
                             succeeded: succeededCount,
                             failed: failedCount,
-                            total: plan.length,
+                            total: displayPlan.length,
                           })
                         : t('loads:multiPublish.resultSummarySuccess', {
                             succeeded: succeededCount,
-                            total: plan.length,
+                          total: displayPlan.length,
                           })}
                   </span>
                 </div>
@@ -564,8 +635,8 @@ export function SequentialMultiPublishModal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line-subtle">
-                    {plan.map((row) => {
-                      const st = stateByLoadId.get(row.loadId);
+                    {displayPlan.map((row) => {
+                      const st = displayStateByLoadId.get(row.loadId);
                       const currencyLabel = formatCurrencyLabel(row.loadCurrency, lang);
                       return (
                         <tr key={row.loadId}>
@@ -597,9 +668,9 @@ export function SequentialMultiPublishModal({
                                 />
                               )}
                             </div>
-                            {st?.status === 'failed' && st.errorMessage && (
+                            {st?.status === 'failed' && (st.errorMessage || st.errorCode === 'PublishOutcomeUnknown') && (
                               <p className="mt-1 text-[11.5px] font-semibold text-danger-strong">
-                                {st.errorMessage}
+                                {st.errorMessage ?? t('loads:multiPublish.publishOutcomeUnknown')}
                               </p>
                             )}
                           </td>

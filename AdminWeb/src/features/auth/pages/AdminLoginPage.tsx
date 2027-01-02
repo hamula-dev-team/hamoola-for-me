@@ -47,6 +47,10 @@ export function AdminLoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showDevelopmentAccounts, setShowDevelopmentAccounts] = useState(false);
+  const developmentPassword = import.meta.env.DEV
+    ? import.meta.env.VITE_DEV_SHARED_PASSWORD ?? ''
+    : '';
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeError, setActiveError] =
@@ -148,6 +152,46 @@ export function AdminLoginPage() {
                 {t('auth:screens.AdminLoginScreen.subtitle')}
               </p>
             </div>
+
+            {import.meta.env.DEV && (
+              <section className="mb-4 rounded-xl border border-line-subtle bg-notice-soft">
+                <button
+                  type="button"
+                  aria-expanded={showDevelopmentAccounts}
+                  onClick={() => setShowDevelopmentAccounts((open) => !open)}
+                  className="flex min-h-11 w-full items-center justify-between gap-3 px-3.5 text-start text-[13px] font-bold text-ink"
+                >
+                  <span>{t('auth:screens.AdminLoginScreen.developmentAccounts')}</span>
+                  <AppIcon name="chevronDown" size="sm" className={showDevelopmentAccounts ? 'rotate-180 transition-transform' : 'transition-transform'} />
+                </button>
+                {showDevelopmentAccounts && (
+                  <div className="border-t border-line-subtle px-3.5 py-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmail('admin@hamoula.com');
+                        setPassword(developmentPassword);
+                        setActiveError(null);
+                        setServerError(null);
+                      }}
+                      className="flex min-h-12 w-full flex-col items-start justify-center gap-0.5 rounded-lg px-2.5 text-start hover:bg-surface"
+                    >
+                      <span className="text-[13px] font-bold text-ink">
+                        {t('auth:screens.AdminLoginScreen.developmentAdministrator')}
+                      </span>
+                      <span dir="ltr" className="text-[12px] font-semibold text-ink-muted">
+                        admin@hamoula.com
+                      </span>
+                    </button>
+                    {!developmentPassword && (
+                      <p className="px-2.5 pt-2 text-[12px] text-ink-muted">
+                        {t('auth:screens.AdminLoginScreen.developmentPasswordNotConfigured')}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
 
             <form noValidate onSubmit={handleSubmit} className="space-y-4">
               {/* Corporate Email Field */}

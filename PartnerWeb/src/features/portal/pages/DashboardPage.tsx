@@ -44,16 +44,21 @@ export function DashboardPage() {
 
   const displayedRejectionReason =
     user?.verificationStatus === 'REJECTED' ? rejectionReason : null;
+  const firstName =
+    user?.firstName.trim() || t('portal:screens.DashboardScreen.defaultPartnerName');
 
   return (
     <PartnerShellLayout>
       <div className="space-y-6">
-        <header>
-          <h1 className="text-[22px] font-extrabold text-ink">
-            {t('portal:screens.DashboardScreen.title')}
-          </h1>
-          <p className="mt-1 text-[14px] text-ink-muted">
-            {t('portal:screens.DashboardScreen.subtitle')}
+        <header className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span aria-hidden="true" className="text-[24px] leading-none">👋</span>
+            <h1 className="text-[22px] font-extrabold text-ink">
+              {t('portal:screens.DashboardScreen.welcomeHeading', { name: firstName })}
+            </h1>
+          </div>
+          <p className="text-[14px] font-bold text-primary-text">
+            {t('portal:screens.DashboardScreen.accountTypePartner')}
           </p>
         </header>
 

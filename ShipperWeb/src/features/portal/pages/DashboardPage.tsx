@@ -40,14 +40,17 @@ export function DashboardPage() {
     return () => controller.abort();
   }, [actor]);
 
-  const fullName =
-    [user?.firstName, user?.secondName, user?.lastName]
-      .filter(Boolean)
-      .join(' ') || t('screens.DashboardScreen.defaultShipperName');
+  const firstName =
+    user?.firstName.trim() || t('screens.DashboardScreen.defaultShipperName');
 
   const accountTypeLabel = user
     ? t(`screens.DashboardScreen.accountTypes.${user.accountType}`)
     : '';
+
+  const accountName =
+    user?.accountType === 'SHIPPER_BUSINESS'
+      ? user.company.enterpriseName.trim() || accountTypeLabel
+      : accountTypeLabel;
 
   const verificationLabel = user
     ? t(
@@ -65,8 +68,9 @@ export function DashboardPage() {
       <div className="space-y-6 text-start">
         <header className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[24px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-              {t('screens.DashboardScreen.welcomeHeading', { name: fullName })}
+            <span aria-hidden="true" className="text-[24px] leading-none">👋</span>
+            <h1 className="text-[24px] font-bold text-ink">
+              {t('screens.DashboardScreen.welcomeHeading', { name: firstName })}
             </h1>
             {user?.customerCode && (
               <span
@@ -77,8 +81,8 @@ export function DashboardPage() {
               </span>
             )}
           </div>
-          <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8]">
-            {t('screens.DashboardScreen.subtitle')}
+          <p className="text-[14px] font-bold text-primary-text">
+            {accountName}
           </p>
         </header>
 

@@ -63,6 +63,7 @@ export function RegisterPage() {
 
   const [otpCode, setOtpCode] = useState('');
   const [devPreviewCode, setDevPreviewCode] = useState<string | null>(null);
+  const [otpExpiresInSeconds, setOtpExpiresInSeconds] = useState(0);
   const [cooldown, setCooldown] = useState(0);
   const [setupToken, setSetupToken] = useState('');
   const [password, setPassword] = useState('');
@@ -106,6 +107,16 @@ export function RegisterPage() {
     }, 1000);
     return () => window.clearInterval(id);
   }, [cooldown]);
+
+  useEffect(() => {
+    if (step !== 1 || otpExpiresInSeconds <= 0) return;
+    const id = window.setTimeout(() => {
+      setDevPreviewCode(null);
+      setOtpCode('');
+      setOtpExpiresInSeconds(0);
+    }, otpExpiresInSeconds * 1000);
+    return () => window.clearTimeout(id);
+  }, [step, otpExpiresInSeconds]);
 
   const handleDetailsSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -177,9 +188,11 @@ export function RegisterPage() {
 
     if (res.ok && res.data) {
       clearError();
-      setOtpCode('');
+      const previewCode = import.meta.env.DEV ? res.data.devPreviewCode : null;
+      setOtpCode(previewCode?.slice(0, res.data.otpLength) ?? '');
       setOtpLength(res.data.otpLength);
-      setDevPreviewCode(res.data.devPreviewCode);
+      setDevPreviewCode(previewCode);
+      setOtpExpiresInSeconds(Math.max(0, res.data.otpExpiresInSeconds ?? 0));
       setCooldown(res.data.resendCooldownSeconds);
       setStep(1);
       return;
@@ -206,6 +219,9 @@ export function RegisterPage() {
 
     if (res.ok && res.data) {
       clearError();
+      setOtpCode('');
+      setDevPreviewCode(null);
+      setOtpExpiresInSeconds(0);
       setSetupToken(res.data.setupToken);
       if (res.data.passwordMinLength) {
         setPasswordMinLength(res.data.passwordMinLength);
@@ -230,9 +246,11 @@ export function RegisterPage() {
     );
     if (res.ok && res.data) {
       clearError();
-      setOtpCode('');
+      const previewCode = import.meta.env.DEV ? res.data.devPreviewCode : null;
+      setOtpCode(previewCode?.slice(0, res.data.otpLength) ?? '');
       setCooldown(res.data.resendCooldownSeconds);
-      setDevPreviewCode(res.data.devPreviewCode);
+      setDevPreviewCode(previewCode);
+      setOtpExpiresInSeconds(Math.max(0, res.data.otpExpiresInSeconds ?? 0));
       return;
     }
     showApiError('otp', res.message, res.fallbackKey);
@@ -459,7 +477,7 @@ export function RegisterPage() {
 
             {devPreviewCode && (
               <div className="rounded-xl border border-info-border bg-info-soft px-3 py-2 text-[12px] font-bold text-info-strong">
-                {t('auth:screens.RegisterScreen.devPreviewHint', { code: devPreviewCode })}
+                {t('auth:screens.LoginScreen.devPreviewAutoFilled')}
               </div>
             )}
 
@@ -495,6 +513,8 @@ export function RegisterPage() {
                 onClick={() => {
                   clearError();
                   setOtpCode('');
+                  setDevPreviewCode(null);
+                  setOtpExpiresInSeconds(0);
                   setStep(0);
                 }}
                 className="font-bold text-ink-muted hover:text-ink"

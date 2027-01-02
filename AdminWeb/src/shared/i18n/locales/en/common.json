@@ -49,6 +49,12 @@
     "dismissAria": "Dismiss live update notice"
   },
   "session": {
+    "signOutConfirm": {
+      "title": "Sign out of your account?",
+      "description": "Your session will end and you will return to sign in. Save any unsaved changes before continuing.",
+      "confirm": "Sign out",
+      "cancel": "Stay signed in"
+    },
     "expiredRedirectNotice": "Your session has expired. Please sign in to continue.",
     "reauth": {
       "title": "Session Expired",

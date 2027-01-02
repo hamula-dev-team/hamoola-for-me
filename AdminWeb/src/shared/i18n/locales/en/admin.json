@@ -58,6 +58,8 @@
   },
   "dashboard": {
     "welcomeTitle": "Welcome, {{name}}",
+    "defaultStaffName": "Team member",
+    "accountName": "Administration & Operations",
     "title": "Admin Control Dashboard",
     "subtitle": "Welcome {{name}} — Department: {{dept}}. Modules and cards adapt dynamically to your effective permissions.",
     "quickActions": "Quick Actions Available to You",

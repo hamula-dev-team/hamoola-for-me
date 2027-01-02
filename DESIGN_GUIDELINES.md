@@ -83,6 +83,9 @@ python "~/.agents/skills/ui-ux-pro-max/scripts/search.py" "table filter form mod
   * `standard` (`220ms cubic-bezier(0.16, 1, 0.3, 1)`): drawers, tabs, sticky publish bars, stepper transitions.
   * `emphasis` (`280ms cubic-bezier(0.16, 1, 0.3, 1)`): confirmation modals, MapLibre camera transitions.
   * **Mandatory Accessibility:** Wrap translations/scales in `@media (prefers-reduced-motion: reduce)` (`0ms–50ms` opacity fallback) and avoid bouncy/springy gimmicks in operational portals.
+* **Dashboard Welcome Header:** Start authenticated portal dashboards with a localized greeting, a decorative waving-hand emoji (`aria-hidden="true"`) and the person's first name only. Put the account identity directly underneath: the registered business name for a business account when available, otherwise the localized account type or portal name. Keep this header compact, responsive, and token-based; do not repeat a full personal name or use the emoji as a functional icon.
+* **Authenticated Sidebar Identity:** In ShipperWeb and PartnerWeb, show only the user's first name and a localized account type in the compact sidebar identity card. Do not expose phone numbers or customer/account codes in that compact card or its accessible name. AdminWeb has no corresponding user identity card in its sidebar.
+* **Web Sign-Out Confirmation:** In AdminWeb, ShipperWeb, and PartnerWeb, sign-out starts with a localized, keyboard-dismissible confirmation dialog. Keep the current session active when the user cancels; only the explicit confirm action signs out and navigates to login. This rule applies to web portals only; mobile app flows are out of scope.
 
 ---
 

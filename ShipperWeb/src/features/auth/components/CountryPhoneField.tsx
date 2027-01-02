@@ -17,6 +17,7 @@ interface CountryPhoneFieldProps {
   onSelectCountry: (country: CountryOption) => void;
   onChangePhone: (digits: string) => void;
   onFocusPhone: () => void;
+  autoComplete?: string;
   inputRef?: React.RefObject<HTMLInputElement | null>;
 }
 
@@ -29,6 +30,7 @@ export function CountryPhoneField({
   onSelectCountry,
   onChangePhone,
   onFocusPhone,
+  autoComplete = 'tel',
   inputRef,
 }: CountryPhoneFieldProps) {
   const { i18n } = useTranslation('common');
@@ -129,6 +131,7 @@ export function CountryPhoneField({
           ref={inputRef}
           id={id}
           type="tel"
+          autoComplete={autoComplete}
           inputMode="numeric"
           dir="ltr"
           value={phoneValue}

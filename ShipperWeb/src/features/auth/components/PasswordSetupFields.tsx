@@ -93,6 +93,7 @@ export function PasswordSetupFields({
           <input
             id="password"
             dir="ltr"
+            autoComplete="new-password"
             type={showPassword ? 'text' : 'password'}
             value={password}
             onFocus={onInteract}
@@ -145,6 +146,7 @@ export function PasswordSetupFields({
           <input
             id="confirmPassword"
             dir="ltr"
+            autoComplete="new-password"
             type={showConfirm ? 'text' : 'password'}
             value={confirmPassword}
             onFocus={onInteract}

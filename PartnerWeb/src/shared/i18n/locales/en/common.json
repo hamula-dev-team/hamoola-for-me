@@ -38,6 +38,12 @@
     "reauthSubmitBtn": "Verify & Continue",
     "reauthVerifyOtpBtn": "Verify OTP & Continue",
     "reauthSignOutBtn": "Sign Out",
+    "signOutConfirm": {
+      "title": "Sign out of your account?",
+      "description": "Your session will end and you will return to sign in. Save any unsaved changes before continuing.",
+      "confirm": "Sign out",
+      "cancel": "Stay signed in"
+    },
     "reloadNoticeMessage": "Your account status was updated on the server. Refresh when you finish your current edits."
   },
   "validation": {

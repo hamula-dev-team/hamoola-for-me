@@ -23,6 +23,19 @@ const BLOCK_REASON_MAP: Record<string, SecurityBlockReason> = {
   'Identity.Auth.Login.AccountDeleted': 'deleted',
 };
 
+function readDeviceOtpChallenge(meta: unknown) {
+  const payload = meta && typeof meta === 'object' ? meta as Record<string, unknown> : {};
+  const positiveInteger = (value: unknown) =>
+    typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
+  const preview = payload.devPreviewCode;
+  return {
+    otpLength: positiveInteger(payload.otpLength),
+    otpExpiresInSeconds: positiveInteger(payload.otpExpiresInSeconds),
+    resendCooldownSeconds: positiveInteger(payload.resendCooldownSeconds),
+    devPreviewCode: typeof preview === 'string' && preview.trim() ? preview.trim() : null,
+  };
+}
+
 export function SessionExpiredReauthModal() {
   const { user, reauthRequired } = usePartnerSession();
   if (!reauthRequired || !user) return null;
@@ -45,6 +58,7 @@ function SessionExpiredReauthDialog() {
   const [otpCode, setOtpCode] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const [devPreviewCode, setDevPreviewCode] = useState<string | null>(null);
+  const [otpExpiresInSeconds, setOtpExpiresInSeconds] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   const { activeError, showError, showApiError, clearError, dismissFieldError } =
@@ -81,6 +95,16 @@ function SessionExpiredReauthDialog() {
     return () => window.clearInterval(id);
   }, [cooldown]);
 
+  useEffect(() => {
+    if (step !== 'otp' || otpExpiresInSeconds <= 0) return;
+    const id = window.setTimeout(() => {
+      setOtpCode('');
+      setDevPreviewCode(null);
+      setOtpExpiresInSeconds(0);
+    }, otpExpiresInSeconds * 1000);
+    return () => window.clearTimeout(id);
+  }, [otpExpiresInSeconds, step]);
+
   if (!user) return null;
 
   const handlePasswordSubmit = async (e: FormEvent) => {
@@ -104,8 +128,14 @@ function SessionExpiredReauthDialog() {
 
     if (res.code === 'Identity.Auth.Login.DeviceOtpRequired') {
       clearError();
-      setOtpCode('');
-      setCooldown(60);
+      const challenge = readDeviceOtpChallenge(res.meta);
+      const nextPreviewCode = import.meta.env.DEV ? challenge.devPreviewCode : null;
+      const nextOtpLength = challenge.otpLength ?? otpLength;
+      setOtpLength(nextOtpLength);
+      setOtpCode(nextPreviewCode?.slice(0, nextOtpLength) ?? '');
+      setDevPreviewCode(nextPreviewCode);
+      setOtpExpiresInSeconds(challenge.otpExpiresInSeconds ?? 0);
+      setCooldown(challenge.resendCooldownSeconds ?? 60);
       setStep('otp');
       return;
     }
@@ -134,6 +164,8 @@ function SessionExpiredReauthDialog() {
     if (res.ok && res.data) {
       setPassword('');
       setOtpCode('');
+      setDevPreviewCode(null);
+      setOtpExpiresInSeconds(0);
       clearError();
       applySession(res.data);
       return;
@@ -151,8 +183,12 @@ function SessionExpiredReauthDialog() {
       locale,
     );
     if (res.ok && res.data) {
+      const nextPreviewCode = import.meta.env.DEV ? res.data.devPreviewCode : null;
+      setOtpLength(res.data.otpLength);
+      setOtpCode(nextPreviewCode?.slice(0, res.data.otpLength) ?? '');
       setCooldown(res.data.resendCooldownSeconds || 60);
-      setDevPreviewCode(res.data.devPreviewCode ?? null);
+      setOtpExpiresInSeconds(res.data.otpExpiresInSeconds ?? 0);
+      setDevPreviewCode(nextPreviewCode);
     } else {
       showApiError('otp', res.message, res.fallbackKey);
     }
@@ -280,11 +316,12 @@ function SessionExpiredReauthDialog() {
               onFocusField={() => dismissFieldError('otp')}
             />
 
-            {devPreviewCode && (
-              <p className="rounded-xl border border-info-border bg-info-soft px-3 py-2 text-[12px] font-bold text-info-strong">
-                {t('auth:screens.RegisterScreen.devPreviewHint', {
-                  code: devPreviewCode,
-                })}
+            {import.meta.env.DEV && devPreviewCode && (
+              <p
+                role="status"
+                className="rounded-xl border border-info-border bg-info-soft px-3 py-2 text-[12px] font-bold text-info-strong"
+              >
+                {t('auth:screens.LoginScreen.devPreviewAutoFilled')}
               </p>
             )}
 

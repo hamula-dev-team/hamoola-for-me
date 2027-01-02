@@ -749,7 +749,7 @@ export function OutboundLoadEditorPage() {
         )}
 
         {/* Sticky Footer Action Bar */}
-        <footer className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-line bg-surface/95 px-4 py-3 shadow-md backdrop-blur-sm">
+        <footer className="static flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-line bg-surface/95 px-4 py-3 shadow-md backdrop-blur-sm sm:sticky sm:bottom-3 sm:z-20">
           <div className="flex items-center gap-2">
             {stepIndex > 0 && (
               <button

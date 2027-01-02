@@ -14,6 +14,7 @@ import {
 import { AppIcon } from '../icons/AppIcon.tsx';
 import { LanguageSwitcherPill } from '../LanguageSwitcherPill.tsx';
 import { ThemeSwitcherPill } from '../ThemeSwitcherPill.tsx';
+import { ConfirmDialog } from '../ui/ConfirmDialog.tsx';
 import { KeyboardShortcutsModal } from './KeyboardShortcutsModal.tsx';
 import { QuickJumpModal } from './QuickJumpModal.tsx';
 import {
@@ -54,6 +55,7 @@ export function ShipperShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
   const [isPinned, setIsPinned] = useState<boolean>(readInitialPinned);
   const [isHovered, setIsHovered] = useState(false);
@@ -77,20 +79,11 @@ export function ShipperShell({
 
   const authenticatedUserCard = useMemo<ShipperSidebarUserCard | null>(() => {
     if (!authUser) return null;
-    const fullName = [
-      authUser.firstName,
-      authUser.secondName,
-      authUser.thirdName,
-      authUser.lastName,
-    ]
-      .filter(Boolean)
-      .join(' ');
     return {
-      customerCode: authUser.customerCode ?? null,
-      fullName: fullName || t('brand.portalTitle'),
-      phoneDisplay: `${authUser.countryCode} ${authUser.phoneNumber}`.trim(),
+      firstName: authUser.firstName.trim() || t('brand.portalTitle'),
+      accountLabel: t(`profiles.${profileType}`),
     };
-  }, [authUser, t]);
+  }, [authUser, profileType, t]);
 
   const handleDismissDocumentsPulse = () => {
     if (pulseEventKey) {
@@ -100,11 +93,19 @@ export function ShipperShell({
   };
 
   const handleSignOut = authSession
-    ? () => {
-        authSession.signOut();
-        navigate('/login', { replace: true });
-      }
+    ? () => setSignOutConfirmOpen(true)
     : undefined;
+
+  const confirmSignOut = () => {
+    if (!authSession) return;
+    setSignOutConfirmOpen(false);
+    authSession.signOut();
+    navigate('/login', { replace: true });
+  };
+
+  const cancelSignOut = () => {
+    setSignOutConfirmOpen(false);
+  };
 
   const isExpanded = isPinned || isHovered;
 
@@ -309,6 +310,17 @@ export function ShipperShell({
       <KeyboardShortcutsModal
         open={shortcutsHelpOpen}
         onClose={() => setShortcutsHelpOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={signOutConfirmOpen}
+        tone="neutral"
+        title={t('session.signOutConfirm.title')}
+        description={t('session.signOutConfirm.description')}
+        confirmLabel={t('session.signOutConfirm.confirm')}
+        cancelLabel={t('session.signOutConfirm.cancel')}
+        onConfirm={confirmSignOut}
+        onCancel={cancelSignOut}
       />
     </div>
   );

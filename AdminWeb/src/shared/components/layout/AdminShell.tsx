@@ -15,6 +15,7 @@ import { NotificationBellMenu } from '../../../features/notifications/index.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
 import { AdminShellLayout } from '../AdminShellLayout.tsx';
 import { EmptyState } from '../ui/EmptyState.tsx';
+import { ConfirmDialog } from '../ui/ConfirmDialog.tsx';
 import { StatusBadge } from '../ui/StatusBadge.tsx';
 import { AdminSidebar } from './AdminSidebar.tsx';
 import { KeyboardShortcutsModal } from './KeyboardShortcutsModal.tsx';
@@ -73,7 +74,18 @@ export function AdminShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
+
+  const requestSignOut = () => {
+    if (adminStore?.isAuthenticated) setSignOutConfirmOpen(true);
+  };
+
+  const confirmSignOut = () => {
+    setSignOutConfirmOpen(false);
+    if (adminStore?.isAuthenticated) void adminStore.signOut();
+    routerNavigate('/login', { replace: true });
+  };
 
   const isExpanded = isPinned || isHovered;
 
@@ -248,12 +260,7 @@ export function AdminShell({
           onTogglePin={handleTogglePin}
           onOpenQuickJump={openQuickJump}
           onRequestExpandFooter={() => setIsHovered(true)}
-          onSignOut={() => {
-            if (adminStore?.isAuthenticated) {
-              void adminStore.signOut();
-            }
-            navigate('/login', { replace: true });
-          }}
+          onSignOut={requestSignOut}
           onItemSelect={() => setMobileMenuOpen(false)}
         />
       </aside>
@@ -277,12 +284,7 @@ export function AdminShell({
               currentPathname={location.pathname}
               onCloseMobile={() => setMobileMenuOpen(false)}
               onOpenQuickJump={openQuickJump}
-              onSignOut={() => {
-            if (adminStore?.isAuthenticated) {
-              void adminStore.signOut();
-            }
-            navigate('/login', { replace: true });
-          }}
+              onSignOut={requestSignOut}
               onItemSelect={() => setMobileMenuOpen(false)}
             />
           </aside>
@@ -393,6 +395,17 @@ export function AdminShell({
       <KeyboardShortcutsModal
         open={shortcutsHelpOpen}
         onClose={() => setShortcutsHelpOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={signOutConfirmOpen}
+        tone="neutral"
+        title={t('session.signOutConfirm.title')}
+        description={t('session.signOutConfirm.description')}
+        confirmLabel={t('session.signOutConfirm.confirm')}
+        cancelLabel={t('session.signOutConfirm.cancel')}
+        onConfirm={confirmSignOut}
+        onCancel={() => setSignOutConfirmOpen(false)}
       />
     </div>
   );

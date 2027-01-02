@@ -11,6 +11,7 @@ import { PartnerSessionContext } from '../../session/partnerSession.ts';
 import { AppIcon } from '../icons/AppIcon.tsx';
 import { LanguageSwitcherPill } from '../LanguageSwitcherPill.tsx';
 import { ThemeSwitcherPill } from '../ThemeSwitcherPill.tsx';
+import { ConfirmDialog } from '../ui/ConfirmDialog.tsx';
 import { KeyboardShortcutsModal } from './KeyboardShortcutsModal.tsx';
 import {
   PartnerSidebar,
@@ -49,6 +50,7 @@ export function PartnerShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
   const [isPinned, setIsPinned] = useState<boolean>(readInitialPinned);
   const [isHovered, setIsHovered] = useState(false);
@@ -57,29 +59,24 @@ export function PartnerShell({
 
   const authenticatedUserCard = useMemo<PartnerSidebarUserCard | null>(() => {
     if (!authUser) return null;
-    const fullName =
-      authUser.fullName?.trim() ||
-      [
-        authUser.firstName,
-        authUser.secondName,
-        authUser.thirdName,
-        authUser.lastName,
-      ]
-        .filter(Boolean)
-        .join(' ');
     return {
-      customerCode: authUser.customerCode ?? null,
-      fullName: fullName || t('brand.portalName'),
-      phoneDisplay: `${authUser.countryCode ?? ''} ${authUser.phoneNumber ?? ''}`.trim(),
+      firstName: authUser.firstName?.trim() || t('brand.portalName'),
+      accountLabel: t('accounts.roleBadge'),
     };
   }, [authUser, t]);
 
   const handleSignOut = authSession
-    ? () => {
-        authSession.signOut();
-        navigate('/login', { replace: true });
-      }
+    ? () => setSignOutConfirmOpen(true)
     : undefined;
+
+  const confirmSignOut = () => {
+    if (!authSession) return;
+    setSignOutConfirmOpen(false);
+    authSession.signOut();
+    navigate('/login', { replace: true });
+  };
+
+  const cancelSignOut = () => setSignOutConfirmOpen(false);
 
   const isExpanded = isPinned || isHovered;
 
@@ -247,7 +244,7 @@ export function PartnerShell({
             )}
             <span className="hidden rounded-full border border-line-subtle bg-canvas px-3 py-1 text-[12px] font-semibold text-ink-secondary sm:inline-flex">
               {authenticatedUserCard
-                ? `${t('accounts.roleBadge')} • ${authenticatedUserCard.fullName}`
+                ? `${authenticatedUserCard.firstName} • ${authenticatedUserCard.accountLabel}`
                 : `${t('accounts.roleBadge')} • ${t(`accounts.${accountKey}`)}`}
             </span>
             <button
@@ -289,6 +286,17 @@ export function PartnerShell({
       <KeyboardShortcutsModal
         open={shortcutsHelpOpen}
         onClose={() => setShortcutsHelpOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={signOutConfirmOpen}
+        tone="neutral"
+        title={t('session.signOutConfirm.title')}
+        description={t('session.signOutConfirm.description')}
+        confirmLabel={t('session.signOutConfirm.confirm')}
+        cancelLabel={t('session.signOutConfirm.cancel')}
+        onConfirm={confirmSignOut}
+        onCancel={cancelSignOut}
       />
     </div>
   );

@@ -94,6 +94,7 @@ export function RegisterPage() {
   );
   const [secondsLeft, setSecondsLeft] = useState(DEFAULT_RESEND_SECONDS);
   const [devPreviewCode, setDevPreviewCode] = useState<string | null>(null);
+  const [otpExpiresInSeconds, setOtpExpiresInSeconds] = useState(0);
   const [isResendingOtp, setIsResendingOtp] = useState(false);
 
   // Step 3 state
@@ -177,6 +178,16 @@ export function RegisterPage() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [step, secondsLeft]);
+
+  useEffect(() => {
+    if (step !== 2 || otpExpiresInSeconds <= 0) return;
+    const timer = window.setTimeout(() => {
+      setDevPreviewCode(null);
+      setOtpDigits(Array.from({ length: otpLength }, () => ''));
+      setOtpExpiresInSeconds(0);
+    }, otpExpiresInSeconds * 1000);
+    return () => window.clearTimeout(timer);
+  }, [step, otpExpiresInSeconds, otpLength]);
 
   const formattedCountdown = `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`;
 
@@ -263,7 +274,10 @@ export function RegisterPage() {
       setSecondsLeft(
         Math.max(0, res.data.resendCooldownSeconds ?? DEFAULT_RESEND_SECONDS),
       );
-      setDevPreviewCode(res.data.devPreviewCode ?? null);
+      const previewCode = import.meta.env.DEV ? res.data.devPreviewCode : null;
+      setDevPreviewCode(previewCode);
+      setOtpExpiresInSeconds(Math.max(0, res.data.otpExpiresInSeconds ?? 0));
+      setOtpDigits(previewCode ? previewCode.split('').slice(0, nextOtpLen) : Array.from({ length: nextOtpLen }, () => ''));
       setSetupToken(null);
       setStep(2);
     } finally {
@@ -288,11 +302,13 @@ export function RegisterPage() {
 
       const nextOtpLen = Math.max(4, res.data.otpLength || otpLength);
       setOtpLength(nextOtpLen);
-      setOtpDigits(Array.from({ length: nextOtpLen }, () => ''));
+      const previewCode = import.meta.env.DEV ? res.data.devPreviewCode : null;
+      setOtpDigits(previewCode ? previewCode.split('').slice(0, nextOtpLen) : Array.from({ length: nextOtpLen }, () => ''));
       setSecondsLeft(
         Math.max(0, res.data.resendCooldownSeconds ?? DEFAULT_RESEND_SECONDS),
       );
-      setDevPreviewCode(res.data.devPreviewCode ?? null);
+      setDevPreviewCode(previewCode);
+      setOtpExpiresInSeconds(Math.max(0, res.data.otpExpiresInSeconds ?? 0));
     } finally {
       setIsResendingOtp(false);
     }
@@ -326,6 +342,8 @@ export function RegisterPage() {
         return;
       }
 
+      setDevPreviewCode(null);
+      setOtpExpiresInSeconds(0);
       if (res.data.passwordMinLength && res.data.passwordMinLength >= 6) {
         setPasswordMinLength(res.data.passwordMinLength);
       }
@@ -557,6 +575,8 @@ export function RegisterPage() {
                 onClick={() => {
                   clearError();
                   setDevPreviewCode(null);
+                  setOtpExpiresInSeconds(0);
+                  setOtpDigits(Array.from({ length: otpLength }, () => ''));
                   setStep(1);
                 }}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-bold text-[#0F4C81] hover:bg-white/70 disabled:opacity-50 dark:text-[#60A5FA] dark:hover:bg-[#1E293B]"
@@ -568,9 +588,7 @@ export function RegisterPage() {
 
             {devPreviewCode && (
               <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 text-center text-[12px] font-bold text-[#B45309] dark:border-[#F59E0B]/35 dark:bg-[#2B200B] dark:text-[#FCD34D]">
-                {t('screens.RegisterScreen.step2.devPreviewHint', {
-                  code: devPreviewCode,
-                })}
+                {t('screens.LoginScreen.devPreviewAutoFilled')}
               </div>
             )}
 

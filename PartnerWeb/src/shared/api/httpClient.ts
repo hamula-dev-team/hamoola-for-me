@@ -485,6 +485,7 @@ async function requestPartnerIdentityApi<T>(
       status: result.status,
       code: result.code,
       message: result.message,
+      meta: result.envelope?.meta,
       fallbackKey: mapHttpFallbackKey(result.status),
     };
   }

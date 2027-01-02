@@ -14,6 +14,8 @@
     },
     "DashboardScreen": {
       "title": "مرحباً بك في بوابة شركات النقل",
+      "welcomeHeading": "مرحباً، {{name}}",
+      "defaultPartnerName": "شريك النقل",
       "subtitle": "إدارة عمليات النقل والتوثيق وأمان الحساب.",
       "verificationCardTitle": "توثيق حساب شريك النقل",
       "verificationActionStart": "بدء التوثيق",

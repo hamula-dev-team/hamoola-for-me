@@ -13,6 +13,7 @@ interface CountryPhoneFieldProps {
   onCountryChange: (dialCode: string) => void;
   onPhoneChange: (digits: string) => void;
   onFocusField: () => void;
+  autoComplete?: string;
 }
 
 export function CountryPhoneField({
@@ -26,6 +27,7 @@ export function CountryPhoneField({
   onCountryChange,
   onPhoneChange,
   onFocusField,
+  autoComplete = 'tel',
 }: CountryPhoneFieldProps) {
   const isEn = language.toLowerCase().startsWith('en');
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -104,6 +106,7 @@ export function CountryPhoneField({
 
         <input
           type="tel"
+          autoComplete={autoComplete}
           dir="ltr"
           inputMode="numeric"
           maxLength={maxLength}
